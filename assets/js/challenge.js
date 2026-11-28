@@ -198,12 +198,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const LOCAL_RELISTEN_KEY = "sosa_challenge_relisten_meta";
+  let _localRelistenMetaCache = null;
 
   function getLocalRelistenMeta() {
+    if (_localRelistenMetaCache) return _localRelistenMetaCache;
     try {
-      return JSON.parse(localStorage.getItem(LOCAL_RELISTEN_KEY) || "{}");
+      _localRelistenMetaCache = JSON.parse(localStorage.getItem(LOCAL_RELISTEN_KEY) || "{}") || {};
+      return _localRelistenMetaCache;
     } catch (e) {
-      return {};
+      _localRelistenMetaCache = {};
+      return _localRelistenMetaCache;
     }
   }
 
@@ -221,6 +225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
       if (changed) {
+        _localRelistenMetaCache = map;
         localStorage.setItem(LOCAL_RELISTEN_KEY, JSON.stringify(map));
       }
     } catch (e) {}
@@ -231,6 +236,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const map = getLocalRelistenMeta();
       map[albumId] = { ...(map[albumId] || {}), ...meta };
+      _localRelistenMetaCache = map;
       localStorage.setItem(LOCAL_RELISTEN_KEY, JSON.stringify(map));
     } catch (e) {}
   }
@@ -367,18 +373,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     return s.relisten === true || s.relisten === "true" || !!s.rating_shift;
   }
 
+  let _albumSpinsIndex = null;
+  let _albumSpinsIndexRef = null;
+  let _albumSpinsIndexLen = -1;
+
+  function getAlbumSpinsIndex() {
+    if (_albumSpinsIndex && _albumSpinsIndexRef === loggedSpins && _albumSpinsIndexLen === loggedSpins.length) {
+      return _albumSpinsIndex;
+    }
+    const idx = new Map();
+    for (let i = 0; i < loggedSpins.length; i++) {
+      const s = loggedSpins[i];
+      if (!s || isPendingRelistenStub(s)) continue;
+      const sArtist = (s.artist || "").trim().toLowerCase();
+      const sTitle = (s.title || "").trim().toLowerCase();
+      if (!sArtist || !sTitle) continue;
+      const key = `${sArtist}::${sTitle}`;
+      let arr = idx.get(key);
+      if (!arr) {
+        arr = [];
+        idx.set(key, arr);
+      }
+      arr.push(s);
+    }
+    _albumSpinsIndex = idx;
+    _albumSpinsIndexRef = loggedSpins;
+    _albumSpinsIndexLen = loggedSpins.length;
+    return idx;
+  }
+
   function getAlbumSpins(album) {
     if (!album) return [];
     const aArtist = (album.artist || "").trim().toLowerCase();
     const aTitle = (album.title || "").trim().toLowerCase();
     if (!aArtist || !aTitle) return [];
-
-    return loggedSpins.filter(s => {
-      if (isPendingRelistenStub(s)) return false;
-      const sArtist = (s.artist || "").trim().toLowerCase();
-      const sTitle = (s.title || "").trim().toLowerCase();
-      return sArtist === aArtist && sTitle === aTitle;
-    });
+    return getAlbumSpinsIndex().get(`${aArtist}::${aTitle}`) || [];
   }
 
   function getPriorSpin(album) {
@@ -474,7 +503,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     return null;
   }
 
+  let _relistenEntriesCache = null;
+  let _relistenCacheBacklogRef = null;
+  let _relistenCacheBacklogLen = -1;
+  let _relistenCacheSpinsRef = null;
+  let _relistenCacheSpinsLen = -1;
+
   function getRelistenEntries() {
+    if (
+      _relistenEntriesCache &&
+      _relistenCacheBacklogRef === backlogEntries &&
+      _relistenCacheBacklogLen === backlogEntries.length &&
+      _relistenCacheSpinsRef === loggedSpins &&
+      _relistenCacheSpinsLen === loggedSpins.length
+    ) {
+      return _relistenEntriesCache;
+    }
+
     // Only unscheduled Recalibrate queue entries live in the main Recalibrate tab
     const fromBacklog = backlogEntries.filter(item => {
       const m = (item.month || "").toLowerCase().trim();
@@ -487,39 +532,46 @@ document.addEventListener("DOMContentLoaded", async () => {
         .map(item => `${(item.artist || "").toLowerCase().trim()}::${(item.title || "").toLowerCase().trim()}`)
     );
 
-    const pendingSpins = loggedSpins.filter(s => {
-      return s.relisten_pending === true || (s.relisten === true && (s.rating === null || s.rating === undefined || s.rating === ""));
-    }).map(s => ({
-      id: `spin_${s.id}`,
-      artist: s.artist,
-      title: s.title,
-      release_year: s.year,
-      cover_url: s.cover_url,
-      runtime: s.runtime,
-      genres: s.genres,
-      secondary_genres: s.secondary_genres,
-      descriptors: s.descriptors,
-      scenes: s.scenes,
-      movements: s.movements,
-      track_ratings: Array.isArray(s.track_ratings) ? s.track_ratings : [],
-      month: "recalibrate",
-      relisten_reason: s.relisten_reason || "Perspective Shift",
-      prev_rating: (s.rating_shift && s.rating_shift.from) ? s.rating_shift.from : null,
-      is_spin_source: true
-    }));
+    const existingKeys = new Set(
+      fromBacklog
+        .filter(b => b.artist && b.title)
+        .map(b => `${b.artist.toLowerCase().trim()}::${b.title.toLowerCase().trim()}`)
+    );
 
     const list = [...fromBacklog];
-    pendingSpins.forEach(sp => {
-      const spKey = `${(sp.artist || "").toLowerCase().trim()}::${(sp.title || "").toLowerCase().trim()}`;
-      if (scheduledRecalKeys.has(spKey)) return;
-      const exists = list.some(b =>
-        b.artist && sp.artist && b.title && sp.title &&
-        b.artist.toLowerCase().trim() === sp.artist.toLowerCase().trim() &&
-        b.title.toLowerCase().trim() === sp.title.toLowerCase().trim()
-      );
-      if (!exists) list.push(sp);
-    });
+    for (let i = 0; i < loggedSpins.length; i++) {
+      const s = loggedSpins[i];
+      if (!(s.relisten_pending === true || (s.relisten === true && (s.rating === null || s.rating === undefined || s.rating === "")))) {
+        continue;
+      }
+      const spKey = `${(s.artist || "").toLowerCase().trim()}::${(s.title || "").toLowerCase().trim()}`;
+      if (scheduledRecalKeys.has(spKey) || existingKeys.has(spKey)) continue;
+      existingKeys.add(spKey);
+      list.push({
+        id: `spin_${s.id}`,
+        artist: s.artist,
+        title: s.title,
+        release_year: s.year,
+        cover_url: s.cover_url,
+        runtime: s.runtime,
+        genres: s.genres,
+        secondary_genres: s.secondary_genres,
+        descriptors: s.descriptors,
+        scenes: s.scenes,
+        movements: s.movements,
+        track_ratings: Array.isArray(s.track_ratings) ? s.track_ratings : [],
+        month: "recalibrate",
+        relisten_reason: s.relisten_reason || "Perspective Shift",
+        prev_rating: (s.rating_shift && s.rating_shift.from) ? s.rating_shift.from : null,
+        is_spin_source: true
+      });
+    }
 
+    _relistenEntriesCache = list;
+    _relistenCacheBacklogRef = backlogEntries;
+    _relistenCacheBacklogLen = backlogEntries.length;
+    _relistenCacheSpinsRef = loggedSpins;
+    _relistenCacheSpinsLen = loggedSpins.length;
     return list;
   }
 
@@ -1437,33 +1489,61 @@ document.addEventListener("DOMContentLoaded", async () => {
     return parts.length > 1 ? `${first} ${parts.slice(1).join(" ")}` : first;
   }
 
+  const _entryMonthMetaCache = new Map();
+  let _monthTabYearsSig = "";
+  const _monthTabYearMap = new Map();
+
+  function refreshMonthTabYearMap() {
+    if (!monthTabsList) return;
+    const tabs = monthTabsList.querySelectorAll('button[role="tab"]');
+    let sig = "";
+    const nextEntries = [];
+    for (let i = 0; i < tabs.length; i++) {
+      const m = (tabs[i].getAttribute("data-month") || "").toLowerCase().trim();
+      const y = tabs[i].getAttribute("data-year") || "";
+      sig += `${m}:${y}|`;
+      if (m) nextEntries.push([m, y]);
+    }
+    if (sig === _monthTabYearsSig) return;
+    _monthTabYearsSig = sig;
+    _monthTabYearMap.clear();
+    for (let i = 0; i < nextEntries.length; i++) {
+      _monthTabYearMap.set(nextEntries[i][0], nextEntries[i][1]);
+    }
+    _entryMonthMetaCache.clear();
+  }
+
+  const _RECAL_MONTH_META = Object.freeze({
+    key: "recalibrate",
+    label: "Recalibrate",
+    shortLabel: "Recal",
+    sortKey: 999999,
+    isRelisten: true
+  });
+
   function getEntryMonthMeta(album) {
     const rawMonth = (album && album.month ? String(album.month) : "").toLowerCase().trim();
     const isRel = rawMonth === "recalibrate" || rawMonth === "relisten" || !!(album && album.is_spin_source);
-    if (isRel) {
-      return {
-        key: "recalibrate",
-        label: "Recalibrate",
-        shortLabel: "Recal",
-        sortKey: 999999,
-        isRelisten: true
-      };
-    }
+    if (isRel) return _RECAL_MONTH_META;
 
-    const tabBtn = rawMonth
-      ? document.querySelector(`menu.w7-month-tabs button[data-month="${rawMonth}"]`)
-      : null;
-    const tabYear = tabBtn ? tabBtn.getAttribute("data-year") : null;
-    const effectiveYear = rawMonth ? resolveChallengeMonthYear(rawMonth, tabYear || (album && album.year)) : null;
+    const albumYr = (album && album.year) ? String(album.year) : "";
+    const cacheKey = `${rawMonth}::${albumYr}`;
+    const cached = _entryMonthMetaCache.get(cacheKey);
+    if (cached) return cached;
+
+    const tabYear = rawMonth ? (_monthTabYearMap.get(rawMonth) || null) : null;
+    const effectiveYear = rawMonth ? resolveChallengeMonthYear(rawMonth, tabYear || albumYr || null) : null;
     const fullLabel = rawMonth ? formatMonthDisplay(rawMonth, effectiveYear) : "Unassigned";
 
-    return {
+    const meta = {
       key: rawMonth || "unassigned",
       label: fullLabel,
       shortLabel: buildShortMonthLabel(fullLabel),
       sortKey: rawMonth ? getMonthYearSortKey(rawMonth, effectiveYear) : 999998,
       isRelisten: false
     };
+    _entryMonthMetaCache.set(cacheKey, meta);
+    return meta;
   }
 
   function getAllSearchableBacklogEntries() {
@@ -1476,9 +1556,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     return combined;
   }
 
-  function matchesBacklogSearch(album, monthMeta, query) {
-    const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
-    if (!tokens.length) return true;
+  const _albumSearchHaystackCache = new WeakMap();
+
+  function getAlbumSearchHaystack(album, monthMeta) {
+    const sig = `${monthMeta.label}|${album.artist || ""}|${album.title || ""}|${album.month || ""}|${album.relisten_reason || ""}`;
+    const cached = _albumSearchHaystackCache.get(album);
+    if (cached && cached.sig === sig) return cached.haystack;
 
     const genres = safeToArray(album.genres);
     const secondaryGenres = safeToArray(album.secondary_genres);
@@ -1499,11 +1582,31 @@ document.addEventListener("DOMContentLoaded", async () => {
       ...scenes,
       ...movements
     ].filter(Boolean).join(" "));
-
-    return tokens.every(tok => haystack.includes(tok));
+    _albumSearchHaystackCache.set(album, { sig, haystack });
+    return haystack;
   }
 
+  function matchesBacklogSearchTokens(album, monthMeta, tokens) {
+    if (!tokens.length) return true;
+    const haystack = getAlbumSearchHaystack(album, monthMeta);
+    for (let i = 0; i < tokens.length; i++) {
+      if (!haystack.includes(tokens[i])) return false;
+    }
+    return true;
+  }
+
+  function matchesBacklogSearch(album, monthMeta, query) {
+    const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+    return matchesBacklogSearchTokens(album, monthMeta, tokens);
+  }
+
+  let _backlogSearchDebounceTimer = null;
+
   function clearBacklogSearch({ rerender = true } = {}) {
+    if (_backlogSearchDebounceTimer) {
+      clearTimeout(_backlogSearchDebounceTimer);
+      _backlogSearchDebounceTimer = null;
+    }
     backlogSearchQuery = "";
     if (backlogSearchInput) backlogSearchInput.value = "";
     if (backlogSearchClearBtn) backlogSearchClearBtn.style.display = "none";
@@ -1517,10 +1620,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (backlogSearchInput) {
     backlogSearchInput.addEventListener("input", () => {
       backlogSearchQuery = backlogSearchInput.value || "";
+      const hasVal = !!backlogSearchQuery.trim();
       if (backlogSearchClearBtn) {
-        backlogSearchClearBtn.style.display = backlogSearchQuery.trim() ? "inline-flex" : "none";
+        backlogSearchClearBtn.style.display = hasVal ? "inline-flex" : "none";
       }
-      renderGrid();
+      if (_backlogSearchDebounceTimer) clearTimeout(_backlogSearchDebounceTimer);
+      if (!hasVal) {
+        _backlogSearchDebounceTimer = null;
+        renderGrid({ fromSearchInput: true });
+        return;
+      }
+      _backlogSearchDebounceTimer = setTimeout(() => {
+        _backlogSearchDebounceTimer = null;
+        renderGrid({ fromSearchInput: true });
+      }, 75);
     });
 
     backlogSearchInput.addEventListener("keydown", (e) => {
@@ -1528,6 +1641,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         e.preventDefault();
         e.stopPropagation();
         clearBacklogSearch();
+      } else if (e.key === "Enter" && _backlogSearchDebounceTimer) {
+        clearTimeout(_backlogSearchDebounceTimer);
+        _backlogSearchDebounceTimer = null;
+        renderGrid({ fromSearchInput: true });
       }
     });
   }
@@ -4210,6 +4327,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cfPositionReadout = document.getElementById("cfPositionReadout");
 
   let isCoverFlowView = false;
+  let coverFlowDirty = true;
   let coverFlowIndex = 0;
   let currentMonthItems = [];
 
@@ -4231,6 +4349,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isCoverFlowView) {
       if (exportWrapper) exportWrapper.style.setProperty("display", "none", "important");
       if (gridSizeBtn) gridSizeBtn.style.display = "none";
+      if (coverFlowDirty) {
+        renderCoverFlow(currentMonthItems);
+        coverFlowDirty = false;
+      }
       if (coverFlowWrapper) {
         coverFlowWrapper.style.display = "flex";
         triggerExplorerViewTransition(coverFlowWrapper);
@@ -4482,11 +4604,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Local Cache for RYM Ratings (fallback if Supabase column rym_rating is not yet created)
   const LOCAL_RYM_KEY = "sosa_challenge_rym_ratings";
+  let _localRymRatingsCache = null;
   function getLocalRymRatings() {
+    if (_localRymRatingsCache) return _localRymRatingsCache;
     try {
-      return JSON.parse(localStorage.getItem(LOCAL_RYM_KEY) || "{}");
+      _localRymRatingsCache = JSON.parse(localStorage.getItem(LOCAL_RYM_KEY) || "{}") || {};
+      return _localRymRatingsCache;
     } catch (e) {
-      return {};
+      _localRymRatingsCache = {};
+      return _localRymRatingsCache;
     }
   }
   function saveLocalRymRating(id, rating) {
@@ -4498,6 +4624,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         delete map[id];
       }
+      _localRymRatingsCache = map;
       localStorage.setItem(LOCAL_RYM_KEY, JSON.stringify(map));
     } catch (e) {}
   }
@@ -5232,7 +5359,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button type="button" class="tile-icon-btn delete" data-action="delete" data-id="${escapeHtml(album.id)}" title="Remove">✕</button>
         </div>
 
-        <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy">
+        <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy" decoding="async">
 
         ${monthBadgeHtml}
         ${badgeHtml}
@@ -5243,7 +5370,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     `;
   }
 
-  function renderGrid() {
+  function renderGrid({ fromSearchInput = false } = {}) {
+    refreshMonthTabYearMap();
     const trimmedSearch = (backlogSearchQuery || "").trim();
     const isSearchActive = trimmedSearch.length > 0;
     const isRelistenTab = (activeMonth === "recalibrate" || activeMonth === "relisten");
@@ -5254,9 +5382,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     let list = [];
 
     if (isSearchActive) {
+      const searchTokens = normalizeSearchText(trimmedSearch).split(/\s+/).filter(Boolean);
       const rawList = getAllSearchableBacklogEntries().filter(item => {
         const mMeta = getEntryMonthMeta(item);
-        return matchesBacklogSearch(item, mMeta, trimmedSearch);
+        return matchesBacklogSearchTokens(item, mMeta, searchTokens);
       });
       if (currentSort === "default") {
         list = [...rawList].sort((a, b) => {
@@ -5403,8 +5532,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderCuratorDrawer({ isMonthlyView, activeYearNum, targetCount: list.length });
 
-    renderCoverFlow(list);
-    triggerExplorerViewTransition(isCoverFlowView ? coverFlowWrapper : topsterGrid);
+    if (isCoverFlowView) {
+      renderCoverFlow(list);
+      coverFlowDirty = false;
+    } else {
+      coverFlowDirty = true;
+    }
+    if (!fromSearchInput) {
+      triggerExplorerViewTransition(isCoverFlowView ? coverFlowWrapper : topsterGrid);
+    }
 
     if (list.length === 0) {
       if (isSearchActive) {
@@ -5504,7 +5640,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       setupDragAndDrop();
       setupRecalRowDragAndDrop();
     }
-    updateRecalibrateTabVisibility();
+    if (!(fromSearchInput && isSearchActive)) {
+      updateRecalibrateTabVisibility();
+    }
     if (isSearchActive && recalibrateFilterBar) recalibrateFilterBar.style.display = "none";
   }
 
