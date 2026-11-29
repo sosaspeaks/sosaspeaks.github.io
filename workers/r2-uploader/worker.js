@@ -1,7 +1,13 @@
 const CACHE_CONTROL = "public, max-age=31536000, immutable";
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const MAX_REMOTE_REDIRECTS = 4;
+const REMOTE_FETCH_TIMEOUT_MS = 12000;
+const AUTH_FETCH_TIMEOUT_MS = 8000;
+const MAX_BATCH_TRACKS = 50;
+const MAX_SC_PER_TRACK_LOOKUPS = 20;
 const ALLOWED_FOLDERS = new Set(["covers", "artists"]);
 
+// Raster image allowlist only (SVG intentionally excluded to prevent stored XSS)
 const EXT_FROM_MIME = {
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
@@ -9,18 +15,267 @@ const EXT_FROM_MIME = {
   "image/gif": "gif",
   "image/webp": "webp",
   "image/avif": "avif",
-  "image/svg+xml": "svg",
 };
 
-const MIME_FROM_EXT = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  gif: "image/gif",
-  webp: "image/webp",
-  avif: "image/avif",
-  svg: "image/svg+xml",
-};
+function isHostDomain(hostname, domain) {
+  const host = String(hostname || "").toLowerCase();
+  const d = String(domain || "").toLowerCase();
+  return host === d || host.endsWith("." + d);
+}
+
+function detectRasterMimeFromBytes(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  if (bytes.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+
+  // GIF87a / GIF89a
+  if (
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return "image/gif";
+  }
+
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+
+  // AVIF: ISO BMFF box with "ftyp" at offset 4 and avif/avis brand in box header
+  if (
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    const headerLen = Math.min(bytes.length, 64);
+    let ascii = "";
+    for (let i = 8; i < headerLen; i++) {
+      ascii += String.fromCharCode(bytes[i]);
+    }
+    if (ascii.includes("avif") || ascii.includes("avis")) {
+      return "image/avif";
+    }
+  }
+
+  return null;
+}
+
+function isPrivateOrBlockedHostname(rawHost) {
+  let host = String(rawHost || "").trim().toLowerCase();
+  if (!host) return true;
+  if (host.startsWith("[") && host.endsWith("]")) {
+    host = host.slice(1, -1);
+  }
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "metadata.google.internal"
+  ) {
+    return true;
+  }
+
+  // Block integer/hex/octal obfuscated IPv4 literals (e.g. 2130706433, 0x7f000001)
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+
+  // IPv4 literal check
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [a, b, c, d] = ipv4Match.slice(1).map((n) => parseInt(n, 10));
+    if ([a, b, c, d].some((n) => !Number.isFinite(n) || n < 0 || n > 255)) return true;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true; // link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 198 && (b === 18 || b === 19)) return true; // benchmark
+    if (a >= 224) return true; // multicast / reserved
+    return false;
+  }
+
+  // IPv6 literal check
+  if (host.includes(":")) {
+    if (
+      host === "::" ||
+      host === "::1" ||
+      host.startsWith("fe80:") ||
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.startsWith("ff") ||
+      host.startsWith("::ffff:") ||
+      host.startsWith("0:0:0:0:0:ffff:")
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function isSafePublicImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (parsed.port && parsed.port !== "80" && parsed.port !== "443") return null;
+    if (isPrivateOrBlockedHostname(parsed.hostname)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function readStreamWithLimit(body, maxBytes) {
+  if (!body || typeof body.getReader !== "function") {
+    return new Uint8Array(0).buffer;
+  }
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel("Payload exceeds maximum allowed size").catch(() => {});
+        const err = new Error("Remote image exceeds 15 MB limit.");
+        err.httpStatus = 413;
+        throw err;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {}
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged.buffer;
+}
+
+async function fetchSafeRemoteImage(sourceUrl) {
+  let currentUrl = isSafePublicImageUrl(sourceUrl);
+  if (!currentUrl) {
+    const err = new Error("Invalid or disallowed sourceUrl.");
+    err.httpStatus = 400;
+    throw err;
+  }
+
+  let res = null;
+  for (let hop = 0; hop <= MAX_REMOTE_REDIRECTS; hop++) {
+    res = await fetch(currentUrl.toString(), {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; SosaSpinsR2/1.0)" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("Location");
+      if (!location || hop === MAX_REMOTE_REDIRECTS) {
+        const err = new Error("Too many or invalid redirects while fetching remote image.");
+        err.httpStatus = 502;
+        throw err;
+      }
+      let nextUrl;
+      try {
+        nextUrl = new URL(location, currentUrl).toString();
+      } catch {
+        const err = new Error("Invalid redirect URL.");
+        err.httpStatus = 502;
+        throw err;
+      }
+      const validated = isSafePublicImageUrl(nextUrl);
+      if (!validated) {
+        const err = new Error("Redirect target is not a permitted public URL.");
+        err.httpStatus = 400;
+        throw err;
+      }
+      currentUrl = validated;
+      continue;
+    }
+    break;
+  }
+
+  if (!res || !res.ok) {
+    const err = new Error(`Remote fetch failed: HTTP ${res ? res.status : "unknown"}`);
+    err.httpStatus = 502;
+    throw err;
+  }
+
+  const declaredLen = parseInt(res.headers.get("Content-Length") || "", 10);
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_UPLOAD_BYTES) {
+    if (res.body) {
+      await res.body.cancel().catch(() => {});
+    }
+    const err = new Error("Remote image exceeds 15 MB limit.");
+    err.httpStatus = 413;
+    throw err;
+  }
+
+  const remoteCt = (res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (remoteCt === "image/svg+xml") {
+    if (res.body) await res.body.cancel().catch(() => {});
+    const err = new Error("SVG uploads are not permitted.");
+    err.httpStatus = 415;
+    throw err;
+  }
+  if (remoteCt && !remoteCt.startsWith("image/") && remoteCt !== "application/octet-stream" && remoteCt !== "binary/octet-stream") {
+    if (res.body) await res.body.cancel().catch(() => {});
+    const err = new Error(`Unsupported remote content-type: ${remoteCt}`);
+    err.httpStatus = 415;
+    throw err;
+  }
+
+  const bytes = await readStreamWithLimit(res.body, MAX_UPLOAD_BYTES);
+  return { bytes, finalUrl: currentUrl.toString() };
+}
+
+function generateShortHexSuffix() {
+  const arr = new Uint8Array(4);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 function parseAllowedOrigins(env) {
   return String(env.ALLOWED_ORIGINS || "")
@@ -59,7 +314,7 @@ function jsonResponse(data, status, corsHeaders) {
   });
 }
 
-function sanitizeFilename(rawName, mimeType) {
+function sanitizeFilename(rawName, verifiedMime) {
   const cleaned = String(rawName || "upload")
     .split("/")
     .pop()
@@ -67,18 +322,10 @@ function sanitizeFilename(rawName, mimeType) {
     .replace(/[^a-zA-Z0-9_.-]/g, "_")
     .replace(/\.+/g, ".");
   const parts = cleaned.split(".");
-  const rawExt = parts.length > 1 ? parts.pop().toLowerCase() : "";
-  const ext = MIME_FROM_EXT[rawExt] ? rawExt : (EXT_FROM_MIME[mimeType] || "jpg");
-  const stem = parts.join("_").replace(/^_+|_+$/g, "") || "asset";
+  if (parts.length > 1) parts.pop();
+  const ext = EXT_FROM_MIME[verifiedMime] || "jpg";
+  const stem = parts.join("_").replace(/^_+|_+$/g, "").slice(0, 120) || "asset";
   return `${stem}.${ext}`;
-}
-
-function normalizeMime(rawMime, filename) {
-  const clean = String(rawMime || "").split(";")[0].trim().toLowerCase();
-  if (clean === "image/jpg") return "image/jpeg";
-  if (EXT_FROM_MIME[clean]) return clean;
-  const ext = (filename.split(".").pop() || "").toLowerCase();
-  return MIME_FROM_EXT[ext] || "image/jpeg";
 }
 
 async function verifyAdminJwt(request, env) {
@@ -100,6 +347,7 @@ async function verifyAdminJwt(request, env) {
       apikey: env.SUPABASE_ANON_KEY,
       Authorization: authHeader,
     },
+    signal: AbortSignal.timeout(AUTH_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
     return { ok: false, status: 401, error: "Invalid or expired Supabase session." };
@@ -152,11 +400,11 @@ function decodeHtmlEntities(input) {
     .replace(/&gt;/g, ">")
     .replace(/&#(\d+);/g, (_, code) => {
       const n = Number(code);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : _;
+      return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : _;
     })
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
       const n = parseInt(hex, 16);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : _;
+      return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : _;
     });
 }
 
@@ -172,11 +420,6 @@ function normalizeTextForMatch(input) {
     .replace(/[^\p{L}\p{N}\s]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function tokenizeForMatch(input) {
-  const norm = normalizeTextForMatch(input);
-  return norm ? norm.split(" ").filter(Boolean) : [];
 }
 
 function titleSimilarityScore(targetTitle, candidateTitle, artistName = "") {
@@ -307,9 +550,13 @@ function buildBandcampEmbedUrl(albumId, trackId) {
 async function resolveBandcampPage(bandcampUrl) {
   if (!isAllowedSeedUrl(bandcampUrl)) return null;
   const parsed = new URL(bandcampUrl);
-  if (!parsed.hostname.toLowerCase().includes("bandcamp.com")) return null;
+  if (!isHostDomain(parsed.hostname, "bandcamp.com")) return null;
 
-  const res = await fetch(parsed.toString(), { headers: RESOLVE_FETCH_HEADERS, redirect: "follow" });
+  const res = await fetch(parsed.toString(), {
+    headers: RESOLVE_FETCH_HEADERS,
+    redirect: "follow",
+    signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) return null;
   const html = await res.text();
   const match = html.match(/data-tralbum=(["'])([\s\S]*?)\1/i);
@@ -358,36 +605,6 @@ async function resolveBandcampPage(bandcampUrl) {
   };
 }
 
-async function searchBandcampAlbum(artist, album) {
-  const q = [artist, album].filter(Boolean).join(" ").trim();
-  if (!q) return null;
-  const searchUrl = `https://bandcamp.com/search?q=${encodeURIComponent(q)}&item_type=a`;
-  try {
-    const res = await fetch(searchUrl, { headers: RESOLVE_FETCH_HEADERS });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const blockRegex = /<li class="searchresult[^"]*data-search"[\s\S]*?<div class="heading">\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<div class="subhead">\s*([\s\S]*?)<\/div>/gi;
-    let m;
-    let bestHit = null;
-    while ((m = blockRegex.exec(html)) !== null) {
-      const href = decodeHtmlEntities(m[1]).split("?")[0];
-      const titleText = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, "")).trim();
-      const subText = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, "")).replace(/^\s*by\s+/i, "").trim();
-      if (!isAllowedSeedUrl(href)) continue;
-      const albumScore = album ? titleSimilarityScore(album, titleText) : 0.7;
-      const artistScore = artist ? titleSimilarityScore(artist, subText) : 0.7;
-      const combined = albumScore * 0.55 + artistScore * 0.45;
-      if (albumScore >= 0.72 && artistScore >= 0.7 && (!bestHit || combined > bestHit.combined)) {
-        bestHit = { href, combined };
-      }
-    }
-    if (!bestHit) return null;
-    return await resolveBandcampPage(bestHit.href);
-  } catch {
-    return null;
-  }
-}
-
 function isPlayableFullSoundCloudTrack(t) {
   if (!t || !t.permalink_url || !t.title) return false;
   if (t.streamable === false) return false;
@@ -413,9 +630,13 @@ function isPlayableFullSoundCloudTrack(t) {
 async function resolveSoundCloudSeed(seedUrl) {
   if (!isAllowedSeedUrl(seedUrl)) return null;
   const parsed = new URL(seedUrl);
-  if (!parsed.hostname.toLowerCase().includes("soundcloud.com")) return null;
+  if (!isHostDomain(parsed.hostname, "soundcloud.com")) return null;
   try {
-    const res = await fetch(parsed.toString(), { headers: RESOLVE_FETCH_HEADERS, redirect: "follow" });
+    const res = await fetch(parsed.toString(), {
+      headers: RESOLVE_FETCH_HEADERS,
+      redirect: "follow",
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+    });
     if (!res.ok) return null;
     const html = await res.text();
     const hydrMatch = html.match(/window\.__sc_hydration\s*=\s*(\[[\s\S]*?\]);\s*<\/script>/i);
@@ -907,34 +1128,37 @@ async function handleResolveTracks(request, env, corsHeaders) {
   if (seedUrl) {
     if (!isAllowedSeedUrl(seedUrl)) {
       warnings.push("Seed URL domain is not supported (use Bandcamp, YouTube, or SoundCloud).");
-    } else if (seedUrl.toLowerCase().includes("bandcamp.com")) {
-      seedCollection = await resolveBandcampPage(seedUrl);
-      if (seedCollection?.items?.length) usedSeedSource = "bandcamp_seed";
-    } else if (seedUrl.toLowerCase().includes("soundcloud.com")) {
-      seedCollection = await resolveSoundCloudSeed(seedUrl);
-      if (seedCollection?.items?.length) usedSeedSource = "soundcloud_seed";
     } else {
-      const { listId, videoId } = extractYouTubeSeedIds(seedUrl);
-      if (listId && youtubeKey) {
-        seedCollection = await resolveYouTubePlaylist(listId, youtubeKey);
-        if (seedCollection?.items?.length) usedSeedSource = "youtube_playlist_seed";
-      } else if (videoId && youtubeKey) {
-        const detailsMap = await fetchYouTubeVideoDetails([videoId], youtubeKey);
-        const d = detailsMap.get(videoId);
-        if (d) {
-          seedCollection = {
-            source: "youtube_seed",
-            items: [{
-              source: "youtube",
-              title: d.title,
-              channel: d.channel,
-              durationSec: d.durationSec,
-              durationText: formatSecondsText(d.durationSec),
-              thumbnail: d.thumbnail,
-              url: `https://www.youtube.com/watch?v=${videoId}`,
-            }],
-          };
-          usedSeedSource = "youtube_seed";
+      const seedHost = new URL(seedUrl).hostname.toLowerCase();
+      if (isHostDomain(seedHost, "bandcamp.com")) {
+        seedCollection = await resolveBandcampPage(seedUrl);
+        if (seedCollection?.items?.length) usedSeedSource = "bandcamp_seed";
+      } else if (isHostDomain(seedHost, "soundcloud.com")) {
+        seedCollection = await resolveSoundCloudSeed(seedUrl);
+        if (seedCollection?.items?.length) usedSeedSource = "soundcloud_seed";
+      } else {
+        const { listId, videoId } = extractYouTubeSeedIds(seedUrl);
+        if (listId && youtubeKey) {
+          seedCollection = await resolveYouTubePlaylist(listId, youtubeKey);
+          if (seedCollection?.items?.length) usedSeedSource = "youtube_playlist_seed";
+        } else if (videoId && youtubeKey) {
+          const detailsMap = await fetchYouTubeVideoDetails([videoId], youtubeKey);
+          const d = detailsMap.get(videoId);
+          if (d) {
+            seedCollection = {
+              source: "youtube_seed",
+              items: [{
+                source: "youtube",
+                title: d.title,
+                channel: d.channel,
+                durationSec: d.durationSec,
+                durationText: formatSecondsText(d.durationSec),
+                thumbnail: d.thumbnail,
+                url: `https://www.youtube.com/watch?v=${videoId}`,
+              }],
+            };
+            usedSeedSource = "youtube_seed";
+          }
         }
       }
     }
@@ -1002,6 +1226,9 @@ async function handleResolveTracks(request, env, corsHeaders) {
   if (!tracks.length) {
     return jsonResponse({ error: "At least one track is required." }, 400, corsHeaders);
   }
+  if (tracks.length > MAX_BATCH_TRACKS) {
+    return jsonResponse({ error: `Batch limit exceeded (max ${MAX_BATCH_TRACKS} tracks per request).` }, 400, corsHeaders);
+  }
 
   const matches = new Array(tracks.length).fill(null);
 
@@ -1044,9 +1271,13 @@ async function handleResolveTracks(request, env, corsHeaders) {
     for (let i = 0; i < tracks.length; i++) {
       if (!matches[i]) missingForSc.push(i);
     }
+    if (missingForSc.length > MAX_SC_PER_TRACK_LOOKUPS) {
+      warnings.push(`SoundCloud per-track fallback capped at ${MAX_SC_PER_TRACK_LOOKUPS} tracks per batch to stay within Worker subrequest limits.`);
+    }
+    const cappedSc = missingForSc.slice(0, MAX_SC_PER_TRACK_LOOKUPS);
     const chunkSize = 5;
-    for (let offset = 0; offset < missingForSc.length; offset += chunkSize) {
-      const chunk = missingForSc.slice(offset, offset + chunkSize);
+    for (let offset = 0; offset < cappedSc.length; offset += chunkSize) {
+      const chunk = cappedSc.slice(offset, offset + chunkSize);
       const chunkResults = await Promise.all(
         chunk.map(async (idx) => {
           const t = tracks[idx];
@@ -1153,46 +1384,45 @@ export default {
   async fetch(request, env) {
     const { headers: corsHeaders, isAllowedOrigin } = buildCorsHeaders(request, env);
 
-    if (request.method === "OPTIONS") {
-      return new Response(null, {
-        status: isAllowedOrigin ? 204 : 403,
-        headers: corsHeaders,
-      });
-    }
-
-    if (!isAllowedOrigin) {
-      return jsonResponse({ error: "Origin not allowed." }, 403, corsHeaders);
-    }
-
-    const url = new URL(request.url);
-    const isUploadRoute = url.pathname === "/" || url.pathname === "/upload";
-    const isResolveTracksRoute = url.pathname === "/resolve-tracks";
-
-    if (request.method !== "POST" || (!isUploadRoute && !isResolveTracksRoute)) {
-      return jsonResponse({ error: "Not found." }, 404, corsHeaders);
-    }
-
-    const auth = await verifyAdminJwt(request, env);
-    if (!auth.ok) {
-      return jsonResponse({ error: auth.error }, auth.status, corsHeaders);
-    }
-
-    if (isResolveTracksRoute) {
-      return handleResolveTracks(request, env, corsHeaders);
-    }
-
     try {
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: isAllowedOrigin ? 204 : 403,
+          headers: corsHeaders,
+        });
+      }
+
+      if (!isAllowedOrigin) {
+        return jsonResponse({ error: "Origin not allowed." }, 403, corsHeaders);
+      }
+
+      const url = new URL(request.url);
+      const isUploadRoute = url.pathname === "/" || url.pathname === "/upload";
+      const isResolveTracksRoute = url.pathname === "/resolve-tracks";
+
+      if (request.method !== "POST" || (!isUploadRoute && !isResolveTracksRoute)) {
+        return jsonResponse({ error: "Not found." }, 404, corsHeaders);
+      }
+
+      const auth = await verifyAdminJwt(request, env);
+      if (!auth.ok) {
+        return jsonResponse({ error: auth.error }, auth.status, corsHeaders);
+      }
+
+      if (isResolveTracksRoute) {
+        return await handleResolveTracks(request, env, corsHeaders);
+      }
+
       const reqCt = (request.headers.get("Content-Type") || "").toLowerCase();
       let folder = "covers";
-      let filename = "";
-      let contentType = "image/jpeg";
+      let requestedName = "upload";
       let bodyBytes;
 
       if (reqCt.includes("multipart/form-data")) {
         const form = await request.formData();
         const file = form.get("file");
         folder = String(form.get("folder") || "covers").trim().toLowerCase();
-        const requestedName = String(form.get("filename") || (file && file.name) || "upload");
+        requestedName = String(form.get("filename") || (file && file.name) || "upload");
 
         if (!file || typeof file.arrayBuffer !== "function") {
           return jsonResponse({ error: "Missing multipart file field." }, 400, corsHeaders);
@@ -1200,38 +1430,27 @@ export default {
         if (file.size > MAX_UPLOAD_BYTES) {
           return jsonResponse({ error: "File exceeds 15 MB limit." }, 413, corsHeaders);
         }
+        if (String(file.type || "").toLowerCase().includes("svg")) {
+          return jsonResponse({ error: "SVG uploads are not permitted." }, 415, corsHeaders);
+        }
 
         bodyBytes = await file.arrayBuffer();
-        contentType = normalizeMime(file.type, requestedName);
-        filename = sanitizeFilename(requestedName, contentType);
+        if (bodyBytes.byteLength > MAX_UPLOAD_BYTES) {
+          return jsonResponse({ error: "File exceeds 15 MB limit." }, 413, corsHeaders);
+        }
       } else if (reqCt.includes("application/json")) {
-        const payload = await request.json();
+        let payload;
+        try {
+          payload = await request.json();
+        } catch {
+          return jsonResponse({ error: "Invalid JSON payload." }, 400, corsHeaders);
+        }
         const sourceUrl = String(payload?.sourceUrl || "").trim();
         folder = String(payload?.folder || "covers").trim().toLowerCase();
 
-        if (!sourceUrl.startsWith("https://") && !sourceUrl.startsWith("http://")) {
-          return jsonResponse({ error: "Invalid sourceUrl." }, 400, corsHeaders);
-        }
-
-        const remoteRes = await fetch(sourceUrl, {
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; SosaSpinsR2/1.0)" },
-        });
-        if (!remoteRes.ok) {
-          return jsonResponse({ error: `Remote fetch failed: HTTP ${remoteRes.status}` }, 502, corsHeaders);
-        }
-
-        const remoteCt = (remoteRes.headers.get("Content-Type") || "").toLowerCase();
-        if (remoteCt && !remoteCt.startsWith("image/") && !remoteCt.includes("octet-stream")) {
-          return jsonResponse({ error: `Unsupported remote content-type: ${remoteCt}` }, 415, corsHeaders);
-        }
-
-        bodyBytes = await remoteRes.arrayBuffer();
-        if (bodyBytes.byteLength > MAX_UPLOAD_BYTES) {
-          return jsonResponse({ error: "Remote image exceeds 15 MB limit." }, 413, corsHeaders);
-        }
-
-        contentType = normalizeMime(remoteCt, payload?.filename || sourceUrl);
-        filename = sanitizeFilename(payload?.filename || sourceUrl, contentType);
+        const remote = await fetchSafeRemoteImage(sourceUrl);
+        bodyBytes = remote.bytes;
+        requestedName = String(payload?.filename || remote.finalUrl || "upload");
       } else {
         return jsonResponse({ error: "Unsupported Content-Type." }, 415, corsHeaders);
       }
@@ -1240,10 +1459,32 @@ export default {
         return jsonResponse({ error: "Invalid folder (must be covers or artists)." }, 400, corsHeaders);
       }
 
-      const objectKey = `${folder}/${filename}`;
+      // Verify actual raster magic bytes (rejects SVG, HTML, polyglots, and spoofed MIME types)
+      const verifiedMime = detectRasterMimeFromBytes(bodyBytes);
+      if (!verifiedMime) {
+        return jsonResponse(
+          { error: "Unsupported or invalid image binary (allowed: JPEG, PNG, GIF, WebP, AVIF)." },
+          415,
+          corsHeaders
+        );
+      }
+
+      let filename = sanitizeFilename(requestedName, verifiedMime);
+      let objectKey = `${folder}/${filename}`;
+
+      // Avoid overwriting an existing immutable-cached object key
+      const existing = await env.ASSETS_BUCKET.head(objectKey);
+      if (existing) {
+        const dotIdx = filename.lastIndexOf(".");
+        const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+        const ext = dotIdx > 0 ? filename.slice(dotIdx) : "";
+        filename = `${stem}_${generateShortHexSuffix()}${ext}`;
+        objectKey = `${folder}/${filename}`;
+      }
+
       await env.ASSETS_BUCKET.put(objectKey, bodyBytes, {
         httpMetadata: {
-          contentType,
+          contentType: verifiedMime,
           cacheControl: CACHE_CONTROL,
         },
       });
@@ -1251,7 +1492,8 @@ export default {
       const publicBase = String(env.R2_PUBLIC_BASE || "https://assets.sosaspeaks.org").replace(/\/+$/, "");
       return jsonResponse({ ok: true, key: objectKey, url: `${publicBase}/${objectKey}` }, 200, corsHeaders);
     } catch (err) {
-      return jsonResponse({ error: err?.message || "Upload failed." }, 500, corsHeaders);
+      const status = Number.isInteger(err?.httpStatus) ? err.httpStatus : 500;
+      return jsonResponse({ error: err?.message || "Worker request failed." }, status, corsHeaders);
     }
   },
 };

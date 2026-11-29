@@ -1270,14 +1270,13 @@ function getDominantColorFromImg(imgUrl) {
     };
 
     try {
-      const { data, error } = await supabaseClient
+      const { error } = await supabaseClient
         .from("spin_comments")
-        .insert([newRecord])
-        .select();
+        .insert([newRecord]);
 
       if (error) throw error;
-      if (data && data[0]) {
-        allComments.push(data[0]);
+      if (isAdmin) {
+        await loadComments();
       }
 
       if (bodyInput) bodyInput.value = "";
