@@ -3317,7 +3317,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const longCls = displayLabel.length > 36 ? " is-long-track" : "";
       if (resolvedUrl) {
-        return `<a href="${escapeHtml(resolvedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-quoted-track song-embed-link${longCls}" title="Open ${escapeHtml(displayLabel)}${escapeHtml(ratingNote + durNote)}"><span class="inline-track-play-orb" aria-hidden="true"></span>${escapedLabel}</a>`;
+        return `<a href="${escapeHtml(resolvedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-quoted-track song-embed-link${longCls}" data-play-url="${escapeHtml(resolvedUrl)}" data-play-track="${escapedLabel}" onclick="event.preventDefault(); if (typeof window.playAudioTrackFromEl === 'function') window.playAudioTrackFromEl(this); else window.open(this.href, '_blank', 'noopener,noreferrer');" title="Play ${escapeHtml(displayLabel)}${escapeHtml(ratingNote + durNote)}"><span class="inline-track-play-orb" aria-hidden="true"></span>${escapedLabel}</a>`;
       }
       const titleAttr = ratingNote || durNote ? ` title="Track${escapeHtml(ratingNote + durNote)}"` : "";
       return `<span class="inline-quoted-track${longCls}"${titleAttr}><i class='bx bx-music inline-track-ico' aria-hidden="true"></i>${escapedLabel}</span>`;
@@ -3455,11 +3455,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (btn) btn.classList.toggle("is-open", isHidden);
   };
 
-  function renderChallengeTrackRatingsHtml(rawTracks, panelId = "challenge-detail-track-ratings", favTracksRaw = "") {
+  function renderChallengeTrackRatingsHtml(rawTracks, panelId = "challenge-detail-track-ratings", favTracksRaw = "", meta = {}) {
     const tracks = Array.isArray(rawTracks)
       ? rawTracks.filter(t => t && typeof t === "object" && String(t.title || "").trim())
       : [];
     if (!tracks.length) return "";
+    const metaArtist = escapeHtml(meta.artist || "");
+    const metaAlbum = escapeHtml(meta.album || "");
+    const metaCover = escapeHtml(meta.coverUrl || "");
 
     const rawFavList = Array.isArray(favTracksRaw)
       ? favTracksRaw
@@ -3496,11 +3499,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       const favGutterStarHtml = isFavTrack
         ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
         : "";
+      const playDataAttrs = hasUrl
+        ? `data-play-url="${safeUrl}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${metaArtist}" data-play-album="${metaAlbum}" data-play-cover="${metaCover}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="event.preventDefault(); if (typeof window.playAudioTrackFromEl === 'function') window.playAudioTrackFromEl(this); else window.open(this.href, '_blank', 'noopener,noreferrer');"`
+        : "";
       const playSlotHtml = hasUrl
-        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-play-slot has-play" title="Open track link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></a>`
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></a>`
         : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
       const nameHtml = hasUrl
-        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-name">${escapeHtml(tr.title || "")}</a>`
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-name song-embed-link" ${playDataAttrs}>${escapeHtml(tr.title || "")}</a>`
         : `<span class="track-name">${escapeHtml(tr.title || "")}</span>`;
 
       return `
@@ -3830,7 +3836,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         const matchedTrackRatingsHtml = renderChallengeTrackRatingsHtml(
           matchedTrackRatings,
           `challenge-detail-tracks-${String(album.id || "item").replace(/[^a-zA-Z0-9_-]/g, "")}`,
-          match?.fav_tracks || ""
+          match?.fav_tracks || "",
+          { artist: album.artist || "", album: album.title || "", coverUrl: album.cover_url || "" }
         );
 
         const spinHistoryHtml = renderSpinHistoryHtml(
@@ -4001,7 +4008,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 (Array.isArray(album.track_ratings) && album.track_ratings.length)
                   ? album.track_ratings
                   : (priorSpin && Array.isArray(priorSpin.track_ratings) ? priorSpin.track_ratings : []),
-                `challenge-detail-tracks-unlogged-${String(album.id || "item").replace(/[^a-zA-Z0-9_-]/g, "")}`
+                `challenge-detail-tracks-unlogged-${String(album.id || "item").replace(/[^a-zA-Z0-9_-]/g, "")}`,
+                "",
+                { artist: album.artist || "", album: album.title || "", coverUrl: album.cover_url || "" }
               )}
               ${allSpins.length ? renderSpinHistoryHtml(allSpins, "SPINS") : ""}
               <div class="modal-unlistened-note">

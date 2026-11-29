@@ -523,6 +523,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  if (!window.SosaMiniPlayer) {
   window.wmpTogglePlayPause = function() {
     if (!wmpMediaEl) return;
     if (wmpMediaEl.paused) wmpMediaEl.play().catch(() => {});
@@ -577,9 +578,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     else if (wmpMediaEl.requestFullscreen) wmpMediaEl.requestFullscreen().catch(() => {});
     else if (wmpMediaEl.webkitEnterFullscreen) wmpMediaEl.webkitEnterFullscreen();
   };
+  } // end legacy WMP controls guard
 
   function updateQueueStripUI() {
     if (!sotdQueueStrip) return;
+    if (window.SosaMiniPlayer) {
+      sotdQueueStrip.style.display = "none";
+      return;
+    }
     if (activeQueue.length <= 1 || activeQueueIndex < 0) {
       sotdQueueStrip.style.display = "none";
       return;
@@ -622,6 +628,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (sotdQueuePrevBtn) sotdQueuePrevBtn.addEventListener("click", () => playQueueIndex(activeQueueIndex - 1));
   if (sotdQueueNextBtn) sotdQueueNextBtn.addEventListener("click", () => playQueueIndex(activeQueueIndex + 1));
 
+  // Keep SOTD hero strip & calendar selection synced when SosaMiniPlayer advances a queued day
+  window.addEventListener("sosa:miniplayer-track", (ev) => {
+    const iso = ev?.detail?.item?._sotdDate;
+    if (iso && entriesByDate.has(iso)) {
+      selectedDateIso = iso;
+      renderHeroStrip();
+      syncSelectedWallHighlight();
+    }
+  });
+
+  if (!window.SosaMiniPlayer) {
   window.playAudioTrack = async function(url, track = "Track", artist = "", album = "", coverUrl = "") {
     const dock = document.getElementById("miniPlayerDock");
     const trackEl = document.getElementById("miniPlayerTrack");
@@ -985,6 +1002,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (wrap) wrap.innerHTML = "";
     wmpUpdatePlayPauseUI(false);
   };
+  } // end legacy playAudioTrack / closeMiniPlayer guard
 
   // ============================================================
   // DATA LOADING & QUICK-PICK TRACK POOL
@@ -1660,6 +1678,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         : (viewMode === "month" ? getMonthEntries(viewYear, viewMonth) : getYearEntries(viewYear));
       const playable = periodEntries.filter(e => e.audio_url && e.audio_url.trim());
       if (!playable.length) return;
+      if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playQueue === "function") {
+        window.SosaMiniPlayer.playQueue(
+          playable.map((e) => ({
+            url: e.audio_url,
+            title: e.title,
+            artist: e.artist,
+            album: e.album || formatShortDate(e.entry_date),
+            coverUrl: normalizeCoverUrl(e.cover_url) || FALLBACK_PLACEHOLDER,
+            duration: formatShortDate(e.entry_date),
+            _sotdDate: e.entry_date
+          })),
+          0
+        );
+        return;
+      }
       activeQueue = playable;
       playQueueIndex(0);
     });

@@ -656,6 +656,9 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
   const coverDatalist = document.getElementById("coverPathSuggestions");
 
   let allEntries = [];
+  let _entryIndexMap = null;
+  let _entryIndexRef = null;
+  let _entryIndexLen = -1;
   let sotdWidgetEntriesByDate = new Map();
   let sotdWidgetLatestList = [];
   let sotdWidgetSelectedDate = "";
@@ -4524,6 +4527,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
   }
 
+  if (!window.SosaMiniPlayer) {
   window.formatWmpTime = function(seconds) {
     if (isNaN(seconds) || seconds < 0) return "0:00";
     const mins = Math.floor(seconds / 60);
@@ -5104,6 +5108,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (wrap) wrap.innerHTML = "";
     wmpUpdatePlayPauseUI(false);
   };
+  } // end !window.SosaMiniPlayer fallback
   // ============================================================
   // SOSASPINS IPOD / ITUNES COVER FLOW 3D CAROUSEL
   // ============================================================
@@ -5469,6 +5474,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       }
     }).join("");
   }
+  window.renderClickableArtists = renderClickableArtists;
 
   function computeCfCardPlacement(offset, metrics) {
     const absOffset = Math.abs(offset);
@@ -8606,6 +8612,223 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
     const avgNumeric = parseFloat(stats.avg) || 0;
 
+    // ------------------------------------------------------------
+    // Feature #5A: Interactive SVG Discography Rating Arc (>= 2 rated releases)
+    // ------------------------------------------------------------
+    const arcPoints = topProjects
+      .map(p => ({
+        id: p.id,
+        title: String(p.title || "Untitled"),
+        yearNum: parseInt(p.year, 10),
+        yearStr: p.year ? String(p.year) : "",
+        rating: parseFloat(p.rating),
+        cover: p.cover_url || "assets/images/spins/placeholder.png",
+        logTs: parseLogDate(p.log_date)
+      }))
+      .filter(p => Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5)
+      .sort((a, b) => {
+        const yA = Number.isFinite(a.yearNum) ? a.yearNum : 9999;
+        const yB = Number.isFinite(b.yearNum) ? b.yearNum : 9999;
+        if (yA !== yB) return yA - yB;
+        if (a.logTs !== b.logTs) return a.logTs - b.logTs;
+        return (Number(a.id) || 0) - (Number(b.id) || 0);
+      });
+
+    let ratingArcHtml = "";
+    if (arcPoints.length >= 2) {
+      const svgW = 460;
+      const svgH = 122;
+      const padL = 32;
+      const padR = 16;
+      const padT = 14;
+      const padB = 24;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+      const minScore = 0.5;
+      const maxScore = 5.0;
+      const yForScore = (sc) => {
+        const clamped = Math.max(minScore, Math.min(maxScore, sc));
+        return padT + ((maxScore - clamped) / (maxScore - minScore)) * plotH;
+      };
+      const coords = arcPoints.map((pt, i) => ({
+        ...pt,
+        x: padL + (arcPoints.length === 1 ? plotW / 2 : (i / (arcPoints.length - 1)) * plotW),
+        y: yForScore(pt.rating)
+      }));
+
+      const polyPts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+      const areaPath = `M ${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ` +
+        coords.map(c => `L ${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ") +
+        ` L ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+      const avgY = yForScore(avgNumeric);
+      const peakScore = Math.max(...arcPoints.map(p => p.rating));
+      const validYears = arcPoints.map(p => p.yearNum).filter(Number.isFinite);
+      const spanLabel = validYears.length >= 2 && validYears[0] !== validYears[validYears.length - 1]
+        ? `${validYears[0]}–${validYears[validYears.length - 1]}`
+        : (validYears.length ? String(validYears[0]) : `${arcPoints.length} releases`);
+
+      const gridLinesHtml = [5.0, 4.0, 3.0, 2.0, 1.0].map(g => {
+        const gy = yForScore(g).toFixed(1);
+        return `
+          <line x1="${padL}" y1="${gy}" x2="${svgW - padR}" y2="${gy}" class="arc-grid-line" />
+          <text x="${padL - 6}" y="${(parseFloat(gy) + 3).toFixed(1)}" class="arc-axis-label" text-anchor="end">${g.toFixed(0)}</text>
+        `;
+      }).join("");
+
+      const showAllYears = coords.length <= 7;
+      const nodesHtml = coords.map((c, idx) => {
+        const isPeak = c.rating >= 4.5;
+        const showLabel = showAllYears || idx === 0 || idx === coords.length - 1;
+        const xLabelHtml = showLabel && c.yearStr
+          ? `<text x="${c.x.toFixed(1)}" y="${(svgH - 6).toFixed(1)}" class="arc-year-label" text-anchor="${idx === 0 ? "start" : (idx === coords.length - 1 ? "end" : "middle")}">${escapeHtml(c.yearStr)}</text>`
+          : "";
+        return `
+          <g class="artist-arc-node ${isPeak ? "is-peak" : ""}" tabindex="0" role="button" data-arc-idx="${idx}" data-spin-id="${escapeHtml(c.id)}" aria-label="${escapeHtml(c.title)} (${escapeHtml(c.yearStr || "N/A")}) — ${c.rating.toFixed(1)} stars">
+            <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="10" class="arc-hit-ring" />
+            <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5.2" class="arc-dot-halo" />
+            <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.6" class="arc-dot-core" />
+          </g>
+          ${xLabelHtml}
+        `;
+      }).join("");
+
+      const latestPt = coords[coords.length - 1];
+      ratingArcHtml = `
+        <div class="artist-quick-section artist-arc-section" id="artistArcSection">
+          <button type="button" class="artist-arc-toggle" id="artistArcToggleBtn" aria-expanded="false" aria-controls="artistArcBody">
+            <span class="artist-arc-toggle-left">
+              <i class='bx bx-trending-up'></i>
+              <span>Discography Rating Arc</span>
+            </span>
+            <span class="artist-arc-toggle-right">
+              <span class="artist-arc-summary-pill">Peak ${peakScore.toFixed(1)}★ · ${escapeHtml(spanLabel)}</span>
+              <i class='bx bx-chevron-down artist-arc-chevron' aria-hidden="true"></i>
+            </span>
+          </button>
+          <div class="artist-arc-card" id="artistArcBody" style="display: none;">
+            <svg viewBox="0 0 ${svgW} ${svgH}" class="artist-arc-svg" role="img" aria-label="Chronological rating arc for ${escapeHtml(canonical)}">
+              <defs>
+                <linearGradient id="artistArcFillGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.34" />
+                  <stop offset="100%" stop-color="#10b981" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              ${gridLinesHtml}
+              <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${svgW - padR}" y2="${avgY.toFixed(1)}" class="arc-avg-line" />
+              <path d="${areaPath}" fill="url(#artistArcFillGrad)" />
+              <polyline points="${polyPts}" fill="none" class="arc-stroke-line" />
+              ${nodesHtml}
+            </svg>
+            <div class="artist-arc-readout" id="artistArcReadout">
+              <img src="${escapeHtml(latestPt.cover)}" alt="" class="arc-readout-cover" id="artistArcReadoutCover" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+              <div class="arc-readout-meta">
+                <span class="arc-readout-title" id="artistArcReadoutTitle">${escapeHtml(latestPt.title)}</span>
+                <span class="arc-readout-sub" id="artistArcReadoutSub">${escapeHtml(latestPt.yearStr || "Year N/A")} · Hover a point or click to jump ↗</span>
+              </div>
+              <span class="arc-readout-score" id="artistArcReadoutScore"><i class='bx bxs-star'></i> ${latestPt.rating.toFixed(1)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ------------------------------------------------------------
+    // Feature #5B: Artist Constellation / Family Tree Strip
+    // ------------------------------------------------------------
+    let constellationHtml = "";
+    const familyNodes = [];
+    const seenFamily = new Set([canonical.toLowerCase()]);
+    const addFamilyNode = (rawName, roleLabel, roleType) => {
+      const cname = getCanonicalArtist(rawName);
+      if (!cname) return;
+      const key = cname.toLowerCase();
+      if (seenFamily.has(key)) return;
+      seenFamily.add(key);
+      const st = getArtistStats(cname);
+      const relProf = getArtistProfile(cname) || {};
+      const img = getSyncedArtistPortrait(cname, {}) || st.cover || "assets/images/spins/placeholder.png";
+      familyNodes.push({
+        name: cname,
+        roleLabel,
+        roleType,
+        count: st.count || 0,
+        avg: st.avg || "—",
+        avgNum: parseFloat(st.avg),
+        ratingsCount: st.ratingsCount || 0,
+        cover: img,
+        kind: relProf.artist_kind || ""
+      });
+    };
+
+    memberOfList.forEach(g => addFamilyNode(g, isSubunitArtist ? "Parent Group" : "Group", "group"));
+    subunitsList.forEach(s => addFamilyNode(s, "Subunit", "subunit"));
+    regularMembersList.forEach(m => addFamilyNode(m, "Member", "member"));
+
+    // Also include 1-hop sibling subunits/members sharing the same parent group
+    memberOfList.forEach(parentName => {
+      const parentCanon = getCanonicalArtist(parentName);
+      const parentProf = getArtistProfile(parentCanon) || {};
+      const sibSet = new Set(Array.isArray(parentProf.members) ? parentProf.members : []);
+      Object.values(artistProfilesMap || {}).forEach(other => {
+        if (!other || !other.canonical_artist) return;
+        if (Array.isArray(other.member_of) && other.member_of.some(g => getCanonicalArtist(g).toLowerCase() === parentCanon.toLowerCase())) {
+          sibSet.add(other.canonical_artist);
+        }
+      });
+      sibSet.forEach(sib => {
+        const sibProf = getArtistProfile(sib);
+        const isSibSub = String(sibProf?.artist_kind || "").trim().toLowerCase() === "subunit";
+        addFamilyNode(sib, isSibSub ? "Sister Subunit" : "Groupmate", isSibSub ? "subunit" : "sibling");
+      });
+    });
+
+    if (familyNodes.length > 0) {
+      // Aggregate family stats across canonical + all linked relatives
+      let famSpins = stats.count || 0;
+      let famWeightedSum = (Number.isFinite(avgNumeric) && stats.ratingsCount) ? avgNumeric * stats.ratingsCount : 0;
+      let famRated = stats.ratingsCount || 0;
+      familyNodes.forEach(fn => {
+        famSpins += fn.count;
+        if (Number.isFinite(fn.avgNum) && fn.ratingsCount > 0) {
+          famWeightedSum += fn.avgNum * fn.ratingsCount;
+          famRated += fn.ratingsCount;
+        }
+      });
+      const famAvgStr = famRated > 0 ? (famWeightedSum / famRated).toFixed(2) : "—";
+
+      // Sort: groups -> subunits -> members -> siblings, then by logged spins desc
+      const roleOrder = { group: 0, subunit: 1, member: 2, sibling: 3 };
+      familyNodes.sort((a, b) => {
+        const ro = (roleOrder[a.roleType] ?? 9) - (roleOrder[b.roleType] ?? 9);
+        if (ro !== 0) return ro;
+        return b.count - a.count;
+      });
+
+      constellationHtml = `
+        <div class="artist-quick-section artist-constellation-section">
+          <div class="artist-arc-head">
+            <div class="artist-quick-sec-title"><i class='bx bx-network-chart'></i> Artist Constellation (${familyNodes.length}):</div>
+            <span class="artist-arc-summary-pill">Family: ${famSpins} spins · ${famAvgStr}★ Avg</span>
+          </div>
+          <div class="artist-constellation-strip">
+            ${familyNodes.map(fn => `
+              <button type="button" class="artist-constellation-node is-${escapeHtml(fn.roleType)}" data-constellation-artist="${escapeHtml(fn.name)}" title="Inspect ${escapeHtml(fn.name)}">
+                <img src="${escapeHtml(fn.cover)}" alt="" class="constellation-node-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+                <span class="constellation-node-info">
+                  <span class="constellation-node-name">${escapeHtml(fn.name)}</span>
+                  <span class="constellation-node-meta">
+                    <span class="constellation-role-pill is-${escapeHtml(fn.roleType)}">${escapeHtml(fn.roleLabel)}</span>
+                    ${fn.count > 0 ? `<span class="constellation-node-stat">${fn.count}·${escapeHtml(fn.avg)}★</span>` : `<span class="constellation-node-stat is-empty">0 spins</span>`}
+                  </span>
+                </span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
     body.innerHTML = `
       <div class="artist-quick-header">
         <img src="${displayImg}" alt="${escapeHtml(canonical)}" class="artist-quick-avatar" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
@@ -8631,8 +8854,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       </div>
       ${genresHtml}
       ${descriptorsHtml}
+      ${constellationHtml}
       ${projectsHtml}
       ${challengeHtml}
+      ${ratingArcHtml}
       <div class="artist-quick-actions-bar">
         <button type="button" class="aero-command-btn artist-quick-primary-btn" onclick="closeArtistQuickModal(); if (typeof setSidebarFilter === 'function') setSidebarFilter('artist', '${canonical.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'); else window.location.href='sosaspins.html?artist=${encodeURIComponent(canonical)}';">
           <i class='bx bx-search'></i> View All Spins in Timeline
@@ -8640,6 +8865,69 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         <button type="button" class="aero-command-btn artist-quick-close-btn" onclick="closeArtistQuickModal()">Close</button>
       </div>
     `;
+
+    // Wire Interactive SVG Discography Rating Arc collapse toggle + hover & click-to-jump
+    if (arcPoints.length >= 2) {
+      const arcToggleBtn = body.querySelector("#artistArcToggleBtn");
+      const arcBody = body.querySelector("#artistArcBody");
+      const arcSection = body.querySelector("#artistArcSection");
+      if (arcToggleBtn && arcBody) {
+        arcToggleBtn.addEventListener("click", () => {
+          const isOpen = arcToggleBtn.getAttribute("aria-expanded") === "true";
+          const nextOpen = !isOpen;
+          arcToggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+          arcBody.style.display = nextOpen ? "block" : "none";
+          if (arcSection) arcSection.classList.toggle("is-open", nextOpen);
+        });
+      }
+
+      const arcNodes = body.querySelectorAll(".artist-arc-node[data-arc-idx]");
+      const readoutCover = body.querySelector("#artistArcReadoutCover");
+      const readoutTitle = body.querySelector("#artistArcReadoutTitle");
+      const readoutSub = body.querySelector("#artistArcReadoutSub");
+      const readoutScore = body.querySelector("#artistArcReadoutScore");
+
+      const updateArcReadout = (idx) => {
+        const pt = arcPoints[idx];
+        if (!pt) return;
+        arcNodes.forEach((n, i) => n.classList.toggle("is-active", i === idx));
+        if (readoutCover) readoutCover.src = pt.cover;
+        if (readoutTitle) readoutTitle.textContent = pt.title;
+        if (readoutSub) readoutSub.textContent = `${pt.yearStr || "Year N/A"} · Click point to jump to spin ↗`;
+        if (readoutScore) readoutScore.innerHTML = `<i class='bx bxs-star'></i> ${pt.rating.toFixed(1)}`;
+      };
+
+      arcNodes.forEach((node) => {
+        const idx = parseInt(node.getAttribute("data-arc-idx"), 10);
+        const spinId = node.getAttribute("data-spin-id");
+        node.addEventListener("mouseenter", () => updateArcReadout(idx));
+        node.addEventListener("focus", () => updateArcReadout(idx));
+        const jump = () => {
+          if (!spinId) return;
+          closeArtistQuickModal();
+          if (typeof window.jumpToSpinInTimeline === "function") {
+            window.jumpToSpinInTimeline(Number(spinId));
+          } else {
+            window.location.href = `sosaspins.html?artist=${encodeURIComponent(canonical)}`;
+          }
+        };
+        node.addEventListener("click", jump);
+        node.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            jump();
+          }
+        });
+      });
+    }
+
+    // Wire Artist Constellation node clicks
+    body.querySelectorAll(".artist-constellation-node[data-constellation-artist]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextArtist = btn.getAttribute("data-constellation-artist");
+        if (nextArtist) openArtistQuickModal(nextArtist);
+      });
+    });
 
     // Wire Relisten / Challenge horizontal carousel controls
     const queueTrack = document.getElementById("artistQueueTrack");
@@ -8967,9 +9255,6 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   await loadSpins();
   initTop100Controller();
 
-  let _entryIndexMap = null;
-  let _entryIndexRef = null;
-  let _entryIndexLen = -1;
   function getEntryIndex(item) {
     if (!item) return -1;
     if (_entryIndexMap && _entryIndexRef === allEntries && _entryIndexLen === allEntries.length) {
@@ -9149,7 +9434,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                         const name = parts[0];
                         const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
                         if (url) {
-                          return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+                          return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
                         }
                         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
                       }).join("")}
@@ -9234,7 +9519,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                       const isFavTrack = favTitleSet.has(String(tr.title || "").trim().toLowerCase());
                       const durHtml = tr.duration ? `<span class="track-duration">${escapeHtml(tr.duration)}</span>` : "";
                       const playDataAttrs = hasUrl
-                        ? `data-play-url="${escapeHtml(cleanTrUrl)}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)"`
+                        ? `data-play-url="${escapeHtml(cleanTrUrl)}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="playAudioTrackFromEl(this)"`
                         : "";
                       const playOrbHtml = hasUrl
                         ? `<button type="button" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`

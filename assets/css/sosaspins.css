@@ -19566,3 +19566,391 @@ body.dark-mode .memo-lightbox-caption {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ============================================================================
+   Artist Quick Modal — Interactive SVG Discography Rating Arc & Constellation
+   ============================================================================ */
+.artist-arc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.artist-arc-head .artist-quick-sec-title {
+  margin-bottom: 0;
+}
+
+.artist-arc-summary-pill {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #065f46;
+}
+
+body.dark-mode .artist-arc-summary-pill {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+}
+
+.artist-arc-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(130, 165, 198, 0.48);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(232, 244, 252, 0.78) 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 4px rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.artist-arc-toggle:hover {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: linear-gradient(180deg, #ffffff 0%, rgba(220, 252, 231, 0.75) 100%);
+}
+
+.artist-arc-toggle:active {
+  transform: scale(0.99);
+}
+
+body.dark-mode .artist-arc-toggle {
+  border-color: rgba(148, 195, 255, 0.2);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.82) 0%, rgba(15, 23, 42, 0.88) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+body.dark-mode .artist-arc-toggle:hover {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(15, 23, 42, 0.92) 100%);
+}
+
+.artist-arc-toggle-left,
+.artist-arc-toggle-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.artist-arc-toggle-left i {
+  font-size: 0.95rem;
+  color: #059669;
+}
+
+body.dark-mode .artist-arc-toggle-left i {
+  color: #34d399;
+}
+
+.artist-arc-chevron {
+  font-size: 1.05rem;
+  color: #64748b;
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+body.dark-mode .artist-arc-chevron {
+  color: #94a3b8;
+}
+
+.artist-arc-section.is-open .artist-arc-chevron {
+  transform: rotate(180deg);
+}
+
+.artist-arc-section.is-open .artist-arc-toggle {
+  margin-bottom: 6px;
+}
+
+.artist-arc-card {
+  border-radius: 9px;
+  border: 1px solid rgba(130, 165, 198, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(238, 248, 244, 0.78) 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(15, 23, 42, 0.06);
+  padding: 8px 10px;
+  overflow: hidden;
+}
+
+body.dark-mode .artist-arc-card {
+  border-color: rgba(148, 195, 255, 0.18);
+  background: linear-gradient(180deg, rgba(18, 27, 40, 0.85) 0%, rgba(12, 18, 29, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.artist-arc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.arc-grid-line {
+  stroke: rgba(100, 116, 139, 0.18);
+  stroke-width: 1;
+}
+
+body.dark-mode .arc-grid-line {
+  stroke: rgba(148, 163, 184, 0.14);
+}
+
+.arc-avg-line {
+  stroke: rgba(16, 185, 129, 0.55);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+
+.arc-stroke-line {
+  stroke: #10b981;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.arc-axis-label,
+.arc-year-label {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 9.5px;
+  fill: #64748b;
+  user-select: none;
+}
+
+body.dark-mode .arc-axis-label,
+body.dark-mode .arc-year-label {
+  fill: #94a3b8;
+}
+
+.artist-arc-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.arc-hit-ring {
+  fill: transparent;
+}
+
+.arc-dot-halo {
+  fill: rgba(16, 185, 129, 0.22);
+  transition: r 0.14s ease, fill 0.14s ease;
+}
+
+.arc-dot-core {
+  fill: #10b981;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  transition: r 0.14s ease;
+}
+
+.artist-arc-node.is-peak .arc-dot-halo {
+  fill: rgba(245, 158, 11, 0.28);
+}
+
+.artist-arc-node.is-peak .arc-dot-core {
+  fill: #f59e0b;
+}
+
+.artist-arc-node:hover .arc-dot-halo,
+.artist-arc-node:focus .arc-dot-halo,
+.artist-arc-node.is-active .arc-dot-halo {
+  r: 8;
+}
+
+.artist-arc-node:hover .arc-dot-core,
+.artist-arc-node:focus .arc-dot-core,
+.artist-arc-node.is-active .arc-dot-core {
+  r: 4.8;
+}
+
+.artist-arc-readout {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(130, 165, 198, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.dark-mode .artist-arc-readout {
+  border-top-color: rgba(148, 195, 255, 0.14);
+}
+
+.arc-readout-cover {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.arc-readout-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.arc-readout-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .arc-readout-title {
+  color: #f1f5f9;
+}
+
+.arc-readout-sub {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+body.dark-mode .arc-readout-sub {
+  color: #94a3b8;
+}
+
+.arc-readout-score {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #b45309;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+body.dark-mode .arc-readout-score {
+  color: #fbbf24;
+}
+
+/* Artist Constellation Strip */
+.artist-constellation-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.artist-constellation-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px 5px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(130, 165, 198, 0.5);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(235, 244, 252, 0.85) 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  transition: border-color 0.15s ease, transform 0.12s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 0.15s ease;
+}
+
+.artist-constellation-node:hover {
+  border-color: rgba(16, 185, 129, 0.65);
+  box-shadow: inset 0 1px 0 #ffffff, 0 3px 10px rgba(16, 185, 129, 0.18);
+  transform: translateY(-1px);
+}
+
+.artist-constellation-node:active {
+  transform: scale(0.97);
+}
+
+body.dark-mode .artist-constellation-node {
+  border-color: rgba(148, 195, 255, 0.22);
+  background: linear-gradient(180deg, rgba(32, 46, 66, 0.9) 0%, rgba(18, 27, 42, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+}
+
+body.dark-mode .artist-constellation-node:hover {
+  border-color: rgba(52, 211, 153, 0.6);
+}
+
+.constellation-node-img {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.constellation-node-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.constellation-node-name {
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 155px;
+}
+
+.constellation-node-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.64rem;
+}
+
+.constellation-role-pill {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: rgba(16, 185, 129, 0.15);
+  color: #065f46;
+}
+
+.constellation-role-pill.is-group {
+  background: rgba(2, 132, 199, 0.15);
+  color: #0369a1;
+}
+
+.constellation-role-pill.is-subunit {
+  background: rgba(168, 85, 247, 0.15);
+  color: #7e22ce;
+}
+
+body.dark-mode .constellation-role-pill { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+body.dark-mode .constellation-role-pill.is-group { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+body.dark-mode .constellation-role-pill.is-subunit { background: rgba(192, 132, 252, 0.2); color: #d8b4fe; }
+
+.constellation-node-stat {
+  font-family: "Noto Sans Mono", monospace;
+  font-weight: 700;
+  color: #475569;
+}
+
+.constellation-node-stat.is-empty {
+  opacity: 0.6;
+}
+
+body.dark-mode .constellation-node-stat {
+  color: #94a3b8;
+}
