@@ -58,7 +58,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       themeToggleBtn.classList.remove("bx-sun");
       themeToggleBtn.classList.add("bx-moon");
       themeToggleBtn.setAttribute("aria-pressed", "false");
-      localStorage.setItem("darkMode", null);
+      try { localStorage.removeItem("darkMode"); } catch (_) {}
     };
 
     if (darkMode === "enabled") {
@@ -1118,8 +1118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const titlePrefix = isScene ? "Scene" : "Movement";
     const titleAttr = escapeHtml(`${titlePrefix}: ${items.join(", ")}`);
     const pillsHtml = items.map(val => {
-      const escapedJs = val.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-      return `<button type="button" class="context-popover-pill ${kindClass}" onclick="handleContextPillClick('${kind}', '${escapedJs}', event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
+      return `<button type="button" class="context-popover-pill ${kindClass}" data-ctx-kind="${escapeHtml(kind)}" data-ctx-val="${escapeHtml(val)}" onclick="handleContextPillClick(this.dataset.ctxKind, this.dataset.ctxVal, event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
     }).join("");
 
     return `
@@ -1142,8 +1141,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const labelText = isScene ? "scene:" : "movement:";
     const cls = extraClass ? ` ${extraClass}` : "";
     const pillsHtml = items.map(val => {
-      const escapedJs = val.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-      return `<button type="button" class="context-meta-pill ${kindClass}" onclick="handleContextPillClick('${kind}', '${escapedJs}', event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
+      return `<button type="button" class="context-meta-pill ${kindClass}" data-ctx-kind="${escapeHtml(kind)}" data-ctx-val="${escapeHtml(val)}" onclick="handleContextPillClick(this.dataset.ctxKind, this.dataset.ctxVal, event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
     }).join("");
     return `<span class="context-meta-group${cls}"><span class="desc-label context-meta-label">${labelText}</span>${pillsHtml}</span>`;
   }
@@ -2095,30 +2093,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       syncBacklogCoversBtn.disabled = true;
       let successCount = 0;
 
-      for (let i = 0; i < targets.length; i++) {
-        const item = targets[i];
-        syncBacklogCoversBtn.innerHTML = `<span class="w7-spinner"></span> Syncing (${i + 1}/${targets.length})...`;
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const item = targets[i];
+          syncBacklogCoversBtn.innerHTML = `<span class="w7-spinner"></span> Syncing (${i + 1}/${targets.length})...`;
 
-        const newCloudUrl = await uploadExternalCoverToSupabase(item.cover_url, item.artist, item.title);
+          const newCloudUrl = await uploadExternalCoverToSupabase(item.cover_url, item.artist, item.title);
 
-        if (newCloudUrl && isHostedAssetUrl(newCloudUrl)) {
-          const { error } = await sb
-            .from("challenge_backlog")
-            .update({ cover_url: newCloudUrl })
-            .eq("id", item.id);
+          if (newCloudUrl && isHostedAssetUrl(newCloudUrl)) {
+            const { error } = await sb
+              .from("challenge_backlog")
+              .update({ cover_url: newCloudUrl })
+              .eq("id", item.id);
 
-          if (!error) {
-            item.cover_url = newCloudUrl;
-            successCount++;
+            if (!error) {
+              item.cover_url = newCloudUrl;
+              successCount++;
+            }
           }
         }
+        alert(`Sync finished! Successfully uploaded and updated ${successCount} of ${targets.length} album covers.`);
+        renderGrid();
+      } catch (err) {
+        console.error("Sync covers failed:", err);
+        alert("Cover sync error: " + (err.message || "Unknown error"));
+      } finally {
+        syncBacklogCoversBtn.innerHTML = `<i class='bx bx-cloud-upload'></i> Sync Art to Cloud`;
+        syncBacklogCoversBtn.disabled = false;
       }
-
-      syncBacklogCoversBtn.innerHTML = `<i class='bx bx-cloud-upload'></i> Sync Art to Cloud`;
-      syncBacklogCoversBtn.disabled = false;
-
-      alert(`Sync finished! Successfully uploaded and updated ${successCount} of ${targets.length} album covers.`);
-      renderGrid();
     });
   }
 
@@ -3389,16 +3391,65 @@ document.addEventListener("DOMContentLoaded", async () => {
       return marker;
     };
 
-    // 1. Protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
+    const sanitizeMemoBlockHtml = (htmlFragment) => {
+      const allowedTags = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "blockquote", "bilingual", "a", "ul", "ol", "li"]);
+      const doc = new DOMParser().parseFromString(`<div>${String(htmlFragment || "")}</div>`, "text/html");
+      const cleanNode = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent);
+        if (node.nodeType !== Node.ELEMENT_NODE) return "";
+        const tag = node.tagName.toLowerCase();
+        if (tag === "script" || tag === "style" || tag === "iframe" || tag === "object" || tag === "embed" || tag === "svg") return "";
+        const inner = Array.from(node.childNodes).map(cleanNode).join("");
+        if (!allowedTags.has(tag)) return inner;
+        if (tag === "br") return "<br>";
+        const attrsOut = [];
+        for (const attr of Array.from(node.attributes)) {
+          const name = attr.name.toLowerCase();
+          const val = String(attr.value || "").trim();
+          if (name.startsWith("on") || name === "style") continue;
+          if (name === "href" && tag === "a") {
+            if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(val)) {
+              attrsOut.push(`href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer"`);
+            }
+          } else if (name === "data-song" || name === "data-track" || name === "data-from" || name === "title" || name === "class" || name === "lang") {
+            attrsOut.push(`${name}="${escapeHtml(val)}"`);
+          }
+        }
+        return `<${tag}${attrsOut.length ? " " + attrsOut.join(" ") : ""}>${inner}</${tag}>`;
+      };
+      return doc.body.firstChild ? Array.from(doc.body.firstChild.childNodes).map(cleanNode).join("") : "";
+    };
+
+    const sanitizeMemoInlineTag = (tagHtml) => {
+      const allowedInline = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "a"]);
+      const m = String(tagHtml || "").match(/^<\s*(\/?)\s*([a-z0-9-]+)([^>]*)>$/i);
+      if (!m) return "";
+      const isClose = !!m[1];
+      const tag = m[2].toLowerCase();
+      if (!allowedInline.has(tag)) return "";
+      if (isClose) return tag === "br" ? "" : `</${tag}>`;
+      if (tag === "br") return "<br>";
+      if (tag === "a") {
+        const hrefM = m[3].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+        const href = (hrefM ? (hrefM[1] || hrefM[2] || "") : "").trim();
+        if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(href)) {
+          return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
+        }
+        return "<a>";
+      }
+      return `<${tag}>`;
+    };
+
+    // 1. Normalize, sanitize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
     cleanText = cleanText.replace(/<(bilingual|blockquote)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
       let blockHtml = match;
       if (!/data-(song|track|from)/i.test(attrs)) {
         const childMatch = inner.match(/data-(song|track|from)=["']([^"']+)["']/i);
         if (childMatch) {
-          blockHtml = `<${tag}${attrs} data-song="${childMatch[2]}">${inner}</${tag}>`;
+          blockHtml = `<${tag}${attrs} data-song="${escapeHtml(childMatch[2])}">${inner}</${tag}>`;
         }
       }
-      return stash(blockHtml);
+      return stash(sanitizeMemoBlockHtml(blockHtml));
     });
 
     // 2. Protect [[spin:...]] embed tokens
@@ -3500,8 +3551,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       (_, label, url) => stash(renderTrackPill(String(label || "").trim(), String(label || "").trim(), url))
     );
 
-    // 5. Protect existing HTML tags so straight quotes in attributes never collide
-    cleanText = cleanText.replace(/<[^>]+>/g, (tagHtml) => stash(tagHtml));
+    // 5. Strip dangerous script/style/iframe blocks and protect allowlisted inline HTML tags
+    cleanText = cleanText.replace(/<(script|style|iframe|object|embed|svg)\b[\s\S]*?<\/\1>/gi, "");
+    cleanText = cleanText.replace(/<[^>]+>/g, (tagHtml) => {
+      const safeTag = sanitizeMemoInlineTag(tagHtml);
+      return safeTag ? stash(safeTag) : "";
+    });
 
     // 6. Format both curly (“...”) and straight ("...") quotes across all boundaries (including —, –, /, 's)
     cleanText = cleanText.replace(
@@ -3785,7 +3840,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (/^Tyler,\s*The Creator$/i.test(raw)) {
       return `<a href="sosaspins.html?artist=${encodeURIComponent(raw)}" class="modal-detail-artist-link">${escapeHtml(raw)}</a>`;
     }
-    const parts = raw.split(/(\s*(?:,|&|feat\.?|ft\.?|with|x)\s*)/i);
+    const parts = raw.split(/(\s*,\s*|\s+(?:&|feat\.?|ft\.?|with|x)\s+)/i);
     return parts.map((part, idx) => {
       if (idx % 2 === 1) return `<span class="modal-artist-sep">${escapeHtml(part)}</span>`;
       const trimmed = part.trim();
@@ -4004,18 +4059,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         let leftActionsHtml = "";
         if (isAdmin && isRecalibrate) {
           leftActionsHtml += `
-            <button type="button" class="aero-command-btn modal-recal-btn" onclick="importRelistenToSpin('${album.id}')">
+            <button type="button" class="aero-command-btn modal-recal-btn" data-album-id="${escapeHtml(album.id)}" onclick="importRelistenToSpin(this.dataset.albumId)">
               <i class='bx bx-revision'></i> Log Re-evaluation ➔
             </button>
           `;
         }
 
+        const safeResolvedCover = escapeHtml(resolvedCover);
+        const safeResolvedCoverCss = escapeHtml(String(resolvedCover || "").replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
+
         modalBody.innerHTML = `
           <div class="modal-detail-wrapper">
             <div class="modal-detail-header">
               <div class="modal-cover-wrap">
-                <img class="modal-detail-cover" src="${resolvedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
-                <div class="modal-cover-reflection" style="background-image: url('${resolvedCover}');" aria-hidden="true"></div>
+                <img class="modal-detail-cover" src="${safeResolvedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
+                <div class="modal-cover-reflection" style="background-image: url('${safeResolvedCoverCss}');" aria-hidden="true"></div>
               </div>
               <div class="modal-detail-meta">
                 <div class="modal-header-top-row">
@@ -4114,16 +4172,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         let leftActionHtml = "";
         if (isAdmin) {
           leftActionHtml = isRecalibrate
-            ? `<button type="button" class="aero-command-btn modal-recal-btn" onclick="importRelistenToSpin('${String(album.id).replace(/'/g, "\\'")}')"><i class='bx bx-revision'></i> Log Re-evaluation ➔</button>`
-            : `<button type="button" class="aero-command-btn modal-primary-btn" onclick="importBacklogToSpin('${String(album.id).replace(/'/g, "\\'")}')"><i class='bx bx-plus-circle'></i> Log this Spin ➔</button>`;
+            ? `<button type="button" class="aero-command-btn modal-recal-btn" data-album-id="${escapeHtml(album.id)}" onclick="importRelistenToSpin(this.dataset.albumId)"><i class='bx bx-revision'></i> Log Re-evaluation ➔</button>`
+            : `<button type="button" class="aero-command-btn modal-primary-btn" data-album-id="${escapeHtml(album.id)}" onclick="importBacklogToSpin(this.dataset.albumId)"><i class='bx bx-plus-circle'></i> Log this Spin ➔</button>`;
         }
+
+        const safeUnloggedCover = escapeHtml(unloggedCover);
+        const safeUnloggedCoverCss = escapeHtml(String(unloggedCover || "").replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
 
         modalBody.innerHTML = `
           <div class="modal-detail-wrapper">
             <div class="modal-detail-header">
               <div class="modal-cover-wrap">
-                <img class="modal-detail-cover" src="${unloggedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
-                <div class="modal-cover-reflection" style="background-image: url('${unloggedCover}');" aria-hidden="true"></div>
+                <img class="modal-detail-cover" src="${safeUnloggedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
+                <div class="modal-cover-reflection" style="background-image: url('${safeUnloggedCoverCss}');" aria-hidden="true"></div>
               </div>
               <div class="modal-detail-meta">
                 <div class="modal-header-top-row">
@@ -4171,7 +4232,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } catch (err) {
       console.error("Error populating album detail modal:", err);
-      modalBody.innerHTML = `<div style="padding: 1rem; color: #ef4444;">Error loading entry details: ${err.message}</div>`;
+      modalBody.innerHTML = `<div style="padding: 1rem; color: #ef4444;">Error loading entry details: ${escapeHtml(err && err.message ? err.message : "Unknown error")}</div>`;
     }
 
     openAeroModal(detailModal);
@@ -4651,14 +4712,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {}
   }
 
-  // Load Data
+  // Load Data (sequence-guarded against overlapping refreshes)
+  let loadDataSeq = 0;
   async function loadData(preferredMonth = null) {
+    const mySeq = ++loadDataSeq;
     const wasDataLoaded = isDataLoaded;
     try {
       const [backlogRes, spinsRes] = await Promise.all([
         sb.from("challenge_backlog").select("*"),
         sb.from("spins").select("*")
       ]);
+      if (mySeq !== loadDataSeq) return;
 
       if (backlogRes.error) throw backlogRes.error;
       if (spinsRes.error) throw spinsRes.error;
@@ -4727,7 +4791,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       topsterGrid.innerHTML = `
         <div class="grid-loader" style="color: #ef4444; padding: 2rem;">
           <i class='bx bx-error-circle' style="font-size: 1.5rem; display: block; margin-bottom: 0.5rem;"></i>
-          Failed to load challenge backlog: ${err.message}
+          Failed to load challenge backlog: ${escapeHtml(err && err.message ? err.message : "Unknown error")}
         </div>
       `;
       if (statusBarSelection) statusBarSelection.textContent = "Error connecting to Supabase";
@@ -4750,10 +4814,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const oldR = (item._raw_relisten_reason || "").toLowerCase().trim();
         const newR = REASON_MIGRATION_MAP[oldR];
         if (newR && item.id) {
-          item.relisten_reason = newR;
-          item._raw_relisten_reason = newR;
-          await sb.from("challenge_backlog").update({ relisten_reason: newR }).eq("id", item.id);
-          console.log(`[Recalibrate] Updated legacy reason for #${item.id} (${item.title}): "${oldR}" -> "${newR}"`);
+          const { error: migErr } = await sb.from("challenge_backlog").update({ relisten_reason: newR }).eq("id", item.id);
+          if (migErr) {
+            console.warn(`[Recalibrate] Failed migrating legacy reason for #${item.id}:`, migErr);
+          } else {
+            item.relisten_reason = newR;
+            item._raw_relisten_reason = newR;
+          }
         }
       }
     } catch (err) {
@@ -5543,6 +5610,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (list.length === 0) {
+      topsterGrid.style.removeProperty("display");
       if (isSearchActive) {
         topsterGrid.innerHTML = `<div class="grid-loader">No albums, artists, or months match &ldquo;${escapeHtml(trimmedSearch)}&rdquo; in the backlog.</div>`;
       } else {
@@ -5568,7 +5636,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           monthlyRecalSection.innerHTML = "";
         }
       }
-      updateRecalibrateTabVisibility();
+      if (!(fromSearchInput && isSearchActive)) {
+        updateRecalibrateTabVisibility();
+      }
       if (isSearchActive && recalibrateFilterBar) recalibrateFilterBar.style.display = "none";
       return;
     }
@@ -5646,6 +5716,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isSearchActive && recalibrateFilterBar) recalibrateFilterBar.style.display = "none";
   }
 
+  // Serialized, error-checked batch writer for challenge_backlog position/month mutations
+  let positionSaveQueue = Promise.resolve();
+  function enqueueChallengeBacklogUpdates(rowUpdates) {
+    const valid = (Array.isArray(rowUpdates) ? rowUpdates : []).filter(
+      (u) => u && u.id !== undefined && u.id !== null && !String(u.id).startsWith("spin_")
+    );
+    if (!valid.length) return Promise.resolve();
+    const run = async () => {
+      const results = await Promise.all(
+        valid.map(({ id, fields }) =>
+          sb.from("challenge_backlog").update(fields).eq("id", id)
+        )
+      );
+      const failed = results.find((r) => r && r.error);
+      if (failed) throw failed.error;
+    };
+    const next = positionSaveQueue.then(run, run);
+    positionSaveQueue = next.catch(() => {});
+    return next;
+  }
+
   // Drag & Drop
   let draggedEl = null;
 
@@ -5690,6 +5781,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const draggedId = parseInt(draggedEl.getAttribute("data-id"), 10);
         const targetId = parseInt(dropTarget.getAttribute("data-id"), 10);
+        draggedEl = null;
 
         const currentMonthList = backlogEntries.filter(
           item => (item.month || "").toLowerCase() === activeMonth && !isRecalEntry(item)
@@ -5700,22 +5792,32 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (fromIdx === -1 || toIdx === -1) return;
 
+        const prevPositions = new Map(currentMonthList.map(item => [item.id, item.position]));
         const [movedItem] = currentMonthList.splice(fromIdx, 1);
         currentMonthList.splice(toIdx, 0, movedItem);
 
+        const changedUpdates = [];
         currentMonthList.forEach((item, index) => {
           item.position = index;
+          if (prevPositions.get(item.id) !== index) {
+            changedUpdates.push({ id: item.id, fields: { position: index } });
+          }
+        });
+
+        backlogEntries.sort((a, b) => {
+          const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+          const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+          return posA - posB;
         });
 
         renderGrid();
 
         try {
-          const updates = currentMonthList.map((item, index) =>
-            sb.from("challenge_backlog").update({ position: index }).eq("id", item.id)
-          );
-          await Promise.all(updates);
+          await enqueueChallengeBacklogUpdates(changedUpdates);
         } catch (err) {
           console.error("Failed to save reordered positions:", err);
+          alert("Could not save new order to Supabase: " + (err.message || "Unknown error"));
+          loadData(activeMonth);
         }
       });
     });
@@ -5766,6 +5868,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const draggedId = parseInt(draggedRecalEl.getAttribute("data-id"), 10);
         const targetId = parseInt(dropTarget.getAttribute("data-id"), 10);
+        draggedRecalEl = null;
 
         const currentRecalList = backlogEntries.filter(
           item => (item.month || "").toLowerCase() === activeMonth && isRecalEntry(item)
@@ -5775,11 +5878,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         const toIdx = currentRecalList.findIndex(item => item.id === targetId);
         if (fromIdx === -1 || toIdx === -1) return;
 
+        const prevPositions = new Map(currentRecalList.map(item => [item.id, item.position]));
         const [movedItem] = currentRecalList.splice(fromIdx, 1);
         currentRecalList.splice(toIdx, 0, movedItem);
 
+        const changedUpdates = [];
         currentRecalList.forEach((item, index) => {
           item.position = index;
+          if (prevPositions.get(item.id) !== index) {
+            changedUpdates.push({ id: item.id, fields: { position: index } });
+          }
         });
 
         backlogEntries.sort((a, b) => {
@@ -5791,13 +5899,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderGrid();
 
         try {
-          await Promise.all(
-            currentRecalList.map((item, index) =>
-              sb.from("challenge_backlog").update({ position: index }).eq("id", item.id)
-            )
-          );
+          await enqueueChallengeBacklogUpdates(changedUpdates);
         } catch (err) {
           console.error("Failed to save reordered recalibrate positions:", err);
+          alert("Could not save recalibrate order to Supabase: " + (err.message || "Unknown error"));
+          loadData(activeMonth);
         }
       });
     });
@@ -6392,7 +6498,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       [...hostRecalList, ...hostNormalList, ...overflowNormalList, ...recalSourceList].forEach(it => {
         affectedMap.set(String(it.id), it);
       });
-      await Promise.all(
+      await enqueueChallengeBacklogUpdates(
         Array.from(affectedMap.values()).map(item => {
           const payload = {
             month: item.month,
@@ -6402,12 +6508,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (String(item.id) === String(recalAlbum.id) && item.relisten_reason) {
             payload.relisten_reason = item.relisten_reason;
           }
-          return sb.from("challenge_backlog").update(payload).eq("id", item.id);
+          return { id: item.id, fields: payload };
         })
       );
     } catch (err) {
       console.error("Failed to swap Recalibrate with normal album:", err);
       alert("Failed to save Recalibrate swap: " + err.message);
+      await loadData();
     }
   }
 
@@ -6486,7 +6593,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const affectedItems = sourceMonth === targetMonth
         ? sourceList
         : [...sourceList, ...targetList];
-      await Promise.all(
+      await enqueueChallengeBacklogUpdates(
         affectedItems.map(item => {
           const payload = {
             month: item.month,
@@ -6496,12 +6603,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (isRecalEntry(item) && item.relisten_reason) {
             payload.relisten_reason = item.relisten_reason;
           }
-          return sb.from("challenge_backlog").update(payload).eq("id", item.id);
+          return { id: item.id, fields: payload };
         })
       );
     } catch (err) {
       console.error("Failed to save swapped albums:", err);
       alert("Failed to save swap to database: " + err.message);
+      await loadData();
     }
   }
 
@@ -6559,7 +6667,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
       const affectedItems = [...sourceList, ...targetList, sourceAlbum];
-      await Promise.all(
+      await enqueueChallengeBacklogUpdates(
         affectedItems.map(item => {
           const payload = {
             month: item.month,
@@ -6569,12 +6677,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (isRecalEntry(item) && item.relisten_reason) {
             payload.relisten_reason = item.relisten_reason;
           }
-          return sb.from("challenge_backlog").update(payload).eq("id", item.id);
+          return { id: item.id, fields: payload };
         })
       );
     } catch (err) {
       console.error("Failed to move album:", err);
       alert("Failed to move album: " + err.message);
+      await loadData();
     }
   }
 
@@ -7052,7 +7161,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderGrid();
 
       const affectedItems = [...sourceList, ...targetList, sourceAlbum];
-      await Promise.all(
+      await enqueueChallengeBacklogUpdates(
         affectedItems.map(item => {
           const payload = {
             month: item.month,
@@ -7062,12 +7171,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (isRecalEntry(item) && item.relisten_reason) {
             payload.relisten_reason = item.relisten_reason;
           }
-          return sb.from("challenge_backlog").update(payload).eq("id", item.id);
+          return { id: item.id, fields: payload };
         })
       );
     } catch (err) {
       console.error("Failed to pull recommended album:", err);
       alert("Failed to pull album into month: " + err.message);
+      await loadData();
     } finally {
       curatorState.isBusy = false;
     }
@@ -7140,20 +7250,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const dedup = new Map();
         affected.forEach(it => dedup.set(String(it.id), it));
-        await Promise.all(
-          Array.from(dedup.values()).map(item =>
-            sb.from("challenge_backlog")
-              .update({
-                month: item.month,
-                year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
-                position: item.position
-              })
-              .eq("id", item.id)
-          )
+        await enqueueChallengeBacklogUpdates(
+          Array.from(dedup.values()).map(item => ({
+            id: item.id,
+            fields: {
+              month: item.month,
+              year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+              position: item.position
+            }
+          }))
         );
       } catch (err) {
         console.error("Failed to undo Recalibrate swap:", err);
         alert("Failed to undo swap: " + err.message);
+        await loadData();
       } finally {
         curatorState.isBusy = false;
       }
@@ -7187,7 +7297,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderGrid();
 
       const affectedItems = [...fromList, ...restoreList];
-      await Promise.all(
+      await enqueueChallengeBacklogUpdates(
         affectedItems.map(item => {
           const payload = {
             month: item.month,
@@ -7197,12 +7307,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (isRecalEntry(item) && item.relisten_reason) {
             payload.relisten_reason = item.relisten_reason;
           }
-          return sb.from("challenge_backlog").update(payload).eq("id", item.id);
+          return { id: item.id, fields: payload };
         })
       );
     } catch (err) {
       console.error("Failed to undo curator pull:", err);
       alert("Failed to undo pull: " + err.message);
+      await loadData();
     } finally {
       curatorState.isBusy = false;
     }
@@ -7951,6 +8062,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (addAlbumForm) {
     addAlbumForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!isAdmin) {
+        alert("Admin login required.");
+        return;
+      }
 
       const submitBtn = document.getElementById("submitAddAlbumBtn");
       if (submitBtn) {
@@ -7965,16 +8080,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         let cover = (addCoverUrl.value || "").trim();
         const runtime = (addRuntime.value || "").trim();
 
-        const releaseYearVal = addReleaseYear && addReleaseYear.value
+        const parsedYear = addReleaseYear && addReleaseYear.value
           ? parseInt(addReleaseYear.value.trim(), 10)
-          : null;
+          : NaN;
+        const releaseYearVal = Number.isFinite(parsedYear) ? parsedYear : null;
 
         const targetMonth = addMonth && addMonth.value
           ? addMonth.value.trim().toLowerCase()
           : activeMonth.toLowerCase();
 
         const relistenReasonVal = addRelistenReason ? addRelistenReason.value : "Memory Fog";
-        const prevRatingVal = (addPrevRating && addPrevRating.value.trim()) ? parseFloat(addPrevRating.value.trim()) : null;
+        const parsedPrev = (addPrevRating && addPrevRating.value.trim()) ? parseFloat(addPrevRating.value.trim()) : NaN;
+        const prevRatingVal = Number.isFinite(parsedPrev) ? parsedPrev : null;
 
         if (window.addGenresManager) window.addGenresManager.addCurrentTag();
         if (window.addSecondaryGenresManager) window.addSecondaryGenresManager.addCurrentTag();
@@ -7994,7 +8111,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const isEditing = !!editEntryId.value;
-        const rymRatingVal = addRymRating && addRymRating.value.trim() ? parseFloat(addRymRating.value) : null;
+        const parsedRym = addRymRating && addRymRating.value.trim() ? parseFloat(addRymRating.value) : NaN;
+        const rymRatingVal = Number.isFinite(parsedRym) ? parsedRym : null;
 
         if (isEditing) {
           const currentAlbum = backlogEntries.find(a => String(a.id) === String(editEntryId.value));

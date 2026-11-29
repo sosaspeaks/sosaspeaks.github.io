@@ -24,6 +24,7 @@ body.studio-body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   font-family: "Plus Jakarta Sans", sans-serif;
   background: var(--studio-aero-bg);
   color: var(--studio-text);
@@ -647,6 +648,7 @@ body.dark-mode .aero-command-btn.is-active {
 .studio-workspace {
   padding: 66px 14px 14px 14px;
   height: 100vh;
+  height: 100dvh;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -911,14 +913,14 @@ body.dark-mode .studio-sidebar {
   box-shadow:
     0 2px 7px rgba(16, 185, 129, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  will-change: transform, width, height;
+  will-change: transform;
 }
 
 .aero-capsule-glider.is-ready {
   transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    width 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    height 0.22s cubic-bezier(0.23, 1, 0.32, 1),
     opacity 0.16s ease;
 }
 
@@ -1613,6 +1615,7 @@ body.dark-mode .ribbon-dropdown.is-open .ribbon-drop-trigger {
   position: absolute;
   top: calc(100% + 5px);
   left: 0;
+  transform-origin: top left;
   min-width: 235px;
   padding: 5px;
   border-radius: 7px;
@@ -1629,8 +1632,26 @@ body.dark-mode .ribbon-dropdown.is-open .ribbon-drop-trigger {
   z-index: 60;
 }
 
+.ribbon-dropdown:last-child .ribbon-drop-menu {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+
+@keyframes studioDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .ribbon-dropdown.is-open .ribbon-drop-menu {
   display: flex;
+  animation: studioDropIn 0.16s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 body.dark-mode .ribbon-drop-menu {
@@ -2127,6 +2148,7 @@ body.dark-mode .studio-modal-backdrop .w7-window.w7-auth-window .window-body {
   .studio-workspace {
     height: auto;
     min-height: 100vh;
+    min-height: 100dvh;
   }
   .studio-split-body {
     grid-template-columns: 1fr !important;
@@ -2148,5 +2170,24 @@ body.dark-mode .studio-modal-backdrop .w7-window.w7-auth-window .window-body {
   }
   .metadata-form-body {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Tactile Press Feedback & Reduced-Motion Baseline */
+.aero-command-btn:active,
+.ribbon-btn:active,
+.mini-aero-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-capsule-glider.is-ready,
+  .ribbon-drop-menu,
+  .aero-command-btn,
+  .ribbon-btn,
+  .mini-aero-btn {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

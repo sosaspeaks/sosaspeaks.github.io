@@ -132,6 +132,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   let activeFilterTab = "all";
   let currentArticleId = null;
   let currentPublished = false;
+  function safeStudioStorageGet(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function safeStudioStorageSet(key, val) {
+    try {
+      if (val === null || val === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(val));
+    } catch (_) {}
+  }
+
   let currentUnlisted = false;
   let lockedArticleIds = new Set();
   let currentCategories = [];
@@ -139,11 +149,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   let autoSlugEnabled = true;
   let isDirty = false;
   let isSaving = false;
+  let pendingManualSaveOpts = null;
+  let editorSessionToken = 0;
+  let editRevision = 0;
   let autoSaveTimer = null;
   let previewDebounceTimer = null;
-  let previewDarkMode = localStorage.getItem("darkMode") === "enabled";
+  let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261115d";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261129a";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -153,12 +166,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  applyStudioDarkMode(localStorage.getItem("darkMode") === "enabled");
+  applyStudioDarkMode(safeStudioStorageGet("darkMode") === "enabled");
 
   if (studioThemeToggle) {
     studioThemeToggle.addEventListener("click", () => {
       const next = !document.body.classList.contains("dark-mode");
-      localStorage.setItem("darkMode", next ? "enabled" : "null");
+      safeStudioStorageSet("darkMode", next ? "enabled" : null);
       applyStudioDarkMode(next);
     });
   }
@@ -215,9 +228,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function stripHtml(str) {
-    const div = document.createElement("div");
-    div.innerHTML = String(str || "");
-    return (div.textContent || div.innerText || "").trim();
+    const doc = new DOMParser().parseFromString(String(str || ""), "text/html");
+    return (doc.body && doc.body.textContent ? doc.body.textContent : "").trim();
   }
 
   function slugify(str) {
@@ -232,10 +244,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   function normalizeAssetPath(url) {
     if (!url) return "";
     const trimmed = String(url).trim();
-    if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
-    return trimmed
+    if (/^(javascript|vbscript|data):/i.test(trimmed)) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    const normalized = trimmed
       .replace(/^(\.\.\/)+assets\//i, "assets/")
       .replace(/^\/assets\//i, "assets/");
+    if (/^assets\//i.test(normalized)) return normalized;
+    return "";
+  }
+
+  function sanitizeCssUrl(url) {
+    const safe = normalizeAssetPath(url);
+    if (!safe) return "";
+    return safe.replace(/['"()\\\r\n]/g, (ch) => encodeURIComponent(ch));
   }
 
   function normalizeBodyHtmlAssets(html) {
@@ -541,6 +562,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         loadArticlesFromSupabase();
       }
     } else {
+      clearTimeout(autoSaveTimer);
+      clearTimeout(previewDebounceTimer);
+      if (typeof studySpinLookupTimer !== "undefined") clearTimeout(studySpinLookupTimer);
+      if (typeof heroTintUrlTimer !== "undefined") clearTimeout(heroTintUrlTimer);
+      pendingManualSaveOpts = null;
+      editorSessionToken++;
+      currentArticleId = null;
+      currentPublished = false;
+      currentUnlisted = false;
+      isDirty = false;
+      lockedArticleIds.clear();
       if (lockScreen) lockScreen.style.display = "flex";
       if (workspace) workspace.style.display = "none";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_closed.png";
@@ -591,9 +623,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function handleSignOutRequest() {
     if (!isAdmin || !sb) return;
+    if (isDirty && !confirm("You have unsaved changes. Sign out anyway and discard them?")) return;
     if (confirm("Sign out of SosaSpeaks Writing Studio?")) {
-      await sb.auth.signOut();
-      showToast("Signed out");
+      try {
+        const { error } = await sb.auth.signOut();
+        if (error) throw error;
+        showToast("Signed out");
+      } catch (err) {
+        console.error("Sign out failed:", err);
+        showToast("Sign out failed: " + (err.message || "Unknown error"), true);
+      }
     }
   }
 
@@ -935,8 +974,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  function startNewEssay({ presetSlug = "" } = {}) {
+  function confirmDiscardUnsavedIfNeeded() {
+    if (!isDirty) return true;
+    return confirm("You have unsaved changes on this essay. Switch anyway and discard them?");
+  }
+
+  window.addEventListener("beforeunload", (e) => {
+    if (isAdmin && isDirty) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  function startNewEssay({ presetSlug = "", force = false } = {}) {
+    if (!force && !confirmDiscardUnsavedIfNeeded()) return;
     clearTimeout(autoSaveTimer);
+    pendingManualSaveOpts = null;
+    editorSessionToken++;
+    editRevision = 0;
     currentArticleId = null;
     currentPublished = false;
     currentUnlisted = false;
@@ -975,8 +1030,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     updatePreview();
   }
 
-  function loadArticleIntoEditor(article) {
+  function loadArticleIntoEditor(article, { force = false } = {}) {
+    if (!force && article && article.id !== currentArticleId && !confirmDiscardUnsavedIfNeeded()) return;
     clearTimeout(autoSaveTimer);
+    pendingManualSaveOpts = null;
+    editorSessionToken++;
+    editRevision = 0;
     currentArticleId = article.id;
     currentPublished = !!article.published;
     currentUnlisted = !!article.unlisted && !article.published;
@@ -1094,11 +1153,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     keepPublishedState = false,
     isAutoSave = false
   } = {}) {
-    if (!sb || !isAdmin || isSaving) return;
+    if (!sb || !isAdmin) return;
+    if (isSaving) {
+      if (!isAutoSave) {
+        pendingManualSaveOpts = { publishState, unlistedState, keepPublishedState, isAutoSave: false };
+      }
+      return;
+    }
+    if (!isAutoSave) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
 
     const titleVal = metaTitle.value.trim();
     const bodyVal = bodyHtmlEditor.value.trim();
     if (isAutoSave && !titleVal && !bodyVal) return;
+
+    const sessionTokenAtStart = editorSessionToken;
+    const revisionAtStart = editRevision;
+    const targetIdAtStart = currentArticleId;
 
     let nextPublished =
       publishState !== null ? publishState : keepPublishedState ? currentPublished : false;
@@ -1115,7 +1188,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const rawPasscode = (metaUnlistedPasscode?.value || "").trim();
-    const hasExistingLock = currentArticleId && lockedArticleIds.has(currentArticleId);
+    const hasExistingLock = targetIdAtStart && lockedArticleIds.has(targetIdAtStart);
 
     if (nextUnlisted && !rawPasscode && !hasExistingLock) {
       if (isAutoSave) {
@@ -1134,11 +1207,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
       let savedRow = null;
-      if (currentArticleId) {
+      if (targetIdAtStart) {
         const { data, error } = await sb
           .from("articles")
           .update(payload)
-          .eq("id", currentArticleId)
+          .eq("id", targetIdAtStart)
           .select()
           .single();
         if (error) throw error;
@@ -1151,6 +1224,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           .single();
         if (error) throw error;
         savedRow = data;
+        // Bind ID immediately so a lock RPC error never orphans or duplicates this row on retry
+        if (editorSessionToken === sessionTokenAtStart) {
+          currentArticleId = savedRow.id;
+        }
       }
 
       // Sync unlisted bcrypt passcode lock if needed
@@ -1165,7 +1242,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (lockRes && lockRes.has_passcode) {
             lockedArticleIds.add(savedRow.id);
           }
-          if (metaUnlistedPasscode) metaUnlistedPasscode.value = "";
+          if (editorSessionToken === sessionTokenAtStart && metaUnlistedPasscode) {
+            metaUnlistedPasscode.value = "";
+          }
         }
       } else if (hasExistingLock || currentUnlisted) {
         const { error: unlockErr } = await sb.rpc("set_article_lock", {
@@ -1177,19 +1256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         lockedArticleIds.delete(savedRow.id);
       }
 
-      currentArticleId = savedRow.id;
-      currentPublished = !!savedRow.published;
-      currentUnlisted = !!savedRow.unlisted && !savedRow.published;
-      if (metaVisibility) {
-        metaVisibility.value = currentPublished
-          ? "published"
-          : currentUnlisted
-            ? "unlisted"
-            : "draft";
-      }
-      isDirty = false;
-
-      // Update cache list
+      // Update cache list regardless of whether user switched essays mid-save
       const existingIdx = allArticles.findIndex((a) => a.id === savedRow.id);
       if (existingIdx >= 0) {
         allArticles[existingIdx] = savedRow;
@@ -1197,18 +1264,36 @@ document.addEventListener("DOMContentLoaded", async () => {
         allArticles.unshift(savedRow);
       }
 
-      updateActionButtonsUI();
+      // Only mutate active editor state if still editing the same session
+      if (editorSessionToken === sessionTokenAtStart) {
+        currentArticleId = savedRow.id;
+        currentPublished = !!savedRow.published;
+        currentUnlisted = !!savedRow.unlisted && !savedRow.published;
+        if (metaVisibility) {
+          metaVisibility.value = currentPublished
+            ? "published"
+            : currentUnlisted
+              ? "unlisted"
+              : "draft";
+        }
+        if (editRevision === revisionAtStart) {
+          isDirty = false;
+        }
+        updateActionButtonsUI();
+      }
       renderSidebarList();
 
       const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      setSaveStatus(
-        "saved",
-        currentPublished
-          ? `Live saved (${timeStr})`
-          : currentUnlisted
-            ? `Unlisted locked (${timeStr})`
-            : `Draft saved (${timeStr})`
-      );
+      if (editorSessionToken === sessionTokenAtStart) {
+        setSaveStatus(
+          "saved",
+          currentPublished
+            ? `Live saved (${timeStr})`
+            : currentUnlisted
+              ? `Unlisted locked (${timeStr})`
+              : `Draft saved (${timeStr})`
+        );
+      }
 
       if (!isAutoSave) {
         if (publishState === true) {
@@ -1223,19 +1308,38 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } catch (err) {
       console.error("Save error:", err);
-      setSaveStatus("idle", "Save failed");
+      if (editorSessionToken === sessionTokenAtStart) {
+        setSaveStatus("idle", "Save failed");
+      }
       if (!isAutoSave) {
         showToast("Save error: " + (err.message || "Unknown error"), true);
       }
     } finally {
       isSaving = false;
+      if (pendingManualSaveOpts && editorSessionToken === sessionTokenAtStart) {
+        const queued = pendingManualSaveOpts;
+        pendingManualSaveOpts = null;
+        saveArticle(queued);
+      }
     }
   }
 
   // --- IMAGE UPLOAD TO SUPABASE STORAGE (article-images) ---
+  const ALLOWED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+  const ALLOWED_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "avif"]);
+  const MAX_STUDIO_UPLOAD_BYTES = 15 * 1024 * 1024;
+
   async function uploadImageToStorage(file) {
     if (!sb || !file) return null;
-    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const rawExt = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const mime = String(file.type || "").toLowerCase();
+    if ((mime && !ALLOWED_IMAGE_MIMES.has(mime)) || !ALLOWED_IMAGE_EXTS.has(rawExt)) {
+      throw new Error("Only PNG, JPEG, WebP, GIF, and AVIF images are allowed.");
+    }
+    if (file.size > MAX_STUDIO_UPLOAD_BYTES) {
+      throw new Error("Image exceeds the 15 MB size limit.");
+    }
+    const ext = rawExt === "jpeg" ? "jpg" : rawExt;
     const safeBase = (file.name.replace(/\.[^.]+$/, "") || "image")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -1246,7 +1350,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setSaveStatus("saving", "Uploading image...");
     const { error } = await sb.storage
       .from(STORAGE_BUCKET)
-      .upload(filePath, file, { cacheControl: "3600", upsert: false });
+      .upload(filePath, file, { cacheControl: "3600", upsert: false, contentType: mime || undefined });
 
     if (error) throw error;
 
@@ -1615,7 +1719,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const text = h.textContent.trim();
           const id = h.getAttribute("id") || `section-${i + 1}`;
           const cls = h.classList.contains("nested-heading") ? ' class="toc-nested-link"' : "";
-          return `        <a href="#${id}"${cls}>${escapeHtml(text)}</a><br>`;
+          return `        <a href="#${escapeHtml(id)}"${cls}>${escapeHtml(text)}</a><br>`;
         })
         .join("\n");
     }
@@ -1890,12 +1994,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     let spin = null;
+    let succeeded = false;
+    const escapeIlike = (s) => String(s || "").replace(/[\\%_]/g, "\\$&");
+    const STUDY_SPIN_COLS = "id, artist, title, year, cover_url, rating, rym_rating, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, track_ratings, review_url";
     try {
       if (slug) {
         const { data: urlMatches } = await sb
           .from("spins")
-          .select("*")
-          .ilike("review_url", `%slug=${slug}%`)
+          .select(STUDY_SPIN_COLS)
+          .ilike("review_url", `%slug=${escapeIlike(slug)}%`)
           .order("id", { ascending: false })
           .limit(1);
         if (urlMatches && urlMatches.length > 0) spin = urlMatches[0];
@@ -1904,18 +2011,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!spin && artist && album) {
         const { data: exactMatches } = await sb
           .from("spins")
-          .select("*")
-          .ilike("artist", artist)
-          .ilike("title", album)
+          .select(STUDY_SPIN_COLS)
+          .ilike("artist", escapeIlike(artist))
+          .ilike("title", escapeIlike(album))
           .order("id", { ascending: false })
           .limit(1);
         if (exactMatches && exactMatches.length > 0) spin = exactMatches[0];
       }
 
       if (!spin && (artist || album)) {
-        const cleanToken = (album || artist).replace(/[%_]/g, "").trim();
+        const cleanToken = (album || artist).replace(/[%_\\]/g, "").trim();
         if (cleanToken) {
-          let q = sb.from("spins").select("*").order("id", { ascending: false }).limit(20);
+          let q = sb.from("spins").select(STUDY_SPIN_COLS).order("id", { ascending: false }).limit(20);
           q = album ? q.ilike("title", `%${cleanToken}%`) : q.ilike("artist", `%${cleanToken}%`);
           const { data: fuzzyList } = await q;
           if (fuzzyList && fuzzyList.length > 0) {
@@ -1933,11 +2040,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
         }
       }
+      succeeded = true;
     } catch (err) {
       console.warn("Studio spin preview lookup failed:", err);
     }
 
-    studySpinCache.set(cacheKey, spin);
+    if (succeeded) {
+      studySpinCache.set(cacheKey, spin);
+    }
     return spin;
   }
 
@@ -2080,7 +2190,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <img src="${escapeHtml(cover)}" alt="${artist} — ${album}" class="study-album-cover" id="studyCoverImg">
                 <div class="study-cover-gloss"></div>
               </div>
-              <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('${escapeHtml(cover)}');"></div>
+              <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('${escapeHtml(sanitizeCssUrl(cover) || "assets/images/spins/placeholder.png")}');"></div>
             </div>
           </div>
           <div class="study-album-meta-block">
@@ -2477,6 +2587,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function enhancePreviewAeroMedia(container) {
     if (!container) return;
+    const ownerDoc = container.ownerDocument || document;
     container.querySelectorAll(".post-image-wrapper").forEach((wrapper) => {
       if (wrapper.dataset.aeroEnhanced === "1") return;
       wrapper.dataset.aeroEnhanced = "1";
@@ -2496,7 +2607,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (!wrapper.querySelector(":scope > .aero-media-viewport")) {
-        const viewport = document.createElement("div");
+        const viewport = ownerDoc.createElement("div");
         viewport.className = "aero-media-viewport";
         while (wrapper.firstChild) {
           const child = wrapper.firstChild;
@@ -2511,7 +2622,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (captionHtml) {
         wrapper.classList.add("has-caption");
-        const bar = document.createElement("div");
+        const bar = ownerDoc.createElement("div");
         bar.className = "aero-bottom-titlebar";
         bar.innerHTML = `
           <span class="aero-caption-icon" aria-hidden="true"><i class='bx bx-image'></i></span>
@@ -2535,10 +2646,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       video.classList.add("aero-video-element");
 
       const captionEl = fig.querySelector("figcaption");
-      const stage = document.createElement("div");
+      const stage = ownerDoc.createElement("div");
       stage.className = "aero-video-stage is-paused";
 
-      const hud = document.createElement("div");
+      const hud = ownerDoc.createElement("div");
       hud.className = "aero-video-hud";
       hud.innerHTML = `
         <div class="wmp-scrubber-section">
@@ -2630,7 +2741,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         syncVol();
       });
       fsBtn?.addEventListener("click", () => {
-        if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+        if (ownerDoc.fullscreenElement === stage) ownerDoc.exitFullscreen().catch(() => {});
         else if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
       });
       video.addEventListener("loadedmetadata", () => { if (durEl) durEl.textContent = fmt(video.duration); });
@@ -2651,7 +2762,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (captionEl) {
         fig.classList.add("has-caption");
         captionEl.removeAttribute("style");
-        const capBar = document.createElement("div");
+        const capBar = ownerDoc.createElement("div");
         capBar.className = "aero-bottom-titlebar aero-video-captionbar";
         capBar.innerHTML = `<div class="aero-video-cap-left"><span class="aero-caption-icon" aria-hidden="true"><i class='bx bx-film'></i></span></div>`;
         capBar.querySelector(".aero-video-cap-left").appendChild(captionEl);
@@ -2693,6 +2804,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- AUTO-SAVE & DIRTY STATE ---
   function markDirtyAndPreview() {
     isDirty = true;
+    editRevision++;
     updateEditorStats();
     updateActionButtonsUI();
 
@@ -2972,12 +3084,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!sb || !currentArticleId) return;
       confirmDeleteBtn.disabled = true;
       try {
-        const { error } = await sb.from("articles").delete().eq("id", currentArticleId);
+        const deletedId = currentArticleId;
+        const { error } = await sb.from("articles").delete().eq("id", deletedId);
         if (error) throw error;
-        allArticles = allArticles.filter((a) => a.id !== currentArticleId);
+        lockedArticleIds.delete(deletedId);
+        allArticles = allArticles.filter((a) => a.id !== deletedId);
         closeAeroModal(deleteConfirmModal);
         showToast("Essay deleted");
-        startNewEssay();
+        startNewEssay({ force: true });
       } catch (err) {
         showToast("Delete failed: " + err.message, true);
       } finally {
@@ -2992,7 +3106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  startNewEssay();
+  startNewEssay({ force: true });
 
   try {
     const { data: { session } } = await sb.auth.getSession();

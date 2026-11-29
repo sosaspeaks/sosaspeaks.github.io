@@ -262,7 +262,7 @@ header.shadow .bx-moon {
 }
 
 i.bx {
-  transition: 0.4s;
+  transition: color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
   cursor: pointer;
 }
 
@@ -423,7 +423,7 @@ body.dark-mode .msngr-icon {
   margin: 0;
   font-family: "Jersey 15", sans-serif;
   font-size: 5rem;
-  font-weight: bold 1200;
+  font-weight: 700;
 }
 
 .center-logo {
@@ -500,14 +500,14 @@ body.dark-mode .msngr-icon {
   box-shadow:
     0 2px 8px rgba(16, 185, 129, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  will-change: transform, width, height;
+  will-change: transform;
 }
 
 .aero-capsule-glider.is-ready {
   transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    width 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    height 0.22s cubic-bezier(0.23, 1, 0.32, 1),
     opacity 0.16s ease;
 }
 
@@ -893,18 +893,16 @@ body.dark-mode .aero-filter-capsule button.filter-item.active,
 .timeline-continuous-sheet.feed-switching-out {
   opacity: 0 !important;
   transform: translateY(8px) !important;
-  filter: blur(1px) !important;
   pointer-events: none !important;
-  transition: opacity 0.16s ease-out, transform 0.18s ease-out, filter 0.16s ease-out !important;
+  transition: opacity 0.16s ease-out, transform 0.18s cubic-bezier(0.23, 1, 0.32, 1) !important;
 }
 
 #spinsCoverFlowTrack {
-  transition: opacity 0.16s ease, filter 0.16s ease;
+  transition: opacity 0.16s ease;
 }
 
 #spinsCoverFlowTrack.cf-track-fading {
   opacity: 0;
-  filter: blur(1px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1751,12 +1749,10 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   0% {
     opacity: 0;
     transform: translateY(6px);
-    filter: blur(1px);
   }
   100% {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
 }
 
@@ -1768,21 +1764,18 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   overflow: visible !important;
-  transition: opacity 0.14s ease-out, filter 0.14s ease-out, transform 0.14s ease-out;
-  will-change: opacity, filter, transform;
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
 }
 
 .timeline-continuous-sheet.feed-fading-out {
   opacity: 0 !important;
-  filter: blur(1.5px) !important;
   transform: translateY(-4px) !important;
   pointer-events: none !important;
 }
 
 .timeline-continuous-sheet.feed-fade-in,
 .timeline-continuous-sheet.feed-fading-in {
-  animation: feedFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: opacity, filter, transform;
+  animation: feedFadeIn 0.22s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -10452,7 +10445,7 @@ a.inline-quoted-track {
 .to-top {
   position: fixed;
   right: 0px;
-  bottom: 0px;
+  bottom: 0.5rem;
   width: 3rem;
   height: 3rem;
   margin: 1.5rem;
@@ -10468,7 +10461,11 @@ a.inline-quoted-track {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   opacity: 0;
-  transition: 0.5s ease-out;
+  transform: translateY(12px) scale(0.95);
+  pointer-events: none;
+  transition:
+    opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
   cursor: pointer;
   z-index: 190;
   display: flex;
@@ -10477,10 +10474,13 @@ a.inline-quoted-track {
 }
 
 .to-top.active {
-  bottom: 0.5rem;
-  opacity: 100%;
-  transition: 0.5s ease-in;
+  opacity: 1;
+  transform: translateY(0) scale(1);
   pointer-events: auto;
+}
+
+.to-top.active:active {
+  transform: translateY(0) scale(0.95);
 }
 
 /* ============================================================
@@ -10941,8 +10941,8 @@ body.top100-view-active .widgets-edge-tab {
     grid-column: 1 / -1 !important;
     display: inline-flex !important;
     align-items: center !important;
-    white-space: nowrap !important;
-    flex-wrap: nowrap !important;
+    white-space: normal !important;
+    flex-wrap: wrap !important;
     max-width: 100% !important;
     margin-top: 0.15rem !important;
     margin-bottom: 0.15rem !important;
@@ -12480,15 +12480,16 @@ body.dark-mode .tier-card-stars i.bx-star {
   cursor: pointer;
   background: #000;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.16s ease;
   user-select: none;
-  will-change: transform;
 }
 
-.top100-tile:hover {
-  transform: scale(1.12);
-  z-index: 20;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+@media (hover: hover) and (pointer: fine) {
+  .top100-tile:hover {
+    transform: scale(1.12);
+    z-index: 20;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
 }
 
 .top100-tile-img {
@@ -16647,7 +16648,8 @@ body.dark-mode .tag-chip.chip-movement {
   position: absolute;
   top: 50%;
   left: calc(100% + 9px);
-  transform: translateY(-50%) translateX(-4px);
+  transform-origin: left center;
+  transform: translateY(-50%) translateX(-4px) scale(0.96);
   padding: 5px 10px;
   border-radius: 7px;
   white-space: nowrap;
@@ -16655,7 +16657,10 @@ body.dark-mode .tag-chip.chip-movement {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+  transition:
+    opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1),
+    transform 0.16s cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0.16s ease;
   font-family: "Plus Jakarta Sans", sans-serif !important;
   font-size: 0.74rem;
   display: inline-flex;
@@ -16713,7 +16718,7 @@ body.dark-mode .tag-chip.chip-movement {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(-50%) translateX(0);
+  transform: translateY(-50%) translateX(0) scale(1);
 }
 
 .context-popover-label {
@@ -19520,5 +19525,27 @@ body.dark-mode .memo-lightbox-caption {
 
   .memo-media-lightbox {
     padding: 10px;
+  }
+}
+
+/* Tactile Press Feedback & Reduced-Motion Baseline */
+.aero-command-btn:active,
+.aero-btn:active,
+.aero-filter-capsule button.filter-item:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-capsule-glider.is-ready,
+  .context-pin-popover,
+  .top100-tile,
+  .to-top,
+  .to-top.active,
+  .timeline-continuous-sheet.feed-fade-in,
+  .timeline-continuous-sheet.feed-fading-in,
+  i.bx {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

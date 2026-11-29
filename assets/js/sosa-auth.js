@@ -173,7 +173,12 @@
     if (!raw) return false;
     try {
       const parsed = JSON.parse(raw);
-      return !!(parsed && (parsed.access_token || parsed.refresh_token));
+      if (!parsed || !(parsed.access_token || parsed.refresh_token)) return false;
+      if (parsed.expires_at && !parsed.refresh_token) {
+        const expMs = Number(parsed.expires_at) * 1000;
+        if (Number.isFinite(expMs) && expMs < Date.now() - 60000) return false;
+      }
+      return true;
     } catch (_) {
       return false;
     }

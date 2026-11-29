@@ -184,7 +184,7 @@ header.shadow .bx-moon{
     width: 100vw;
     height: 100vh;
     background: var(--second-color);
-    transition: opacity 1s visibility 1s;
+    transition: opacity 1s, visibility 1s;
 }
 
 .loader::after {
@@ -238,7 +238,7 @@ header.shadow .bx-moon{
     margin: 0;
     font-family: "Jersey 15", sans-serif;
     font-size: 5rem;
-    font-weight: bold 1200;
+    font-weight: 700;
 }
 
 .center-logo{
@@ -361,14 +361,14 @@ button.filter-item {
     box-shadow:
         0 2px 8px rgba(16, 185, 129, 0.35),
         inset 0 1px 0 rgba(255, 255, 255, 0.6);
-    will-change: transform, width, height;
+    will-change: transform;
 }
 
 .aero-capsule-glider.is-ready {
     transition:
-        transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-        height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+        width 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+        height 0.22s cubic-bezier(0.23, 1, 0.32, 1),
         opacity 0.16s ease;
 }
 
@@ -495,7 +495,7 @@ body.dark-mode .aero-filter-capsule.has-aero-glider .filter-item.active-filter:h
 }
 
 i.bx{
-    transition: 0.4s;
+    transition: color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
     cursor: pointer;
 }
 
@@ -1080,19 +1080,20 @@ body.dark-mode .aero-filter-capsule,
     opacity: 1;
     transform: translateY(0);
     transition:
-        opacity 0.26s ease,
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.28s ease,
-        background-color 0.28s ease,
-        border-color 0.28s ease;
-    will-change: opacity, transform, box-shadow;
+        opacity 0.24s ease,
+        transform 0.24s cubic-bezier(0.23, 1, 0.32, 1),
+        box-shadow 0.24s ease,
+        background-color 0.24s ease,
+        border-color 0.24s ease;
 }
 
-.post-box:hover{
-    transform: translateY(-4px);
-    box-shadow: 0 16px 34px rgba(10, 40, 25, 0.14),
-                0 4px 10px rgba(0, 0, 0, 0.05),
-                inset 0 1px 0px rgba(255, 255, 255, 0.92);
+@media (hover: hover) and (pointer: fine) {
+    .post-box:hover{
+        transform: translateY(-4px);
+        box-shadow: 0 16px 34px rgba(10, 40, 25, 0.14),
+                    0 4px 10px rgba(0, 0, 0, 0.05),
+                    inset 0 1px 0px rgba(255, 255, 255, 0.92);
+    }
 }
 
 .post.is-filtering {
@@ -1293,13 +1294,15 @@ body.dark-mode .aero-theme-opt.is-moon,
     }
 }
 
-.post-box:hover {
-    background: rgba(255, 255, 255, 0.45) !important;
-    box-shadow: 0 12px 24px rgba(0, 230, 118, 0.25),
-                0 0 20px rgba(120, 255, 190, 0.4),
-                inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
-    transform: translateY(-6px) !important;
-    border-color: rgba(0, 230, 118, 0.85) !important;
+@media (hover: hover) and (pointer: fine) {
+    .post-box:hover {
+        background: rgba(255, 255, 255, 0.45) !important;
+        box-shadow: 0 12px 24px rgba(0, 230, 118, 0.25),
+                    0 0 20px rgba(120, 255, 190, 0.4),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+        transform: translateY(-6px) !important;
+        border-color: rgba(0, 230, 118, 0.85) !important;
+    }
 }
 
 .post-img{
@@ -3092,7 +3095,7 @@ body.dark-mode.has-hero-tint .poem-preface a {
 .to-top{
     position: fixed;
     right: 0px;
-    bottom: 0px;
+    bottom: 0.5rem;
     width: 3rem;
     height: 3rem;
     margin: 1.5rem;
@@ -3109,16 +3112,23 @@ body.dark-mode.has-hero-tint .poem-preface a {
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     opacity: 0;
-    transition: 0.5s ease-out;
+    transform: translateY(12px) scale(0.95);
+    pointer-events: none;
+    transition:
+        opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+        transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
 
 }
 
 
 .to-top.active{
-    bottom: 0.5rem;
-    opacity: 100%;
-    transition: 0.5s ease-in;
+    opacity: 1;
+    transform: translateY(0) scale(1);
     pointer-events: auto;
+}
+
+.to-top.active:active{
+    transform: translateY(0) scale(0.95);
 }
 
 
@@ -8711,4 +8721,34 @@ body.dark-mode.has-hero-tint .post-content hr {
     rgba(var(--hero-tint-rgb, 52, 211, 153), 0.22) 72%,
     transparent 100%
   );
+}
+
+/* Tactile Press Feedback & Reduced-Motion Baseline */
+.aero-filter-capsule button.filter-item:active,
+.aero-filter-capsule .filter-item:active,
+.aero-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .post-box,
+  .post-box:hover,
+  .post.is-filtering,
+  .to-top,
+  .to-top.active,
+  .aero-capsule-glider.is-ready,
+  .aero-filter-capsule .filter-item,
+  i.bx {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .post-box:hover {
+    transform: none !important;
+  }
 }

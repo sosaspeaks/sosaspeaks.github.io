@@ -677,6 +677,9 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
   const LOCAL_COMMENTS_KEY = "sosaspins_comments_fallback";
   const openDiscussSpinIds = new Set();
   let editingIndex = null;
+  let editingSpinId = null;
+  let spinModalSessionId = 0;
+  let isSubmittingSpin = false;
   let pendingModalTracklist = [];
   let activeFilter = { type: null, value: null };
   let currentFormat = "all";
@@ -730,57 +733,53 @@ function getDominantColorFromImg(imgUrl) {
   }
 
   // ============================================================
-  // HEADER SHADOW & DARK MODE TOGGLE
+  // HEADER SHADOW, SCROLL-TO-TOP & DARK MODE TOGGLE
   // ============================================================
   const header = document.querySelector("header") || document.getElementById("siteHeader");
-  if (header) {
-    window.addEventListener("scroll", () => {
-      header.classList.toggle("shadow", window.scrollY > 0);
+  const toTop = document.querySelector(".to-top") || document.getElementById("toTopBtn");
+  if (header || toTop) {
+    const syncSpinsScrollChrome = () => {
+      const y = window.scrollY;
+      if (header) header.classList.toggle("shadow", y > 0);
+      if (toTop) toTop.classList.toggle("active", y > 150);
+    };
+    window.addEventListener("scroll", syncSpinsScrollChrome, { passive: true });
+    syncSpinsScrollChrome();
+  }
+  if (toTop) {
+    toTop.addEventListener("click", () => {
+      document.documentElement.scrollTop = 0;
     });
   }
 
   const themeToggleBtn = document.querySelector(".theme-toggle");
   if (themeToggleBtn) {
-    let darkMode = localStorage.getItem("darkMode");
+    let darkMode = null;
+    try { darkMode = localStorage.getItem("darkMode"); } catch (_) {}
 
     const enableDarkMode = () => {
       document.body.classList.add("dark-mode");
       themeToggleBtn.classList.remove("bx-moon");
       themeToggleBtn.classList.add("bx-sun");
-      localStorage.setItem("darkMode", "enabled");
+      try { localStorage.setItem("darkMode", "enabled"); } catch (_) {}
     };
 
     const disableDarkMode = () => {
       document.body.classList.remove("dark-mode");
       themeToggleBtn.classList.remove("bx-sun");
       themeToggleBtn.classList.add("bx-moon");
-      localStorage.setItem("darkMode", null);
+      try { localStorage.removeItem("darkMode"); } catch (_) {}
     };
 
     if (darkMode === "enabled") enableDarkMode();
 
     themeToggleBtn.addEventListener("click", () => {
-      darkMode = localStorage.getItem("darkMode");
+      try { darkMode = localStorage.getItem("darkMode"); } catch (_) { darkMode = null; }
       if (darkMode !== "enabled") {
         enableDarkMode();
       } else {
         disableDarkMode();
       }
-    });
-  }
-
-  // Scroll to Top
-  const toTop = document.querySelector(".to-top") || document.getElementById("toTopBtn");
-  if (toTop) {
-    window.addEventListener("scroll", () => {
-      if (window.scrollY > 150) {
-        toTop.classList.add("active");
-      } else {
-        toTop.classList.remove("active");
-      }
-    });
-    toTop.addEventListener("click", () => {
-      document.documentElement.scrollTop = 0;
     });
   }
 
@@ -1374,11 +1373,16 @@ function getDominantColorFromImg(imgUrl) {
     }).join("");
   }
 
+  const pendingCommentOps = new Set();
+
   window.approveSpinComment = async function(commentId) {
     if (!isAdmin) return alert("Admin access required.");
+    const key = String(commentId);
+    if (pendingCommentOps.has(key)) return;
     const target = allComments.find(c => Number(c.id) === Number(commentId));
     if (!target) return;
 
+    pendingCommentOps.add(key);
     try {
       const { error } = await supabaseClient
         .from("spin_comments")
@@ -1386,20 +1390,25 @@ function getDominantColorFromImg(imgUrl) {
         .eq("id", commentId);
       if (error) throw error;
 
-      target.status = "approved";
+      const freshTarget = allComments.find(c => Number(c.id) === Number(commentId));
+      if (freshTarget) freshTarget.status = "approved";
       updateQueueBadge();
       renderQueueModal();
       refreshSpinDiscussDom(target.spin_id);
     } catch (err) {
       alert("Failed to approve comment: " + (err.message || err));
+    } finally {
+      pendingCommentOps.delete(key);
     }
   };
 
   window.denySpinComment = async function(commentId) {
     if (!isAdmin) return alert("Admin access required.");
-    const idx = allComments.findIndex(c => Number(c.id) === Number(commentId));
-    if (idx === -1) return;
+    const key = String(commentId);
+    if (pendingCommentOps.has(key)) return;
+    if (!allComments.some(c => Number(c.id) === Number(commentId))) return;
 
+    pendingCommentOps.add(key);
     try {
       const { error } = await supabaseClient
         .from("spin_comments")
@@ -1407,21 +1416,25 @@ function getDominantColorFromImg(imgUrl) {
         .eq("id", commentId);
       if (error) throw error;
 
-      allComments.splice(idx, 1);
+      allComments = allComments.filter(c => Number(c.id) !== Number(commentId));
       updateQueueBadge();
       renderQueueModal();
     } catch (err) {
       alert("Failed to deny comment: " + (err.message || err));
+    } finally {
+      pendingCommentOps.delete(key);
     }
   };
 
   window.deleteSpinComment = async function(commentId, spinId) {
     if (!isAdmin) return alert("Admin access required.");
+    const key = String(commentId);
+    if (pendingCommentOps.has(key)) return;
     if (!confirm("Delete this comment?")) return;
 
-    const idx = allComments.findIndex(c => Number(c.id) === Number(commentId));
-    if (idx === -1) return;
+    if (!allComments.some(c => Number(c.id) === Number(commentId))) return;
 
+    pendingCommentOps.add(key);
     try {
       const { error } = await supabaseClient
         .from("spin_comments")
@@ -1429,11 +1442,13 @@ function getDominantColorFromImg(imgUrl) {
         .eq("id", commentId);
       if (error) throw error;
 
-      allComments.splice(idx, 1);
+      allComments = allComments.filter(c => Number(c.id) !== Number(commentId));
       updateQueueBadge();
       refreshSpinDiscussDom(spinId);
     } catch (err) {
       alert("Failed to delete comment: " + (err.message || err));
+    } finally {
+      pendingCommentOps.delete(key);
     }
   };
 
@@ -2346,6 +2361,8 @@ function getDominantColorFromImg(imgUrl) {
   function resetSpinModalFields() {
     if (spinForm) spinForm.reset();
     editingIndex = null;
+    editingSpinId = null;
+    spinModalSessionId++;
     if (previewImg) previewImg.src = "assets/images/spins/placeholder.png";
     if (downloadArtBtn) downloadArtBtn.style.display = "none";
     if (artCandidatesContainer) artCandidatesContainer.style.display = "none";
@@ -3120,16 +3137,65 @@ function getDominantColorFromImg(imgUrl) {
       return marker;
     };
 
-    // 1. Normalize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
+    const sanitizeMemoBlockHtml = (htmlFragment) => {
+      const allowedTags = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "blockquote", "bilingual", "a", "ul", "ol", "li"]);
+      const doc = new DOMParser().parseFromString(`<div>${String(htmlFragment || "")}</div>`, "text/html");
+      const cleanNode = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent);
+        if (node.nodeType !== Node.ELEMENT_NODE) return "";
+        const tag = node.tagName.toLowerCase();
+        if (tag === "script" || tag === "style" || tag === "iframe" || tag === "object" || tag === "embed" || tag === "svg") return "";
+        const inner = Array.from(node.childNodes).map(cleanNode).join("");
+        if (!allowedTags.has(tag)) return inner;
+        if (tag === "br") return "<br>";
+        const attrsOut = [];
+        for (const attr of Array.from(node.attributes)) {
+          const name = attr.name.toLowerCase();
+          const val = String(attr.value || "").trim();
+          if (name.startsWith("on") || name === "style") continue;
+          if (name === "href" && tag === "a") {
+            if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(val)) {
+              attrsOut.push(`href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer"`);
+            }
+          } else if (name === "data-song" || name === "data-track" || name === "data-from" || name === "title" || name === "class" || name === "lang") {
+            attrsOut.push(`${name}="${escapeHtml(val)}"`);
+          }
+        }
+        return `<${tag}${attrsOut.length ? " " + attrsOut.join(" ") : ""}>${inner}</${tag}>`;
+      };
+      return doc.body.firstChild ? Array.from(doc.body.firstChild.childNodes).map(cleanNode).join("") : "";
+    };
+
+    const sanitizeMemoInlineTag = (tagHtml) => {
+      const allowedInline = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "a"]);
+      const m = String(tagHtml || "").match(/^<\s*(\/?)\s*([a-z0-9-]+)([^>]*)>$/i);
+      if (!m) return "";
+      const isClose = !!m[1];
+      const tag = m[2].toLowerCase();
+      if (!allowedInline.has(tag)) return "";
+      if (isClose) return tag === "br" ? "" : `</${tag}>`;
+      if (tag === "br") return "<br>";
+      if (tag === "a") {
+        const hrefM = m[3].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+        const href = (hrefM ? (hrefM[1] || hrefM[2] || "") : "").trim();
+        if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(href)) {
+          return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
+        }
+        return "<a>";
+      }
+      return `<${tag}>`;
+    };
+
+    // 1. Normalize, sanitize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
     cleanText = cleanText.replace(/<(bilingual|blockquote)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
       let blockHtml = match;
       if (!/data-(song|track|from)/i.test(attrs)) {
         const childMatch = inner.match(/data-(song|track|from)=["']([^"']+)["']/i);
         if (childMatch) {
-          blockHtml = `<${tag}${attrs} data-song="${childMatch[2]}">${inner}</${tag}>`;
+          blockHtml = `<${tag}${attrs} data-song="${escapeHtml(childMatch[2])}">${inner}</${tag}>`;
         }
       }
-      return stash(blockHtml);
+      return stash(sanitizeMemoBlockHtml(blockHtml));
     });
 
     // 2. Protect [[spin:...]] embed tokens
@@ -3175,8 +3241,12 @@ function getDominantColorFromImg(imgUrl) {
       (_, label, url) => stash(renderTrackPill(String(label || "").trim(), String(label || "").trim(), url))
     );
 
-    // 5. Protect existing HTML tags (<a>, <b>, <i>, etc.) so straight quotes in attributes never collide
-    cleanText = cleanText.replace(/<[^>]+>/g, (tagHtml) => stash(tagHtml));
+    // 5. Strip dangerous script/style/iframe blocks and protect allowlisted inline HTML tags
+    cleanText = cleanText.replace(/<(script|style|iframe|object|embed|svg)\b[\s\S]*?<\/\1>/gi, "");
+    cleanText = cleanText.replace(/<[^>]+>/g, (tagHtml) => {
+      const safeTag = sanitizeMemoInlineTag(tagHtml);
+      return safeTag ? stash(safeTag) : "";
+    });
 
     // 6. Format both curly (“...”) and straight ("...") quotes across all boundaries (including —, –, /, 's)
     cleanText = cleanText.replace(
@@ -3789,6 +3859,7 @@ function getDominantColorFromImg(imgUrl) {
         return;
       }
       let finalUrl = safeUrl;
+      const modalSessionAtStart = spinModalSessionId;
       const shouldMirror = memoImgMirrorR2 && memoImgMirrorR2.checked && /^https?:\/\//i.test(safeUrl) && !isHostedAssetUrl(safeUrl);
       if (shouldMirror) {
         memoImgInsertBtn.disabled = true;
@@ -3807,6 +3878,7 @@ function getDominantColorFromImg(imgUrl) {
           memoImgInsertBtn.disabled = false;
         }
       }
+      if (spinModalSessionId !== modalSessionAtStart) return;
       const caption = memoImgCaptionInput ? memoImgCaptionInput.value.trim() : "";
       const customRaw = memoImgWidthInput ? memoImgWidthInput.value.trim() : "";
       const chosenSize = customRaw && !isNaN(parseInt(customRaw, 10))
@@ -3820,11 +3892,13 @@ function getDominantColorFromImg(imgUrl) {
   if (logMemo) {
     const handleMemoMediaFileDropOrPaste = async (file) => {
       if (!file || !/^image\//i.test(file.type || "")) return;
+      const modalSessionAtStart = spinModalSessionId;
       const range = { start: logMemo.selectionStart || 0, end: logMemo.selectionEnd || 0 };
       const placeholder = `[[uploading ${file.name || "image"}...]]`;
       insertMemoTextAtCursor(placeholder, "", "", range);
       try {
         const uploadedUrl = await uploadMemoImageBlobToR2(file);
+        if (spinModalSessionId !== modalSessionAtStart) return;
         const cur = logMemo.value || "";
         const idx = cur.indexOf(placeholder);
         if (idx !== -1) {
@@ -3834,7 +3908,9 @@ function getDominantColorFromImg(imgUrl) {
         }
       } catch (err) {
         console.error("Direct memo image upload failed:", err);
-        logMemo.value = (logMemo.value || "").replace(placeholder, "");
+        if (spinModalSessionId === modalSessionAtStart) {
+          logMemo.value = (logMemo.value || "").replace(placeholder, "");
+        }
         alert("Could not upload pasted/dropped image: " + (err.message || "Unknown error"));
       }
     };
@@ -4244,11 +4320,27 @@ function getDominantColorFromImg(imgUrl) {
     }
   }
 
+  function parseSafeReviewUrl(rawUrl) {
+    const clean = String(rawUrl || "").trim();
+    if (!clean) return { href: "", isSameOrigin: false, isExternal: false };
+    try {
+      const parsed = new URL(clean, window.location.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return { href: "", isSameOrigin: false, isExternal: false };
+      }
+      const isSameOrigin = parsed.origin === window.location.origin;
+      return { href: clean, isSameOrigin, isExternal: !isSameOrigin };
+    } catch (_) {
+      return { href: "", isSameOrigin: false, isExternal: false };
+    }
+  }
+
   function buildReviewPreviewCardInnerHtml(item, previewData) {
-    const cleanUrl = String(item?.review_url || "").trim();
+    const urlInfo = parseSafeReviewUrl(item?.review_url);
+    const cleanUrl = urlInfo.href;
     const coverSrc = item?.cover_url || "assets/images/spins/placeholder.png";
-    const isExternal = /^https?:\/\//i.test(cleanUrl) && !cleanUrl.includes(window.location.hostname);
-    const linkAttrs = isExternal ? ` target="_blank" rel="noopener noreferrer"` : "";
+    const coverCss = String(coverSrc).replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c));
+    const linkAttrs = urlInfo.isExternal ? ` target="_blank" rel="noopener noreferrer"` : "";
 
     const isStudy = previewData?.eyebrow
       ? /study/i.test(previewData.eyebrow)
@@ -4261,10 +4353,11 @@ function getDominantColorFromImg(imgUrl) {
       ? `“${escapeHtml(previewData.quote)}”`
       : escapeHtml(fallbackTitle);
     const excerptText = previewData?.excerpt || "";
+    const ctaHref = cleanUrl || "#";
 
     return `
       <div class="review-preview-hero">
-        <div class="review-preview-hero-bg" style="background-image: url('${escapeHtml(coverSrc)}');" aria-hidden="true"></div>
+        <div class="review-preview-hero-bg" style="background-image: url('${escapeHtml(coverCss)}');" aria-hidden="true"></div>
         <div class="review-preview-hero-inner">
           <div class="review-preview-eyebrow">
             <span class="review-preview-badge"><i class='bx ${isStudy ? "bxs-bookmark-star" : "bx-book-open"}' aria-hidden="true"></i> ${escapeHtml(eyebrowText)}</span>
@@ -4277,7 +4370,7 @@ function getDominantColorFromImg(imgUrl) {
         <div class="review-preview-prose-wrap">
           <p class="review-preview-prose">${escapeHtml(excerptText)}</p>
           <div class="review-preview-fade">
-            <a href="${escapeHtml(cleanUrl)}"${linkAttrs} class="review-preview-cta">
+            <a href="${escapeHtml(ctaHref)}"${linkAttrs} class="review-preview-cta">
               <i class='bx bx-book-open' aria-hidden="true"></i>
               <span>Read Full Review</span>
               <i class='bx bx-right-arrow-alt review-preview-arr' aria-hidden="true"></i>
@@ -4286,7 +4379,7 @@ function getDominantColorFromImg(imgUrl) {
         </div>
       ` : `
         <div class="review-preview-compact-footer">
-          <a href="${escapeHtml(cleanUrl)}"${linkAttrs} class="review-preview-cta">
+          <a href="${escapeHtml(ctaHref)}"${linkAttrs} class="review-preview-cta">
             <i class='bx bx-book-open' aria-hidden="true"></i>
             <span>Read Full Review</span>
             <i class='bx bx-right-arrow-alt review-preview-arr' aria-hidden="true"></i>
@@ -4315,9 +4408,9 @@ function getDominantColorFromImg(imgUrl) {
   }
 
   async function fetchStaticHtmlReviewPreview(reviewUrl) {
-    const cleanUrl = String(reviewUrl || "").trim();
-    if (!cleanUrl || reviewPreviewCache.has(cleanUrl) || reviewPreviewPending.has(cleanUrl)) return;
-    if (/^https?:\/\//i.test(cleanUrl) && !cleanUrl.startsWith(window.location.origin)) return;
+    const urlInfo = parseSafeReviewUrl(reviewUrl);
+    const cleanUrl = urlInfo.href;
+    if (!cleanUrl || !urlInfo.isSameOrigin || reviewPreviewCache.has(cleanUrl) || reviewPreviewPending.has(cleanUrl)) return;
     reviewPreviewPending.add(cleanUrl);
     try {
       const res = await fetch(cleanUrl);
@@ -4351,13 +4444,14 @@ function getDominantColorFromImg(imgUrl) {
     const staticUrls = new Set();
 
     entries.forEach((spin) => {
-      const u = String(spin?.review_url || "").trim();
+      const urlInfo = parseSafeReviewUrl(spin?.review_url);
+      const u = urlInfo.href;
       if (!u || reviewPreviewCache.has(u)) return;
       const slug = extractReviewSlug(u);
       if (slug) {
         if (!slugToUrls.has(slug)) slugToUrls.set(slug, []);
         slugToUrls.get(slug).push(u);
-      } else if (!/^https?:\/\//i.test(u) || u.startsWith(window.location.origin)) {
+      } else if (urlInfo.isSameOrigin) {
         staticUrls.add(u);
       }
     });
@@ -4393,9 +4487,16 @@ function getDominantColorFromImg(imgUrl) {
       }
     }
 
-    staticUrls.forEach((u) => {
-      fetchStaticHtmlReviewPreview(u);
+    const staticQueue = Array.from(staticUrls);
+    const maxWorkers = Math.min(4, staticQueue.length);
+    let qCursor = 0;
+    const workers = Array.from({ length: maxWorkers }, async () => {
+      while (qCursor < staticQueue.length) {
+        const nextUrl = staticQueue[qCursor++];
+        await fetchStaticHtmlReviewPreview(nextUrl);
+      }
     });
+    await Promise.allSettled(workers);
   }
 
   function renderFullReviewPreviewHtml(item) {
@@ -4606,6 +4707,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   function getStarString(rating) {
     if (rating === null || rating === undefined || rating === "") return "";
     const num = parseFloat(rating);
+    if (!Number.isFinite(num)) return "";
     let html = "";
     for (let i = 1; i <= 5; i++) {
       if (num >= i) {
@@ -4849,7 +4951,30 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     };
   };
 
+  let playTrackSeq = 0;
+  let activeFsCleanup = null;
+
+  function sanitizeExternalPlayUrl(rawUrl) {
+    const clean = String(rawUrl || "").trim();
+    if (!clean) return "";
+    try {
+      const parsed = new URL(clean, window.location.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+      return clean;
+    } catch (_) {
+      return "";
+    }
+  }
+
   window.playAudioTrack = async function(url, track = "Track", artist = "", album = "", coverUrl = "") {
+    const safeUrl = sanitizeExternalPlayUrl(url);
+    if (!safeUrl) return;
+    url = safeUrl;
+    const mySeq = ++playTrackSeq;
+    if (activeFsCleanup) {
+      activeFsCleanup();
+      activeFsCleanup = null;
+    }
     const dock = document.getElementById("miniPlayerDock");
     const trackEl = document.getElementById("miniPlayerTrack");
     const artistEl = document.getElementById("miniPlayerArtist");
@@ -5037,6 +5162,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           if (fsIcon) fsIcon.className = document.fullscreenElement === stage ? "bx bx-exit-fullscreen" : "bx bx-fullscreen";
         };
         document.addEventListener("fullscreenchange", onFsChange);
+        activeFsCleanup = () => document.removeEventListener("fullscreenchange", onFsChange);
 
         const seekAtClientX = (clientX) => {
           if (!trackEl || !video.duration) return;
@@ -5099,13 +5225,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (controlsBar) controlsBar.style.display = "flex";
       if (statusEl) statusEl.textContent = "WINDOWS MEDIA PLAYER";
 
+      const safeAudioCover = escapeHtml(coverUrl || "assets/images/spins/placeholder.png");
+      const safeAudioCoverCss = escapeHtml(String(coverUrl || "assets/images/spins/placeholder.png").replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
       wrap.innerHTML = `
         <div class="wmp-audio-stage">
           <div class="wmp-audio-art-wrap">
-            <img src="${coverUrl || 'assets/images/spins/placeholder.png'}" alt="Cover" class="wmp-audio-art">
-            <div class="wmp-audio-art-reflection" style="background-image: url('${coverUrl || 'assets/images/spins/placeholder.png'}');"></div>
+            <img src="${safeAudioCover}" alt="Cover" class="wmp-audio-art">
+            <div class="wmp-audio-art-reflection" style="background-image: url('${safeAudioCoverCss}');"></div>
           </div>
-          <audio id="wmpActiveMedia" src="${url}" preload="metadata"></audio>
+          <audio id="wmpActiveMedia" src="${escapeHtml(url)}" preload="metadata"></audio>
         </div>
       `;
 
@@ -5149,6 +5277,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (statusEl) statusEl.textContent = "SOUNDCLOUD PLAYER";
 
       const dynamicHex = await getDominantColorFromImg(coverUrl);
+      if (mySeq !== playTrackSeq) return;
       const encoded = encodeURIComponent(url);
       wrap.innerHTML = `<iframe style="border: 0; width: 100%; height: 120px; display: block;" src="https://w.soundcloud.com/player/?url=${encoded}&color=%23${dynamicHex}&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe>`;
       wmpUpdatePlayPauseUI(true);
@@ -5161,6 +5290,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (statusEl) statusEl.textContent = "BANDCAMP PLAYER";
 
       const dynamicHex = await getDominantColorFromImg(coverUrl);
+      if (mySeq !== playTrackSeq) return;
       if (url.includes("EmbeddedPlayer")) {
         let playerSrc = url;
         if (!playerSrc.includes("transparent=")) playerSrc += "/transparent=true";
@@ -5169,10 +5299,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         } else {
           playerSrc += `/linkcol=${dynamicHex}`;
         }
-        wrap.innerHTML = `<iframe style="border: 0; width: 100%; height: 120px;" src="${playerSrc}" seamless></iframe>`;
+        wrap.innerHTML = `<iframe style="border: 0; width: 100%; height: 120px;" src="${escapeHtml(playerSrc)}" seamless></iframe>`;
         wmpUpdatePlayPauseUI(true);
       } else {
-        window.open(url, "_blank");
+        window.open(url, "_blank", "noopener,noreferrer");
         return;
       }
     }
@@ -5187,23 +5317,30 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (vimeoMatch && vimeoMatch[3]) {
         const vimeoId = vimeoMatch[3];
         const dynamicHex = await getDominantColorFromImg(coverUrl);
+        if (mySeq !== playTrackSeq) return;
         wrap.innerHTML = `<iframe src="https://player.vimeo.com/video/${vimeoId}?autoplay=1&color=${dynamicHex}&dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
         wmpUpdatePlayPauseUI(true);
       } else {
-        window.open(url, "_blank");
+        window.open(url, "_blank", "noopener,noreferrer");
         return;
       }
     }
     // 7. Fallback
     else {
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     }
 
+    if (mySeq !== playTrackSeq) return;
     dock.style.display = "block";
   };
 
   window.closeMiniPlayer = function() {
+    playTrackSeq++;
+    if (activeFsCleanup) {
+      activeFsCleanup();
+      activeFsCleanup = null;
+    }
     syncTitlebarYoutubeLink("");
     const dock = document.getElementById("miniPlayerDock");
     const wrap = document.getElementById("miniPlayerFrameWrap");
@@ -9117,45 +9254,53 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       favTracks: item.fav_tracks
     });
 
-    const reflectCoverUrl = safeCover || 'assets/images/spins/placeholder.png';
+    const rawCoverSrc = item.cover_url || "assets/images/spins/placeholder.png";
+    const escapedCoverSrc = escapeHtml(rawCoverSrc);
+    const reflectCoverCss = escapeHtml(String(rawCoverSrc).replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
+    const parsedRym = (item.rym_rating !== null && item.rym_rating !== undefined && item.rym_rating !== "") ? parseFloat(item.rym_rating) : NaN;
+    const hasValidRym = Number.isFinite(parsedRym);
+    const parsedRating = (item.rating !== null && item.rating !== undefined && item.rating !== "") ? Number(item.rating) : NaN;
+    const hasValidRating = Number.isFinite(parsedRating);
+    const shiftFromNum = item.rating_shift ? Number(item.rating_shift.from) : NaN;
+    const shiftToNum = item.rating_shift ? Number(item.rating_shift.to ?? item.rating) : NaN;
 
     return `
-      <article class="timeline-row" id="spin-row-${item.id}" data-type="${displayType}">
+      <article class="timeline-row" id="spin-row-${escapeHtml(item.id)}" data-type="${escapeHtml(displayType)}">
         <div class="spin-top-section">
           <div class="spin-cover-wrap">
-            <img class="spin-cover-img" src="${item.cover_url || 'assets/images/spins/placeholder.png'}" alt="${item.title} cover" loading="lazy" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(assets/images/spins/placeholder.png)';">
-            <div class="spin-cover-reflection" style="background-image: url('${reflectCoverUrl}');" aria-hidden="true"></div>
+            <img class="spin-cover-img" src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(assets/images/spins/placeholder.png)';">
+            <div class="spin-cover-reflection" style="background-image: url('${reflectCoverCss}');" aria-hidden="true"></div>
           </div>
           <div class="spin-meta-column">
             <!-- 1. Header Line: Title on left, Date on right -->
           <div class="spin-header">
             <div class="title-meta-group">
-              <span class="spin-title">${renderClickableArtists(item.artist)} <span class="spin-title-dash">—</span> <span class="spin-album-title">${escapeHtml(item.title)}</span></span><span class="spin-meta-cluster">${item.year ? `<span class="spin-year">(${item.year})</span>` : ''}<span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(displayType)}</span>${item.runtime ? `<span class="spin-runtime-text" title="Runtime: ${escapeHtml(item.runtime)}"><span class="runtime-bullet">•</span> ${escapeHtml(item.runtime)}</span>` : ""}</span>
+              <span class="spin-title">${renderClickableArtists(item.artist)} <span class="spin-title-dash">—</span> <span class="spin-album-title">${escapeHtml(item.title)}</span></span><span class="spin-meta-cluster">${item.year ? `<span class="spin-year">(${escapeHtml(item.year)})</span>` : ''}<span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(displayType)}</span>${item.runtime ? `<span class="spin-runtime-text" title="Runtime: ${escapeHtml(item.runtime)}"><span class="runtime-bullet">•</span> ${escapeHtml(item.runtime)}</span>` : ""}</span>
               ${(() => {
                 const recalMeta = getActiveRecalibrateMeta(item);
                 if (!recalMeta) return "";
                 const linkInfo = getRecalibrateLinkMeta(recalMeta);
-                return `<a href="${linkInfo.href}" class="category recalibrate-queue-tag" aria-label="${escapeHtml(linkInfo.label)}"><i class='bx bx-revision' aria-hidden="true"></i><span class="recal-tooltip">${escapeHtml(linkInfo.label)}</span></a>`;
+                return `<a href="${escapeHtml(linkInfo.href)}" class="category recalibrate-queue-tag" aria-label="${escapeHtml(linkInfo.label)}"><i class='bx bx-revision' aria-hidden="true"></i><span class="recal-tooltip">${escapeHtml(linkInfo.label)}</span></a>`;
               })()}
             </div>
-            <span class="post-date">${item.log_date || ""}</span>
+            <span class="post-date">${escapeHtml(item.log_date || "")}</span>
           </div>
 
           <!-- Dedicated Spin Star Rating -->
-          ${(item.rating !== null && item.rating !== undefined) ? `
-            <div class="spin-star-rating" ${(item.rym_rating !== null && item.rym_rating !== undefined && item.rym_rating !== "") ? `title="RYM Avg: ${parseFloat(item.rym_rating).toFixed(2)}"` : ""}>
-              ${(item.rym_rating !== null && item.rym_rating !== undefined && item.rym_rating !== "") ? `<span class="rym-rating-tooltip"><i class=\'bx bxs-star\'></i> RYM Avg: ${parseFloat(item.rym_rating).toFixed(2)}</span>` : ""}
-              ${item.rating_shift ? `
+          ${hasValidRating ? `
+            <div class="spin-star-rating" ${hasValidRym ? `title="RYM Avg: ${parsedRym.toFixed(2)}"` : ""}>
+              ${hasValidRym ? `<span class="rym-rating-tooltip"><i class='bx bxs-star'></i> RYM Avg: ${parsedRym.toFixed(2)}</span>` : ""}
+              ${(item.rating_shift && Number.isFinite(shiftFromNum) && Number.isFinite(shiftToNum)) ? `
                 <div class="rating-shift-box">
-                  <span class="old-rating">${getStarString(item.rating_shift.from)}</span>
-                  <small class="spin-rating-num">(${Number(item.rating_shift.from).toFixed(1)})</small>
+                  <span class="old-rating">${getStarString(shiftFromNum)}</span>
+                  <small class="spin-rating-num">(${shiftFromNum.toFixed(1)})</small>
                   <span class="shift-arrow">➔</span>
-                  <span class="new-rating">${getStarString(item.rating_shift.to || item.rating)}</span>
-                  <small class="spin-rating-num">(${Number(item.rating_shift.to || item.rating).toFixed(1)})</small>
+                  <span class="new-rating">${getStarString(shiftToNum)}</span>
+                  <small class="spin-rating-num">(${shiftToNum.toFixed(1)})</small>
                 </div>
               ` : `
-                <span class="active-spin-stars">${getStarString(item.rating)}</span>
-                <small class="spin-rating-num">(${Number(item.rating).toFixed(1)})</small>
+                <span class="active-spin-stars">${getStarString(parsedRating)}</span>
+                <small class="spin-rating-num">(${parsedRating.toFixed(1)})</small>
               `}
               ${item.relisten ? `<span class="relisten-icon" title="Relisten: This symbol signifies that this spin is a relisten" aria-label="Relisten: This symbol signifies that this spin is a relisten"><i class='bx bx-rotate-left'></i></span>` : ""}
             </div>
@@ -9170,12 +9315,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             <div class="genre-container">
               ${hasPrimary ? `
                 <div class="primary-genres-wrap">
-                  ${item.genres.map(g => `<span class="genre-pill genre-primary" onclick="setSidebarFilter('genre', '${g}')">${g}</span>`).join("")}
+                  ${item.genres.map(g => `<span class="genre-pill genre-primary" data-genre="${escapeHtml(g)}" onclick="setSidebarFilter('genre', this.dataset.genre)">${escapeHtml(g)}</span>`).join("")}
                 </div>
               ` : ""}
               ${hasSecondary ? `
                 <div class="secondary-genres-wrap">
-                  ${item.secondary_genres.map(g => `<span class="genre-pill genre-secondary" onclick="setSidebarFilter('genre', '${g}')">${g}</span>`).join("")}
+                  ${item.secondary_genres.map(g => `<span class="genre-pill genre-secondary" data-genre="${escapeHtml(g)}" onclick="setSidebarFilter('genre', this.dataset.genre)">${escapeHtml(g)}</span>`).join("")}
                 </div>
               ` : ""}
             </div>
@@ -9217,13 +9362,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                 const explicitUrl = first && first.includes("|") ? first.split("|")[1].trim() : (first && first.startsWith("http") ? first.trim() : "");
                 const url = resolveFavTrackUrl(item.title, explicitUrl, itemTrackRatings) || (itemTrackRatings[0] && /^https?:\/\//i.test(String(itemTrackRatings[0].url || "")) ? itemTrackRatings[0].url.trim() : null);
                 if (url) {
-                  const safeTrack = (item.title || "Track").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-                  const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
                   favHtml = `
                     <div class="fav-tracks-row single-audio-row">
                       <span class="fav-label"><img src="assets/icons/aero/audio.png" alt="Audio" class="aero-audio-icon"> Audio:</span>
                       <div class="fav-tracks-chips">
-                        <span class="fav-track-chip song-embed-link single-play-chip" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')">
+                        <span class="fav-track-chip song-embed-link single-play-chip" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(item.title || "Track")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)">
                           <span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
                         </span>
                       </div>
@@ -9240,9 +9383,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                         const name = parts[0];
                         const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
                         if (url) {
-                          const safeTrack = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-                          const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-                          return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+                          return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
                         }
                         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
                       }).join("")}
@@ -9320,27 +9461,27 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                       <span class="tr-col-rate">Rating</span>
                     </div>
                     ${item.track_ratings.map((tr, tIdx) => {
-                      const hasUrl = tr.url && tr.url.trim().length > 0;
-                      const safeTrTitle = (tr.title || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+                      const cleanTrUrl = tr.url ? String(tr.url).trim() : "";
+                      const hasUrl = cleanTrUrl.length > 0;
                       const parsedRating = (tr.rating !== null && tr.rating !== undefined && tr.rating !== "") ? parseFloat(tr.rating) : NaN;
-                      const hasTrRating = !isNaN(parsedRating);
+                      const hasTrRating = Number.isFinite(parsedRating);
                       const isFavTrack = favTitleSet.has(String(tr.title || "").trim().toLowerCase());
-                      const scoreTierCls = !hasTrRating
-                        ? "is-unrated"
-                        : (parsedRating >= 5 ? "tier-5" : (parsedRating >= 4.5 ? "tier-45" : (parsedRating >= 3.5 ? "tier-4" : "tier-low")));
                       const durHtml = tr.duration ? `<span class="track-duration">${escapeHtml(tr.duration)}</span>` : "";
+                      const playDataAttrs = hasUrl
+                        ? `data-play-url="${escapeHtml(cleanTrUrl)}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)"`
+                        : "";
                       const playOrbHtml = hasUrl
-                        ? `<button type="button" class="track-play-slot has-play" onclick="playAudioTrack('${tr.url.trim()}', '${safeTrTitle}', '${safeArtist}', '${safeAlbum}', '${safeCover}')" title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
+                        ? `<button type="button" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
                         : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
                       const favGutterStarHtml = isFavTrack
                         ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
                         : "";
                       return `
-                        <div class="track-rating-row ${isFavTrack ? "is-fav-track" : ""} ${parsedRating >= 5 ? "is-five-star" : ""}">
+                        <div class="track-rating-row ${isFavTrack ? "is-fav-track" : ""} ${hasTrRating && parsedRating >= 5 ? "is-five-star" : ""}">
                           <span class="track-num">${favGutterStarHtml}${tIdx + 1}.</span>
                           ${playOrbHtml}
                           ${hasUrl ? `
-                            <span class="track-name song-embed-link" onclick="playAudioTrack('${tr.url.trim()}', '${safeTrTitle}', '${safeArtist}', '${safeAlbum}', '${safeCover}')">${escapeHtml(tr.title || "")}</span>
+                            <span class="track-name song-embed-link" ${playDataAttrs}>${escapeHtml(tr.title || "")}</span>
                           ` : `
                             <span class="track-name">${escapeHtml(tr.title || "")}</span>
                           `}
@@ -10619,6 +10760,8 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     if (!item) return;
 
     editingIndex = idx;
+    editingSpinId = item.id;
+    spinModalSessionId++;
     openModal(true);
 
     if (logArtist) logArtist.value = item.artist || "";
@@ -10962,6 +11105,7 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     spinForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isAdmin) return alert("Admin access required.");
+      if (isSubmittingSpin) return;
       const parseList = (val) => val ? val.split(",").map(s => s.trim()).filter(Boolean) : [];
 
       if (window.logGenresManager) window.logGenresManager.addCurrentTag();
@@ -10974,126 +11118,152 @@ if (addTrackRatingRowBtn && trackRatingsList) {
       const titleVal = logTitle.value.trim();
       if (!artistVal || !titleVal) return alert("Artist and Title are required.");
 
-      const yearVal = parseInt(document.getElementById("logYear").value, 10) || null;
-      const currentRatingVal = parseFloat(document.getElementById("logRating").value) || null;
-      const prevRatingVal = logPrevRating && logPrevRating.value ? parseFloat(logPrevRating.value) : null;
-      const isRelistenChecked = logRelisten ? logRelisten.checked : false;
-      const trackRatings = collectTrackRatingRows();
-      let finalCoverUrl = logCoverUrl.value.trim() || "assets/images/spins/placeholder.png";
-      if (finalCoverUrl.startsWith("http") && !isHostedAssetUrl(finalCoverUrl)) {
-        if (modalSubmitBtn) modalSubmitBtn.textContent = "Uploading Art...";
-        finalCoverUrl = await uploadCoverToSupabase(finalCoverUrl, artistVal, titleVal);
-        if (modalSubmitBtn) modalSubmitBtn.textContent = editingIndex !== null ? "Update Spin" : "Save Spin";
+      const targetEditId = editingSpinId !== null && editingSpinId !== undefined
+        ? editingSpinId
+        : (editingIndex !== null && allEntries[editingIndex] ? allEntries[editingIndex].id : null);
+      const isEditingExisting = targetEditId !== null && targetEditId !== undefined;
+      const existingEntry = isEditingExisting
+        ? allEntries.find(entry => String(entry.id) === String(targetEditId))
+        : null;
+
+      isSubmittingSpin = true;
+      if (modalSubmitBtn) {
+        modalSubmitBtn.disabled = true;
+        modalSubmitBtn.textContent = isEditingExisting ? "Updating..." : "Saving...";
       }
 
-      const logRuntimeEl = document.getElementById("logRuntime");
-      const runtimeVal = logRuntimeEl ? logRuntimeEl.value.trim() : null;
-      const logRymRatingEl = document.getElementById("logRymRating");
-      const rymRatingVal = (logRymRatingEl && logRymRatingEl.value.trim()) ? parseFloat(logRymRatingEl.value) : null;
-      const logTypeVal = document.getElementById("logType").value;
-      const isSubmittingSingle = (logTypeVal || "").trim().toLowerCase() === "single";
-      let favTracksPayload = [];
-      if (isSubmittingSingle) {
-        const singleAudio = logSingleAudioUrl ? logSingleAudioUrl.value.trim() : "";
-        if (singleAudio) {
-          favTracksPayload = singleAudio.includes("|")
-            ? [singleAudio]
-            : [`${titleVal} | ${singleAudio}`];
+      try {
+        const parsedYear = parseInt(document.getElementById("logYear").value, 10);
+        const yearVal = Number.isFinite(parsedYear) ? parsedYear : null;
+        const parsedCurrRating = parseFloat(document.getElementById("logRating").value);
+        const currentRatingVal = Number.isFinite(parsedCurrRating) ? parsedCurrRating : null;
+        const parsedPrevRating = logPrevRating && logPrevRating.value ? parseFloat(logPrevRating.value) : NaN;
+        const prevRatingVal = Number.isFinite(parsedPrevRating) ? parsedPrevRating : null;
+        const isRelistenChecked = logRelisten ? logRelisten.checked : false;
+        const trackRatings = collectTrackRatingRows();
+        let finalCoverUrl = logCoverUrl.value.trim() || "assets/images/spins/placeholder.png";
+        if (finalCoverUrl.startsWith("http") && !isHostedAssetUrl(finalCoverUrl)) {
+          if (modalSubmitBtn) modalSubmitBtn.textContent = "Uploading Art...";
+          finalCoverUrl = await uploadCoverToSupabase(finalCoverUrl, artistVal, titleVal);
+          if (modalSubmitBtn) modalSubmitBtn.textContent = isEditingExisting ? "Updating..." : "Saving...";
         }
-      } else {
-        if (window.logFavTracksManager) window.logFavTracksManager.commitPendingInput();
-        favTracksPayload = parseFavTracks(document.getElementById("logFavTracks").value || "");
-      }
 
-      const spinData = {
-        artist: artistVal,
-        title: titleVal,
-        year: yearVal,
-        type: logTypeVal,
-        log_date: document.getElementById("logDate").value.trim(),
-        rating: currentRatingVal,
-        genres: window.logGenresManager
-          ? window.logGenresManager.getTags()
-          : parseList(document.getElementById("logGenres").value),
-        secondary_genres: window.logSecondaryGenresManager
-          ? window.logSecondaryGenresManager.getTags()
-          : parseList(logSecondaryGenres ? logSecondaryGenres.value : ""),
-        descriptors: window.logDescriptorsManager
-          ? window.logDescriptorsManager.getTags()
-          : parseList(document.getElementById("logDescriptors").value),
-        scenes: window.logScenesManager
-          ? window.logScenesManager.getTags()
-          : parseList(document.getElementById("logScenes") ? document.getElementById("logScenes").value : ""),
-        movements: window.logMovementsManager
-          ? window.logMovementsManager.getTags()
-          : parseList(document.getElementById("logMovements") ? document.getElementById("logMovements").value : ""),
-        cover_url: finalCoverUrl,
-        runtime: runtimeVal || null,
-        rym_rating: rymRatingVal,
-        review_url: logReviewUrl && logReviewUrl.value.trim() ? logReviewUrl.value.trim() : null,
-        fav_tracks: favTracksPayload,
-        memo: document.getElementById("logMemo").value.trim(),
-        relisten: isRelistenChecked,
-        track_ratings: trackRatings,
-        rating_shift: (isRelistenChecked && prevRatingVal) ? {
-          from: prevRatingVal,
-          to: currentRatingVal
-        } : (editingIndex !== null ? (allEntries[editingIndex].rating_shift || null) : null)
-      };
+        const logRuntimeEl = document.getElementById("logRuntime");
+        const runtimeVal = logRuntimeEl ? logRuntimeEl.value.trim() : null;
+        const logRymRatingEl = document.getElementById("logRymRating");
+        const parsedRymVal = (logRymRatingEl && logRymRatingEl.value.trim()) ? parseFloat(logRymRatingEl.value) : NaN;
+        const rymRatingVal = Number.isFinite(parsedRymVal) ? parsedRymVal : null;
+        const logTypeVal = document.getElementById("logType").value;
+        const isSubmittingSingle = (logTypeVal || "").trim().toLowerCase() === "single";
+        let favTracksPayload = [];
+        if (isSubmittingSingle) {
+          const singleAudio = logSingleAudioUrl ? logSingleAudioUrl.value.trim() : "";
+          if (singleAudio) {
+            favTracksPayload = singleAudio.includes("|")
+              ? [singleAudio]
+              : [`${titleVal} | ${singleAudio}`];
+          }
+        } else {
+          if (window.logFavTracksManager) window.logFavTracksManager.commitPendingInput();
+          favTracksPayload = parseFavTracks(document.getElementById("logFavTracks").value || "");
+        }
 
-      if (editingIndex !== null) {
-        // UPDATE existing row in Supabase using its unique database ID
-        const targetId = allEntries[editingIndex].id;
-        let { error } = await supabaseClient
-          .from("spins")
-          .update(spinData)
-          .eq("id", targetId);
+        const spinData = {
+          artist: artistVal,
+          title: titleVal,
+          year: yearVal,
+          type: logTypeVal,
+          log_date: document.getElementById("logDate").value.trim(),
+          rating: currentRatingVal,
+          genres: window.logGenresManager
+            ? window.logGenresManager.getTags()
+            : parseList(document.getElementById("logGenres").value),
+          secondary_genres: window.logSecondaryGenresManager
+            ? window.logSecondaryGenresManager.getTags()
+            : parseList(logSecondaryGenres ? logSecondaryGenres.value : ""),
+          descriptors: window.logDescriptorsManager
+            ? window.logDescriptorsManager.getTags()
+            : parseList(document.getElementById("logDescriptors").value),
+          scenes: window.logScenesManager
+            ? window.logScenesManager.getTags()
+            : parseList(document.getElementById("logScenes") ? document.getElementById("logScenes").value : ""),
+          movements: window.logMovementsManager
+            ? window.logMovementsManager.getTags()
+            : parseList(document.getElementById("logMovements") ? document.getElementById("logMovements").value : ""),
+          cover_url: finalCoverUrl,
+          runtime: runtimeVal || null,
+          rym_rating: rymRatingVal,
+          review_url: logReviewUrl && logReviewUrl.value.trim() ? logReviewUrl.value.trim() : null,
+          fav_tracks: favTracksPayload,
+          memo: document.getElementById("logMemo").value.trim(),
+          relisten: isRelistenChecked,
+          track_ratings: trackRatings,
+          rating_shift: (isRelistenChecked && prevRatingVal !== null) ? {
+            from: prevRatingVal,
+            to: currentRatingVal
+          } : (existingEntry ? (existingEntry.rating_shift || null) : null)
+        };
 
-        if (error) {
-          const errMsg = String(error.message || "").toLowerCase();
-          const hasEmptyScenes = !spinData.scenes || !spinData.scenes.length;
-          const hasEmptyMovements = !spinData.movements || !spinData.movements.length;
-          if (errMsg.includes("rym_rating") || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
-            const retryPayload = { ...spinData };
-            if (errMsg.includes("rym_rating")) delete retryPayload.rym_rating;
-            if (errMsg.includes("scenes") && hasEmptyScenes) delete retryPayload.scenes;
-            if (errMsg.includes("movements") && hasEmptyMovements) delete retryPayload.movements;
-            const retryRes = await supabaseClient
-              .from("spins")
-              .update(retryPayload)
-              .eq("id", targetId);
-            if (retryRes.error) return alert("Error updating spin: " + retryRes.error.message);
-          } else {
-            return alert("Error updating spin: " + error.message);
+        if (isEditingExisting) {
+          let { error } = await supabaseClient
+            .from("spins")
+            .update(spinData)
+            .eq("id", targetEditId);
+
+          if (error) {
+            const errMsg = String(error.message || "").toLowerCase();
+            const hasEmptyScenes = !spinData.scenes || !spinData.scenes.length;
+            const hasEmptyMovements = !spinData.movements || !spinData.movements.length;
+            if (errMsg.includes("rym_rating") || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
+              const retryPayload = { ...spinData };
+              if (errMsg.includes("rym_rating")) delete retryPayload.rym_rating;
+              if (errMsg.includes("scenes") && hasEmptyScenes) delete retryPayload.scenes;
+              if (errMsg.includes("movements") && hasEmptyMovements) delete retryPayload.movements;
+              const retryRes = await supabaseClient
+                .from("spins")
+                .update(retryPayload)
+                .eq("id", targetEditId);
+              if (retryRes.error) return alert("Error updating spin: " + retryRes.error.message);
+            } else {
+              return alert("Error updating spin: " + error.message);
+            }
+          }
+        } else {
+          let { error } = await supabaseClient
+            .from("spins")
+            .insert([spinData]);
+
+          if (error) {
+            const errMsg = String(error.message || "").toLowerCase();
+            const hasEmptyScenes = !spinData.scenes || !spinData.scenes.length;
+            const hasEmptyMovements = !spinData.movements || !spinData.movements.length;
+            if (errMsg.includes("rym_rating") || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
+              const retryPayload = { ...spinData };
+              if (errMsg.includes("rym_rating")) delete retryPayload.rym_rating;
+              if (errMsg.includes("scenes") && hasEmptyScenes) delete retryPayload.scenes;
+              if (errMsg.includes("movements") && hasEmptyMovements) delete retryPayload.movements;
+              const retryRes = await supabaseClient
+                .from("spins")
+                .insert([retryPayload]);
+              if (retryRes.error) return alert("Error saving spin: " + retryRes.error.message);
+            } else {
+              return alert("Error saving spin: " + error.message);
+            }
           }
         }
-      } else {
-        // INSERT brand-new row into Supabase
-        let { error } = await supabaseClient
-          .from("spins")
-          .insert([spinData]);
 
-        if (error) {
-          const errMsg = String(error.message || "").toLowerCase();
-          const hasEmptyScenes = !spinData.scenes || !spinData.scenes.length;
-          const hasEmptyMovements = !spinData.movements || !spinData.movements.length;
-          if (errMsg.includes("rym_rating") || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
-            const retryPayload = { ...spinData };
-            if (errMsg.includes("rym_rating")) delete retryPayload.rym_rating;
-            if (errMsg.includes("scenes") && hasEmptyScenes) delete retryPayload.scenes;
-            if (errMsg.includes("movements") && hasEmptyMovements) delete retryPayload.movements;
-            const retryRes = await supabaseClient
-              .from("spins")
-              .insert([retryPayload]);
-            if (retryRes.error) return alert("Error saving spin: " + retryRes.error.message);
-          } else {
-            return alert("Error saving spin: " + error.message);
-          }
+        closeModal();
+        await loadSpins();
+      } catch (err) {
+        console.error("Spin submit failed:", err);
+        alert("Failed to save spin: " + (err && err.message ? err.message : "Unknown error"));
+      } finally {
+        isSubmittingSpin = false;
+        if (modalSubmitBtn) {
+          modalSubmitBtn.disabled = false;
+          modalSubmitBtn.textContent = editingSpinId !== null ? "Update Spin" : "Save Spin";
         }
       }
-
-      closeModal();
-      await loadSpins(); // Instantly refreshes the feed with the updated cloud data
     });
   }
 
@@ -11166,6 +11336,8 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     return covers;
   }
 
+  let coverFetchSeq = 0;
+
   if (fetchCoverBtn) {
     fetchCoverBtn.addEventListener("click", async () => {
       const rawArtist = logArtist.value.trim();
@@ -11175,9 +11347,12 @@ if (addTrackRatingRowBtn && trackRatingsList) {
         return;
       }
 
+      const mySeq = ++coverFetchSeq;
+      const modalSessionAtStart = spinModalSessionId;
       const artist = cleanSearchQuery(rawArtist);
       const title = cleanSearchQuery(rawTitle);
 
+      fetchCoverBtn.disabled = true;
       fetchCoverBtn.textContent = "Fetching...";
       if (artThumbnailsRow) artThumbnailsRow.innerHTML = "";
       if (artCandidatesContainer) artCandidatesContainer.style.display = "none";
@@ -11221,15 +11396,15 @@ if (addTrackRatingRowBtn && trackRatingsList) {
         })();
 
         const mbPromise = (async () => {
+          let timeoutId = null;
           try {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3500);
+            timeoutId = setTimeout(() => controller.abort(), 3500);
             const mbQuery = encodeURIComponent(`release:"${title}" AND artist:"${artist}"`);
             const mbRes = await fetch(`https://musicbrainz.org/ws/2/release/?query=${mbQuery}&fmt=json&limit=4`, {
               headers: { "User-Agent": "SosaSpins/1.0 ( personal-listening-log )" },
               signal: controller.signal
             });
-            clearTimeout(timeoutId);
             const mbData = await mbRes.json();
 
             if (mbData.releases && mbData.releases.length > 0) {
@@ -11243,6 +11418,8 @@ if (addTrackRatingRowBtn && trackRatingsList) {
             }
           } catch (err) {
             console.warn("MB error:", err);
+          } finally {
+            if (timeoutId) clearTimeout(timeoutId);
           }
         })();
 
@@ -11250,8 +11427,13 @@ if (addTrackRatingRowBtn && trackRatingsList) {
       } catch (fatalErr) {
         console.error("Cover fetcher error:", fatalErr);
       } finally {
-        fetchCoverBtn.textContent = "Fetch Art";
+        if (mySeq === coverFetchSeq) {
+          fetchCoverBtn.disabled = false;
+          fetchCoverBtn.textContent = "Fetch Art";
+        }
       }
+
+      if (mySeq !== coverFetchSeq || spinModalSessionId !== modalSessionAtStart) return;
 
       if (candidateCovers.length === 0) {
         alert(`No cover art found for "${rawArtist} — ${rawTitle}".`);
@@ -11261,8 +11443,8 @@ if (addTrackRatingRowBtn && trackRatingsList) {
       if (artCandidatesContainer) artCandidatesContainer.style.display = "flex";
       if (artThumbnailsRow) {
         artThumbnailsRow.innerHTML = candidateCovers.map((item, idx) => `
-          <div class="art-choice-item ${idx === 0 ? 'selected' : ''}" onclick="selectCandidateArt('${item.url}', ${item.year || 'null'}, this)">
-            <img src="${item.url}" alt="Option ${idx + 1}" loading="lazy" onerror="this.parentElement.remove()">
+          <div class="art-choice-item ${idx === 0 ? 'selected' : ''}" data-art-url="${escapeHtml(item.url)}" data-art-year="${item.year || ''}" onclick="selectCandidateArt(this.dataset.artUrl, this.dataset.artYear ? Number(this.dataset.artYear) : null, this)">
+            <img src="${escapeHtml(item.url)}" alt="Option ${idx + 1}" loading="lazy" onerror="this.parentElement.remove()">
             <span>${item.source}</span>
           </div>
         `).join("");
@@ -11903,11 +12085,13 @@ if (addTrackRatingRowBtn && trackRatingsList) {
   // ============================================================
   if (exportJsonBtn) {
     exportJsonBtn.addEventListener("click", () => {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(allEntries, null, 2));
+      const blob = new Blob([JSON.stringify(allEntries, null, 2)], { type: "application/json;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
       const dlAnchor = document.createElement("a");
-      dlAnchor.href = dataStr;
+      dlAnchor.href = blobUrl;
       dlAnchor.download = "sosaspins_log.json";
       dlAnchor.click();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
     });
   }
 
@@ -13048,8 +13232,11 @@ if (addTrackRatingRowBtn && trackRatingsList) {
       });
     }
 
+    let artistDirOpenSeq = 0;
     window.openArtistDirectoryModal = async function(initialArtistName = null) {
+      const mySeq = ++artistDirOpenSeq;
       await loadArtistProfiles();
+      if (mySeq !== artistDirOpenSeq) return;
       if (initialArtistName) {
         selectedCanonical = getCanonicalArtist(initialArtistName) || initialArtistName;
       }

@@ -17,10 +17,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Writing Studio — SosaSpeaks</title>
     <meta name="description" content="SosaSpeaks Admin Writing Studio">
-    <link rel="icon" type="favicon" href="assets/images/homepics/Sosa-Icon-V3.png">
+    <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261116j">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261129a">
 </head>
 <body class="studio-body">
 
@@ -335,11 +335,11 @@
                         </div>
 
                         <div class="meta-field">
-                            <label class="meta-label" for="metaHeroUrl">
-                                <span>Hero Image URL</span>
+                            <div class="meta-label">
+                                <label for="metaHeroUrl">Hero Image URL</label>
                                 <label for="heroImageFileInput" class="mini-aero-btn" style="cursor:pointer;">Upload</label>
-                                <input type="file" id="heroImageFileInput" accept="image/*" style="display:none;">
-                            </label>
+                                <input type="file" id="heroImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
+                            </div>
                             <input type="text" id="metaHeroUrl" class="studio-input" placeholder="assets/images/featured/...">
                         </div>
 
@@ -447,7 +447,7 @@
                                 <button type="button" class="ribbon-btn" id="uploadInlineImageBtn" title="Upload Image to Supabase &amp; Wrap in Aero Frame">
                                     <i class="bx bx-image-add"></i><span>Image</span>
                                 </button>
-                                <input type="file" id="inlineImageFileInput" accept="image/*" style="display:none;">
+                                <input type="file" id="inlineImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
                                 <button type="button" class="ribbon-btn" id="openAnnotationModalBtn" title="Insert Genius-Style Line Annotation (with optional image)">
                                     <i class="bx bx-comment-detail"></i><span>Annotate</span>
                                 </button>
@@ -546,7 +546,7 @@
                             <i class="bx bx-moon"></i> Preview Dark Mode
                         </button>
                     </div>
-                    <iframe id="livePreviewFrame" title="Live Article Preview"></iframe>
+                    <iframe id="livePreviewFrame" title="Live Article Preview" sandbox="allow-same-origin"></iframe>
                 </section>
 
             </div>
@@ -598,11 +598,11 @@
                         <textarea id="annotNoteInput" class="studio-input" rows="4" style="resize:vertical;font-family:inherit;line-height:1.45;" placeholder="What inspired this line, memory, or reference..."></textarea>
                     </div>
                     <div class="meta-field">
-                        <label class="meta-label" for="annotImageUrlInput">
-                            <span>Optional Image URL (or multiple separated by comma)</span>
+                        <div class="meta-label">
+                            <label for="annotImageUrlInput">Optional Image URL (or multiple separated by comma)</label>
                             <label for="annotImageFileInput" class="mini-aero-btn" style="cursor:pointer;">Upload</label>
-                            <input type="file" id="annotImageFileInput" accept="image/*" style="display:none;">
-                        </label>
+                            <input type="file" id="annotImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
+                        </div>
                         <input type="text" id="annotImageUrlInput" class="studio-input" placeholder="https://... (optional)">
                     </div>
                     <div class="meta-field">
@@ -621,8 +621,8 @@
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/sosa-auth.js?v=20261121a"></script>
-    <script src="assets/js/studio.js?v=20261121a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261129a"></script>
+    <script src="assets/js/studio.js?v=20261129a"></script>
     <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
 </body>
 </html>

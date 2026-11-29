@@ -35,9 +35,8 @@
   }
 
   function stripHtml(html) {
-    const tmp = document.createElement("div");
-    tmp.innerHTML = html || "";
-    return (tmp.textContent || tmp.innerText || "").trim();
+    const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+    return (doc.body && doc.body.textContent ? doc.body.textContent : "").trim();
   }
 
   function sanitizeUrl(url) {
@@ -47,6 +46,13 @@
       return escapeHtml(trimmed);
     }
     return "";
+  }
+
+  function sanitizeCssUrl(url) {
+    if (!url || typeof url !== "string") return "";
+    const trimmed = url.trim();
+    if (!/^(https?:\/\/|assets\/|\.\/|\/)/i.test(trimmed)) return "";
+    return trimmed.replace(/['"()\\\r\n]/g, (ch) => encodeURIComponent(ch));
   }
 
   function sanitizeInlineRichText(str) {
@@ -170,10 +176,17 @@
     );
     if (!missingStudies.length) return coverMap;
 
+    const wantedTitles = [...new Set(
+      missingStudies
+        .map((a) => parseStudyTitleMeta(a).album)
+        .filter(Boolean)
+    )];
+    if (!wantedTitles.length) return coverMap;
+
     try {
       const [spinsRes, backlogRes] = await Promise.all([
-        sb.from("spins").select("artist, title, cover_url"),
-        sb.from("challenge_backlog").select("artist, title, cover_url")
+        sb.from("spins").select("artist, title, cover_url").in("title", wantedTitles),
+        sb.from("challenge_backlog").select("artist, title, cover_url").in("title", wantedTitles)
       ]);
       const addRows = (rows) => {
         (Array.isArray(rows) ? rows : []).forEach((r) => {
@@ -208,10 +221,16 @@
       ? studyCoverMap.get(normalizeStudyKey(studyMeta.artist, studyMeta.album))
       : "";
 
-    const heroSrc =
-      sanitizeUrl(article.hero_image_url) ||
-      sanitizeUrl(matchedCover) ||
+    const rawHero =
+      (article.hero_image_url && /^(https?:\/\/|assets\/|\.\/|\/)/i.test(String(article.hero_image_url).trim())
+        ? String(article.hero_image_url).trim()
+        : "") ||
+      (matchedCover && /^(https?:\/\/|assets\/|\.\/|\/)/i.test(String(matchedCover).trim())
+        ? String(matchedCover).trim()
+        : "") ||
       "assets/images/homepics/Sosa-Icon-V3.png";
+    const heroSrc = sanitizeUrl(rawHero) || "assets/images/homepics/Sosa-Icon-V3.png";
+    const heroCssUrl = sanitizeCssUrl(rawHero) || "assets/images/homepics/Sosa-Icon-V3.png";
 
     const categoriesHtml = categories
       .map((c) => `<h2 class="category">${escapeHtml(c)}</h2>`)
@@ -224,7 +243,7 @@
         <a href="${articleUrl}" class="img-wrapper is-study-cover-wrapper" aria-label="${escapeHtml(studyMeta.album || article.title || "Album review")}">
           <span class="study-corner-badge">A Sosa Study <span class="study-corner-kind">&middot; Review</span></span>
           <div class="study-blur-stage">
-            <div class="study-blur-bg" style="background-image: url('${heroSrc}');"></div>
+            <div class="study-blur-bg" style="background-image: url('${escapeHtml(heroCssUrl)}');"></div>
             <div class="study-cf-floor" aria-hidden="true"></div>
             <div class="study-card-sleeve">
               <img src="${heroSrc}" alt="${escapeHtml([studyMeta.artist, studyMeta.album].filter(Boolean).join(" — "))}" class="post-img" loading="lazy">

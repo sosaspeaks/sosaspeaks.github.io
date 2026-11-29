@@ -377,7 +377,7 @@ body.dark-mode .aero-theme-opt.is-moon {
 }
 
 i.bx {
-  transition: 0.4s;
+  transition: color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
   cursor: pointer;
 }
 
@@ -6494,7 +6494,7 @@ body.dark-mode .w7-auth-footer {
 
   .aero-month-popover {
     width: min(320px, calc(100vw - 28px));
-    right: -28px;
+    right: 0;
   }
 
   .cmd-text-short {
@@ -6520,7 +6520,7 @@ body.dark-mode .w7-auth-footer {
     display: flex !important;
     align-items: center !important;
     justify-content: flex-start !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     gap: 4px !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -6591,6 +6591,7 @@ body.dark-mode .w7-auth-footer {
   .aero-menu-dropdown {
     right: 0 !important;
     left: auto !important;
+    transform-origin: top right;
     min-width: 200px !important;
     max-width: calc(100vw - 32px) !important;
   }
@@ -6662,6 +6663,7 @@ body.dark-mode .w7-auth-footer {
     width: 100% !important;
   }
 
+  .add-album-inputs-group,
   .add-album-fields-col {
     width: 100% !important;
   }
@@ -6684,7 +6686,7 @@ body.dark-mode .w7-auth-footer {
 }
 
 @media (max-width: 640px) {
-  body.admin-active .tile-admin-actions {
+  body.is-admin .tile-admin-actions {
     opacity: 1 !important;
     pointer-events: auto !important;
   }
@@ -7171,6 +7173,7 @@ body.dark-mode .w7-auth-footer {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
+  transform-origin: top left;
   z-index: 999999;
   min-width: 220px;
   max-height: min(440px, calc(100vh - 160px));
@@ -7188,7 +7191,7 @@ body.dark-mode .w7-auth-footer {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  animation: aeroMenuFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: aeroMenuFadeIn 0.16s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .aero-menu-dropdown::-webkit-scrollbar {
@@ -7212,7 +7215,7 @@ body.dark-mode .w7-auth-footer {
 @keyframes aeroMenuFadeIn {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-4px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -7446,14 +7449,14 @@ body.dark-mode .aero-filter-capsule {
   box-shadow:
     0 2px 8px rgba(16, 185, 129, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  will-change: transform, width, height;
+  will-change: transform;
 }
 
 .aero-capsule-glider.is-ready {
   transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    width 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    height 0.22s cubic-bezier(0.23, 1, 0.32, 1),
     opacity 0.16s ease;
 }
 
@@ -8229,7 +8232,8 @@ body.dark-mode .tag-chip.chip-movement {
   position: absolute;
   top: calc(100% + 7px);
   left: 50%;
-  transform: translateX(-50%) translateY(-4px);
+  transform-origin: top center;
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
   padding: 5px 10px;
   border-radius: 7px;
   white-space: normal;
@@ -8239,7 +8243,10 @@ body.dark-mode .tag-chip.chip-movement {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+  transition:
+    opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1),
+    transform 0.16s cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0.16s ease;
   font-family: "Plus Jakarta Sans", sans-serif !important;
   font-size: 0.74rem;
   display: inline-flex;
@@ -8295,7 +8302,7 @@ body.dark-mode .tag-chip.chip-movement {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .context-popover-label {
@@ -11083,5 +11090,28 @@ body.dark-mode .memo-lightbox-caption {
 
   .memo-media-lightbox {
     padding: 10px;
+  }
+}
+
+/* Tactile Press Feedback & Reduced-Motion Baseline */
+.aero-command-btn:active,
+.aero-btn:active,
+.aero-month-picker-btn:active,
+.aero-month-nav-btn:active,
+.aero-filter-capsule button.filter-item:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-capsule-glider.is-ready,
+  .aero-menu-dropdown,
+  .aero-month-popover,
+  .context-pin-popover,
+  .topster-tile,
+  .aero-command-btn,
+  i.bx {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
