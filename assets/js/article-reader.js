@@ -657,7 +657,7 @@
     const isPoetry = article.post_type === "poetry";
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261123d");
+      await swapStylesheet("assets/css/review.css?v=20261129f");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
