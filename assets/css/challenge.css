@@ -108,16 +108,11 @@ body.dark-mode header.shadow {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 0;
+  padding: 14px 0;
 }
 
 .nav.container {
   max-width: 1140px;
-}
-
-header.shadow .nav {
-  padding: 12px 0;
-  transition: 0.2s;
 }
 
 .logo-icon {
@@ -679,7 +674,7 @@ menu.w7-month-tabs button[role="tab"].active,
 menu.w7-month-tabs button[role="tab"][aria-selected="true"] {
   background: linear-gradient(180deg, #ffffff 0%, #f4fbf7 100%) !important;
   color: #064e3b !important;
-  font-weight: 800;
+  font-weight: 700;
   border-color: #10b981 #10b981 transparent #10b981 !important;
   box-shadow:
     0 -3px 8px rgba(16, 185, 129, 0.18),
@@ -7481,7 +7476,7 @@ body.dark-mode .aero-capsule-glider {
   background: transparent;
   font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
   color: #334155;
   white-space: nowrap;

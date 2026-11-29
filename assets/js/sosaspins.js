@@ -19,22 +19,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
   const R2_PUBLIC_BASE = "https://assets.sosaspeaks.org";
   const R2_UPLOAD_ENDPOINT = localStorage.getItem("r2_upload_endpoint") || "https://upload.sosaspeaks.org/upload";
-  function isHostedAssetUrl(url) {
-    const u = String(url || "").trim();
-    return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
-  }
-  function normalizeLegacyStorageUrl(url) {
-    if (!url) return url;
-    const raw = String(url).trim();
-    const prefix = "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
-    if (raw.startsWith(prefix)) {
-      const rest = raw.slice(prefix.length);
-      if (rest.startsWith("covers/") || rest.startsWith("artists/")) {
-        return `${R2_PUBLIC_BASE}/${rest}`;
-      }
-    }
-    return raw;
-  }
+  const SOSA_SHARED = window.SosaShared || {};
+  const isHostedAssetUrl = SOSA_SHARED.isHostedAssetUrl;
+  const normalizeLegacyStorageUrl = SOSA_SHARED.normalizeLegacyStorageUrl;
   const supabaseClient = typeof window.createSosaSupabaseClient === "function"
     ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -1116,14 +1103,7 @@ function getDominantColorFromImg(imgUrl) {
   // ============================================================
   // SPIN COMMENTS & MODERATION QUEUE CONTROLLER
   // ============================================================
-  function escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
+  const escapeHtml = SOSA_SHARED.escapeHtml;
 
   function formatCommentDate(isoStr) {
     if (!isoStr) return "";
@@ -1466,12 +1446,7 @@ function getDominantColorFromImg(imgUrl) {
   // ============================================================
   let backlogTagEntries = [];
 
-  function safeToArray(val) {
-    if (!val) return [];
-    if (Array.isArray(val)) return val.map(x => String(x).trim()).filter(Boolean);
-    if (typeof val === "string") return val.split(",").map(x => x.trim()).filter(Boolean);
-    return [String(val).trim()];
-  }
+  const safeToArray = SOSA_SHARED.safeToArray;
 
   function getLiveGenrePool() {
     const set = new Set();
@@ -2789,97 +2764,12 @@ function getDominantColorFromImg(imgUrl) {
     insertMemoTextAtCursor(token, "", "", range);
   }
 
-  function sanitizeMemoImageUrl(rawUrl) {
-    const clean = String(rawUrl || "").trim();
-    if (!clean) return "";
-    if (/^https?:\/\/[^\s"'<>]+$/i.test(clean)) {
-      return normalizeLegacyStorageUrl(clean);
-    }
-    if (/^(?:\.\.\/)?assets\/[^\s"'<>]+$/i.test(clean)) {
-      return clean.replace(/^\.\.\//, "");
-    }
-    return "";
-  }
-
-  function isLikelyGifUrl(url) {
-    const u = String(url || "").toLowerCase();
-    return /\.gif(?:$|\?|#)/.test(u) || u.includes("giphy.com/") || u.includes("tenor.com/");
-  }
-
-  function parseMemoImageSizeSpec(rawSpec) {
-    const s = String(rawSpec || "").trim().toLowerCase();
-    if (!s) return null;
-    if (s === "xs" || s === "xsmall") return { preset: "xs", token: "xs", widthCss: "150px", isCustom: false };
-    if (s === "sm" || s === "small") return { preset: "sm", token: "sm", widthCss: "220px", isCustom: false };
-    if (s === "md" || s === "medium") return { preset: "md", token: "md", widthCss: "420px", isCustom: false };
-    if (s === "lg" || s === "large") return { preset: "lg", token: "lg", widthCss: "620px", isCustom: false };
-    if (s === "full" || s === "100%") return { preset: "full", token: "full", widthCss: "100%", isCustom: false };
-    const pxMatch = s.match(/^(\d{2,4})px$/);
-    if (pxMatch) {
-      const n = Math.min(900, Math.max(80, parseInt(pxMatch[1], 10)));
-      return { preset: "custom", token: `${n}px`, widthCss: `${n}px`, isCustom: true };
-    }
-    const pctMatch = s.match(/^(\d{2,3})%$/);
-    if (pctMatch) {
-      const n = Math.min(100, Math.max(20, parseInt(pctMatch[1], 10)));
-      return { preset: "custom", token: `${n}%`, widthCss: `${n}%`, isCustom: true };
-    }
-    return null;
-  }
-
-  function parseMemoImageTokenPayload(payload) {
-    const parts = String(payload || "").split("|").map(p => p.trim());
-    const url = parts[0] || "";
-    let sizeSpec = null;
-    const capParts = [];
-    for (let i = 1; i < parts.length; i++) {
-      const part = parts[i];
-      if (!part) continue;
-      if (!sizeSpec) {
-        const parsedSize = parseMemoImageSizeSpec(part);
-        if (parsedSize) {
-          sizeSpec = parsedSize;
-          continue;
-        }
-      }
-      capParts.push(part);
-    }
-    return { url, caption: capParts.join(" | "), sizeSpec };
-  }
-
-  function parseMemoMarkdownAlt(rawAlt) {
-    const parts = String(rawAlt || "").split("|").map(p => p.trim());
-    let sizeSpec = null;
-    const capParts = [];
-    for (const part of parts) {
-      if (!part) continue;
-      if (!sizeSpec) {
-        const parsedSize = parseMemoImageSizeSpec(part);
-        if (parsedSize) {
-          sizeSpec = parsedSize;
-          continue;
-        }
-      }
-      capParts.push(part);
-    }
-    return { caption: capParts.join(" | "), sizeSpec };
-  }
-
-  function renderMemoMediaFigure(rawUrl, rawCaption = "", rawSizeSpec = null) {
-    const safeUrl = sanitizeMemoImageUrl(rawUrl);
-    if (!safeUrl) return "";
-    const caption = String(rawCaption || "").trim();
-    const sizeSpec = typeof rawSizeSpec === "string" ? parseMemoImageSizeSpec(rawSizeSpec) : rawSizeSpec;
-    const sizeClass = sizeSpec ? `is-size-${sizeSpec.preset}` : "is-size-md";
-    const styleAttr = sizeSpec && sizeSpec.isCustom ? ` style="--memo-img-w:${sizeSpec.widthCss};"` : "";
-    const gifBadge = isLikelyGifUrl(safeUrl)
-      ? `<span class="memo-embed-gif-badge" aria-hidden="true">GIF</span>`
-      : "";
-    const escapedUrl = escapeHtml(safeUrl);
-    const escapedCap = escapeHtml(caption);
-    const capHtml = caption ? `<figcaption class="memo-embed-caption">${escapedCap}</figcaption>` : "";
-    return `<figure class="memo-embed-media ${sizeClass}"${styleAttr} data-memo-media-src="${escapedUrl}" data-memo-media-cap="${escapedCap}"><div class="memo-embed-img-wrap" onclick="event.stopPropagation(); window.openMemoMediaLightbox && window.openMemoMediaLightbox(this.parentElement.dataset.memoMediaSrc, this.parentElement.dataset.memoMediaCap);" title="Click to expand">${gifBadge}<img src="${escapedUrl}" alt="${escapedCap || "Memo image"}" loading="lazy" decoding="async" onerror="this.closest('.memo-embed-media')?.classList.add('is-broken')"></div>${capHtml}</figure>`;
-  }
+  const sanitizeMemoImageUrl = SOSA_SHARED.sanitizeMemoImageUrl;
+  const isLikelyGifUrl = SOSA_SHARED.isLikelyGifUrl;
+  const parseMemoImageSizeSpec = SOSA_SHARED.parseMemoImageSizeSpec;
+  const parseMemoImageTokenPayload = SOSA_SHARED.parseMemoImageTokenPayload;
+  const parseMemoMarkdownAlt = SOSA_SHARED.parseMemoMarkdownAlt;
+  const renderMemoMediaFigure = SOSA_SHARED.renderMemoMediaFigure;
 
   let selectedMemoImgSize = "md";
 
@@ -2958,22 +2848,13 @@ function getDominantColorFromImg(imgUrl) {
     const ext = getImageExtFromMime(blobOrFile.type, blobOrFile.name || "");
     const fileName = `memo_${artistSlug}_${Date.now()}.${ext}`;
     const token = await getAdminAccessToken();
-
-    const form = new FormData();
-    form.append("file", blobOrFile, fileName);
-    form.append("folder", COVERS_STORAGE_BUCKET);
-    form.append("filename", fileName);
-
-    const res = await fetch(R2_UPLOAD_ENDPOINT, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: form
+    return SOSA_SHARED.r2UploadBlob({
+      endpoint: R2_UPLOAD_ENDPOINT,
+      token,
+      blobOrFile,
+      folder: COVERS_STORAGE_BUCKET,
+      filename: fileName
     });
-    const payload = await res.json().catch(() => ({}));
-    if (!res.ok || !payload.url) {
-      throw new Error(payload.error || `Upload failed (HTTP ${res.status})`);
-    }
-    return payload.url;
   }
 
   function insertMemoImageToken(url, caption = "", sizeSpec = "md", customRange = null) {
@@ -2998,72 +2879,8 @@ function getDominantColorFromImg(imgUrl) {
     insertMemoTextAtCursor(`${leadNl}${token}${trailNl}`, "", "", range);
   }
 
-  let memoLightboxEl = null;
-  function closeMemoMediaLightbox() {
-    if (!memoLightboxEl) return;
-    memoLightboxEl.classList.remove("is-open");
-    setTimeout(() => {
-      if (memoLightboxEl && !memoLightboxEl.classList.contains("is-open")) {
-        memoLightboxEl.style.display = "none";
-      }
-    }, 180);
-  }
-
-  window.openMemoMediaLightbox = function openMemoMediaLightbox(src, caption = "") {
-    const safeUrl = sanitizeMemoImageUrl(src);
-    if (!safeUrl) return;
-    if (!memoLightboxEl) {
-      memoLightboxEl = document.createElement("div");
-      memoLightboxEl.id = "sosaMemoLightbox";
-      memoLightboxEl.className = "memo-media-lightbox";
-      memoLightboxEl.setAttribute("role", "dialog");
-      memoLightboxEl.setAttribute("aria-modal", "true");
-      memoLightboxEl.setAttribute("aria-label", "Expanded memo media");
-      memoLightboxEl.innerHTML = `
-        <div class="memo-lightbox-window">
-          <div class="memo-lightbox-titlebar">
-            <span class="memo-lightbox-title"><i class="bx bx-image"></i> <span id="memoLightboxLabel">Image Preview</span></span>
-            <button type="button" class="memo-lightbox-close" id="memoLightboxCloseBtn" aria-label="Close preview">&times;</button>
-          </div>
-          <div class="memo-lightbox-stage">
-            <img id="memoLightboxImg" alt="">
-            <div class="memo-lightbox-caption" id="memoLightboxCaption"></div>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(memoLightboxEl);
-      memoLightboxEl.addEventListener("click", (e) => {
-        if (e.target === memoLightboxEl) closeMemoMediaLightbox();
-      });
-      memoLightboxEl.querySelector("#memoLightboxCloseBtn")?.addEventListener("click", closeMemoMediaLightbox);
-    }
-    const imgEl = memoLightboxEl.querySelector("#memoLightboxImg");
-    const capEl = memoLightboxEl.querySelector("#memoLightboxCaption");
-    const lblEl = memoLightboxEl.querySelector("#memoLightboxLabel");
-    if (imgEl) {
-      imgEl.src = safeUrl;
-      imgEl.alt = caption || "Expanded memo media";
-    }
-    if (lblEl) lblEl.textContent = isLikelyGifUrl(safeUrl) ? "GIF Preview" : "Image Preview";
-    if (capEl) {
-      capEl.textContent = caption || "";
-      capEl.style.display = caption ? "block" : "none";
-    }
-    memoLightboxEl.style.display = "flex";
-    requestAnimationFrame(() => memoLightboxEl.classList.add("is-open"));
-  };
-
-  function isLikelyInlineQuote(rawText) {
-    const text = String(rawText || "").trim();
-    if (!text) return true;
-    const words = text.split(/\s+/).filter(Boolean);
-    if (/^[a-z]/.test(text)) return true;                 // starts lowercase (e.g. "hello, hello... hell-lo,")
-    if (/…|\.{2,}/.test(text)) return true;               // ellipsis inside spoken/sung phrasing
-    if (text.endsWith("?")) return true;                  // spoken question (unless matched in tracklist first!)
-    if (text.includes(",") && words.length >= 4) return true; // multi-clause lyric phrase
-    if (words.length >= 7 || text.length >= 48) return true;  // long phrase
-    return false;
-  }
+  const closeMemoMediaLightbox = SOSA_SHARED.closeMemoMediaLightbox;
+  const isLikelyInlineQuote = SOSA_SHARED.isLikelyInlineQuote;
 
   /**
    * Formats raw spin memo markup into safe, enriched HTML with clickable embedded spin pills,
@@ -3136,54 +2953,8 @@ function getDominantColorFromImg(imgUrl) {
       return marker;
     };
 
-    const sanitizeMemoBlockHtml = (htmlFragment) => {
-      const allowedTags = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "blockquote", "bilingual", "a", "ul", "ol", "li"]);
-      const doc = new DOMParser().parseFromString(`<div>${String(htmlFragment || "")}</div>`, "text/html");
-      const cleanNode = (node) => {
-        if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent);
-        if (node.nodeType !== Node.ELEMENT_NODE) return "";
-        const tag = node.tagName.toLowerCase();
-        if (tag === "script" || tag === "style" || tag === "iframe" || tag === "object" || tag === "embed" || tag === "svg") return "";
-        const inner = Array.from(node.childNodes).map(cleanNode).join("");
-        if (!allowedTags.has(tag)) return inner;
-        if (tag === "br") return "<br>";
-        const attrsOut = [];
-        for (const attr of Array.from(node.attributes)) {
-          const name = attr.name.toLowerCase();
-          const val = String(attr.value || "").trim();
-          if (name.startsWith("on") || name === "style") continue;
-          if (name === "href" && tag === "a") {
-            if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(val)) {
-              attrsOut.push(`href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer"`);
-            }
-          } else if (name === "data-song" || name === "data-track" || name === "data-from" || name === "title" || name === "class" || name === "lang") {
-            attrsOut.push(`${name}="${escapeHtml(val)}"`);
-          }
-        }
-        return `<${tag}${attrsOut.length ? " " + attrsOut.join(" ") : ""}>${inner}</${tag}>`;
-      };
-      return doc.body.firstChild ? Array.from(doc.body.firstChild.childNodes).map(cleanNode).join("") : "";
-    };
-
-    const sanitizeMemoInlineTag = (tagHtml) => {
-      const allowedInline = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "a"]);
-      const m = String(tagHtml || "").match(/^<\s*(\/?)\s*([a-z0-9-]+)([^>]*)>$/i);
-      if (!m) return "";
-      const isClose = !!m[1];
-      const tag = m[2].toLowerCase();
-      if (!allowedInline.has(tag)) return "";
-      if (isClose) return tag === "br" ? "" : `</${tag}>`;
-      if (tag === "br") return "<br>";
-      if (tag === "a") {
-        const hrefM = m[3].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-        const href = (hrefM ? (hrefM[1] || hrefM[2] || "") : "").trim();
-        if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(href)) {
-          return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
-        }
-        return "<a>";
-      }
-      return `<${tag}>`;
-    };
+    const sanitizeMemoBlockHtml = SOSA_SHARED.sanitizeMemoBlockHtml;
+    const sanitizeMemoInlineTag = SOSA_SHARED.sanitizeMemoInlineTag;
 
     // 1. Normalize, sanitize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
     cleanText = cleanText.replace(/<(bilingual|blockquote)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
@@ -4119,21 +3890,7 @@ function getDominantColorFromImg(imgUrl) {
   // ============================================================
   // LOAD LIVE SPINS & COMMENTS FROM SUPABASE
   // ============================================================
-  // Helper to parse "MM/DD/YY" strings into sortable Date timestamps
-  function parseLogDate(dateStr) {
-    if (!dateStr) return 0;
-    const parts = dateStr.trim().split("/");
-    if (parts.length !== 3) return 0;
-
-    const month = parseInt(parts[0], 10) - 1;
-    const day = parseInt(parts[1], 10);
-    let year = parseInt(parts[2], 10);
-
-    // Convert 2-digit year to 4-digit year (e.g., "26" -> 2026)
-    if (year < 100) year += 2000;
-
-    return new Date(year, month, day).getTime();
-  }
+  const parseLogDate = SOSA_SHARED.parseLogDate;
 
   function isSpinMoreRecent(candidate, existing) {
     if (!existing) return true;
@@ -4621,17 +4378,7 @@ function getDominantColorFromImg(imgUrl) {
     }
   }
 
-function getImageExtFromMime(mime, fallbackName = "") {
-  const m = String(mime || "").toLowerCase();
-  if (m.includes("gif")) return "gif";
-  if (m.includes("png")) return "png";
-  if (m.includes("webp")) return "webp";
-  if (m.includes("avif")) return "avif";
-  if (m.includes("svg")) return "svg";
-  const cleanUrl = String(fallbackName || "").split("?")[0].split("#")[0];
-  const nameExt = (cleanUrl.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return ["gif", "png", "webp", "avif", "jpg", "jpeg"].includes(nameExt) ? nameExt : "jpg";
-}
+const getImageExtFromMime = SOSA_SHARED.getImageExtFromMime;
 
 const COVERS_STORAGE_BUCKET = "covers";
 const ARTIST_STORAGE_BUCKET = "artists";
@@ -5947,7 +5694,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (!item || cfLastRenderedDetailsIdx === spinsCfIndex) return;
     cfLastRenderedDetailsIdx = spinsCfIndex;
 
-    const originalIdx = allEntries.indexOf(item);
+    const originalIdx = getEntryIndex(item);
     let displayType = item.type || "Album";
     if (displayType.toLowerCase() === "ep") displayType = "EP";
 
@@ -9220,8 +8967,28 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   await loadSpins();
   initTop100Controller();
 
+  let _entryIndexMap = null;
+  let _entryIndexRef = null;
+  let _entryIndexLen = -1;
+  function getEntryIndex(item) {
+    if (!item) return -1;
+    if (_entryIndexMap && _entryIndexRef === allEntries && _entryIndexLen === allEntries.length) {
+      const cached = _entryIndexMap.get(item);
+      if (cached !== undefined && allEntries[cached] === item) return cached;
+    }
+    const map = new Map();
+    for (let i = 0; i < allEntries.length; i++) {
+      map.set(allEntries[i], i);
+    }
+    _entryIndexMap = map;
+    _entryIndexRef = allEntries;
+    _entryIndexLen = allEntries.length;
+    const hit = map.get(item);
+    return hit !== undefined ? hit : -1;
+  }
+
   function renderSpinRowHtml(item) {
-    const originalIdx = allEntries.indexOf(item);
+    const originalIdx = getEntryIndex(item);
 
     const hasPrimary = item.genres && item.genres.length > 0;
     const hasSecondary = item.secondary_genres && item.secondary_genres.length > 0;
@@ -12999,6 +12766,10 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     });
 
     dirModal.addEventListener("click", (e) => {
+      if (e.target === dirModal) {
+        window.closeArtistDirectoryModal();
+        return;
+      }
       if (!e.target.closest(".artist-dir-combo-wrap")) {
         closeAllDirDropdowns();
       }
@@ -13256,12 +13027,6 @@ if (addTrackRatingRowBtn && trackRatingsList) {
         window.openArtistDirectoryModal();
       });
     }
-
-    dirModal.addEventListener("click", (e) => {
-      if (e.target === dirModal) {
-        window.closeArtistDirectoryModal();
-      }
-    });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && dirModal.style.display !== "none") {

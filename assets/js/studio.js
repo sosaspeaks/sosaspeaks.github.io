@@ -652,16 +652,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // --- DATA LOADING ---
+  const STUDIO_SIDEBAR_COLS =
+    "id, slug, title, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
+
   async function loadArticlesFromSupabase() {
     if (!sb || !isAdmin) return;
     try {
       const { data, error } = await sb
         .from("articles")
-        .select("*")
+        .select(STUDIO_SIDEBAR_COLS)
         .order("updated_at", { ascending: false });
 
       if (error) throw error;
-      allArticles = data || [];
+      // Preserve any already-fetched body_html cached in memory across sidebar refreshes
+      const prevBodyMap = new Map(
+        (allArticles || [])
+          .filter((a) => a && typeof a.body_html === "string")
+          .map((a) => [a.id, a.body_html])
+      );
+      allArticles = (data || []).map((row) =>
+        prevBodyMap.has(row.id) ? { ...row, body_html: prevBodyMap.get(row.id) } : row
+      );
 
       // Fetch lock status (without exposing password hashes)
       try {
@@ -1077,7 +1088,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       metaHeroTintColor.value = loadedTintRgb ? rgbToHex(...loadedTintRgb) : "#10b981";
     }
     syncHeroTintUI();
-    bodyHtmlEditor.value = article.body_html || "";
+    const hasCachedBody = typeof article.body_html === "string";
+    bodyHtmlEditor.value = hasCachedBody ? article.body_html : "";
 
     isDirty = false;
     renderCategoryChips();
@@ -1087,17 +1099,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateEditorStats();
     syncCodeHighlight();
     setSaveStatus(
-      "saved",
-      currentPublished
-        ? "Loaded (Live)"
-        : currentUnlisted
-          ? "Loaded (Unlisted)"
-          : "Loaded (Draft)"
+      hasCachedBody ? "saved" : "saving",
+      hasCachedBody
+        ? (currentPublished
+            ? "Loaded (Live)"
+            : currentUnlisted
+              ? "Loaded (Unlisted)"
+              : "Loaded (Draft)")
+        : "Loading body..."
     );
     renderSidebarList();
     updatePreview();
     if (article.hero_tint_enabled && !loadedTintRgb && article.hero_image_url) {
       sampleHeroTintFromUrl({ quiet: true });
+    }
+
+    if (!hasCachedBody && sb && article.id) {
+      const myLoadToken = editorSessionToken;
+      bodyHtmlEditor.disabled = true;
+      sb.from("articles")
+        .select("body_html")
+        .eq("id", article.id)
+        .single()
+        .then(({ data, error }) => {
+          if (myLoadToken !== editorSessionToken || currentArticleId !== article.id) return;
+          bodyHtmlEditor.disabled = false;
+          if (error) {
+            console.error("Failed to load article body:", error);
+            setSaveStatus("error", "Body load failed");
+            showToast("Failed to load article body: " + error.message, true);
+            return;
+          }
+          const loadedBody = (data && typeof data.body_html === "string") ? data.body_html : "";
+          article.body_html = loadedBody;
+          bodyHtmlEditor.value = loadedBody;
+          isDirty = false;
+          updateEditorStats();
+          syncCodeHighlight();
+          updatePreview();
+          setSaveStatus(
+            "saved",
+            currentPublished
+              ? "Loaded (Live)"
+              : currentUnlisted
+                ? "Loaded (Unlisted)"
+                : "Loaded (Draft)"
+          );
+        })
+        .catch((err) => {
+          if (myLoadToken !== editorSessionToken) return;
+          bodyHtmlEditor.disabled = false;
+          console.error("Failed to load article body:", err);
+          setSaveStatus("error", "Body load failed");
+        });
     }
   }
 

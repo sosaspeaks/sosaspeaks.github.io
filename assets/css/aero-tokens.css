@@ -1,0 +1,100 @@
+/* ==========================================================================
+   SosaSpeaks & SosaSpins — Shared Windows 7 Aero Glass Design Tokens
+   Zero-build CSS custom properties & reduced-motion baseline shared across portals
+   ========================================================================== */
+
+:root {
+  /* Motion Curves & Durations (emil-design-eng) */
+  --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-aero-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-press: 90ms;
+  --dur-fast: 150ms;
+  --dur-ui: 200ms;
+  --dur-glider: 220ms;
+
+  /* Windows 7 Aero Glass Surfaces (Light) */
+  --aero-glass-surface: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(240, 247, 255, 0.76) 48%,
+    rgba(226, 238, 249, 0.7) 52%,
+    rgba(242, 248, 255, 0.86) 100%
+  );
+  --aero-glass-border: rgba(140, 175, 210, 0.55);
+  --aero-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --aero-popover-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(240, 247, 254, 0.95) 100%
+  );
+
+  /* Aero Emerald Signature Gloss */
+  --aero-emerald-gloss: linear-gradient(
+    180deg,
+    #34d399 0%,
+    #10b981 48%,
+    #059669 52%,
+    #047857 100%
+  );
+  --aero-emerald-border: #047857;
+  --aero-emerald-shadow:
+    0 2px 8px rgba(16, 185, 129, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+
+  /* Blur Radii */
+  --aero-blur-panel: blur(16px) saturate(155%);
+  --aero-blur-popover: blur(14px) saturate(145%);
+}
+
+body.dark-mode,
+.dark-mode {
+  --aero-glass-surface: linear-gradient(
+    180deg,
+    rgba(35, 48, 70, 0.88) 0%,
+    rgba(22, 32, 48, 0.82) 48%,
+    rgba(15, 23, 38, 0.9) 52%,
+    rgba(25, 36, 54, 0.9) 100%
+  );
+  --aero-glass-border: rgba(148, 195, 255, 0.24);
+  --aero-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --aero-popover-bg: linear-gradient(
+    180deg,
+    rgba(26, 35, 48, 0.98) 0%,
+    rgba(15, 23, 42, 0.96) 100%
+  );
+  --aero-emerald-border: rgba(110, 231, 183, 0.65);
+  --aero-emerald-shadow:
+    0 2px 10px rgba(16, 185, 129, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Unified Reduced-Motion Baseline Across All Portals */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .aero-capsule-glider,
+  .aero-menu-dropdown,
+  .aero-month-popover,
+  .ribbon-drop-menu,
+  .context-pin-popover,
+  .memo-media-lightbox,
+  .spins-admin-drawer,
+  .album-bank-drawer,
+  .timeline-continuous-sheet,
+  .to-top,
+  .top100-tile,
+  .topster-tile,
+  .post-box {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

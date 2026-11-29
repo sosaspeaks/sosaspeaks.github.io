@@ -2,10 +2,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
   const R2_UPLOAD_ENDPOINT = localStorage.getItem("r2_upload_endpoint") || "https://upload.sosaspeaks.org/upload";
-  function isHostedAssetUrl(url) {
-    const u = String(url || "").trim();
-    return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
-  }
+  const SOSA_SHARED = window.SosaShared || {};
+  const isHostedAssetUrl = SOSA_SHARED.isHostedAssetUrl;
+  const normalizeLegacyStorageUrl = SOSA_SHARED.normalizeLegacyStorageUrl;
 
   let sb = window.supabaseClient;
   if (!sb && typeof window.createSosaSupabaseClient === "function") {
@@ -111,15 +110,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const backlogSearchSummaryBar = document.getElementById("backlogSearchSummaryBar");
   let backlogSearchQuery = "";
 
-  function escapeHtml(str) {
-    if (str === null || str === undefined) return "";
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
+  const escapeHtml = SOSA_SHARED.escapeHtml;
 
   function normalizeSearchText(str) {
     if (!str) return "";
@@ -241,30 +232,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {}
   }
 
-  function parseLogDate(dateStr) {
-    if (!dateStr) return 0;
-    const raw = String(dateStr).trim();
-    const parts = raw.split("/");
-    if (parts.length === 3) {
-      const month = parseInt(parts[0], 10) - 1;
-      const day = parseInt(parts[1], 10);
-      let year = parseInt(parts[2], 10);
-      if (!isNaN(month) && !isNaN(day) && !isNaN(year)) {
-        if (year < 100) year += 2000;
-        return new Date(year, month, day).getTime();
-      }
-    }
-    const isoParts = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    if (isoParts) {
-      return new Date(
-        parseInt(isoParts[1], 10),
-        parseInt(isoParts[2], 10) - 1,
-        parseInt(isoParts[3], 10)
-      ).getTime();
-    }
-    const parsed = Date.parse(raw);
-    return isNaN(parsed) ? 0 : parsed;
-  }
+  const parseLogDate = SOSA_SHARED.parseLogDate;
 
   function applyProgressExpandedState(expanded) {
     if (!progressBox) return;
@@ -1034,12 +1002,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return val.split(",").map(s => s.trim()).filter(Boolean);
   }
 
-  function safeToArray(val) {
-    if (!val) return [];
-    if (Array.isArray(val)) return val.map(x => String(x).trim()).filter(Boolean);
-    if (typeof val === "string") return val.split(",").map(x => x.trim()).filter(Boolean);
-    return [String(val).trim()];
-  }
+  const safeToArray = SOSA_SHARED.safeToArray;
 
   function parseFavTracks(raw) {
     if (!raw) return [];
@@ -2040,27 +2003,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_");
       const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const fileName = `${cleanArtist}_${cleanTitle}_${Date.now()}.jpg`;
+      const ext = SOSA_SHARED.getImageExtFromMime("", imageUrl);
+      const fileName = `${cleanArtist}_${cleanTitle}_${Date.now()}.${ext}`;
 
-      const res = await fetch(R2_UPLOAD_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          sourceUrl: imageUrl,
-          folder: "covers",
-          filename: fileName
-        })
+      return await SOSA_SHARED.r2MirrorUrl({
+        endpoint: R2_UPLOAD_ENDPOINT,
+        token,
+        sourceUrl: imageUrl,
+        folder: "covers",
+        filename: fileName
       });
-
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload.url) {
-        console.warn("R2 mirror upload error:", payload.error || `HTTP ${res.status}`);
-        return imageUrl;
-      }
-      return payload.url;
     } catch (err) {
       console.warn(`Could not upload art for "${artist} - ${title}", keeping remote URL:`, err);
       return imageUrl;
@@ -3315,17 +3267,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return null;
   }
 
-  function isLikelyInlineQuote(rawText) {
-    const text = String(rawText || "").trim();
-    if (!text) return true;
-    const words = text.split(/\s+/).filter(Boolean);
-    if (/^[a-z]/.test(text)) return true;
-    if (/…|\.{2,}/.test(text)) return true;
-    if (text.endsWith("?")) return true;
-    if (text.includes(",") && words.length >= 4) return true;
-    if (words.length >= 7 || text.length >= 48) return true;
-    return false;
-  }
+  const isLikelyInlineQuote = SOSA_SHARED.isLikelyInlineQuote;
 
   function formatSpinMemoHtml(rawMemo, { trackRatings = [], favTracks = [] } = {}) {
     if (!rawMemo) return "";
@@ -3391,54 +3333,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       return marker;
     };
 
-    const sanitizeMemoBlockHtml = (htmlFragment) => {
-      const allowedTags = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "blockquote", "bilingual", "a", "ul", "ol", "li"]);
-      const doc = new DOMParser().parseFromString(`<div>${String(htmlFragment || "")}</div>`, "text/html");
-      const cleanNode = (node) => {
-        if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent);
-        if (node.nodeType !== Node.ELEMENT_NODE) return "";
-        const tag = node.tagName.toLowerCase();
-        if (tag === "script" || tag === "style" || tag === "iframe" || tag === "object" || tag === "embed" || tag === "svg") return "";
-        const inner = Array.from(node.childNodes).map(cleanNode).join("");
-        if (!allowedTags.has(tag)) return inner;
-        if (tag === "br") return "<br>";
-        const attrsOut = [];
-        for (const attr of Array.from(node.attributes)) {
-          const name = attr.name.toLowerCase();
-          const val = String(attr.value || "").trim();
-          if (name.startsWith("on") || name === "style") continue;
-          if (name === "href" && tag === "a") {
-            if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(val)) {
-              attrsOut.push(`href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer"`);
-            }
-          } else if (name === "data-song" || name === "data-track" || name === "data-from" || name === "title" || name === "class" || name === "lang") {
-            attrsOut.push(`${name}="${escapeHtml(val)}"`);
-          }
-        }
-        return `<${tag}${attrsOut.length ? " " + attrsOut.join(" ") : ""}>${inner}</${tag}>`;
-      };
-      return doc.body.firstChild ? Array.from(doc.body.firstChild.childNodes).map(cleanNode).join("") : "";
-    };
-
-    const sanitizeMemoInlineTag = (tagHtml) => {
-      const allowedInline = new Set(["b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span", "small", "sub", "sup", "a"]);
-      const m = String(tagHtml || "").match(/^<\s*(\/?)\s*([a-z0-9-]+)([^>]*)>$/i);
-      if (!m) return "";
-      const isClose = !!m[1];
-      const tag = m[2].toLowerCase();
-      if (!allowedInline.has(tag)) return "";
-      if (isClose) return tag === "br" ? "" : `</${tag}>`;
-      if (tag === "br") return "<br>";
-      if (tag === "a") {
-        const hrefM = m[3].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-        const href = (hrefM ? (hrefM[1] || hrefM[2] || "") : "").trim();
-        if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(href)) {
-          return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
-        }
-        return "<a>";
-      }
-      return `<${tag}>`;
-    };
+    const sanitizeMemoBlockHtml = SOSA_SHARED.sanitizeMemoBlockHtml;
+    const sanitizeMemoInlineTag = SOSA_SHARED.sanitizeMemoInlineTag;
 
     // 1. Normalize, sanitize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
     cleanText = cleanText.replace(/<(bilingual|blockquote)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
@@ -3480,69 +3376,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     // 3b. Explicit [[img:URL|size|Caption]] and markdown ![Caption|size](URL) embeds
-    const parseChallengeImgSize = (rawSpec) => {
-      const s = String(rawSpec || "").trim().toLowerCase();
-      if (!s) return null;
-      if (s === "xs" || s === "xsmall") return { preset: "xs", widthCss: "150px", isCustom: false };
-      if (s === "sm" || s === "small") return { preset: "sm", widthCss: "220px", isCustom: false };
-      if (s === "md" || s === "medium") return { preset: "md", widthCss: "420px", isCustom: false };
-      if (s === "lg" || s === "large") return { preset: "lg", widthCss: "620px", isCustom: false };
-      if (s === "full" || s === "100%") return { preset: "full", widthCss: "100%", isCustom: false };
-      const pxM = s.match(/^(\d{2,4})px$/);
-      if (pxM) {
-        const n = Math.min(900, Math.max(80, parseInt(pxM[1], 10)));
-        return { preset: "custom", widthCss: `${n}px`, isCustom: true };
-      }
-      const pctM = s.match(/^(\d{2,3})%$/);
-      if (pctM) {
-        const n = Math.min(100, Math.max(20, parseInt(pctM[1], 10)));
-        return { preset: "custom", widthCss: `${n}%`, isCustom: true };
-      }
-      return null;
-    };
-
-    const splitImgMetaParts = (parts) => {
-      let sizeSpec = null;
-      const capParts = [];
-      for (const raw of parts) {
-        const part = String(raw || "").trim();
-        if (!part) continue;
-        if (!sizeSpec) {
-          const parsedSize = parseChallengeImgSize(part);
-          if (parsedSize) { sizeSpec = parsedSize; continue; }
-        }
-        capParts.push(part);
-      }
-      return { cap: capParts.join(" | "), sizeSpec };
-    };
-
-    const renderChallengeMemoImg = (rawUrl, rawCap = "", sizeSpec = null) => {
-      const clean = String(rawUrl || "").trim();
-      let safeUrl = "";
-      if (/^https?:\/\/[^\s"'<>]+$/i.test(clean)) safeUrl = normalizeLegacyStorageUrl(clean);
-      else if (/^(?:\.\.\/)?assets\/[^\s"'<>]+$/i.test(clean)) safeUrl = clean.replace(/^\.\.\//, "");
-      if (!safeUrl) return "";
-      const cap = String(rawCap || "").trim();
-      const sizeClass = sizeSpec ? `is-size-${sizeSpec.preset}` : "is-size-md";
-      const styleAttr = sizeSpec && sizeSpec.isCustom ? ` style="--memo-img-w:${sizeSpec.widthCss};"` : "";
-      const isGif = /\.gif(?:$|\?|#)/i.test(safeUrl) || /giphy\.com\/|tenor\.com\//i.test(safeUrl);
-      const gifBadge = isGif ? `<span class="memo-embed-gif-badge" aria-hidden="true">GIF</span>` : "";
-      const eUrl = escapeHtml(safeUrl);
-      const eCap = escapeHtml(cap);
-      const capHtml = cap ? `<figcaption class="memo-embed-caption">${eCap}</figcaption>` : "";
-      return `<figure class="memo-embed-media ${sizeClass}"${styleAttr} data-memo-media-src="${eUrl}" data-memo-media-cap="${eCap}"><div class="memo-embed-img-wrap" onclick="event.stopPropagation(); window.openMemoMediaLightbox && window.openMemoMediaLightbox(this.parentElement.dataset.memoMediaSrc, this.parentElement.dataset.memoMediaCap);" title="Click to expand">${gifBadge}<img src="${eUrl}" alt="${eCap || "Memo image"}" loading="lazy" decoding="async" onerror="this.closest('.memo-embed-media')?.classList.add('is-broken')"></div>${capHtml}</figure>`;
-    };
-
     cleanText = cleanText.replace(/\[\[img:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
-      const parts = String(payload || "").split("|");
-      const url = (parts[0] || "").trim();
-      const { cap, sizeSpec } = splitImgMetaParts(parts.slice(1));
-      return stash(renderChallengeMemoImg(url, cap, sizeSpec));
+      const parsed = SOSA_SHARED.parseMemoImageTokenPayload(payload);
+      return stash(SOSA_SHARED.renderMemoMediaFigure(parsed.url, parsed.caption, parsed.sizeSpec));
     });
 
     cleanText = cleanText.replace(/!\[([^\]\r\n]*)\]\((https?:\/\/[^\s)]+|(?:\.\.\/)?assets\/[^\s)]+)\)/gi, (_, alt, url) => {
-      const { cap, sizeSpec } = splitImgMetaParts(String(alt || "").split("|"));
-      return stash(renderChallengeMemoImg(url, cap, sizeSpec));
+      const parsed = SOSA_SHARED.parseMemoMarkdownAlt(alt);
+      return stash(SOSA_SHARED.renderMemoMediaFigure(url, parsed.caption, parsed.sizeSpec));
     });
 
     // 4. Legacy markdown audio links [Track](https://...) -> Playable Concept #3 pill
@@ -3604,59 +3445,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return formatted;
   }
 
-  let challengeMemoLightboxEl = null;
-  function closeChallengeMemoLightbox() {
-    if (!challengeMemoLightboxEl) return;
-    challengeMemoLightboxEl.classList.remove("is-open");
-    setTimeout(() => {
-      if (challengeMemoLightboxEl && !challengeMemoLightboxEl.classList.contains("is-open")) {
-        challengeMemoLightboxEl.style.display = "none";
-      }
-    }, 180);
-  }
-  if (!window.openMemoMediaLightbox) {
-    window.openMemoMediaLightbox = function openChallengeMemoLightbox(src, caption = "") {
-      const clean = String(src || "").trim();
-      if (!/^https?:\/\/[^\s"'<>]+$/i.test(clean) && !/^assets\/[^\s"'<>]+$/i.test(clean)) return;
-      if (!challengeMemoLightboxEl) {
-        challengeMemoLightboxEl = document.createElement("div");
-        challengeMemoLightboxEl.id = "sosaMemoLightbox";
-        challengeMemoLightboxEl.className = "memo-media-lightbox";
-        challengeMemoLightboxEl.setAttribute("role", "dialog");
-        challengeMemoLightboxEl.setAttribute("aria-modal", "true");
-        challengeMemoLightboxEl.innerHTML = `
-          <div class="memo-lightbox-window">
-            <div class="memo-lightbox-titlebar">
-              <span class="memo-lightbox-title"><i class="bx bx-image"></i> <span id="memoLightboxLabel">Image Preview</span></span>
-              <button type="button" class="memo-lightbox-close" id="memoLightboxCloseBtn" aria-label="Close preview">&times;</button>
-            </div>
-            <div class="memo-lightbox-stage">
-              <img id="memoLightboxImg" alt="">
-              <div class="memo-lightbox-caption" id="memoLightboxCaption"></div>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(challengeMemoLightboxEl);
-        challengeMemoLightboxEl.addEventListener("click", (e) => {
-          if (e.target === challengeMemoLightboxEl) closeChallengeMemoLightbox();
-        });
-        challengeMemoLightboxEl.querySelector("#memoLightboxCloseBtn")?.addEventListener("click", closeChallengeMemoLightbox);
-        document.addEventListener("keydown", (e) => {
-          if (e.key === "Escape" && challengeMemoLightboxEl && challengeMemoLightboxEl.classList.contains("is-open")) {
-            closeChallengeMemoLightbox();
-          }
-        });
-      }
-      const imgEl = challengeMemoLightboxEl.querySelector("#memoLightboxImg");
-      const capEl = challengeMemoLightboxEl.querySelector("#memoLightboxCaption");
-      const lblEl = challengeMemoLightboxEl.querySelector("#memoLightboxLabel");
-      if (imgEl) { imgEl.src = clean; imgEl.alt = caption || "Expanded memo media"; }
-      if (lblEl) lblEl.textContent = /\.gif(?:$|\?|#)/i.test(clean) ? "GIF Preview" : "Image Preview";
-      if (capEl) { capEl.textContent = caption || ""; capEl.style.display = caption ? "block" : "none"; }
-      challengeMemoLightboxEl.style.display = "flex";
-      requestAnimationFrame(() => challengeMemoLightboxEl.classList.add("is-open"));
-    };
-  }
+  // Memo lightbox is provided globally by SosaShared (window.openMemoMediaLightbox)
 
   window.toggleChallengeTrackRatings = function(panelId, btn) {
     const listEl = document.getElementById(panelId);
@@ -4713,6 +4502,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Load Data (sequence-guarded against overlapping refreshes)
+  const CHALLENGE_SPIN_COLS =
+    "id, artist, title, year, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, memo, track_ratings";
   let loadDataSeq = 0;
   async function loadData(preferredMonth = null) {
     const mySeq = ++loadDataSeq;
@@ -4720,7 +4511,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const [backlogRes, spinsRes] = await Promise.all([
         sb.from("challenge_backlog").select("*"),
-        sb.from("spins").select("*")
+        sb.from("spins").select(CHALLENGE_SPIN_COLS)
       ]);
       if (mySeq !== loadDataSeq) return;
 
@@ -4810,10 +4601,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (legacyItems.length === 0) return;
 
       isMigratingReasons = true;
-      for (const item of legacyItems) {
-        const oldR = (item._raw_relisten_reason || "").toLowerCase().trim();
-        const newR = REASON_MIGRATION_MAP[oldR];
-        if (newR && item.id) {
+      const chunkSize = 5;
+      for (let i = 0; i < legacyItems.length; i += chunkSize) {
+        const chunk = legacyItems.slice(i, i + chunkSize);
+        await Promise.all(chunk.map(async (item) => {
+          const oldR = (item._raw_relisten_reason || "").toLowerCase().trim();
+          const newR = REASON_MIGRATION_MAP[oldR];
+          if (!newR || !item.id) return;
           const { error: migErr } = await sb.from("challenge_backlog").update({ relisten_reason: newR }).eq("id", item.id);
           if (migErr) {
             console.warn(`[Recalibrate] Failed migrating legacy reason for #${item.id}:`, migErr);
@@ -4821,7 +4615,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             item.relisten_reason = newR;
             item._raw_relisten_reason = newR;
           }
-        }
+        }));
       }
     } catch (err) {
       console.warn("Reason migration sync notice:", err);
@@ -4840,18 +4634,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (pending.length === 0) return;
 
       isSyncingSpinTracks = true;
-      for (const item of pending) {
-        const { error } = await sb
-          .from("challenge_backlog")
-          .update({ track_ratings: item.track_ratings })
-          .eq("id", item.id);
-        if (error) {
-          if (String(error.message || "").toLowerCase().includes("track_ratings")) {
-            break;
+      let missingTrackRatingsCol = false;
+      const chunkSize = 5;
+      for (let i = 0; i < pending.length && !missingTrackRatingsCol; i += chunkSize) {
+        const chunk = pending.slice(i, i + chunkSize);
+        await Promise.all(chunk.map(async (item) => {
+          const { error } = await sb
+            .from("challenge_backlog")
+            .update({ track_ratings: item.track_ratings })
+            .eq("id", item.id);
+          if (error) {
+            if (String(error.message || "").toLowerCase().includes("track_ratings")) {
+              missingTrackRatingsCol = true;
+            }
+          } else {
+            item._syncTracksFromSpin = false;
           }
-        } else {
-          item._syncTracksFromSpin = false;
-        }
+        }));
       }
     } catch (err) {
       console.warn("Spin track sync notice:", err);

@@ -1,0 +1,393 @@
+/**
+ * SosaShared — Zero-Build Shared Utility Namespace for SosaSpins Portals
+ * Centralizes HTML escaping, date parsing, storage URL normalization,
+ * raster image extension/R2 upload helpers, memo HTML/media sanitization,
+ * and the Aero memo media lightbox across sosaspins.js, challenge.js, sotd.js, and stats.js.
+ */
+(function (global) {
+  "use strict";
+
+  const R2_PUBLIC_BASE = "https://assets.sosaspeaks.org";
+  const LEGACY_STORAGE_PREFIX =
+    "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function safeToArray(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) return val.map((v) => String(v || "").trim()).filter(Boolean);
+    if (typeof val === "string") {
+      return val.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    const s = String(val).trim();
+    return s ? [s] : [];
+  }
+
+  function parseLogDate(dateStr) {
+    if (!dateStr) return 0;
+    const raw = String(dateStr).trim();
+    const parts = raw.split("/");
+    if (parts.length === 3) {
+      const m = parseInt(parts[0], 10);
+      const d = parseInt(parts[1], 10);
+      let y = parseInt(parts[2], 10);
+      if (Number.isFinite(m) && Number.isFinite(d) && Number.isFinite(y)) {
+        if (y < 100) y += 2000;
+        return new Date(y, m - 1, d).getTime();
+      }
+    }
+    const isoParts = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (isoParts) {
+      return new Date(
+        parseInt(isoParts[1], 10),
+        parseInt(isoParts[2], 10) - 1,
+        parseInt(isoParts[3], 10)
+      ).getTime();
+    }
+    const ts = Date.parse(raw);
+    return Number.isFinite(ts) ? ts : 0;
+  }
+
+  function isHostedAssetUrl(url) {
+    const u = String(url || "").trim();
+    return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
+  }
+
+  function normalizeLegacyStorageUrl(url) {
+    if (!url) return url;
+    const raw = String(url).trim();
+    if (raw.startsWith(LEGACY_STORAGE_PREFIX)) {
+      const rest = raw.slice(LEGACY_STORAGE_PREFIX.length);
+      if (rest.startsWith("covers/") || rest.startsWith("artists/")) {
+        return `${R2_PUBLIC_BASE}/${rest}`;
+      }
+    }
+    return raw;
+  }
+
+  // Raster image extensions only (SVG excluded to match Worker/Storage policy)
+  function getImageExtFromMime(mime, fallbackName = "") {
+    const m = String(mime || "").toLowerCase();
+    if (m.includes("gif")) return "gif";
+    if (m.includes("png")) return "png";
+    if (m.includes("webp")) return "webp";
+    if (m.includes("avif")) return "avif";
+    if (m.includes("jpeg") || m.includes("jpg")) return "jpg";
+    const cleanUrl = String(fallbackName || "").split("?")[0].split("#")[0];
+    const nameExt = (cleanUrl.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return ["gif", "png", "webp", "avif", "jpg", "jpeg"].includes(nameExt) ? nameExt : "jpg";
+  }
+
+  function sanitizeMemoImageUrl(rawUrl) {
+    const clean = String(rawUrl || "").trim();
+    if (!clean) return "";
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(clean)) {
+      return normalizeLegacyStorageUrl(clean);
+    }
+    if (/^(?:\.\.\/)?assets\/[^\s"'<>]+$/i.test(clean)) {
+      return clean.replace(/^\.\.\//, "");
+    }
+    return "";
+  }
+
+  function isLikelyGifUrl(url) {
+    const u = String(url || "").toLowerCase();
+    return /\.gif(?:$|\?|#)/.test(u) || u.includes("giphy.com/") || u.includes("tenor.com/");
+  }
+
+  function parseMemoImageSizeSpec(rawSpec) {
+    const s = String(rawSpec || "").trim().toLowerCase();
+    if (!s) return null;
+    if (s === "xs" || s === "xsmall") return { preset: "xs", token: "xs", widthCss: "150px", isCustom: false };
+    if (s === "sm" || s === "small") return { preset: "sm", token: "sm", widthCss: "220px", isCustom: false };
+    if (s === "md" || s === "medium") return { preset: "md", token: "md", widthCss: "420px", isCustom: false };
+    if (s === "lg" || s === "large") return { preset: "lg", token: "lg", widthCss: "620px", isCustom: false };
+    if (s === "full" || s === "100%") return { preset: "full", token: "full", widthCss: "100%", isCustom: false };
+    const pxMatch = s.match(/^(\d{2,4})px$/);
+    if (pxMatch) {
+      const n = Math.min(900, Math.max(80, parseInt(pxMatch[1], 10)));
+      return { preset: "custom", token: `${n}px`, widthCss: `${n}px`, isCustom: true };
+    }
+    const pctMatch = s.match(/^(\d{2,3})%$/);
+    if (pctMatch) {
+      const n = Math.min(100, Math.max(20, parseInt(pctMatch[1], 10)));
+      return { preset: "custom", token: `${n}%`, widthCss: `${n}%`, isCustom: true };
+    }
+    return null;
+  }
+
+  function parseMemoImageTokenPayload(payload) {
+    const parts = String(payload || "").split("|").map((p) => p.trim());
+    const url = parts[0] || "";
+    let sizeSpec = null;
+    const capParts = [];
+    for (let i = 1; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part) continue;
+      if (!sizeSpec) {
+        const parsedSize = parseMemoImageSizeSpec(part);
+        if (parsedSize) {
+          sizeSpec = parsedSize;
+          continue;
+        }
+      }
+      capParts.push(part);
+    }
+    return { url, caption: capParts.join(" | "), sizeSpec };
+  }
+
+  function parseMemoMarkdownAlt(rawAlt) {
+    const parts = String(rawAlt || "").split("|").map((p) => p.trim());
+    let sizeSpec = null;
+    const capParts = [];
+    for (const part of parts) {
+      if (!part) continue;
+      if (!sizeSpec) {
+        const parsedSize = parseMemoImageSizeSpec(part);
+        if (parsedSize) {
+          sizeSpec = parsedSize;
+          continue;
+        }
+      }
+      capParts.push(part);
+    }
+    return { caption: capParts.join(" | "), sizeSpec };
+  }
+
+  function renderMemoMediaFigure(rawUrl, rawCaption = "", rawSizeSpec = null) {
+    const safeUrl = sanitizeMemoImageUrl(rawUrl);
+    if (!safeUrl) return "";
+    const caption = String(rawCaption || "").trim();
+    const sizeSpec = typeof rawSizeSpec === "string" ? parseMemoImageSizeSpec(rawSizeSpec) : rawSizeSpec;
+    const sizeClass = sizeSpec ? `is-size-${sizeSpec.preset}` : "is-size-md";
+    const styleAttr = sizeSpec && sizeSpec.isCustom ? ` style="--memo-img-w:${sizeSpec.widthCss};"` : "";
+    const gifBadge = isLikelyGifUrl(safeUrl)
+      ? `<span class="memo-embed-gif-badge" aria-hidden="true">GIF</span>`
+      : "";
+    const escapedUrl = escapeHtml(safeUrl);
+    const escapedCap = escapeHtml(caption);
+    const capHtml = caption ? `<figcaption class="memo-embed-caption">${escapedCap}</figcaption>` : "";
+    return `<figure class="memo-embed-media ${sizeClass}"${styleAttr} data-memo-media-src="${escapedUrl}" data-memo-media-cap="${escapedCap}"><div class="memo-embed-img-wrap" onclick="event.stopPropagation(); window.openMemoMediaLightbox && window.openMemoMediaLightbox(this.parentElement.dataset.memoMediaSrc, this.parentElement.dataset.memoMediaCap);" title="Click to expand">${gifBadge}<img src="${escapedUrl}" alt="${escapedCap || "Memo image"}" loading="lazy" decoding="async" onerror="this.closest('.memo-embed-media')?.classList.add('is-broken')"></div>${capHtml}</figure>`;
+  }
+
+  const MEMO_BLOCK_ALLOWED_TAGS = new Set([
+    "b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span",
+    "small", "sub", "sup", "blockquote", "bilingual", "a", "ul", "ol", "li"
+  ]);
+
+  const MEMO_INLINE_ALLOWED_TAGS = new Set([
+    "b", "strong", "i", "em", "u", "s", "del", "br", "p", "div", "span",
+    "small", "sub", "sup", "a"
+  ]);
+
+  const MEMO_DANGEROUS_TAGS = new Set(["script", "style", "iframe", "object", "embed", "svg"]);
+
+  function sanitizeMemoBlockHtml(htmlFragment) {
+    const doc = new DOMParser().parseFromString(`<div>${String(htmlFragment || "")}</div>`, "text/html");
+    const cleanNode = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent);
+      if (node.nodeType !== Node.ELEMENT_NODE) return "";
+      const tag = node.tagName.toLowerCase();
+      if (MEMO_DANGEROUS_TAGS.has(tag)) return "";
+      const inner = Array.from(node.childNodes).map(cleanNode).join("");
+      if (!MEMO_BLOCK_ALLOWED_TAGS.has(tag)) return inner;
+      if (tag === "br") return "<br>";
+      const attrsOut = [];
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        const val = String(attr.value || "").trim();
+        if (name.startsWith("on") || name === "style") continue;
+        if (name === "href" && tag === "a") {
+          if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(val)) {
+            attrsOut.push(`href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer"`);
+          }
+        } else if (
+          name === "data-song" ||
+          name === "data-track" ||
+          name === "data-from" ||
+          name === "title" ||
+          name === "class" ||
+          name === "lang"
+        ) {
+          attrsOut.push(`${name}="${escapeHtml(val)}"`);
+        }
+      }
+      return `<${tag}${attrsOut.length ? " " + attrsOut.join(" ") : ""}>${inner}</${tag}>`;
+    };
+    return doc.body.firstChild ? Array.from(doc.body.firstChild.childNodes).map(cleanNode).join("") : "";
+  }
+
+  function sanitizeMemoInlineTag(tagHtml) {
+    const m = String(tagHtml || "").match(/^<\s*(\/?)\s*([a-z0-9-]+)([^>]*)>$/i);
+    if (!m) return "";
+    const isClose = !!m[1];
+    const tag = m[2].toLowerCase();
+    if (!MEMO_INLINE_ALLOWED_TAGS.has(tag)) return "";
+    if (isClose) return tag === "br" ? "" : `</${tag}>`;
+    if (tag === "br") return "<br>";
+    if (tag === "a") {
+      const hrefM = m[3].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      const href = (hrefM ? (hrefM[1] || hrefM[2] || "") : "").trim();
+      if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(href)) {
+        return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
+      }
+      return "<a>";
+    }
+    return `<${tag}>`;
+  }
+
+  function isLikelyInlineQuote(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text) return true;
+    const words = text.split(/\s+/).filter(Boolean);
+    if (/^[a-z]/.test(text)) return true;
+    if (/…|\.{2,}/.test(text)) return true;
+    if (text.endsWith("?")) return true;
+    if (text.includes(",") && words.length >= 4) return true;
+    if (words.length >= 7 || text.length >= 48) return true;
+    return false;
+  }
+
+  let memoLightboxEl = null;
+  let memoLightboxKeyBound = false;
+
+  function closeMemoMediaLightbox() {
+    if (!memoLightboxEl) return;
+    memoLightboxEl.classList.remove("is-open");
+    setTimeout(() => {
+      if (memoLightboxEl && !memoLightboxEl.classList.contains("is-open")) {
+        memoLightboxEl.style.display = "none";
+      }
+    }, 180);
+  }
+
+  function openMemoMediaLightbox(src, caption = "") {
+    const safeUrl = sanitizeMemoImageUrl(src);
+    if (!safeUrl) return;
+    if (!memoLightboxEl) {
+      memoLightboxEl = document.getElementById("sosaMemoLightbox");
+    }
+    if (!memoLightboxEl) {
+      memoLightboxEl = document.createElement("div");
+      memoLightboxEl.id = "sosaMemoLightbox";
+      memoLightboxEl.className = "memo-media-lightbox";
+      memoLightboxEl.setAttribute("role", "dialog");
+      memoLightboxEl.setAttribute("aria-modal", "true");
+      memoLightboxEl.setAttribute("aria-label", "Expanded memo media");
+      memoLightboxEl.innerHTML = `
+        <div class="memo-lightbox-window">
+          <div class="memo-lightbox-titlebar">
+            <span class="memo-lightbox-title"><i class="bx bx-image"></i> <span id="memoLightboxLabel">Image Preview</span></span>
+            <button type="button" class="memo-lightbox-close" id="memoLightboxCloseBtn" aria-label="Close preview">&times;</button>
+          </div>
+          <div class="memo-lightbox-stage">
+            <img id="memoLightboxImg" alt="">
+            <div class="memo-lightbox-caption" id="memoLightboxCaption"></div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(memoLightboxEl);
+      memoLightboxEl.addEventListener("click", (e) => {
+        if (e.target === memoLightboxEl) closeMemoMediaLightbox();
+      });
+      memoLightboxEl.querySelector("#memoLightboxCloseBtn")?.addEventListener("click", closeMemoMediaLightbox);
+    }
+    if (!memoLightboxKeyBound) {
+      memoLightboxKeyBound = true;
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && memoLightboxEl && memoLightboxEl.classList.contains("is-open")) {
+          closeMemoMediaLightbox();
+        }
+      });
+    }
+    const imgEl = memoLightboxEl.querySelector("#memoLightboxImg");
+    const capEl = memoLightboxEl.querySelector("#memoLightboxCaption");
+    const lblEl = memoLightboxEl.querySelector("#memoLightboxLabel");
+    if (imgEl) {
+      imgEl.src = safeUrl;
+      imgEl.alt = caption || "Expanded memo media";
+    }
+    if (lblEl) lblEl.textContent = isLikelyGifUrl(safeUrl) ? "GIF Preview" : "Image Preview";
+    if (capEl) {
+      capEl.textContent = caption || "";
+      capEl.style.display = caption ? "block" : "none";
+    }
+    memoLightboxEl.style.display = "flex";
+    requestAnimationFrame(() => memoLightboxEl.classList.add("is-open"));
+  }
+
+  async function r2UploadBlob({ endpoint, token, blobOrFile, folder = "covers", filename = "upload.jpg" }) {
+    if (!blobOrFile) throw new Error("No image file provided.");
+    if (!token) throw new Error("Admin authentication required to upload images to R2.");
+    const form = new FormData();
+    form.append("file", blobOrFile, filename);
+    form.append("folder", folder);
+    form.append("filename", filename);
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.url) {
+      throw new Error(payload.error || `R2 upload failed (HTTP ${res.status})`);
+    }
+    return payload.url;
+  }
+
+  async function r2MirrorUrl({ endpoint, token, sourceUrl, folder = "covers", filename = "upload.jpg" }) {
+    if (!sourceUrl || !/^https?:\/\//i.test(sourceUrl) || isHostedAssetUrl(sourceUrl)) {
+      return sourceUrl;
+    }
+    if (!token) throw new Error("Admin authentication required to upload images to R2.");
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ sourceUrl, folder, filename })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.url) {
+      throw new Error(payload.error || `R2 mirror upload failed (HTTP ${res.status})`);
+    }
+    return payload.url;
+  }
+
+  const api = Object.freeze({
+    R2_PUBLIC_BASE,
+    escapeHtml,
+    safeToArray,
+    parseLogDate,
+    isHostedAssetUrl,
+    normalizeLegacyStorageUrl,
+    getImageExtFromMime,
+    sanitizeMemoImageUrl,
+    isLikelyGifUrl,
+    parseMemoImageSizeSpec,
+    parseMemoImageTokenPayload,
+    parseMemoMarkdownAlt,
+    renderMemoMediaFigure,
+    sanitizeMemoBlockHtml,
+    sanitizeMemoInlineTag,
+    isLikelyInlineQuote,
+    openMemoMediaLightbox,
+    closeMemoMediaLightbox,
+    r2UploadBlob,
+    r2MirrorUrl
+  });
+
+  global.SosaShared = api;
+  global.openMemoMediaLightbox = openMemoMediaLightbox;
+  global.closeMemoMediaLightbox = closeMemoMediaLightbox;
+})(window);
