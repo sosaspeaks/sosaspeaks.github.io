@@ -2211,7 +2211,7 @@ select.sosa-search-input {
 
 .modal-compact-meta-row {
   display: grid !important;
-  grid-template-columns: 88px 80px minmax(0, 1fr) !important;
+  grid-template-columns: 108px 78px 74px minmax(0, 1fr) !important;
   gap: 5px !important;
   width: 100% !important;
   align-items: center !important;
@@ -2225,13 +2225,18 @@ select.sosa-search-input {
   box-sizing: border-box !important;
 }
 
+select.sosa-search-input.compact-meta-input {
+  padding-right: 22px !important;
+  background-position: right 6px center !important;
+}
+
 #addRymRating.compact-meta-input {
   text-align: center;
 }
 
 @media (max-width: 520px) {
   .modal-compact-meta-row {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.85fr) !important;
   }
   .modal-compact-meta-row #addCoverUrl {
     grid-column: 1 / -1;

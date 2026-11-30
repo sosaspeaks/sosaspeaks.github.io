@@ -3801,12 +3801,22 @@ function getDominantColorFromImg(imgUrl) {
         // 1. Open the modal composer in "Add" mode
         openModal(false);
 
-        // 2. Pre-fill artist, title, and cover
+        // 2. Pre-fill artist, title, year, release type, and cover
         if (logArtist) logArtist.value = item.artist || "";
         if (logTitle) logTitle.value = item.title || "";
         const logYearEl = document.getElementById("logYear");
         if (logYearEl && (item.release_year || item.year)) {
           logYearEl.value = item.release_year || item.year;
+        }
+        if (logType && item.type) {
+          const tLower = String(item.type).trim().toLowerCase();
+          for (const opt of logType.options) {
+            if (opt.value.toLowerCase() === tLower) {
+              logType.value = opt.value;
+              break;
+            }
+          }
+          if (typeof updateSingleModeFields === "function") updateSingleModeFields();
         }
 
         let cover = item.cover_url || "";
@@ -8806,24 +8816,29 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       });
 
       constellationHtml = `
-        <div class="artist-quick-section artist-constellation-section">
-          <div class="artist-arc-head">
-            <div class="artist-quick-sec-title"><i class='bx bx-network-chart'></i> Artist Constellation (${familyNodes.length}):</div>
-            <span class="artist-arc-summary-pill">Family: ${famSpins} spins · ${famAvgStr}★ Avg</span>
-          </div>
-          <div class="artist-constellation-strip">
-            ${familyNodes.map(fn => `
-              <button type="button" class="artist-constellation-node is-${escapeHtml(fn.roleType)}" data-constellation-artist="${escapeHtml(fn.name)}" title="Inspect ${escapeHtml(fn.name)}">
-                <img src="${escapeHtml(fn.cover)}" alt="" class="constellation-node-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
-                <span class="constellation-node-info">
-                  <span class="constellation-node-name">${escapeHtml(fn.name)}</span>
-                  <span class="constellation-node-meta">
-                    <span class="constellation-role-pill is-${escapeHtml(fn.roleType)}">${escapeHtml(fn.roleLabel)}</span>
-                    ${fn.count > 0 ? `<span class="constellation-node-stat">${fn.count}·${escapeHtml(fn.avg)}★</span>` : `<span class="constellation-node-stat is-empty">0 spins</span>`}
+        <div class="artist-quick-section artist-constellation-section" id="artistConstellationSection">
+          <button type="button" class="artist-arc-toggle" id="artistConstellationToggleBtn" aria-expanded="false" aria-controls="artistConstellationBody">
+            <span class="artist-arc-toggle-left"><i class='bx bx-network-chart'></i> Artist Constellation (${familyNodes.length})</span>
+            <span class="artist-arc-toggle-right">
+              <span class="artist-arc-summary-pill">Family: ${famSpins} spins · ${famAvgStr}★ Avg</span>
+              <i class='bx bx-chevron-down artist-arc-chevron' aria-hidden="true"></i>
+            </span>
+          </button>
+          <div id="artistConstellationBody" style="display: none;">
+            <div class="artist-constellation-strip">
+              ${familyNodes.map(fn => `
+                <button type="button" class="artist-constellation-node is-${escapeHtml(fn.roleType)}" data-constellation-artist="${escapeHtml(fn.name)}" title="Inspect ${escapeHtml(fn.name)}">
+                  <img src="${escapeHtml(fn.cover)}" alt="" class="constellation-node-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+                  <span class="constellation-node-info">
+                    <span class="constellation-node-name">${escapeHtml(fn.name)}</span>
+                    <span class="constellation-node-meta">
+                      <span class="constellation-role-pill is-${escapeHtml(fn.roleType)}">${escapeHtml(fn.roleLabel)}</span>
+                      ${fn.count > 0 ? `<span class="constellation-node-stat">${fn.count}·${escapeHtml(fn.avg)}★</span>` : `<span class="constellation-node-stat is-empty">0 spins</span>`}
+                    </span>
                   </span>
-                </span>
-              </button>
-            `).join("")}
+                </button>
+              `).join("")}
+            </div>
           </div>
         </div>
       `;
@@ -8921,7 +8936,19 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       });
     }
 
-    // Wire Artist Constellation node clicks
+    // Wire Artist Constellation collapse toggle + node clicks
+    const constellationToggleBtn = body.querySelector("#artistConstellationToggleBtn");
+    const constellationBody = body.querySelector("#artistConstellationBody");
+    const constellationSection = body.querySelector("#artistConstellationSection");
+    if (constellationToggleBtn && constellationBody) {
+      constellationToggleBtn.addEventListener("click", () => {
+        const isOpen = constellationToggleBtn.getAttribute("aria-expanded") === "true";
+        const nextOpen = !isOpen;
+        constellationToggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        constellationBody.style.display = nextOpen ? "block" : "none";
+        if (constellationSection) constellationSection.classList.toggle("is-open", nextOpen);
+      });
+    }
     body.querySelectorAll(".artist-constellation-node[data-constellation-artist]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextArtist = btn.getAttribute("data-constellation-artist");

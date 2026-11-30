@@ -139,6 +139,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const addArtist = document.getElementById("addArtist");
   const addTitle = document.getElementById("addTitle");
   const addCoverUrl = document.getElementById("addCoverUrl");
+  const addReleaseType = document.getElementById("addReleaseType");
   const addRuntime = document.getElementById("addRuntime");
   const addRymRating = document.getElementById("addRymRating");
   const addReleaseYear = document.getElementById("addReleaseYear");
@@ -149,6 +150,28 @@ document.addEventListener("DOMContentLoaded", async () => {
   const customMonthMenu = document.getElementById("customMonthMenu");
   const submitAddAlbumBtn = document.getElementById("submitAddAlbumBtn");
   const FALLBACK_PLACEHOLDER = "assets/images/spins/placeholder.png";
+
+  const CANONICAL_RELEASE_TYPES = ["Album", "EP", "Single", "Mixtape", "Music Video", "Extra"];
+  function normalizeChallengeReleaseType(rawVal) {
+    const cleaned = String(rawVal || "").trim();
+    if (!cleaned) return "Album";
+    const lower = cleaned.toLowerCase();
+    const canonical = CANONICAL_RELEASE_TYPES.find(t => t.toLowerCase() === lower);
+    if (canonical) return canonical;
+    if (lower === "ep") return "EP";
+    return cleaned;
+  }
+  function resolveChallengeReleaseType(album, matchSpin = null, priorSpin = null) {
+    const matchType = matchSpin && matchSpin.type ? String(matchSpin.type).trim() : "";
+    const albumType = album && album.type ? String(album.type).trim() : "";
+    const localType = (album && album.id !== undefined && album.id !== null)
+      ? String(getLocalChallengeTypes()[album.id] || "").trim()
+      : "";
+    const priorType = priorSpin && priorSpin.type ? String(priorSpin.type).trim() : "";
+    // Explicit album.type (when non-default) or logged spin match.type take priority
+    const chosen = matchType || albumType || localType || priorType || "Album";
+    return normalizeChallengeReleaseType(chosen);
+  }
 
   // Recalibrate / Relisten Controls & Storage
   const recalibrateFilterBar = document.getElementById("recalibrateFilterBar");
@@ -2213,6 +2236,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       artist: album.artist || "",
       title: album.title || "",
       year: album.release_year || album.year || "",
+      type: resolveChallengeReleaseType(album, null, null),
       cover_url: targetCover,
       genres: deduped.genres.join(", "),
       secondary_genres: deduped.secondary.join(", "),
@@ -2258,6 +2282,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       artist: album.artist || "",
       title: album.title || "",
       release_year: album.release_year || album.year || (priorSpin ? priorSpin.year : ""),
+      type: resolveChallengeReleaseType(album, null, priorSpin),
       cover_url: targetCover,
       genres: deduped.genres.join(", "),
       secondary_genres: deduped.secondary.join(", "),
@@ -3150,6 +3175,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (cleanArtist && addArtist) addArtist.value = cleanArtist;
       if (cleanTitle && addTitle) addTitle.value = cleanTitle;
       if (data.year && addReleaseYear) addReleaseYear.value = data.year;
+      if (data.type && addReleaseType) {
+        const normalizedType = normalizeChallengeReleaseType(data.type);
+        const tLower = normalizedType.toLowerCase();
+        for (const opt of addReleaseType.options) {
+          if (opt.value.toLowerCase() === tLower) {
+            addReleaseType.value = opt.value;
+            break;
+          }
+        }
+      }
       if (data.runtime && addRuntime) addRuntime.value = data.runtime;
       if (addRymRating) {
         if (data.rym_rating !== undefined && data.rym_rating !== null) {
@@ -3709,9 +3744,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const releaseYear = (match && match.year) ? match.year : (album.release_year || album.year || (priorSpin ? priorSpin.year : ""));
     const yearHtml = releaseYear ? ` <span class="modal-detail-year">(${escapeHtml(String(releaseYear))})</span>` : "";
-    let rawReleaseType = (match && match.type) ? match.type : (album.type || (priorSpin ? priorSpin.type : "") || "Album");
-    rawReleaseType = String(rawReleaseType).trim() || "Album";
-    if (rawReleaseType.toLowerCase() === "ep") rawReleaseType = "EP";
+    const rawReleaseType = resolveChallengeReleaseType(album, match, priorSpin);
     const formatInlineHtml = `<span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(rawReleaseType)}</span>`;
 
     const rymScore = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || null);
@@ -4510,9 +4543,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {}
   }
 
+  // Local Cache for Challenge Release Types (fallback if sql/018 column type is not yet created)
+  const LOCAL_TYPE_KEY = "sosa_challenge_release_types";
+  let _localTypesCache = null;
+  function getLocalChallengeTypes() {
+    if (_localTypesCache) return _localTypesCache;
+    try {
+      _localTypesCache = JSON.parse(localStorage.getItem(LOCAL_TYPE_KEY) || "{}") || {};
+      return _localTypesCache;
+    } catch (e) {
+      _localTypesCache = {};
+      return _localTypesCache;
+    }
+  }
+  function saveLocalChallengeType(id, typeVal) {
+    if (!id) return;
+    try {
+      const map = getLocalChallengeTypes();
+      const cleaned = normalizeChallengeReleaseType(typeVal);
+      if (cleaned) {
+        map[id] = cleaned;
+      } else {
+        delete map[id];
+      }
+      _localTypesCache = map;
+      localStorage.setItem(LOCAL_TYPE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
   // Load Data (sequence-guarded against overlapping refreshes)
   const CHALLENGE_SPIN_COLS =
-    "id, artist, title, year, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, memo, track_ratings";
+    "id, artist, title, year, type, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, memo, track_ratings";
   let loadDataSeq = 0;
   async function loadData(preferredMonth = null) {
     const mySeq = ++loadDataSeq;
@@ -4529,10 +4590,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const localRyms = getLocalRymRatings();
       const localTracksMap = getLocalChallengeTracks();
+      const localTypesMap = getLocalChallengeTypes();
       backlogEntries = (backlogRes.data || []).map(entry => {
         entry._raw_relisten_reason = entry.relisten_reason;
         if (entry.relisten_reason) {
           entry.relisten_reason = normalizeRelistenReason(entry.relisten_reason);
+        }
+        if (!entry.type && localTypesMap[entry.id]) {
+          entry.type = localTypesMap[entry.id];
         }
         if (entry.rym_rating === undefined || entry.rym_rating === null) {
           if (localRyms[entry.id] !== undefined) {
@@ -4845,10 +4910,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const priorSpin = getPriorSpin(activeAlbum);
 
     const releaseYear = (match && match.year) ? match.year : (activeAlbum.release_year || (priorSpin ? priorSpin.year : ""));
-    const yearSuffix = releaseYear ? ` <span class="cf-year">(${releaseYear})</span>` : "";
+    const yearSuffix = releaseYear ? ` <span class="cf-year">(${escapeHtml(String(releaseYear))})</span>` : "";
+    const cfReleaseType = resolveChallengeReleaseType(activeAlbum, match, priorSpin);
+    const cfFormatSuffix = ` <span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(cfReleaseType)}</span>`;
 
     if (cfAlbumTitle) {
-      cfAlbumTitle.innerHTML = `${activeAlbum.title}${yearSuffix}`;
+      cfAlbumTitle.innerHTML = `${escapeHtml(activeAlbum.title || "")}${yearSuffix}${cfFormatSuffix}`;
     }
     if (cfAlbumArtist) {
       cfAlbumArtist.textContent = activeAlbum.artist || "";
@@ -7765,6 +7832,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (addReleaseYear) addReleaseYear.value = album.release_year || "";
     if (addCoverUrl) addCoverUrl.value = album.cover_url || "";
     if (addRuntime) addRuntime.value = album.runtime || "";
+    if (addReleaseType) {
+      const albumMonthForMatch = (album.month || activeMonth).toLowerCase();
+      const isRelForMatch = albumMonthForMatch === "recalibrate" || isRecalEntry(album);
+      const editMatch = getMatchingSpin(album, isRelForMatch);
+      const editPrior = getPriorSpin(album);
+      const resolvedType = resolveChallengeReleaseType(album, editMatch, editPrior);
+      let matchedOpt = false;
+      for (const opt of addReleaseType.options) {
+        if (opt.value.toLowerCase() === resolvedType.toLowerCase()) {
+          addReleaseType.value = opt.value;
+          matchedOpt = true;
+          break;
+        }
+      }
+      if (!matchedOpt) addReleaseType.value = "Album";
+    }
     if (addRymRating) {
       const rym = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || "");
       addRymRating.value = rym;
@@ -7828,6 +7911,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (editEntryId) editEntryId.value = "";
       if (addAlbumForm) addAlbumForm.reset();
       if (addReleaseYear) addReleaseYear.value = "";
+      if (addReleaseType) addReleaseType.value = "Album";
       if (addRymRating) addRymRating.value = "";
       if (addPreviewImg) addPreviewImg.src = FALLBACK_PLACEHOLDER;
       if (addMonth) addMonth.value = activeMonth.toLowerCase();
@@ -7886,6 +7970,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const artist = (addArtist.value || "").trim();
         const title = (addTitle.value || "").trim();
         let cover = (addCoverUrl.value || "").trim();
+        const releaseTypeVal = normalizeChallengeReleaseType(addReleaseType ? addReleaseType.value : "Album");
         const runtime = (addRuntime.value || "").trim();
 
         const parsedYear = addReleaseYear && addReleaseYear.value
@@ -7931,6 +8016,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             artist,
             title,
             release_year: releaseYearVal,
+            type: releaseTypeVal,
             cover_url: cover,
             runtime,
             rym_rating: rymRatingVal,
@@ -7975,11 +8061,13 @@ document.addEventListener("DOMContentLoaded", async () => {
               const hasEmptyScenes = !scenes || !scenes.length;
               const hasEmptyMovements = !movements || !movements.length;
               const hasTrackErr = errMsg.includes("track_ratings");
-              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || hasTrackErr || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
+              const hasTypeErr = errMsg.includes("type");
+              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || hasTrackErr || hasTypeErr || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
                 if (errMsg.includes("rym_rating")) delete updatePayload.rym_rating;
                 if (errMsg.includes("relisten_reason")) delete updatePayload.relisten_reason;
                 if (errMsg.includes("prev_rating")) delete updatePayload.prev_rating;
                 if (hasTrackErr) delete updatePayload.track_ratings;
+                if (hasTypeErr) delete updatePayload.type;
                 if (errMsg.includes("scenes") && hasEmptyScenes) delete updatePayload.scenes;
                 if (errMsg.includes("movements") && hasEmptyMovements) delete updatePayload.movements;
                 const { error: retryErr } = await sb
@@ -7997,6 +8085,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
           saveLocalRymRating(editEntryId.value, rymRatingVal);
           saveLocalChallengeTracks(editEntryId.value, trackRatings);
+          saveLocalChallengeType(editEntryId.value, releaseTypeVal);
           if (shouldSaveRelistenMeta) {
             saveLocalRelistenMeta(editEntryId.value, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
           }
@@ -8024,6 +8113,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             artist,
             title,
             release_year: releaseYearVal,
+            type: releaseTypeVal,
             cover_url: cover,
             runtime,
             rym_rating: rymRatingVal,
@@ -8050,11 +8140,13 @@ document.addEventListener("DOMContentLoaded", async () => {
               const hasEmptyScenes = !scenes || !scenes.length;
               const hasEmptyMovements = !movements || !movements.length;
               const hasTrackErr = errMsg.includes("track_ratings");
-              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || hasTrackErr || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
+              const hasTypeErr = errMsg.includes("type");
+              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || hasTrackErr || hasTypeErr || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
                 if (errMsg.includes("rym_rating")) delete newRecord.rym_rating;
                 if (errMsg.includes("relisten_reason")) delete newRecord.relisten_reason;
                 if (errMsg.includes("prev_rating")) delete newRecord.prev_rating;
                 if (hasTrackErr) delete newRecord.track_ratings;
+                if (hasTypeErr) delete newRecord.type;
                 if (errMsg.includes("scenes") && hasEmptyScenes) delete newRecord.scenes;
                 if (errMsg.includes("movements") && hasEmptyMovements) delete newRecord.movements;
                 const { data: retryInserted, error: retryErr } = await sb.from("challenge_backlog").insert([newRecord]).select();
@@ -8062,6 +8154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (retryInserted && retryInserted[0]) {
                   saveLocalRymRating(retryInserted[0].id, rymRatingVal);
                   saveLocalChallengeTracks(retryInserted[0].id, trackRatings);
+                  saveLocalChallengeType(retryInserted[0].id, releaseTypeVal);
                   if (targetMonth === "recalibrate") {
                     saveLocalRelistenMeta(retryInserted[0].id, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
                   }
@@ -8072,6 +8165,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             } else if (inserted && inserted[0]) {
               saveLocalRymRating(inserted[0].id, rymRatingVal);
               saveLocalChallengeTracks(inserted[0].id, trackRatings);
+              saveLocalChallengeType(inserted[0].id, releaseTypeVal);
               if (targetMonth === "recalibrate") {
                 saveLocalRelistenMeta(inserted[0].id, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
               }
@@ -8088,6 +8182,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         closeAddChallengeModal();
         addAlbumForm.reset();
         editEntryId.value = "";
+        if (addReleaseType) addReleaseType.value = "Album";
         if (addRymRating) addRymRating.value = "";
         if (addPrevRating) addPrevRating.value = "";
         if (relistenFieldsContainer) relistenFieldsContainer.style.display = "none";

@@ -22,7 +22,7 @@
   <meta property="og:image" content="https://sosaspeaks.org/assets/images/homepics/Sosa-Icon-V3.png">
   <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261129f">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261129f">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261130a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261129a">
   <link rel="stylesheet" href="assets/css/track-url-fetcher.css?v=20261122b">
@@ -458,6 +458,14 @@
         </div>
 
         <div class="modal-compact-meta-row">
+          <select id="addReleaseType" class="sosa-search-input compact-meta-input" title="Release Type">
+            <option value="Album">Album</option>
+            <option value="EP">EP</option>
+            <option value="Single">Single</option>
+            <option value="Mixtape">Mixtape</option>
+            <option value="Music Video">Music Video</option>
+            <option value="Extra">Extra</option>
+          </select>
           <input type="text" id="addRuntime" class="sosa-search-input compact-meta-input" placeholder="Runtime (e.g. 42m)" title="Project Runtime">
           <input type="number" id="addRymRating" class="sosa-search-input compact-meta-input" placeholder="RYM Avg" step="0.01" min="0" max="5.0" title="RYM Average Rating">
           <input type="text" id="addCoverUrl" class="sosa-search-input compact-meta-input" placeholder="Cover URL" title="Cover Art URL">
@@ -704,7 +712,7 @@
   <script src="assets/js/miniplayer.js?v=20261129d"></script>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
   <script src="assets/js/track-url-fetcher.js?v=20261123a"></script>
-  <script src="assets/js/challenge.js?v=20261129c"></script>
+  <script src="assets/js/challenge.js?v=20261130a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261123a"></script>
   <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>

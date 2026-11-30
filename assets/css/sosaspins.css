@@ -17802,11 +17802,13 @@ body.dark-mode .artist-arc-chevron {
   color: #94a3b8;
 }
 
-.artist-arc-section.is-open .artist-arc-chevron {
+.artist-arc-section.is-open .artist-arc-chevron,
+.artist-constellation-section.is-open .artist-arc-chevron {
   transform: rotate(180deg);
 }
 
-.artist-arc-section.is-open .artist-arc-toggle {
+.artist-arc-section.is-open .artist-arc-toggle,
+.artist-constellation-section.is-open .artist-arc-toggle {
   margin-bottom: 6px;
 }
 
