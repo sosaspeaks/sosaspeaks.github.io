@@ -4260,7 +4260,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
         statusBarStatus.textContent = isRel
           ? (currentMonthItems.length === 0 ? "Queue Empty" : "Ready")
-          : (currentMonthItems.length === 36 ? "Month Full" : "Ready");
+          : (currentMonthItems.length > MAX_MONTHLY_ALBUMS
+              ? `+${currentMonthItems.length - MAX_MONTHLY_ALBUMS} Bonus`
+              : (currentMonthItems.length === MAX_MONTHLY_ALBUMS ? "Month Full" : "Ready"));
       }
     }
   }
@@ -5356,7 +5358,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const sortedRecal = sortAlbums(rawRecal, currentSort);
       const sortedDiscovery = sortAlbums(rawDiscovery, currentSort);
       recalList = sortedRecal.slice(0, MAX_MONTHLY_RECALIBRATE);
-      discoveryList = sortedDiscovery.slice(0, Math.max(0, MAX_MONTHLY_ALBUMS - recalList.length));
+      discoveryList = sortedDiscovery;
       list = [...discoveryList, ...recalList];
     }
 
@@ -5415,7 +5417,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
-    const total = (isSearchActive || isRelistenTab) ? list.length : MAX_MONTHLY_ALBUMS;
+    const total = (isSearchActive || isRelistenTab) ? list.length : Math.max(MAX_MONTHLY_ALBUMS, list.length);
     const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
 
     if (counterEl) {
@@ -5468,7 +5470,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else if (isRelistenTab) {
         statusBarStatus.textContent = list.length === 0 ? "Queue Empty" : "Ready";
       } else {
-        statusBarStatus.textContent = list.length >= MAX_MONTHLY_ALBUMS ? "Month Full" : "Ready";
+        statusBarStatus.textContent = list.length > MAX_MONTHLY_ALBUMS
+          ? `+${list.length - MAX_MONTHLY_ALBUMS} Bonus`
+          : (list.length === MAX_MONTHLY_ALBUMS ? "Month Full" : "Ready");
       }
     }
 
@@ -6109,11 +6113,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const targetTotalMonthCount = isTargetRecalQueue ? 0 : targetFullList.length;
+    const isTargetAtOrOverBase = targetTotalMonthCount >= MAX_MONTHLY_ALBUMS;
     const canMoveToOpenSlot = isTargetRecalQueue
       ? false
       : (isSourceRecal
-          ? (isCrossMonth && targetRecalList.length < MAX_MONTHLY_RECALIBRATE && targetTotalMonthCount < MAX_MONTHLY_ALBUMS)
-          : (isCrossMonth && targetTotalMonthCount < MAX_MONTHLY_ALBUMS));
+          ? (isCrossMonth && targetRecalList.length < MAX_MONTHLY_RECALIBRATE)
+          : isCrossMonth);
     let moveMixBadge = "";
     if (canMoveToOpenSlot) {
       const moveAfter = computeMonthGenreMixScore([...targetFullList, sourceAlbum]).score;
@@ -6123,7 +6128,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const moveDirectBtnHtml = canMoveToOpenSlot ? `
       <button type="button" class="swap-move-open-btn" id="swapMoveToOpenSlotBtn" title="${isSourceRecal ? `Schedule into ${escapeHtml(targetMonthLabel)} Recalibrate Row (${targetRecalList.length + 1}/${MAX_MONTHLY_RECALIBRATE})` : `Move directly into Slot #${targetDiscoveryList.length + 1} of ${escapeHtml(targetMonthLabel)} (no swap)`}">
-        <i class='bx ${isSourceRecal ? "bx-revision" : "bx-right-arrow-alt"}'></i> ${isSourceRecal ? `Add to Recal Row (#${targetRecalList.length + 1}/${MAX_MONTHLY_RECALIBRATE})` : `Move to Slot #${targetDiscoveryList.length + 1}`}${moveMixBadge}
+        <i class='bx ${isSourceRecal ? "bx-revision" : "bx-right-arrow-alt"}'></i> ${isSourceRecal ? `Add to Recal Row (#${targetRecalList.length + 1}/${MAX_MONTHLY_RECALIBRATE})` : `${isTargetAtOrOverBase ? "Add Bonus" : "Move to"} Slot #${targetDiscoveryList.length + 1}`}${moveMixBadge}
       </button>
     ` : "";
 
@@ -6991,12 +6996,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const targetMonth = String(activeMonth || "").toLowerCase().trim();
     if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
 
-    const currentMonthEntries = backlogEntries.filter(item => String(item.month || "").toLowerCase() === targetMonth);
-    if (currentMonthEntries.length >= MAX_MONTHLY_ALBUMS) {
-      alert(`${formatMonthDisplay(targetMonth)} already has ${MAX_MONTHLY_ALBUMS} / ${MAX_MONTHLY_ALBUMS} albums.`);
-      return;
-    }
-
     const sourceMonth = String(sourceAlbum.month || "").toLowerCase().trim();
     const sourceYear = sourceAlbum.year || resolveBacklogMonthTabYear(sourceMonth);
     const sourcePosition = sourceAlbum.position;
@@ -7370,7 +7369,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <option value="last_2" ${curatorState.sourceScope === "last_2" ? "selected" : ""}>Source: Last 2 Months</option>
             <option value="prev_1" ${curatorState.sourceScope === "prev_1" ? "selected" : ""}>Source: Previous Month Only</option>
           </select>
-          <span class="curator-slots-pill ${openSlots === 0 ? "is-full" : ""}">${targetCount} / ${MAX_MONTHLY_ALBUMS} · <b>${openSlots === 0 ? "Full" : `${openSlots} Open`}</b></span>
+          <span class="curator-slots-pill ${openSlots === 0 ? "is-full" : ""}">${targetCount} / ${MAX_MONTHLY_ALBUMS} · <b>${targetCount > MAX_MONTHLY_ALBUMS ? `+${targetCount - MAX_MONTHLY_ALBUMS} Bonus` : (openSlots === 0 ? "Full" : `${openSlots} Open`)}</b></span>
           <button type="button" class="curator-collapse-btn" data-curator-action="toggle-collapse" aria-expanded="${!curatorState.collapsed}">
             ${curatorState.collapsed ? "Show ▾" : "Hide ▴"}
           </button>
@@ -7570,8 +7569,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const currentRecalCount = monthEntries.filter(a => isRecalEntry(a)).length;
     const currentTotalCount = monthEntries.length;
     const recalFull = currentRecalCount >= MAX_MONTHLY_RECALIBRATE;
-    const monthFull = currentTotalCount >= MAX_MONTHLY_ALBUMS;
-    const canPull = !recalFull && !monthFull;
+    const canPull = !recalFull;
 
     // Only real challenge_backlog rows in the unscheduled Recalibrate queue can be moved directly
     const queueEntries = getRelistenEntries().filter(item => !String(item.id).startsWith("spin_"));
@@ -7606,9 +7604,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const fullNoticeHtml = !canPull ? `
       <div class="pull-recal-full-notice">
         <i class='bx bx-info-circle'></i>
-        <span>${recalFull
-          ? `${escapeHtml(targetMonthLabel)} already has all ${MAX_MONTHLY_RECALIBRATE} Recalibrate slots filled.`
-          : `${escapeHtml(targetMonthLabel)} is already full (${currentTotalCount}/${MAX_MONTHLY_ALBUMS}). Move or remove a discovery album to free a slot.`}</span>
+        <span>${escapeHtml(targetMonthLabel)} already has all ${MAX_MONTHLY_RECALIBRATE} Recalibrate slots filled.</span>
       </div>
     ` : "";
 
@@ -7645,7 +7641,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <div class="pull-recal-cap-pills">
             <span class="pull-cap-pill${recalFull ? " is-full" : ""}"><i class='bx bx-revision'></i> ${currentRecalCount} / ${MAX_MONTHLY_RECALIBRATE} Recal</span>
-            <span class="pull-cap-pill${monthFull ? " is-full" : ""}"><i class='bx bx-grid-alt'></i> ${currentTotalCount} / ${MAX_MONTHLY_ALBUMS} Total</span>
+            <span class="pull-cap-pill"><i class='bx bx-grid-alt'></i> ${currentTotalCount} Total</span>
           </div>
         </div>
 
@@ -7718,10 +7714,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const currentRecalList = monthEntries.filter(a => isRecalEntry(a));
     if (currentRecalList.length >= MAX_MONTHLY_RECALIBRATE) {
       alert(`This month already has ${MAX_MONTHLY_RECALIBRATE} Recalibrate albums.`);
-      return;
-    }
-    if (monthEntries.length >= MAX_MONTHLY_ALBUMS) {
-      alert(`This month is full (${MAX_MONTHLY_ALBUMS}/${MAX_MONTHLY_ALBUMS}). Remove or move a discovery album first.`);
       return;
     }
 
