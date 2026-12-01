@@ -4,6 +4,9 @@
    ========================================================================== */
 
 :root {
+  /* Editorial Quote Font Token */
+  --font-quote: "Newsreader", Georgia, Cambria, serif;
+
   /* Motion Curves & Durations (emil-design-eng) */
   --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-aero-snappy: cubic-bezier(0.22, 1, 0.36, 1);

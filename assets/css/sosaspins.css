@@ -1,5 +1,5 @@
 /* Google Fonts Import (Plus Jakarta Sans, Jersey 15, VT323, Odibee Sans, Noto Sans Mono) */
-@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Noto+Sans+Mono:wght@100..900&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+SC:wght@100..900&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@100..900&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+SC:wght@100..900&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 
 /* ============================================================
@@ -3016,8 +3016,10 @@ body.dark-mode .recal-tooltip::after,
   position: relative;
   padding: 0.95rem 1.15rem 0.65rem 2rem;
   margin: 0.6rem 0 0.25rem 0.5rem;
-  font-size: 0.80rem;
-  line-height: 1.52;
+  font-family: var(--font-quote, "Newsreader", Georgia, Cambria, serif);
+  font-optical-sizing: auto;
+  font-size: 0.93rem;
+  line-height: 1.56;
   color: #064e3b;
   background: linear-gradient(
     180deg,
@@ -3107,8 +3109,10 @@ body.dark-mode .recal-tooltip::after,
   gap: 0 !important;
   padding: 1rem 1.35rem 0.75rem 2rem;
   margin: 0.6rem 0 0.25rem 0.5rem;
-  font-size: 0.80rem;
-  line-height: 1.52;
+  font-family: var(--font-quote, "Newsreader", Georgia, Cambria, serif);
+  font-optical-sizing: auto;
+  font-size: 0.93rem;
+  line-height: 1.56;
   color: #064e3b;
   background: linear-gradient(
     180deg,
@@ -9401,8 +9405,8 @@ body.top100-view-active .widgets-edge-tab {
   .cf-memo-preview bilingual,
   .spin-memo-entry blockquote.side-by-side,
   .cf-memo-preview blockquote.side-by-side {
-    font-size: 0.76rem !important;
-    line-height: 1.48 !important;
+    font-size: 0.88rem !important;
+    line-height: 1.52 !important;
     padding: 0.8rem 0.95rem 0.55rem 1.75rem !important;
     margin: 0.45rem 0 0.2rem 0.25rem !important;
   }
@@ -9646,8 +9650,8 @@ body.top100-view-active .widgets-edge-tab {
   .cf-memo-preview bilingual,
   .spin-memo-entry blockquote.side-by-side,
   .cf-memo-preview blockquote.side-by-side {
-    font-size: 0.72rem !important;
-    line-height: 1.44 !important;
+    font-size: 0.84rem !important;
+    line-height: 1.5 !important;
     padding: 0.65rem 0.75rem 0.45rem 1.5rem !important;
     margin: 0.35rem 0 0.15rem 0.15rem !important;
   }
@@ -9734,7 +9738,7 @@ body.top100-view-active .widgets-edge-tab {
   .coverflow-wrapper .cf-memo-preview bilingual,
   .coverflow-wrapper .cf-memo-preview blockquote.side-by-side {
     padding: 0.72rem 0.82rem 0.6rem 1.55rem !important;
-    font-size: 0.75rem !important;
+    font-size: 0.85rem !important;
   }
 
   .coverflow-wrapper .cf-memo-preview bilingual,

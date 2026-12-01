@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Noto+Sans+Mono:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap');
 
 /* ============================================================
    Typography Defaults, Color Tokens & Essential Variables
@@ -1098,9 +1098,10 @@ body.dark-mode #studyAlbumYear {
     position: relative;
     padding: 1.25rem 1.75rem 1.15rem 3.1rem !important;
     margin: 1.85rem 0 !important;
-    font-family: "Plus Jakarta Sans", sans-serif;
-    font-size: 1.02rem;
-    line-height: 1.75rem;
+    font-family: var(--font-quote, "Newsreader", Georgia, Cambria, serif);
+    font-optical-sizing: auto;
+    font-size: 1.12rem;
+    line-height: 1.8rem;
     text-align: left;
     color: #064e3b;
 
@@ -1132,6 +1133,7 @@ body.dark-mode #studyAlbumYear {
     margin-top: 0.85rem;
     padding-top: 0.5rem;
     border-top: 1px dashed rgba(16, 185, 129, 0.25);
+    font-family: "Plus Jakarta Sans", sans-serif;
     font-size: 0.84rem;
     text-align: right;
     color: rgba(6, 78, 59, 0.78);
