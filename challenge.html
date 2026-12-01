@@ -21,8 +21,11 @@
   <meta property="og:description" content="Explore Sosa's 6x6 monthly album listening challenge backlog and completed spins.">
   <meta property="og:image" content="https://sosaspeaks.org/assets/images/homepics/Sosa-Icon-V3.png">
   <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261129f">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261130a">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261201a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261129a">
   <link rel="stylesheet" href="assets/css/track-url-fetcher.css?v=20261122b">
@@ -648,6 +651,66 @@
     </div>
   </div>
 
+  <!-- EXPORT STUDIO MODAL: Live Canvas Preview + Theme & Format Switcher -->
+  <div id="exportStudioModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window export-studio-window" role="dialog" aria-modal="true" aria-labelledby="exportStudioTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="exportStudioTitle">
+          <i class='bx bx-camera' style="color: #059669; vertical-align: middle; margin-right: 4px;"></i> Export Studio — SosaSpins
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeExportStudioBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body export-studio-body">
+        <div class="export-studio-toolbar">
+          <div class="export-control-group">
+            <span class="export-control-label">Theme</span>
+            <div class="export-segmented" role="group" aria-label="Export Theme">
+              <button type="button" class="export-seg-btn is-active" data-export-theme="aero" aria-pressed="true">
+                <i class='bx bx-window'></i> Aero Liner-Notes
+              </button>
+              <button type="button" class="export-seg-btn" data-export-theme="terminal" aria-pressed="false">
+                <i class='bx bx-terminal'></i> Retro CRT
+              </button>
+            </div>
+          </div>
+          <div class="export-control-group">
+            <span class="export-control-label">Format</span>
+            <div class="export-segmented" role="group" aria-label="Export Format">
+              <button type="button" class="export-seg-btn is-active" data-export-format="sheet" aria-pressed="true">
+                <i class='bx bx-grid-alt'></i> Archive Sheet
+              </button>
+              <button type="button" class="export-seg-btn" data-export-format="story" aria-pressed="false">
+                <i class='bx bx-mobile-alt'></i> IG Story (9:16)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="export-preview-stage" id="exportPreviewStage">
+          <div class="export-preview-loading" id="exportPreviewLoading" style="display: none;">
+            <span class="w7-spinner"></span>
+            <span id="exportPreviewLoadingText">Rendering covers &amp; typography...</span>
+          </div>
+          <canvas id="exportPreviewCanvas" class="export-preview-canvas" aria-label="Live export image preview"></canvas>
+        </div>
+
+        <div class="export-studio-footer">
+          <div class="export-dim-readout" id="exportDimReadout">Preparing poster...</div>
+          <div class="export-studio-actions">
+            <button type="button" id="exportCopyBtn" class="aero-command-btn export-secondary-btn">
+              <i class='bx bx-copy'></i> Copy Image
+            </button>
+            <button type="button" id="exportDownloadBtn" class="aero-command-btn export-primary-btn">
+              <i class='bx bx-download'></i> Download PNG
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer class="footer container">
         <p class="footer-copyright">
             &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
@@ -710,9 +773,9 @@
   <script src="assets/js/sosa-auth.js?v=20261129a"></script>
 <script src="assets/js/sosa-shared.js?v=20261129b"></script>
   <script src="assets/js/miniplayer.js?v=20261129d"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
+  <script src="assets/js/challenge-export.js?v=20261201a"></script>
   <script src="assets/js/track-url-fetcher.js?v=20261123a"></script>
-  <script src="assets/js/challenge.js?v=20261130b"></script>
+  <script src="assets/js/challenge.js?v=20261201a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261123a"></script>
   <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>

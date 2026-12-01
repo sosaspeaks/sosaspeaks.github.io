@@ -4446,55 +4446,356 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Export Image
+  // Export Studio Modal (Live Canvas 2D Poster Preview + Theme/Format Switcher)
+  const exportStudioModal = document.getElementById("exportStudioModal");
+  const closeExportStudioBtn = document.getElementById("closeExportStudioBtn");
+  const exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
+  const exportPreviewLoading = document.getElementById("exportPreviewLoading");
+  const exportPreviewLoadingText = document.getElementById("exportPreviewLoadingText");
+  const exportDimReadout = document.getElementById("exportDimReadout");
+  const exportDownloadBtn = document.getElementById("exportDownloadBtn");
+  const exportCopyBtn = document.getElementById("exportCopyBtn");
+
+  let exportTheme = localStorage.getItem("sosa_export_theme") === "terminal" ? "terminal" : "aero";
+  let exportFormat = localStorage.getItem("sosa_export_format") === "story" ? "story" : "sheet";
+  let exportPayloadCache = null;
+  let exportRenderSeq = 0;
+
+  function syncExportStudioButtons() {
+    if (!exportStudioModal) return;
+    exportStudioModal.querySelectorAll("[data-export-theme]").forEach((btn) => {
+      const isAct = btn.getAttribute("data-export-theme") === exportTheme;
+      btn.classList.toggle("is-active", isAct);
+      btn.setAttribute("aria-pressed", String(isAct));
+    });
+    exportStudioModal.querySelectorAll("[data-export-format]").forEach((btn) => {
+      const isAct = btn.getAttribute("data-export-format") === exportFormat;
+      btn.classList.toggle("is-active", isAct);
+      btn.setAttribute("aria-pressed", String(isAct));
+    });
+  }
+
+  function buildChallengeExportPayload() {
+    const trimmedSearch = (backlogSearchQuery || "").trim();
+    const isSearchActive = trimmedSearch.length > 0;
+    const isRelistenTab = (activeMonth === "recalibrate" || activeMonth === "relisten");
+    const isMonthlyView = !isSearchActive && !isRelistenTab;
+
+    const activeTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${activeMonth}"]`);
+    const activeYearAttr = activeTabBtn ? activeTabBtn.getAttribute("data-year") : null;
+    const yearNum = isMonthlyView
+      ? resolveBacklogMonthTabYear(activeMonth, activeYearAttr)
+      : new Date().getFullYear();
+    const yearShort = `'${String(yearNum).slice(-2)}`;
+    const monthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === activeMonth);
+    const monthNumStr = monthIdx >= 0 ? String(monthIdx + 1).padStart(2, "0") : "00";
+
+    const rawMonthName = isSearchActive
+      ? "Search Results"
+      : (isRelistenTab ? "Recalibrate" : (activeMonth.charAt(0).toUpperCase() + activeMonth.slice(1)));
+
+    const sourceList = Array.isArray(currentMonthItems) ? currentMonthItems : [];
+    const enriched = sourceList.map((album, idx) => {
+      const itemIsRel = isRelistenTab || isRecalEntry(album);
+      const match = getMatchingSpin(album, itemIsRel);
+      const priorSpin = getPriorSpin(album);
+      let cover = (match && match.cover_url) || album.cover_url || (priorSpin && priorSpin.cover_url) || FALLBACK_PLACEHOLDER;
+      if (cover.startsWith("../assets/")) cover = cover.replace(/^\.\.\//, "");
+      const ratingRaw = match && match.rating !== null && match.rating !== undefined && match.rating !== ""
+        ? Number(match.rating)
+        : null;
+      const logDateStr = (match && match.log_date) || "";
+      const spinTs = logDateStr ? (parseLogDate(logDateStr) || Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+      const rawRt = album.runtime || (match && match.runtime) || (priorSpin && priorSpin.runtime) || "";
+      const genres = safeToArray(
+        (match && match.genres && match.genres.length)
+          ? match.genres
+          : ((album.genres && album.genres.length) ? album.genres : (priorSpin ? priorSpin.genres : []))
+      );
+      const prevRating = itemIsRel ? getAlbumPrevRating(album) : null;
+      const reason = itemIsRel ? getAlbumRelistenReason(album) : "";
+
+      return {
+        id: album.id,
+        orderIdx: idx,
+        artist: (match && match.artist) || album.artist || "Unknown Artist",
+        title: (match && match.title) || album.title || "Untitled",
+        cover,
+        isRecal: isMonthlyView && itemIsRel,
+        rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
+        prev_rating: prevRating,
+        relisten_reason: reason,
+        log_date: logDateStr,
+        spinTs,
+        runtimeSec: parseRuntimeSec(rawRt),
+        genres
+      };
+    });
+
+    const sortBySpinDate = (a, b) => {
+      if (a.spinTs !== b.spinTs) return a.spinTs - b.spinTs;
+      return a.orderIdx - b.orderIdx;
+    };
+
+    const discoveryItems = enriched.filter((x) => !x.isRecal).sort(sortBySpinDate);
+    const recalItems = enriched.filter((x) => x.isRecal).sort(sortBySpinDate);
+    const allSorted = [...discoveryItems, ...recalItems];
+
+    const completedCount = allSorted.filter((x) => x.rating !== null || x.spinTs < Number.MAX_SAFE_INTEGER).length;
+    const totalCount = allSorted.length;
+    const targetTotal = isMonthlyView ? Math.max(MAX_MONTHLY_ALBUMS, totalCount) : totalCount;
+    const bonusCount = isMonthlyView ? Math.max(0, totalCount - MAX_MONTHLY_ALBUMS) : 0;
+
+    // Runtime & mean score across completed records (or all records if none completed yet)
+    const metricPool = allSorted.filter((x) => x.rating !== null || x.spinTs < Number.MAX_SAFE_INTEGER);
+    const runtimePool = metricPool.length ? metricPool : allSorted;
+    const totalRuntimeSec = runtimePool.reduce((sum, x) => sum + (x.runtimeSec || 0), 0);
+    const runtimeShort = totalRuntimeSec > 0 ? formatDurationHm(totalRuntimeSec) : "—";
+    const avgMin = runtimePool.length > 0 && totalRuntimeSec > 0
+      ? Math.round((totalRuntimeSec / runtimePool.length) / 60)
+      : 0;
+    const runtimeLedgerText = totalRuntimeSec > 0
+      ? `${runtimeShort}${avgMin > 0 ? ` (~${avgMin}m avg)` : ""}`
+      : "—";
+
+    const ratedItems = allSorted.filter((x) => x.rating !== null);
+    const meanShort = ratedItems.length > 0
+      ? (ratedItems.reduce((s, x) => s + x.rating, 0) / ratedItems.length).toFixed(2)
+      : "—";
+    const fiveStars = [...allSorted].sort(sortBySpinDate).filter((x) => x.rating === 5);
+
+    const genreCounts = new Map();
+    allSorted.forEach((item) => {
+      item.genres.forEach((g) => {
+        const clean = String(g || "").trim();
+        if (clean) genreCounts.set(clean, (genreCounts.get(clean) || 0) + 1);
+      });
+    });
+    const topGenres = Array.from(genreCounts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 5);
+
+    const datedItems = allSorted.filter((x) => x.spinTs < Number.MAX_SAFE_INTEGER).sort(sortBySpinDate);
+    let sortBadgeText = "SORT: SPIN DATE";
+    if (datedItems.length >= 2) {
+      const fmtM = (ts) => {
+        const d = new Date(ts);
+        return `${MONTH_NAMES[d.getMonth()].slice(0, 3).toUpperCase()} ${String(d.getDate()).padStart(2, "0")}`;
+      };
+      sortBadgeText = `SORT: SPIN DATE (${fmtM(datedItems[0].spinTs)} → ${fmtM(datedItems[datedItems.length - 1].spinTs)})`;
+    }
+
+    const isComplete = targetTotal > 0 && completedCount >= targetTotal;
+    const statusPillText = isComplete
+      ? `✓ ${completedCount}/${targetTotal}${bonusCount > 0 ? ` · +${bonusCount} BONUS` : " · 100%"}`
+      : `${completedCount}/${targetTotal} SPUN${bonusCount > 0 ? ` · +${bonusCount} BONUS` : ""}`;
+
+    const completedLedgerText = `${completedCount} / ${targetTotal}${bonusCount > 0 ? ` (+${bonusCount} Bonus)` : ""}`;
+    const meanLedgerText = ratedItems.length > 0
+      ? `${meanShort}★ · ${fiveStars.length} five-star ${fiveStars.length === 1 ? "record" : "records"}`
+      : "No ratings logged yet";
+    const meanTerminalText = ratedItems.length > 0
+      ? `${meanShort}★ MEAN (${fiveStars.length} × 5.0★ GEMS)`
+      : "NO RATINGS LOGGED YET";
+
+    const statusTerminalText = isComplete
+      ? `${completedCount} / ${targetTotal} COMPLETE${bonusCount > 0 ? ` [+${bonusCount} BONUS]` : ""}`
+      : `${completedCount} / ${targetTotal} LOGGED${bonusCount > 0 ? ` [+${bonusCount} BONUS]` : ""}`;
+
+    const subtitleProse = isMonthlyView
+      ? (recalItems.length > 0
+          ? `${discoveryItems.length} new releases & ${recalItems.length} recalibrated relistens${totalRuntimeSec > 0 ? `, logged across ${runtimeShort} of listening.` : "."}`
+          : `${discoveryItems.length} albums queued${totalRuntimeSec > 0 ? `, ${runtimeShort} total runtime.` : "."}`)
+      : (isRelistenTab
+          ? `${totalCount} albums in Recalibrate Queue (${completedCount} recalibrated).`
+          : `${totalCount} matching backlog records for "${trimmedSearch}".`);
+
+    const subtitleTerminal = isMonthlyView
+      ? (recalItems.length > 0
+          ? `${discoveryItems.length} NEW RELEASES + ${recalItems.length} RECALIBRATED`
+          : `${discoveryItems.length} CHALLENGE RECORDS`)
+      : (isRelistenTab ? `${totalCount} RECALIBRATE QUEUE RECORDS` : `${totalCount} SEARCH MATCHES`);
+
+    const storySubline = isMonthlyView
+      ? (recalItems.length > 0
+          ? `${discoveryItems.length} New · ${recalItems.length} Recalibrated · ${fiveStars.length} Five-Stars`
+          : `${discoveryItems.length} Releases · ${fiveStars.length} Five-Stars`)
+      : `${totalCount} Records · ${fiveStars.length} Five-Stars`;
+
+    const fileBase = isSearchActive
+      ? "Backlog-Search"
+      : (isRelistenTab ? "Recalibrate-Queue" : `${rawMonthName}-${yearNum}`);
+
+    return {
+      monthName: rawMonthName,
+      yearLabel: isMonthlyView ? String(yearNum) : "Archive",
+      yearShort: isMonthlyView ? yearShort : "",
+      catalogCode: isMonthlyView ? `${yearNum}_${monthNumStr}` : (isRelistenTab ? "RECALIBRATE" : "SEARCH"),
+      windowTitle: isMonthlyView ? `${rawMonthName} ${yearNum} Listening Challenge` : `${rawMonthName} — Listening Challenge`,
+      kickerText: isMonthlyView ? "Monthly Listening Challenge" : (isRelistenTab ? "Album Recalibration Queue" : `Search: ${trimmedSearch}`),
+      mainSectionLabel: isMonthlyView
+        ? `New Releases (${discoveryItems.length})`
+        : (isRelistenTab ? `Recalibrate Queue (${discoveryItems.length})` : `Matching Records (${discoveryItems.length})`),
+      terminalSectionLabel: isMonthlyView
+        ? `NEW_RELEASES :: ${discoveryItems.length} RECORDS`
+        : (isRelistenTab ? `RECALIBRATE_QUEUE :: ${discoveryItems.length} RECORDS` : `SEARCH_RESULTS :: ${discoveryItems.length} RECORDS`),
+      statusPillText,
+      statusTerminalText,
+      completedCount,
+      targetTotal,
+      totalCount,
+      bonusCount,
+      completedLedgerText,
+      runtimeShort,
+      runtimeLedgerText,
+      meanShort,
+      meanLedgerText,
+      meanTerminalText,
+      subtitleProse,
+      subtitleTerminal,
+      storySubline,
+      sortBadgeText,
+      topGenres,
+      fiveStars,
+      discoveryItems,
+      recalItems,
+      fileBase
+    };
+  }
+
+  async function renderExportStudioPreview() {
+    if (!exportPreviewCanvas || !window.SosaChallengeExport || !exportPayloadCache) return;
+    const seq = ++exportRenderSeq;
+    if (exportPreviewLoading) exportPreviewLoading.style.display = "flex";
+    if (exportDimReadout) exportDimReadout.textContent = "Rendering high-DPI canvas...";
+
+    try {
+      const dims = await window.SosaChallengeExport.renderPoster(exportPreviewCanvas, exportPayloadCache, {
+        theme: exportTheme,
+        format: exportFormat,
+        scale: 2
+      });
+      if (seq !== exportRenderSeq) return;
+      if (exportDimReadout) {
+        const modeLabel = exportFormat === "story" ? "IG Story 9:16" : "Archive Sheet";
+        exportDimReadout.textContent = `${dims.pixelWidth} × ${dims.pixelHeight} px · ${modeLabel} · ${exportPayloadCache.totalCount} records`;
+      }
+    } catch (err) {
+      if (seq !== exportRenderSeq) return;
+      console.error("Export Studio render error:", err);
+      if (exportDimReadout) exportDimReadout.textContent = "Render error: " + (err && err.message ? err.message : "Unable to draw canvas");
+    } finally {
+      if (seq === exportRenderSeq && exportPreviewLoading) {
+        exportPreviewLoading.style.display = "none";
+      }
+    }
+  }
+
+  function openExportStudioModal() {
+    if (!exportStudioModal) return;
+    if (!window.SosaChallengeExport) {
+      alert("Export renderer is still loading. Please try again in a moment.");
+      return;
+    }
+    exportPayloadCache = buildChallengeExportPayload();
+    syncExportStudioButtons();
+    openAeroModal(exportStudioModal);
+    renderExportStudioPreview();
+  }
+
+  function closeExportStudioModal() {
+    if (!exportStudioModal) return;
+    closeAeroModal(exportStudioModal);
+  }
+
   if (exportImageBtn) {
-    exportImageBtn.addEventListener("click", async () => {
-      if (!window.htmlToImage) {
-        alert("Export library still loading. Try again in a moment.");
-        return;
-      }
+    exportImageBtn.addEventListener("click", openExportStudioModal);
+  }
 
-      exportImageBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> <span class="cmd-text-full">Rendering...</span><span class="cmd-text-short">Rendering...</span>`;
-      exportImageBtn.disabled = true;
+  if (closeExportStudioBtn) {
+    closeExportStudioBtn.addEventListener("click", closeExportStudioModal);
+  }
 
-      const wasHidden = exportWrapper && exportWrapper.style.display === "none";
-      if (wasHidden) {
-        exportWrapper.style.removeProperty("display");
-      }
+  if (exportStudioModal) {
+    exportStudioModal.addEventListener("click", (e) => {
+      if (e.target === exportStudioModal) closeExportStudioModal();
+    });
 
+    exportStudioModal.querySelectorAll("[data-export-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextTheme = btn.getAttribute("data-export-theme");
+        if (!nextTheme || nextTheme === exportTheme) return;
+        exportTheme = nextTheme;
+        try { localStorage.setItem("sosa_export_theme", exportTheme); } catch (_) {}
+        syncExportStudioButtons();
+        renderExportStudioPreview();
+      });
+    });
+
+    exportStudioModal.querySelectorAll("[data-export-format]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextFmt = btn.getAttribute("data-export-format");
+        if (!nextFmt || nextFmt === exportFormat) return;
+        exportFormat = nextFmt;
+        try { localStorage.setItem("sosa_export_format", exportFormat); } catch (_) {}
+        syncExportStudioButtons();
+        renderExportStudioPreview();
+      });
+    });
+  }
+
+  if (exportDownloadBtn) {
+    exportDownloadBtn.addEventListener("click", () => {
+      if (!exportPreviewCanvas || !exportPayloadCache) return;
+      const themeTag = exportTheme === "terminal" ? "CRT" : "Aero";
+      const fmtTag = exportFormat === "story" ? "Story" : "Sheet";
+      const filename = `${exportPayloadCache.fileBase}-${themeTag}-${fmtTag}.png`;
       try {
-        document.body.classList.remove("is-admin");
-
-        const dataUrl = await htmlToImage.toPng(exportWrapper, {
-          quality: 0.95,
-          pixelRatio: 2,
-          backgroundColor: "#0d1117",
-          style: {
-            margin: "0 auto",
-            padding: "16px"
-          }
-        });
-
-        const downloadLink = document.createElement("a");
-        const activeTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${activeMonth}"]`);
-        const activeYear = activeTabBtn ? activeTabBtn.getAttribute("data-year") : null;
-        const formattedMonth = formatMonthDisplay(activeMonth, activeYear).replace(/['\s]/g, "-");
-        downloadLink.download = `${formattedMonth}-Listening-Challenge-6x6.png`;
-        downloadLink.href = dataUrl;
-        downloadLink.click();
+        const dataUrl = exportPreviewCanvas.toDataURL("image/png");
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = dataUrl;
+        link.click();
       } catch (err) {
-        console.error("Export error:", err);
-        alert("Failed to render picture: " + err.message);
-      } finally {
-        if (wasHidden && exportWrapper) {
-          exportWrapper.style.setProperty("display", "none", "important");
-        }
-        if (isAdmin) document.body.classList.add("is-admin");
-        exportImageBtn.innerHTML = `<i class='bx bx-camera'></i> <span class="cmd-text-full">Export Image</span><span class="cmd-text-short">Export</span>`;
-        exportImageBtn.disabled = false;
+        console.error("Download export failed:", err);
+        alert("Could not save PNG: " + (err && err.message ? err.message : "Canvas error"));
       }
     });
   }
+
+  if (exportCopyBtn) {
+    exportCopyBtn.addEventListener("click", async () => {
+      if (!exportPreviewCanvas) return;
+      const origHtml = exportCopyBtn.innerHTML;
+      if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
+        alert("Your browser does not support copying images directly to the clipboard. Use Download PNG instead.");
+        return;
+      }
+      exportCopyBtn.disabled = true;
+      try {
+        const blob = await new Promise((resolve, reject) => {
+          exportPreviewCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode PNG"))), "image/png");
+        });
+        await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+        exportCopyBtn.innerHTML = `<i class='bx bx-check'></i> Copied!`;
+        setTimeout(() => {
+          exportCopyBtn.innerHTML = origHtml;
+          exportCopyBtn.disabled = false;
+        }, 1800);
+      } catch (err) {
+        console.error("Copy image failed:", err);
+        exportCopyBtn.innerHTML = origHtml;
+        exportCopyBtn.disabled = false;
+        alert("Clipboard copy failed. Use Download PNG instead.");
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && exportStudioModal && exportStudioModal.style.display !== "none") {
+      closeExportStudioModal();
+    }
+  });
 
   // Local Cache for RYM Ratings (fallback if Supabase column rym_rating is not yet created)
   const LOCAL_RYM_KEY = "sosa_challenge_rym_ratings";
