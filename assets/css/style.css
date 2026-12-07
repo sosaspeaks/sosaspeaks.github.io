@@ -741,10 +741,27 @@ i.bx-sun:hover {
 }
 
 .dark-mode .about-role {
-    color: #ffffff !important;
-    background: rgba(255, 255, 255, 0.07) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: inset 0 1px 0px rgba(255, 255, 255, 0.05) !important;
+    color: #cbd5e1 !important;
+    background: linear-gradient(180deg, rgba(58, 68, 78, 0.82) 0%, rgba(36, 44, 52, 0.86) 49%, rgba(24, 30, 36, 0.92) 50%, rgba(34, 42, 50, 0.88) 100%) !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45),
+                inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+.dark-mode .about-role i {
+    color: #94a3b8;
+}
+
+.dark-mode .about-role.is-dev {
+    color: #d1fae5 !important;
+    background: linear-gradient(180deg, rgba(50, 70, 62, 0.86) 0%, rgba(30, 44, 38, 0.88) 49%, rgba(19, 29, 25, 0.94) 50%, rgba(28, 42, 36, 0.9) 100%) !important;
+    border-color: rgba(110, 231, 183, 0.32) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+.dark-mode .about-role.is-dev i {
+    color: #34d399;
 }
 
 .dark-mode .about-media-img {
@@ -863,6 +880,103 @@ i.bx-sun:hover {
     background: var(--aero-emerald-gloss);
     border-color: var(--aero-emerald-border);
     box-shadow: var(--aero-emerald-shadow);
+}
+
+.dark-mode .wlm-profile-window {
+    background: linear-gradient(155deg, rgba(22, 32, 27, 0.72) 0%, rgba(14, 20, 17, 0.82) 100%);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55),
+                0 0 0 1px rgba(52, 211, 153, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.dark-mode .wlm-titlebar {
+    background: linear-gradient(
+        180deg,
+        rgba(44, 62, 54, 0.88) 0%,
+        rgba(28, 40, 34, 0.86) 48%,
+        rgba(18, 27, 23, 0.92) 52%,
+        rgba(26, 38, 32, 0.9) 100%
+    );
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dark-mode .wlm-title-left {
+    color: #d1fae5;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.dark-mode .wlm-win-btn {
+    background: linear-gradient(180deg, rgba(64, 82, 74, 0.9) 0%, rgba(34, 46, 40, 0.9) 100%);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: #cbd5e1;
+}
+
+.dark-mode .wlm-profile-window.is-sosa .profile-box .about-img {
+    background: linear-gradient(145deg, rgba(52, 211, 153, 0.85) 0%, rgba(16, 185, 129, 0.72) 50%, rgba(6, 95, 70, 0.92) 100%) !important;
+    border: 1px solid rgba(110, 231, 183, 0.72) !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5),
+                0 0 16px rgba(16, 185, 129, 0.28),
+                inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
+}
+
+.dark-mode .wlm-statusbar {
+    background: linear-gradient(180deg, rgba(22, 32, 27, 0.9) 0%, rgba(14, 21, 18, 0.95) 100%);
+    border-top-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    color: #94a3b8;
+}
+
+.dark-mode .wlm-status-link {
+    color: #34d399;
+}
+
+.dark-mode .about-sync-tag {
+    color: #34d399;
+}
+
+.dark-mode .about-carousel-btn {
+    color: #6ee7b7;
+    background: linear-gradient(180deg, rgba(42, 58, 50, 0.86) 0%, rgba(22, 32, 27, 0.9) 100%);
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dark-mode .about-carousel-btn:hover:not(:disabled) {
+    border-color: rgba(52, 211, 153, 0.48);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.22);
+}
+
+.dark-mode .about-top10-carousel {
+    scrollbar-color: rgba(255, 255, 255, 0.2) rgba(255, 255, 255, 0.02);
+}
+
+.dark-mode .about-top10-cover-wrap {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 100%);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+}
+
+.dark-mode .about-top10-item:hover .about-top10-cover-wrap {
+    border-color: rgba(52, 211, 153, 0.48);
+    box-shadow: 0 14px 26px rgba(0, 0, 0, 0.55),
+                0 0 14px rgba(16, 185, 129, 0.25);
+}
+
+.dark-mode .about-top10-title {
+    color: #f0fdf4;
+}
+
+.dark-mode .about-top10-artist {
+    color: #94a3b8;
+}
+
+.dark-mode .about-top10-skeleton {
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 75%);
+    background-size: 220% 100%;
+    border-color: rgba(255, 255, 255, 0.1);
 }
 
 
@@ -2806,9 +2920,367 @@ body.dark-mode.has-hero-tint .poem-preface a {
 .profile-box > h3,
 .profile-box > .about-subtitle-row,
 .profile-box > .about-work-shelf,
+.profile-box > .about-top10-carousel,
 .profile-box > .about-media {
     margin-left: 0 !important;
     grid-column: 1 / -1;
+}
+
+/* Windows Live Messenger (WLM) Aero Glass Profile Windows */
+.wlm-profile-window {
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 13px;
+    overflow: hidden;
+    background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.56) 0%,
+        rgba(232, 248, 242, 0.36) 55%,
+        rgba(220, 244, 238, 0.44) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 18px 40px rgba(10, 40, 25, 0.14),
+                0 0 0 1px rgba(110, 175, 155, 0.34),
+                inset 0 1px 0 #ffffff;
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+}
+
+.wlm-titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 8px 12px 8px 14px;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.88) 0%,
+        rgba(224, 244, 238, 0.68) 48%,
+        rgba(198, 232, 223, 0.72) 52%,
+        rgba(226, 246, 240, 0.82) 100%
+    );
+    border-bottom: 1px solid rgba(120, 175, 160, 0.42);
+    box-shadow: inset 0 1px 0 #ffffff;
+    user-select: none;
+}
+
+.wlm-title-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0f3d2e;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.wlm-title-icon {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    flex-shrink: 0;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16));
+}
+
+.wlm-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.wlm-win-btn {
+    width: 24px;
+    height: 18px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(215, 232, 228, 0.78) 100%);
+    border: 1px solid rgba(110, 150, 140, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #334155;
+}
+
+.wlm-win-btn.is-close {
+    width: 34px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ea847a 0%, #c43828 48%, #a62214 52%, #c93b2a 100%);
+    border-color: #7c1a10;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+}
+
+.wlm-profile-window > .profile-box {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    margin-bottom: 0 !important;
+}
+
+/* Iconic WLM Glowing Emerald Avatar Frame for Sosa */
+.wlm-profile-window.is-sosa .profile-box .about-img {
+    width: 114px;
+    height: 114px;
+    padding: 6px;
+    background: linear-gradient(145deg, #d1fae5 0%, #34d399 45%, #10b981 55%, #a7f3d0 100%) !important;
+    border: 1px solid #059669 !important;
+    border-radius: 14px;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28),
+                inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+}
+
+.wlm-statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 7px 16px;
+    background: linear-gradient(180deg, rgba(235, 247, 243, 0.78) 0%, rgba(215, 238, 230, 0.84) 100%);
+    border-top: 1px solid rgba(120, 175, 160, 0.34);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    font-family: "Noto Sans Mono", Consolas, monospace;
+    font-size: 0.7rem;
+    color: #334155;
+}
+
+.wlm-status-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.wlm-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #a7f3d0, #10b981 60%, #047857);
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.65);
+    flex-shrink: 0;
+}
+
+.wlm-status-link {
+    color: #047857;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.wlm-status-link:hover {
+    text-decoration: underline;
+}
+
+/* Live SosaSpins Top 10 Albums Carousel */
+.about-sync-tag {
+    display: inline-block;
+    margin-left: 8px;
+    font-family: "Noto Sans Mono", Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #059669;
+    vertical-align: middle;
+}
+
+.about-carousel-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.about-carousel-controls .about-inquire-link {
+    margin-right: 4px;
+}
+
+.about-carousel-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #065f46;
+    font-size: 1.05rem;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(226, 244, 238, 0.78) 50%, rgba(206, 235, 226, 0.86) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.36);
+    box-shadow: inset 0 1px 0 #ffffff, 0 2px 5px rgba(10, 35, 20, 0.08);
+    transition: transform 0.14s ease, border-color 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+}
+
+.about-carousel-btn:hover:not(:disabled) {
+    border-color: rgba(16, 185, 129, 0.65);
+    box-shadow: inset 0 1px 0 #ffffff, 0 3px 10px rgba(16, 185, 129, 0.22);
+    transform: translateY(-1px);
+}
+
+.about-carousel-btn:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.about-carousel-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.about-carousel-btn:focus-visible,
+.about-top10-item:focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
+}
+
+.about-top10-carousel {
+    display: flex;
+    gap: 0.9rem;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.3rem 0.25rem 0.75rem 0.25rem;
+    margin: 0 0 0.4rem 0 !important;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 230, 118, 0.28) rgba(0, 40, 25, 0.03);
+}
+
+.about-top10-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 132px;
+    flex-shrink: 0;
+    text-decoration: none;
+    scroll-snap-align: start;
+    border-radius: 10px;
+}
+
+.about-top10-cover-wrap {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    padding: 3px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(215, 240, 230, 0.45) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 6px 14px rgba(10, 35, 20, 0.14),
+                inset 0 1px 1px #ffffff;
+    transition: transform 0.2s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)),
+                box-shadow 0.2s ease,
+                border-color 0.2s ease;
+}
+
+.about-top10-cover-wrap::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 6px;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.03) 38%, transparent 42%);
+    pointer-events: none;
+}
+
+.about-top10-item:hover .about-top10-cover-wrap {
+    transform: translateY(-4px) scale(1.025);
+    border-color: rgba(16, 185, 129, 0.52);
+    box-shadow: 0 12px 22px rgba(10, 40, 25, 0.18),
+                0 0 10px rgba(52, 211, 153, 0.22);
+}
+
+.about-top10-cover {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.about-top10-rank {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: "Noto Sans Mono", Consolas, monospace;
+    font-size: 0.66rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #ffffff;
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.about-top10-rank.is-gold {
+    color: #451a03;
+    background: linear-gradient(180deg, #fef08a 0%, #facc15 48%, #eab308 52%, #ca8a04 100%);
+    border-color: rgba(255, 255, 255, 0.88);
+}
+
+.about-top10-rank.is-silver {
+    color: #0f172a;
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 48%, #cbd5e1 52%, #94a3b8 100%);
+    border-color: rgba(255, 255, 255, 0.92);
+}
+
+.about-top10-rank.is-bronze {
+    color: #fff7ed;
+    background: linear-gradient(180deg, #fdba74 0%, #ea580c 50%, #9a3412 100%);
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+.about-top10-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 2px;
+    min-width: 0;
+}
+
+.about-top10-title {
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.about-top10-artist {
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.about-top10-skeleton {
+    width: 132px;
+    height: 168px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.4) 25%, rgba(255, 255, 255, 0.72) 50%, rgba(255, 255, 255, 0.4) 75%);
+    background-size: 220% 100%;
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    animation: aboutTop10Pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes aboutTop10Pulse {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
 }
 
 .profile-box .about-img {
@@ -2958,20 +3430,40 @@ body.dark-mode.has-hero-tint .poem-preface a {
 }
 
 .about-role {
-    display: inline-block;
-    padding: 2px 6px;
-    font-family: "Plus Jakarta Sans", sans-serif;
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    color: #111111;
-    background: rgba(255, 255, 255, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 4px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05),
-                inset 0 1px 0px rgba(255, 255, 255, 0.95);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    font-family: "Noto Sans Mono", Consolas, monospace;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.25;
+    color: #334155;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.88) 49%, rgba(226, 232, 240, 0.88) 50%, rgba(241, 245, 249, 0.94) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    border-radius: 5px;
+    box-shadow: 0 1px 3px rgba(10, 35, 20, 0.1),
+                inset 0 1px 0 #ffffff,
+                inset 0 0 0 1px rgba(255, 255, 255, 0.55);
     text-transform: uppercase;
     align-self: center;
+}
+
+.about-role i {
+    font-size: 0.85rem;
+    line-height: 1;
+    color: #64748b;
+}
+
+.about-role.is-dev {
+    color: #0f3d2e;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(234, 246, 241, 0.86) 49%, rgba(212, 235, 226, 0.88) 50%, rgba(232, 246, 240, 0.92) 100%);
+    border-color: rgba(110, 170, 150, 0.62);
+}
+
+.about-role.is-dev i {
+    color: #059669;
 }
 
 .profile-desc {
@@ -5119,6 +5611,27 @@ body.top100-view-active .widgets-edge-tab {
     width: 76px !important;
     height: 76px !important;
     grid-row: 1 !important;
+  }
+
+  .wlm-profile-window.is-sosa .profile-box .about-img {
+    width: 76px !important;
+    height: 76px !important;
+    padding: 4px !important;
+  }
+
+  .about-top10-item {
+    width: 118px;
+  }
+
+  .about-top10-cover-wrap {
+    width: 118px;
+    height: 118px;
+  }
+
+  .about-sync-tag {
+    display: block;
+    margin-left: 0;
+    margin-top: 2px;
   }
 
   .profile-box > .about-name {
