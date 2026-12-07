@@ -5184,7 +5184,10 @@
     const adminLockIcon = document.getElementById("adminLockIcon");
 
     function updateStatsAdminUi(session) {
-      statsIsAdmin = !!session;
+      statsIsAdmin =
+        typeof window.sosaIsFullAdminSession === "function"
+          ? window.sosaIsFullAdminSession(session)
+          : !!session;
       document.body.classList.toggle("is-admin", statsIsAdmin);
       if (adminLockIcon) {
         adminLockIcon.src = statsIsAdmin

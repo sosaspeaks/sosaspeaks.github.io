@@ -597,7 +597,10 @@
   let isAdmin = false;
   try {
     const { data: { session } } = await sb.auth.getSession();
-    isAdmin = !!session;
+    isAdmin =
+      typeof window.sosaIsFullAdminSession === "function"
+        ? window.sosaIsFullAdminSession(session)
+        : !!session;
   } catch (e) {
     isAdmin = false;
   }
