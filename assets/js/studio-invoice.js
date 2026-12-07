@@ -534,7 +534,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Mark" class="inv-logo-mark">
             <div class="inv-brand-wordmark-col">
               <div class="inv-wordmark-row">
-                <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="inv-logo-wordmark">
+                <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="inv-logo-wordmark">
                 <span class="inv-studio-sbu-badge">Studio</span>
               </div>
               <div class="inv-brand-subline">An SBU of SosaSpeaks · Independent Web Design &amp; Engineering</div>

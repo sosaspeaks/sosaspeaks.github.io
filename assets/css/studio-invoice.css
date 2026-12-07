@@ -450,12 +450,10 @@ body.dark-mode .invoice-preview-spec-tag {
 }
 
 .inv-logo-wordmark {
-  height: 30px !important;
+  height: 32px !important;
   width: auto !important;
   object-fit: contain;
   display: block;
-  /* Invert white transparent wordmark into crisp black ink on white paper */
-  filter: invert(1) contrast(1.15);
 }
 
 .inv-studio-sbu-badge {
