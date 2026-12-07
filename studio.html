@@ -18,10 +18,11 @@
     <title>Writing Studio — SosaSpeaks</title>
     <meta name="description" content="SosaSpeaks Admin Writing Studio">
     <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261201b">
     <link rel="stylesheet" href="assets/css/studio.css?v=20261129f">
+    <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207d">
 </head>
 <body class="studio-body">
 
@@ -33,7 +34,15 @@
                     <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks" class="logo-icon">
                     <span class="studio-brand-title">SosaSpeaks</span>
                 </a>
-                <span class="studio-nav-badge">Writing Studio</span>
+                <span id="studioNavBadge" class="studio-nav-badge">Writing Studio</span>
+                <div id="studioModeSwitcher" class="aero-filter-capsule is-compact studio-view-capsule studio-mode-switcher" role="tablist" aria-label="Studio workspace" style="display: none;">
+                    <button type="button" class="filter-item is-active" role="tab" aria-selected="true" data-studio-mode="writing">
+                        <i class="bx bx-edit-alt" aria-hidden="true"></i> Writing
+                    </button>
+                    <button type="button" class="filter-item" role="tab" aria-selected="false" data-studio-mode="invoices">
+                        <i class="bx bx-receipt" aria-hidden="true"></i> Invoices
+                    </button>
+                </div>
             </div>
             <div class="studio-nav-right">
                 <span id="studioUserPill" class="studio-user-pill" style="display: none;">
@@ -554,6 +563,220 @@
         </div>
     </main>
 
+    <!-- AUTHENTICATED WORKSPACE: SOSASPEAKS STUDIO INVOICE BUILDER -->
+    <main id="invoiceWorkspace" class="studio-workspace invoice-workspace" style="display: none;">
+        <div class="w7-window studio-main-window">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="" class="w7-title-icon">
+                    <span>SosaSpeaks Studio — Commission Invoice Builder</span>
+                    <span id="invoiceHeaderNumBadge" class="status-badge-pill is-published" style="margin-left:6px;font-family:'JetBrains Mono',monospace;">INV-2026-001</span>
+                </div>
+                <div class="title-bar-text" style="font-size:0.75rem;opacity:0.8;">
+                    <span>US Letter · 8.5×11in · 0.5in Margins</span>
+                </div>
+            </div>
+
+            <div class="studio-command-bar">
+                <div class="studio-cmd-group">
+                    <button type="button" id="invNewClientBtn" class="aero-command-btn" title="Reset client & line items while keeping saved payment handles">
+                        <i class="bx bx-user-plus"></i> New Client
+                    </button>
+                    <button type="button" id="invResetAllBtn" class="aero-command-btn" title="Reset all fields and payment handles to generic defaults">
+                        <i class="bx bx-reset"></i> Reset All
+                    </button>
+                    <button type="button" id="invExportPdfBtn" class="aero-command-btn is-primary" title="Export clean US Letter PDF (Ctrl+P)">
+                        <i class="bx bx-printer"></i> Export PDF (Ctrl+P)
+                    </button>
+                </div>
+                <div class="studio-cmd-group">
+                    <span id="invSaveStatusPill" class="studio-save-status">
+                        <i class="bx bx-hdd"></i>
+                        <span id="invSaveStatusText">Saved locally</span>
+                    </span>
+                    <div class="aero-filter-capsule is-compact studio-view-capsule" id="invoiceLayoutCapsule" role="group" aria-label="Invoice layout mode">
+                        <button type="button" class="filter-item is-active" data-inv-layout="split">Split</button>
+                        <button type="button" class="filter-item" data-inv-layout="form">Form</button>
+                        <button type="button" class="filter-item" data-inv-layout="preview">Preview</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="invoiceSplitBody" class="invoice-split-body">
+                <!-- LEFT PANE: Editable Form Controls -->
+                <section class="invoice-editor-pane" aria-label="Invoice fields">
+                    <!-- 1. Invoice Metadata -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-hash"></i> Invoice Metadata</span>
+                        </div>
+                        <div class="inv-form-grid">
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invNumber">Invoice Number</label>
+                                <input type="text" id="invNumber" class="studio-input inv-form-mono-input" placeholder="INV-2026-001">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invIssueDate">Issue Date</label>
+                                <input type="date" id="invIssueDate" class="studio-input inv-form-mono-input">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invDueDate">Due Date</label>
+                                <input type="date" id="invDueDate" class="studio-input inv-form-mono-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Billed To / Client -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-user"></i> Billed To</span>
+                        </div>
+                        <div class="inv-form-grid">
+                            <div class="meta-field">
+                                <label class="meta-label" for="invClientName">Client Name</label>
+                                <input type="text" id="invClientName" class="studio-input" placeholder="Client Name">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invClientDomain">Website / Brand</label>
+                                <input type="text" id="invClientDomain" class="studio-input inv-form-mono-input" placeholder="clientdomain.com">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invClientEmail">Client Email (optional)</label>
+                                <input type="email" id="invClientEmail" class="studio-input" placeholder="client@example.com">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invProjectSummary">Project Scope</label>
+                                <input type="text" id="invProjectSummary" class="studio-input" placeholder="Web Design & Static Prototype Build">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Itemized Line Items -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-list-ul"></i> Line Items &amp; Discounts</span>
+                        </div>
+                        <div id="invItemsList" class="inv-items-list">
+                            <!-- Dynamically populated by studio-invoice.js -->
+                        </div>
+                        <div class="inv-item-actions-bar">
+                            <button type="button" id="invAddItemBtn" class="mini-aero-btn">
+                                <i class="bx bx-plus"></i> Add Line Item
+                            </button>
+                            <button type="button" id="invAddDiscountBtn" class="mini-aero-btn">
+                                <i class="bx bx-purchase-tag"></i> Add Discount
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Payment Schedule Breakdown -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-calendar-check"></i> Payment Schedule</span>
+                            <label class="inv-toggle-label">
+                                <input type="checkbox" id="invScheduleEnabled" checked>
+                                Show Box
+                            </label>
+                        </div>
+                        <div id="invScheduleFields" class="inv-form-grid">
+                            <div class="meta-field">
+                                <label class="meta-label" for="invDepositPct">Deposit Split (%)</label>
+                                <input type="number" id="invDepositPct" class="studio-input inv-form-mono-input" min="0" max="100" step="5" value="50">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label">Balance Split (%)</label>
+                                <input type="text" id="invBalancePctReadout" class="studio-input inv-form-mono-input" value="50%" readonly>
+                            </div>
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invDepositLabel">Deposit Milestone Label</label>
+                                <input type="text" id="invDepositLabel" class="studio-input" placeholder="Deposit Due Upon Kickoff">
+                            </div>
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invBalanceLabel">Final Milestone Label</label>
+                                <input type="text" id="invBalanceLabel" class="studio-input" placeholder="Balance Due Upon Launch">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Optional Ongoing Maintenance Note -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-wrench"></i> Post-Launch Care Note</span>
+                            <label class="inv-toggle-label">
+                                <input type="checkbox" id="invMaintEnabled" checked>
+                                Show Note
+                            </label>
+                        </div>
+                        <div id="invMaintFields" class="inv-form-grid">
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invMaintSelectedOption">Checkbox State</label>
+                                <select id="invMaintSelectedOption" class="studio-input">
+                                    <option value="none">Leave Unchecked (Client Selects)</option>
+                                    <option value="retainer">Pre-Check Monthly Care Retainer</option>
+                                    <option value="hourly">Pre-Check Pay-As-You-Go</option>
+                                </select>
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invMaintRetainerRate">Care Retainer Rate</label>
+                                <input type="text" id="invMaintRetainerRate" class="studio-input inv-form-mono-input" placeholder="$35.00/mo">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invMaintHourlyRate">Pay-As-You-Go Rate</label>
+                                <input type="text" id="invMaintHourlyRate" class="studio-input inv-form-mono-input" placeholder="$30.00/hr">
+                            </div>
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invMaintRetainerDetails">Retainer Scope</label>
+                                <input type="text" id="invMaintRetainerDetails" class="studio-input" placeholder="minor content updates, backups, uptime checks">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 6. Payment Methods & Footer -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-credit-card"></i> Payment Methods &amp; Footer</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <div class="inv-handle-row">
+                                <input type="checkbox" id="invShowZelle" checked aria-label="Show Zelle">
+                                <label class="inv-handle-label" for="invZelle">Zelle</label>
+                                <input type="text" id="invZelle" class="studio-input inv-form-mono-input" placeholder="phone or email">
+                            </div>
+                            <div class="inv-handle-row">
+                                <input type="checkbox" id="invShowVenmo" checked aria-label="Show Venmo">
+                                <label class="inv-handle-label" for="invVenmo">Venmo</label>
+                                <input type="text" id="invVenmo" class="studio-input inv-form-mono-input" placeholder="@handle">
+                            </div>
+                            <div class="inv-handle-row">
+                                <input type="checkbox" id="invShowCashApp" checked aria-label="Show Cash App">
+                                <label class="inv-handle-label" for="invCashApp">Cash App</label>
+                                <input type="text" id="invCashApp" class="studio-input inv-form-mono-input" placeholder="$cashtag">
+                            </div>
+                            <p class="inv-editor-hint">Payment handles are saved only in this browser's localStorage and survive "New Client" resets.</p>
+                            <div class="meta-field" style="margin-top:4px;">
+                                <label class="meta-label" for="invFooterNote">Closing Line</label>
+                                <input type="text" id="invFooterNote" class="studio-input" placeholder="Thank you for working with SosaSpeaks Studio.">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- RIGHT PANE: Live US Letter Paper Preview -->
+                <section class="invoice-preview-pane" aria-label="Live US Letter invoice preview">
+                    <div class="invoice-preview-toolbar">
+                        <span><i class="bx bx-file"></i> Live US Letter Preview</span>
+                        <span class="invoice-preview-spec-tag" id="invScaleIndicator">8.5 × 11 in · 100%</span>
+                    </div>
+                    <div id="invoicePreviewScroll" class="invoice-preview-scroll">
+                        <div id="invoicePaperScaleWrap" class="invoice-paper-scale-wrap">
+                            <article id="invoiceSheet" class="invoice-sheet" aria-label="Invoice Document"></article>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
     <!-- Delete Confirmation Modal -->
     <div id="deleteConfirmModal" class="studio-modal-backdrop" style="display: none;">
         <div class="w7-window w7-auth-window">
@@ -624,7 +847,9 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261129a"></script>
-    <script src="assets/js/studio.js?v=20261206a"></script>
+    <script src="assets/js/studio.js?v=20261207a"></script>
+    <script src="assets/js/studio-invoice-core.js?v=20261207d"></script>
+    <script src="assets/js/studio-invoice.js?v=20261207d"></script>
     <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
 </body>
 </html>

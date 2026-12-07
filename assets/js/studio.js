@@ -557,9 +557,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   function updateAuthUI(session) {
     const wasAdmin = isAdmin;
     isAdmin = !!session;
+    window.__sosaStudioIsAdmin = isAdmin;
     if (isAdmin) {
+      const inInvoicesMode = document.body.classList.contains("studio-mode-invoices");
       if (lockScreen) lockScreen.style.display = "none";
-      if (workspace) workspace.style.display = "flex";
+      if (workspace) workspace.style.display = inInvoicesMode ? "none" : "flex";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_open.png";
       if (adminTriggerBtn) adminTriggerBtn.title = "Signed In (Click to Sign Out)";
       if (studioUserPill && studioUserEmail) {
@@ -590,6 +592,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       allArticles = [];
       setTimeout(() => authEmailInput && authEmailInput.focus(), 50);
     }
+    window.dispatchEvent(
+      new CustomEvent("studio:auth-change", {
+        detail: { isAdmin, email: session?.user?.email || "" }
+      })
+    );
   }
 
   if (togglePassVisibilityBtn && authPasswordInput) {
@@ -654,7 +661,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       e.preventDefault();
       handleSignOutRequest();
     }
-    if (isAdmin && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    if (
+      isAdmin &&
+      !document.body.classList.contains("studio-mode-invoices") &&
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === "s"
+    ) {
       e.preventDefault();
       saveArticle({ keepPublishedState: true });
     }
