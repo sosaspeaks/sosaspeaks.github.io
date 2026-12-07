@@ -368,19 +368,26 @@
   }
 
   function buildAuthorsMarkup(authorsRaw) {
+    const siteCfg = window.SOSA_SITE_CONFIG;
+    const defaultAvatar = siteCfg?.DEFAULT_AUTHOR_AVATAR || "assets/images/authors/sosaicon2.jpg";
     let authors = Array.isArray(authorsRaw) ? authorsRaw : [];
     if (authors.length === 0) {
-      authors = [{ name: "Sosa", avatar_url: "assets/images/authors/sosaicon1.png" }];
+      authors = [{ name: "Sosa", avatar_url: defaultAvatar }];
     }
 
     const avatarsHtml = authors
       .map((a) => {
-        const avatar = normalizeAssetPath(a.avatar_url || "assets/images/authors/sosaicon1.png");
-        const name = escapeHtml(a.name || "Sosa");
+        const rawName = a.name || "Sosa";
+        const resolved =
+          siteCfg && typeof siteCfg.resolveAuthorAvatar === "function"
+            ? siteCfg.resolveAuthorAvatar(rawName, a.avatar_url)
+            : a.avatar_url || defaultAvatar;
+        const avatar = normalizeAssetPath(resolved || defaultAvatar);
+        const name = escapeHtml(rawName);
         return `
           <div class="profile-img-frame">
             <div class="aero-glare"></div>
-            <img src="${escapeHtml(avatar)}" alt="${name}" class="profile-img">
+            <img src="${escapeHtml(avatar)}" alt="${name}" class="profile-img" data-author-avatar="${name}">
           </div>
         `;
       })

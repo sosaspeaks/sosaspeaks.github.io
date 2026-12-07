@@ -6,11 +6,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
   const STORAGE_BUCKET = "article-images";
 
+  const siteCfg = window.SOSA_SITE_CONFIG;
   const AUTHOR_PRESETS = {
-    Sosa: { name: "Sosa", avatar_url: "assets/images/authors/sosaicon1.png" },
-    rawls: { name: "rawls", avatar_url: "assets/images/authors/rawlsicon1.jpg" },
-    "Antoné": { name: "Antoné", avatar_url: "assets/images/authors/antoneicon1.jpg" }
+    Sosa: { name: "Sosa", avatar_url: siteCfg?.AUTHOR_AVATARS?.Sosa || "assets/images/authors/sosaicon2.jpg" },
+    rawls: { name: "rawls", avatar_url: siteCfg?.AUTHOR_AVATARS?.rawls || "assets/images/authors/rawlsicon1.jpg" },
+    "Antoné": { name: "Antoné", avatar_url: siteCfg?.AUTHOR_AVATARS?.["Antoné"] || "assets/images/authors/antoneicon1.jpg" }
   };
+
+  function resolveStudioAuthorAvatar(author) {
+    const name = author?.name || "Sosa";
+    if (siteCfg && typeof siteCfg.resolveAuthorAvatar === "function") {
+      return siteCfg.resolveAuthorAvatar(name, author?.avatar_url);
+    }
+    return author?.avatar_url || AUTHOR_PRESETS.Sosa.avatar_url;
+  }
 
   const sb =
     typeof window.createSosaSupabaseClient === "function"
@@ -866,7 +875,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const chip = document.createElement("span");
       chip.className = "studio-chip";
       chip.innerHTML = `
-        <img src="${escapeHtml(normalizeAssetPath(author.avatar_url))}" alt="" style="width:14px;height:14px;border-radius:50%;object-fit:cover;">
+        <img src="${escapeHtml(normalizeAssetPath(resolveStudioAuthorAvatar(author)))}" alt="" style="width:14px;height:14px;border-radius:50%;object-fit:cover;">
         <span>${escapeHtml(author.name)}</span>
         <button type="button" aria-label="Remove ${escapeHtml(author.name)}">&times;</button>
       `;
@@ -2152,7 +2161,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         (a) => `
       <div class="profile-img-frame">
         <div class="aero-glare"></div>
-        <img src="${escapeHtml(normalizeAssetPath(a.avatar_url))}" alt="${escapeHtml(a.name)}" class="profile-img">
+        <img src="${escapeHtml(normalizeAssetPath(resolveStudioAuthorAvatar(a)))}" alt="${escapeHtml(a.name)}" class="profile-img">
       </div>`
       )
       .join("");

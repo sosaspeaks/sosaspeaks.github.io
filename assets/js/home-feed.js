@@ -113,20 +113,25 @@
   }
 
   function buildAuthorsMarkup(authors) {
+    const siteCfg = window.SOSA_SITE_CONFIG;
+    const defaultAvatar = siteCfg?.DEFAULT_AUTHOR_AVATAR || "assets/images/authors/sosaicon2.jpg";
     const list =
       Array.isArray(authors) && authors.length > 0
         ? authors
-        : [{ name: "Sosa", avatar_url: "assets/images/authors/sosaicon1.png" }];
+        : [{ name: "Sosa", avatar_url: defaultAvatar }];
 
     return list
       .map((author) => {
         const name = author?.name || "Sosa";
-        const avatar =
-          sanitizeUrl(author?.avatar_url) || "assets/images/authors/sosaicon1.png";
+        const resolved =
+          siteCfg && typeof siteCfg.resolveAuthorAvatar === "function"
+            ? siteCfg.resolveAuthorAvatar(name, author?.avatar_url)
+            : author?.avatar_url || defaultAvatar;
+        const avatar = sanitizeUrl(resolved) || defaultAvatar;
         return `
           <div class="profile">
             <div class="profile-img-frame">
-              <img src="${avatar}" alt="${escapeHtml(name)}" class="profile-img">
+              <img src="${avatar}" alt="${escapeHtml(name)}" class="profile-img" data-author-avatar="${escapeHtml(name)}">
               <div class="aero-glare"></div>
             </div>
             <span class="profile-name">${escapeHtml(name)}</span>
