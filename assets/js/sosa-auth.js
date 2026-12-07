@@ -184,6 +184,19 @@
     }
   }
 
+  window.sosaGetSessionRole = function sosaGetSessionRole(session) {
+    const raw = session && session.user && session.user.app_metadata && session.user.app_metadata.role;
+    return typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  };
+
+  window.sosaIsInvoiceOnlySession = function sosaIsInvoiceOnlySession(session) {
+    return !!session && window.sosaGetSessionRole(session) === "invoice";
+  };
+
+  window.sosaIsFullAdminSession = function sosaIsFullAdminSession(session) {
+    return !!session && !window.sosaIsInvoiceOnlySession(session);
+  };
+
   window.sosaHasStoredAuthToken = function sosaHasStoredAuthToken() {
     const storages = [];
     try { storages.push(window.localStorage); } catch (_) {}

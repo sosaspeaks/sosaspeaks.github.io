@@ -839,16 +839,21 @@ function getDominantColorFromImg(imgUrl) {
   // ============================================================
   // NATIVE SUPABASE CLIENT ADMIN AUTHENTICATION (AERO MODAL)
   // ============================================================
+  const isFullAdminSession = (sess) =>
+    typeof window.sosaIsFullAdminSession === "function"
+      ? window.sosaIsFullAdminSession(sess)
+      : !!sess;
+
   let isAdmin = false;
   try {
     const { data: { session } } = await sb.auth.getSession();
-    isAdmin = !!session;
+    isAdmin = isFullAdminSession(session);
   } catch (authErr) {
     console.warn("Auth getSession error:", authErr);
   }
 
   sb.auth.onAuthStateChange((_event, newSession) => {
-    isAdmin = !!newSession;
+    isAdmin = isFullAdminSession(newSession);
     updateAdminVisibility();
     if (typeof applyFilters === "function") applyFilters(false);
     else if (typeof renderFeed === "function") renderFeed(allEntries);
