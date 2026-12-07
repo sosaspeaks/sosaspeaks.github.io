@@ -1,12 +1,13 @@
 document.addEventListener("DOMContentLoaded", async () => {
-  // Auto-redirect legacy / hash link #top100 to dedicated standalone top100.html
+  const pageUrl = (u) => (typeof window.sosaPageUrl === "function" ? window.sosaPageUrl(u) : u);
+  // Auto-redirect legacy / hash link #top100 to dedicated standalone /top100
   if (window.location.hash === "#top100" && !document.getElementById("top100DedicatedPage")) {
-    window.location.replace("top100.html");
+    window.location.replace(pageUrl("/top100"));
     return;
   }
   window.addEventListener("hashchange", () => {
     if (window.location.hash === "#top100" && !document.getElementById("top100DedicatedPage")) {
-      window.location.replace("top100.html");
+      window.location.replace(pageUrl("/top100"));
     }
   });
 
@@ -1581,7 +1582,7 @@ function getDominantColorFromImg(imgUrl) {
       if (b) b.setAttribute("aria-expanded", "false");
     });
     if (document.getElementById("top100DedicatedPage") || !document.getElementById("timelineFeed")) {
-      window.location.href = `sosaspins.html?${encodeURIComponent(type)}=${encodeURIComponent(val)}`;
+      window.location.href = pageUrl(`/sosaspins?${encodeURIComponent(type)}=${encodeURIComponent(val)}`);
       return;
     }
     if (typeof closeTop100Modal === "function") closeTop100Modal();
@@ -4042,7 +4043,7 @@ function getDominantColorFromImg(imgUrl) {
         return (parsed.searchParams.get("slug") || "").trim();
       }
     } catch {}
-    const m = raw.match(/article\.html\?[^#]*\bslug=([^&#]+)/i);
+    const m = raw.match(/article(?:\.html)?\?[^#]*\bslug=([^&#]+)/i);
     return m ? decodeURIComponent(m[1]).trim() : "";
   }
 
@@ -5365,7 +5366,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
   window.jumpToSpinInTimeline = function(spinId) {
     if (document.getElementById("top100DedicatedPage") || !document.getElementById("timelineFeed")) {
-      window.location.href = `sosaspins.html#spin-row-${spinId}`;
+      window.location.href = pageUrl(`/sosaspins#spin-row-${spinId}`);
       return;
     }
     setSpinsCoverFlowMode(false);
@@ -6058,11 +6059,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         widgetEl.innerHTML = `
           <div class="sotd-w-head">
             <h3 class="sidebar-heading"><i class='bx bxs-music' style="color:#10b981;"></i> Song of the Day</h3>
-            <a href="sotd.html" class="sotd-w-cal-link">Calendar ↗</a>
+            <a href="/sotd" class="sotd-w-cal-link">Calendar ↗</a>
           </div>
           <div class="sotd-w-empty-admin">
             <span>No songs logged yet.</span>
-            <a href="sotd.html?log=today" class="sotd-w-add-pill">+ Log Today</a>
+            <a href="/sotd?log=today" class="sotd-w-add-pill">+ Log Today</a>
           </div>
         `;
       } else {
@@ -6107,7 +6108,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
 
     const adminTodayPill = (isAdmin && !hasToday)
-      ? `<a href="sotd.html?log=today" class="sotd-w-add-pill" title="Log today's Song of the Day">+ Today</a>`
+      ? `<a href="/sotd?log=today" class="sotd-w-add-pill" title="Log today's Song of the Day">+ Today</a>`
       : "";
 
     widgetEl.style.display = "flex";
@@ -6116,7 +6117,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         <h3 class="sidebar-heading"><i class='bx bxs-music' style="color:#10b981;"></i> Song of the Day</h3>
         <div class="sotd-w-head-links">
           ${adminTodayPill}
-          <a href="sotd.html" class="sotd-w-cal-link">Full Calendar ↗</a>
+          <a href="/sotd" class="sotd-w-cal-link">Full Calendar ↗</a>
         </div>
       </div>
       <div class="sotd-w-row">
@@ -6250,12 +6251,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       const yr = recalMeta.year ? String(recalMeta.year).slice(-2) : "";
       const monthLabel = yr && parseInt(recalMeta.year, 10) > 2026 ? `${capMonth} '${yr}` : capMonth;
       return {
-        href: `challenge.html#${encodeURIComponent(mRaw)}`,
+        href: `/challenge#${encodeURIComponent(mRaw)}`,
         label: `Recalibrate • ${monthLabel}${reasonLabel}`
       };
     }
     return {
-      href: "challenge.html#recalibrate",
+      href: "/challenge#recalibrate",
       label: `Recalibrate Queue${reasonLabel}`
     };
   }
@@ -8594,7 +8595,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                 const reasonBadge = c.relistenReason ? `<span class="artist-challenge-item-reason">${escapeHtml(c.relistenReason)}</span>` : "";
 
                 return `
-                  <a href="challenge.html#${encodeURIComponent(c.targetHash)}" class="artist-queue-card ${c.isRecal ? 'is-relisten' : 'is-challenge'}" title="Open ${escapeHtml(c.fullGroupLabel)} in Challenge">
+                  <a href="/challenge#${encodeURIComponent(c.targetHash)}" class="artist-queue-card ${c.isRecal ? 'is-relisten' : 'is-challenge'}" title="Open ${escapeHtml(c.fullGroupLabel)} in Challenge">
                     <div class="artist-queue-card-top">
                       <span class="artist-queue-badge ${c.isRecal ? 'is-relisten' : 'is-challenge'}">
                         <i class='bx ${c.icon}'></i> ${escapeHtml(c.badgeLabel)}
@@ -8874,7 +8875,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       ${challengeHtml}
       ${ratingArcHtml}
       <div class="artist-quick-actions-bar">
-        <button type="button" class="aero-command-btn artist-quick-primary-btn" onclick="closeArtistQuickModal(); if (typeof setSidebarFilter === 'function') setSidebarFilter('artist', '${canonical.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'); else window.location.href='sosaspins.html?artist=${encodeURIComponent(canonical)}';">
+        <button type="button" class="aero-command-btn artist-quick-primary-btn" onclick="closeArtistQuickModal(); if (typeof setSidebarFilter === 'function') setSidebarFilter('artist', '${canonical.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'); else window.location.href=(window.sosaPageUrl ? window.sosaPageUrl('/sosaspins?artist=${encodeURIComponent(canonical)}') : '/sosaspins?artist=${encodeURIComponent(canonical)}');">
           <i class='bx bx-search'></i> View All Spins in Timeline
         </button>
         <button type="button" class="aero-command-btn artist-quick-close-btn" onclick="closeArtistQuickModal()">Close</button>
@@ -8923,7 +8924,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           if (typeof window.jumpToSpinInTimeline === "function") {
             window.jumpToSpinInTimeline(Number(spinId));
           } else {
-            window.location.href = `sosaspins.html?artist=${encodeURIComponent(canonical)}`;
+            window.location.href = pageUrl(`/sosaspins?artist=${encodeURIComponent(canonical)}`);
           }
         };
         node.addEventListener("click", jump);

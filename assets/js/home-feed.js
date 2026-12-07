@@ -72,7 +72,7 @@
       }
       if (tag === "a") {
         const href = node.getAttribute("href") || "";
-        if (/^(https?:\/\/|\/|articles\/|article\.html\?)/i.test(href.trim())) {
+        if (/^(https?:\/\/|\/|articles\/|article(?:\.html)?\?)/i.test(href.trim())) {
           return `<a href="${escapeHtml(href.trim())}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
         }
       }
@@ -241,7 +241,7 @@
       .map((c) => `<h2 class="category">${escapeHtml(c)}</h2>`)
       .join("");
 
-    const articleUrl = `article.html?slug=${encodeURIComponent(article.slug)}`;
+    const articleUrl = `/article?slug=${encodeURIComponent(article.slug)}`;
 
     const mediaBlockHtml = isStudy
       ? `

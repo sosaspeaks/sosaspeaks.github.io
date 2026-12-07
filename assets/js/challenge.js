@@ -1165,7 +1165,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   window.handleContextPillClick = function(type, val, event) {
     if (event) event.stopPropagation();
-    window.location.href = `sosaspins.html?${encodeURIComponent(type)}=${encodeURIComponent(val)}`;
+    const target = `/sosaspins?${encodeURIComponent(type)}=${encodeURIComponent(val)}`;
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl(target) : target;
   };
 
   if (!window._challengeContextPinListener) {
@@ -2248,7 +2249,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       rym_rating: (album.rym_rating !== undefined && album.rym_rating !== null) ? album.rym_rating : ""
     }));
 
-    window.location.href = "sosaspins.html?action=logSpin";
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl("/sosaspins?action=logSpin") : "/sosaspins?action=logSpin";
   };
 
   window.importRelistenToSpin = function(albumId) {
@@ -2295,7 +2296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       prevRating: priorRating
     }));
 
-    window.location.href = "sosaspins.html?action=logSpin";
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl("/sosaspins?action=logSpin") : "/sosaspins?action=logSpin";
   };
 
   // Admin Auth (Windows 7 Aero Security Dialog)
@@ -3387,7 +3388,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     cleanText = cleanText.replace(/\[\[spin:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
       const parsed = parseEmbeddedSpinToken(payload);
       if (!parsed.label) return "";
-      const spinHref = `sosaspins.html?recordArtist=${encodeURIComponent(parsed.artist)}&recordTitle=${encodeURIComponent(parsed.title)}`;
+      const spinHref = `/sosaspins?recordArtist=${encodeURIComponent(parsed.artist)}&recordTitle=${encodeURIComponent(parsed.title)}`;
       const tooltipTarget = parsed.artist && parsed.title
         ? `${parsed.artist} — ${parsed.title}`
         : parsed.label;
@@ -3617,7 +3618,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : "";
 
       const spinJumpHtml = spin.id
-        ? `<a href="sosaspins.html?highlight=${spin.id}" class="modal-spin-jump-btn" style="text-decoration: none;" title="Jump to this spin in timeline"><i class='bx bx-right-top-arrow-circle'></i> Jump</a>`
+        ? `<a href="/sosaspins?highlight=${spin.id}" class="modal-spin-jump-btn" style="text-decoration: none;" title="Jump to this spin in timeline"><i class='bx bx-right-top-arrow-circle'></i> Jump</a>`
         : "";
 
       const spinTrackRatings = (Array.isArray(spin.track_ratings) && spin.track_ratings.length)
@@ -3668,14 +3669,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const raw = String(artistStr || "").trim();
     if (!raw) return "";
     if (/^Tyler,\s*The Creator$/i.test(raw)) {
-      return `<a href="sosaspins.html?artist=${encodeURIComponent(raw)}" class="modal-detail-artist-link">${escapeHtml(raw)}</a>`;
+      return `<a href="/sosaspins?artist=${encodeURIComponent(raw)}" class="modal-detail-artist-link">${escapeHtml(raw)}</a>`;
     }
     const parts = raw.split(/(\s*,\s*|\s+(?:&|feat\.?|ft\.?|with|x)\s+)/i);
     return parts.map((part, idx) => {
       if (idx % 2 === 1) return `<span class="modal-artist-sep">${escapeHtml(part)}</span>`;
       const trimmed = part.trim();
       if (!trimmed) return escapeHtml(part);
-      return `<a href="sosaspins.html?artist=${encodeURIComponent(trimmed)}" class="modal-detail-artist-link" title="View ${escapeHtml(trimmed)} spins">${escapeHtml(trimmed)}</a>`;
+      return `<a href="/sosaspins?artist=${encodeURIComponent(trimmed)}" class="modal-detail-artist-link" title="View ${escapeHtml(trimmed)} spins">${escapeHtml(trimmed)}</a>`;
     }).join("");
   }
 

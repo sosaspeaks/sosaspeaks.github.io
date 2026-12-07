@@ -949,7 +949,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (viewLiveBtn) {
       if (hasId && metaSlug.value.trim()) {
         viewLiveBtn.style.display = "inline-flex";
-        viewLiveBtn.href = `article.html?slug=${encodeURIComponent(metaSlug.value.trim())}`;
+        viewLiveBtn.href = `/article?slug=${encodeURIComponent(metaSlug.value.trim())}`;
       } else {
         viewLiveBtn.style.display = "none";
       }
@@ -2985,7 +2985,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast("Enter a title or slug first", true);
         return;
       }
-      const shareUrl = new URL(`article.html?slug=${encodeURIComponent(slugVal)}`, window.location.href).href;
+      const shareUrl = new URL(`/article?slug=${encodeURIComponent(slugVal)}`, window.location.origin).href;
       try {
         await navigator.clipboard.writeText(shareUrl);
         showToast("Copied shareable link to clipboard!");

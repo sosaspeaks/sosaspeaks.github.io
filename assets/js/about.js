@@ -50,7 +50,7 @@
     const cover = normalizeCoverUrl(row.cover_url);
 
     const link = document.createElement("a");
-    link.href = "top100.html";
+    link.href = "/top100";
     link.className = "about-top10-item";
     link.title = fullArtist ? `#${rank} — ${title} by ${fullArtist}` : `#${rank} — ${title}`;
 

@@ -1320,7 +1320,7 @@
             <span class="leaderboard-rank">#${i + 1}</span>
             <img src="${escapeHtml(s.cover_url || 'assets/images/spins/placeholder.png')}" alt="${titleEsc}" class="leaderboard-avatar" loading="lazy" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
             <div style="display: flex; flex-direction: column; min-width: 0;">
-              <a href="sosaspins.html#spin-row-${s.id}" class="leaderboard-name top-album-link" target="_blank">${titleEsc}</a>
+              <a href="/sosaspins#spin-row-${s.id}" class="leaderboard-name top-album-link" target="_blank">${titleEsc}</a>
               <span style="font-size: 0.72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${artistEsc}${s.year ? ' • ' + s.year : ''}</span>
             </div>
           </div>
@@ -1500,7 +1500,7 @@
       const recentFive = fiveSpins.slice(0, 5);
       hofGrid.innerHTML = recentFive.length
         ? recentFive.map(s => `
-            <a class="overview-hof-tile" href="sosaspins.html#spin-row-${encodeURIComponent(s.id)}" title="${escapeHtml(s.title)} — ${escapeHtml(s.artist)} (5.0★)">
+            <a class="overview-hof-tile" href="/sosaspins#spin-row-${encodeURIComponent(s.id)}" title="${escapeHtml(s.title)} — ${escapeHtml(s.artist)} (5.0★)">
               <img src="${escapeHtml(s.cover_url || "assets/images/spins/placeholder.png")}" alt="${escapeHtml(s.title)}" loading="lazy" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
               <span class="overview-hof-badge">5.0★</span>
               <div class="overview-hof-cap">
@@ -2393,7 +2393,7 @@
         `;
       }
 
-      const gridHref = `challenge.html?month=${encodeURIComponent(m.rawMonth || "")}`;
+      const gridHref = `/challenge?month=${encodeURIComponent(m.rawMonth || "")}`;
       inspEl.innerHTML = `
         <div class="chal-insp-head">
           <div>
@@ -3099,7 +3099,7 @@
         heroEl.style.setProperty("--monthly-hero-bg", `url("${coverSrc.replace(/"/g, '\\"')}")`);
       }
       if (spotLink) {
-        spotLink.href = `sosaspins.html#spin-row-${m.topPick.id}`;
+        spotLink.href = `/sosaspins#spin-row-${m.topPick.id}`;
       }
     } else {
       setText("monthlyHeroTitle", `${m.monthLabel} Recap`);
@@ -3218,7 +3218,7 @@
       const dateTxt = s._dayKey ? formatCalendarDayShort(s._dayKey) : "";
 
       return `
-        <a href="sosaspins.html#spin-row-${s.id}" target="_blank" class="monthly-collage-tile" title="${escapeHtml(s.title)} — ${escapeHtml(s.artist)} (${ratingTxt})">
+        <a href="/sosaspins#spin-row-${s.id}" target="_blank" class="monthly-collage-tile" title="${escapeHtml(s.title)} — ${escapeHtml(s.artist)} (${ratingTxt})">
           <img src="${escapeHtml(s.cover_url || "assets/images/spins/placeholder.png")}" alt="${escapeHtml(s.title)}" loading="lazy" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
           ${s.relisten ? `<span class="monthly-tile-relisten" title="Relisten"><i class='bx bx-revision'></i></span>` : ""}
           <span class="monthly-tile-rating ${isLow ? "is-low" : ""}">${ratingTxt}</span>
@@ -3398,7 +3398,7 @@
             <span class="leaderboard-rank">#${i + 1}</span>
             <img src="${escapeHtml(s.cover_url || 'assets/images/spins/placeholder.png')}" alt="${escapeHtml(s.title)}" class="leaderboard-avatar" loading="lazy" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
             <div style="display: flex; flex-direction: column; min-width: 0;">
-              <a href="sosaspins.html#spin-row-${s.id}" class="leaderboard-name top-album-link" target="_blank">${escapeHtml(s.title)}</a>
+              <a href="/sosaspins#spin-row-${s.id}" class="leaderboard-name top-album-link" target="_blank">${escapeHtml(s.title)}</a>
               <span style="font-size: 0.72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(s.artist)}${s.year ? ' • ' + s.year : ''}</span>
             </div>
           </div>
@@ -3523,7 +3523,7 @@
             <span class="leaderboard-rank">#${i + 1}</span>
             <img src="${escapeHtml(s.cover_url || 'assets/images/spins/placeholder.png')}" alt="${escapeHtml(s.title)}" class="leaderboard-avatar" loading="lazy" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
             <div style="display: flex; flex-direction: column; min-width: 0;">
-              <a href="sosaspins.html#spin-row-${s.id}" class="leaderboard-name top-album-link" target="_blank">${escapeHtml(s.title)}</a>
+              <a href="/sosaspins#spin-row-${s.id}" class="leaderboard-name top-album-link" target="_blank">${escapeHtml(s.title)}</a>
               <span style="font-size: 0.72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(s.artist)}${s.year ? ' • ' + s.year : ''}</span>
             </div>
           </div>
@@ -5219,7 +5219,7 @@
           await supabaseClient.auth.signOut();
         }
       } else {
-        window.location.href = "sosaspins.html";
+        window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl("/sosaspins") : "/sosaspins";
       }
     }
 

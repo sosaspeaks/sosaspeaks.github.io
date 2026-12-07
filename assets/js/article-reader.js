@@ -361,7 +361,7 @@
     if (statusFooter) statusFooter.style.display = "flex";
     if (statusStudioBtn && isAdmin) {
       statusStudioBtn.style.display = "inline-flex";
-      statusStudioBtn.href = slug ? `studio.html?slug=${encodeURIComponent(slug)}` : "studio.html";
+      statusStudioBtn.href = slug ? `/studio?slug=${encodeURIComponent(slug)}` : "/studio";
     }
     if (statusStage) statusStage.style.display = "flex";
     if (articleRoot) articleRoot.style.display = "none";
@@ -475,7 +475,7 @@
 
     headerSection.innerHTML = `
       <div class="header-content post-container">
-        <a href="index.html" class="back-home">Back To Home</a>
+        <a href="/" class="back-home">Back To Home</a>
         <h1 class="header-title">${sanitizeInlineTitle(article.title)}</h1>
         ${dateStr ? `<h2 class="post-date">${escapeHtml(dateStr)}</h2>` : ""}
         ${
@@ -531,7 +531,7 @@
 
     headerSection.innerHTML = `
       <div class="header-content post-container">
-        <a href="index.html" class="back-home">Back To Home</a>
+        <a href="/" class="back-home">Back To Home</a>
         <div class="study-series-badge">A Sosa Study</div>
         <div class="study-subheading-wrap">
           <h2 class="post-subheading study-subheading-artist" id="studySubheadingArtist">${artist}</h2>
@@ -653,7 +653,7 @@
       if (editInStudioLink) {
         if (isAdmin) {
           editInStudioLink.style.display = "inline-flex";
-          editInStudioLink.href = `studio.html?slug=${encodeURIComponent(article.slug)}`;
+          editInStudioLink.href = `/studio?slug=${encodeURIComponent(article.slug)}`;
         } else {
           editInStudioLink.style.display = "none";
         }

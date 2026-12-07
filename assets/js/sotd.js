@@ -659,7 +659,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cleanArtist = String(artist || "Unknown Artist").trim();
     if (trackEl) trackEl.textContent = cleanTrack;
     if (artistEl) {
-      artistEl.innerHTML = `<a href="sosaspins.html?artist=${encodeURIComponent(cleanArtist)}" title="Filter SosaSpins by ${escapeHtml(cleanArtist)}">${escapeHtml(cleanArtist)}</a>`;
+      artistEl.innerHTML = `<a href="/sosaspins?artist=${encodeURIComponent(cleanArtist)}" title="Filter SosaSpins by ${escapeHtml(cleanArtist)}">${escapeHtml(cleanArtist)}</a>`;
     }
     if (albumEl) albumEl.textContent = album || "";
     if (sepEl) sepEl.style.display = album ? "inline" : "none";
@@ -678,7 +678,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (controlsBar) controlsBar.style.display = "none";
       if (statusEl) {
         const artistPart = cleanArtist
-          ? `<span class="wmp-tb-sep">•</span><span class="wmp-tb-artist"><a href="sosaspins.html?artist=${encodeURIComponent(cleanArtist)}" title="Filter SosaSpins by ${escapeHtml(cleanArtist)}">${escapeHtml(cleanArtist)}</a></span>`
+          ? `<span class="wmp-tb-sep">•</span><span class="wmp-tb-artist"><a href="/sosaspins?artist=${encodeURIComponent(cleanArtist)}" title="Filter SosaSpins by ${escapeHtml(cleanArtist)}">${escapeHtml(cleanArtist)}</a></span>`
           : "";
         statusEl.innerHTML = `<span class="wmp-tb-track" title="${escapeHtml(cleanTrack)}">${escapeHtml(cleanTrack)}</span>${artistPart}`;
         statusEl.title = "SosaSpins Video Player";
@@ -1298,7 +1298,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       : "";
 
     const spinLinkHtml = spinId
-      ? `<a href="sosaspins.html?highlight=${encodeURIComponent(spinId)}" class="aero-command-btn" title="Jump to album spin"><i class='bx bx-disc'></i> View Spin ↗</a>`
+      ? `<a href="/sosaspins?highlight=${encodeURIComponent(spinId)}" class="aero-command-btn" title="Jump to album spin"><i class='bx bx-disc'></i> View Spin ↗</a>`
       : "";
 
     const adminBtnsHtml = isAdmin
@@ -1319,7 +1319,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <div class="sotd-hero-song">${escapeHtml(entry.title)}</div>
           <div class="sotd-hero-sub">
-            <a href="sosaspins.html?artist=${encodeURIComponent(entry.artist)}">${escapeHtml(entry.artist)}</a>${albumSuffix}
+            <a href="/sosaspins?artist=${encodeURIComponent(entry.artist)}">${escapeHtml(entry.artist)}</a>${albumSuffix}
           </div>
           ${noteHtml}
         </div>
@@ -1355,7 +1355,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? `<button type="button" class="sotd-wk-play-btn" data-week-play="${day.iso}" title="Play ${escapeHtml(entry.title)}" aria-label="Play ${escapeHtml(entry.title)}"><img src="assets/icons/aero/play.ico" alt="Play"></button>`
           : "";
         const spinHtml = spinId
-          ? `<a href="sosaspins.html?highlight=${encodeURIComponent(spinId)}" class="sotd-wk-icon-link" title="View Album Spin" aria-label="View Album Spin"><i class='bx bx-disc'></i></a>`
+          ? `<a href="/sosaspins?highlight=${encodeURIComponent(spinId)}" class="sotd-wk-icon-link" title="View Album Spin" aria-label="View Album Spin"><i class='bx bx-disc'></i></a>`
           : "";
         const editHtml = isAdmin
           ? `<button type="button" class="sotd-wk-icon-link" data-week-edit="${day.iso}" title="Edit Day" aria-label="Edit Day"><i class='bx bx-edit-alt'></i></button>`
@@ -1373,7 +1373,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <div class="sotd-wk-copy">
                 <div class="sotd-wk-song" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</div>
-                <div class="sotd-wk-artist"><a href="sosaspins.html?artist=${encodeURIComponent(entry.artist)}">${escapeHtml(entry.artist)}</a></div>
+                <div class="sotd-wk-artist"><a href="/sosaspins?artist=${encodeURIComponent(entry.artist)}">${escapeHtml(entry.artist)}</a></div>
                 ${albumText ? `<div class="sotd-wk-album" title="${albumText}">${albumText}</div>` : ""}
                 ${noteHtml}
               </div>

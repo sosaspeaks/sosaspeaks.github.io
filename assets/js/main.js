@@ -124,22 +124,43 @@ if (themeToggleBtn) {
 }
 
 // Admin Lock Button Handler
+const resolveMainPageUrl = (path) => {
+  if (typeof window.sosaPageUrl === "function") return window.sosaPageUrl(path);
+  const host = String(window.location.hostname || "").toLowerCase();
+  const isLocal =
+    window.location.protocol === "file:" ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]";
+  if (!isLocal) return path;
+  const match = /^\/([a-z0-9-]+)(\?[^#]*)?(#.*)?$/i.exec(String(path || ""));
+  if (!match) return path;
+  return `/${match[1]}.html${match[2] || ""}${match[3] || ""}`;
+};
+
 const adminTriggerBtn = document.getElementById("adminTriggerBtn");
 const adminLockIcon = document.getElementById("adminLockIcon");
 const studioQuickLink = document.getElementById("studioQuickLink");
 
 if (adminTriggerBtn) {
   const rootPrefix = window.location.pathname.includes("/articles/") ? "../" : "";
-  const syncNavAdminState = (unlocked) => {
+  const syncNavAdminState = (unlocked, invoiceOnly = false) => {
     if (adminLockIcon) {
       adminLockIcon.src = unlocked
         ? `${rootPrefix}assets/icons/aero/lock_open.png`
         : `${rootPrefix}assets/icons/aero/lock_closed.png`;
       adminLockIcon.alt = unlocked ? "Unlocked" : "Locked";
     }
-    adminTriggerBtn.title = unlocked ? "Admin Mode (Active)" : "Admin Mode";
+    adminTriggerBtn.title = unlocked
+      ? invoiceOnly
+        ? "Invoice Studio (Signed In)"
+        : "Admin Mode (Active)"
+      : "Admin Mode";
     if (studioQuickLink) {
       studioQuickLink.style.display = unlocked ? "inline-flex" : "none";
+      studioQuickLink.href = resolveMainPageUrl(invoiceOnly ? "/studio#invoices" : "/studio");
+      studioQuickLink.title = invoiceOnly ? "Invoice Studio" : "Writing Studio";
     }
   };
 
@@ -167,29 +188,35 @@ if (adminTriggerBtn) {
   }
 
   if (hasAuth) {
-    syncNavAdminState(true);
+    syncNavAdminState(true, false);
   }
+
+  const syncFromSession = (session) => {
+    const isInvOnly =
+      typeof window.sosaIsInvoiceOnlySession === "function" &&
+      window.sosaIsInvoiceOnlySession(session);
+    syncNavAdminState(!!session, isInvOnly);
+  };
 
   if (window.supabaseClient && window.supabaseClient.auth) {
     window.supabaseClient.auth
       .getSession()
-      .then(({ data }) => syncNavAdminState(!!(data && data.session)))
-      .catch(() => syncNavAdminState(false));
+      .then(({ data }) => syncFromSession(data && data.session))
+      .catch(() => syncNavAdminState(false, false));
     window.supabaseClient.auth.onAuthStateChange((_ev, session) => {
-      syncNavAdminState(!!session);
+      syncFromSession(session);
     });
   }
 
   adminTriggerBtn.addEventListener("click", () => {
-    window.location.href = `${rootPrefix}sosaspins.html`;
+    window.location.href = resolveMainPageUrl("/sosaspins");
   });
 }
 
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") {
     e.preventDefault();
-    const rootPrefix = window.location.pathname.includes("/articles/") ? "../" : "";
-    window.location.href = `${rootPrefix}sosaspins.html`;
+    window.location.href = resolveMainPageUrl("/sosaspins");
   }
 });
 

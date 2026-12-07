@@ -161,15 +161,20 @@
 
   try {
     const currentPath = (window.location.pathname.replace(/^\//, "") + window.location.search).trim();
-    if (!currentPath && (!artist || !album)) return;
+    const cleanSlug =
+      /^\/article(?:\.html)?$/i.test(window.location.pathname)
+        ? (new URLSearchParams(window.location.search).get("slug") || "").trim()
+        : "";
+    const reviewLookupPattern = cleanSlug ? `slug=${cleanSlug}` : currentPath;
+    if (!reviewLookupPattern && (!artist || !album)) return;
 
     let spin = null;
 
-    if (currentPath) {
+    if (reviewLookupPattern) {
       const { data: urlMatches } = await sb
         .from("spins")
         .select("*")
-        .ilike("review_url", `%${currentPath}%`)
+        .ilike("review_url", `%${reviewLookupPattern}%`)
         .order("id", { ascending: false })
         .limit(1);
       if (urlMatches && urlMatches.length > 0) {

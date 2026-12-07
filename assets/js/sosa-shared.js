@@ -205,7 +205,7 @@
         const val = String(attr.value || "").trim();
         if (name.startsWith("on") || name === "style") continue;
         if (name === "href" && tag === "a") {
-          if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(val)) {
+          if (/^(https?:\/\/|\/?(?:sosaspins|article|challenge|top100|stats|sotd|about|studio)(?:\.html)?(?:[/?#]|$)|#)/i.test(val)) {
             attrsOut.push(`href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer"`);
           }
         } else if (
@@ -235,7 +235,7 @@
     if (tag === "a") {
       const hrefM = m[3].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
       const href = (hrefM ? (hrefM[1] || hrefM[2] || "") : "").trim();
-      if (/^(https?:\/\/|sosaspins\.html|article\.html|challenge\.html|#)/i.test(href)) {
+      if (/^(https?:\/\/|\/?(?:sosaspins|article|challenge|top100|stats|sotd|about|studio)(?:\.html)?(?:[/?#]|$)|#)/i.test(href)) {
         return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
       }
       return "<a>";
