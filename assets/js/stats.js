@@ -5196,9 +5196,12 @@
         adminLockIcon.alt = statsIsAdmin ? "Unlocked" : "Locked";
       }
       if (adminTriggerBtn) {
-        adminTriggerBtn.title = statsIsAdmin
+        const statsAdminTip = statsIsAdmin
           ? "Admin Active (Click to Logout)"
           : "Admin Locked (Click to Sign In)";
+        adminTriggerBtn.setAttribute("data-nav-tooltip", statsAdminTip);
+        adminTriggerBtn.setAttribute("aria-label", statsAdminTip);
+        adminTriggerBtn.removeAttribute("title");
         adminTriggerBtn.style.color = statsIsAdmin ? "#10b981" : "";
       }
       if (challengeMetrics) {

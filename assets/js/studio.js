@@ -581,7 +581,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (lockScreen) lockScreen.style.display = "none";
       if (workspace) workspace.style.display = isAdmin && !inInvoicesMode ? "flex" : "none";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_open.png";
-      if (adminTriggerBtn) adminTriggerBtn.title = "Signed In (Click to Sign Out)";
+      if (adminTriggerBtn) {
+        adminTriggerBtn.setAttribute("data-nav-tooltip", "Signed In (Click to Sign Out)");
+        adminTriggerBtn.setAttribute("aria-label", "Signed In (Click to Sign Out)");
+        adminTriggerBtn.removeAttribute("title");
+      }
       if (studioUserPill && studioUserEmail) {
         studioUserEmail.textContent = session.user?.email || (isInvoiceOnlySession ? "invoice" : "admin");
         studioUserPill.style.display = "inline-flex";
@@ -610,7 +614,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (lockScreen) lockScreen.style.display = "flex";
       if (workspace) workspace.style.display = "none";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_closed.png";
-      if (adminTriggerBtn) adminTriggerBtn.title = "Locked — Sign in required";
+      if (adminTriggerBtn) {
+        adminTriggerBtn.setAttribute("data-nav-tooltip", "Locked — Sign in required");
+        adminTriggerBtn.setAttribute("aria-label", "Locked — Sign in required");
+        adminTriggerBtn.removeAttribute("title");
+      }
       if (studioUserPill) studioUserPill.style.display = "none";
       allArticles = [];
       setTimeout(() => authEmailInput && authEmailInput.focus(), 50);

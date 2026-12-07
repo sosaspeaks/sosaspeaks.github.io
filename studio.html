@@ -20,7 +20,7 @@
     <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261201b">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
     <link rel="stylesheet" href="assets/css/studio.css?v=20261129f">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261207a"></script>
@@ -31,7 +31,7 @@
     <header class="studio-header">
         <div class="studio-nav">
             <div class="studio-nav-left">
-                <a href="/" title="Back to SosaSpeaks Home" style="display:inline-flex;align-items:center;text-decoration:none;gap:10px;">
+                <a href="/" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Back to SosaSpeaks Home" style="display:inline-flex;align-items:center;text-decoration:none;gap:10px;">
                     <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks" class="logo-icon">
                     <span class="studio-brand-title">SosaSpeaks</span>
                 </a>
@@ -50,10 +50,10 @@
                     <i class="bx bxs-user-check"></i>
                     <span id="studioUserEmail">admin</span>
                 </span>
-                <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Authentication">
+                <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Authentication" aria-label="Admin Authentication">
                     <img id="adminLockIcon" src="assets/icons/aero/lock_closed.png" alt="Admin Status" class="nav-custom-icon">
                 </button>
-                <a href="/sosaspins" title="SosaSpins" style="display:inline-flex;align-items:center;">
+                <a href="/sosaspins" data-nav-tooltip="SosaSpins" aria-label="SosaSpins" style="display:inline-flex;align-items:center;">
                     <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon" alt="SosaSpins">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" id="studioThemeToggle" aria-label="Toggle Studio Theme" title="Toggle Studio Theme">

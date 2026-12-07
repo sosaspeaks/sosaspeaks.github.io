@@ -705,3 +705,159 @@ body.dark-mode .w7-auth-footer {
   border-top-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
 }
+
+/* ==========================================================================
+   SHARED AERO GLASS HEADER ICON TOOLTIPS (All Portals)
+   Mirrors .taskbar-tooltip in dock.css, opening downward below navbar icons
+   ========================================================================== */
+[data-nav-tooltip] {
+  position: relative;
+}
+
+[data-nav-tooltip]::after {
+  content: attr(data-nav-tooltip);
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform-origin: top center;
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
+  padding: 4px 10px;
+  border-radius: 6px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(240, 246, 252, 0.92) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 6px 16px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 #ffffff;
+  color: #0f172a;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms,
+    transform 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms;
+  z-index: 260;
+}
+
+[data-nav-tooltip]::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent transparent rgba(255, 255, 255, 0.96) transparent;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms,
+    transform 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms;
+  z-index: 261;
+}
+
+/* Left-aligned variant for the leftmost Home logo icon */
+[data-nav-tooltip-align="left"]::after {
+  left: 0;
+  transform-origin: top left;
+  transform: translateY(-4px) scale(0.96);
+}
+
+[data-nav-tooltip-align="left"]::before {
+  left: 16px;
+  transform: translateY(-4px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-nav-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    transition-delay: 160ms;
+  }
+
+  [data-nav-tooltip]:hover::before {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    transition-delay: 160ms;
+  }
+
+  [data-nav-tooltip-align="left"]:hover::after {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition-delay: 160ms;
+  }
+
+  [data-nav-tooltip-align="left"]:hover::before {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 160ms;
+  }
+}
+
+[data-nav-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition-delay: 0ms;
+}
+
+[data-nav-tooltip]:focus-visible::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  transition-delay: 0ms;
+}
+
+[data-nav-tooltip-align="left"]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: 0ms;
+}
+
+[data-nav-tooltip-align="left"]:focus-visible::before {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0ms;
+}
+
+body.dark-mode [data-nav-tooltip]::after,
+.dark-mode [data-nav-tooltip]::after {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 59, 0.96) 0%,
+    rgba(15, 23, 42, 0.96) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f1f5f9;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+body.dark-mode [data-nav-tooltip]::before,
+.dark-mode [data-nav-tooltip]::before {
+  border-color: transparent transparent rgba(30, 41, 59, 0.96) transparent;
+}
+
+@media (max-width: 768px) {
+  [data-nav-tooltip]::before,
+  [data-nav-tooltip]::after {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-nav-tooltip]::before,
+  [data-nav-tooltip]::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

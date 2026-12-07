@@ -1004,7 +1004,10 @@ function getDominantColorFromImg(imgUrl) {
     }
 
     if (adminTriggerBtn) {
-      adminTriggerBtn.title = isAdmin ? "Admin Active (Click to Logout)" : "Admin Locked";
+      const adminTip = isAdmin ? "Admin Active (Click to Logout)" : "Admin Locked";
+      adminTriggerBtn.setAttribute("data-nav-tooltip", adminTip);
+      adminTriggerBtn.setAttribute("aria-label", adminTip);
+      adminTriggerBtn.removeAttribute("title");
       adminTriggerBtn.style.color = isAdmin ? "#10b981" : "";
     }
 

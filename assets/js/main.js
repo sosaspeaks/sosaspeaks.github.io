@@ -152,15 +152,21 @@ if (adminTriggerBtn) {
         : `${rootPrefix}assets/icons/aero/lock_closed.png`;
       adminLockIcon.alt = unlocked ? "Unlocked" : "Locked";
     }
-    adminTriggerBtn.title = unlocked
+    const adminLabel = unlocked
       ? invoiceOnly
         ? "Invoice Studio (Signed In)"
         : "Admin Mode (Active)"
       : "Admin Mode";
+    adminTriggerBtn.setAttribute("data-nav-tooltip", adminLabel);
+    adminTriggerBtn.setAttribute("aria-label", adminLabel);
+    adminTriggerBtn.removeAttribute("title");
     if (studioQuickLink) {
+      const studioLabel = invoiceOnly ? "Invoice Studio" : "Writing Studio";
       studioQuickLink.style.display = unlocked ? "inline-flex" : "none";
       studioQuickLink.href = resolveMainPageUrl(invoiceOnly ? "/studio#invoices" : "/studio");
-      studioQuickLink.title = invoiceOnly ? "Invoice Studio" : "Writing Studio";
+      studioQuickLink.setAttribute("data-nav-tooltip", studioLabel);
+      studioQuickLink.setAttribute("aria-label", studioLabel);
+      studioQuickLink.removeAttribute("title");
     }
   };
 

@@ -25,7 +25,7 @@
     <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
     <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
     <!-- Link to CSS -->
-    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261201b">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
     <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261201b">
     <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
     <link rel="stylesheet" href="assets/css/dock.css?v=20261129a">
@@ -40,11 +40,11 @@
         <!-- Nav -->
         <div class="nav container">
             <!-- Logo -->
-            <a href="/" class="nav-logo-link">
+            <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
                 <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
             </a>
             <div class="nav-right-group">
-                <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Mode">
+                <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Mode" aria-label="Admin Mode">
                   <img
                     id="adminLockIcon"
                     src="assets/icons/aero/lock_closed.png"
@@ -52,10 +52,10 @@
                     class="aero-lock-icon nav-custom-icon"
                   />
                 </button>
-                <a href="/sosaspins" class="nav-custom-link" title="SosaSpins">
+                <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
                     <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
-                <a href="/about" class="nav-custom-link" title="About">
+                <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
                     <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
