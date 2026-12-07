@@ -192,3 +192,72 @@ window.addEventListener("keydown", (e) => {
     window.location.href = `${rootPrefix}sosaspins.html`;
   }
 });
+
+// One-click email copy handler (e.g., About page inquiry chip)
+(() => {
+  const copyTimers = new WeakMap();
+
+  const fallbackCopy = (text) => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    ta.style.pointerEvents = "none";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (_) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  };
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-copy-email]");
+    if (!btn) return;
+    const email = (btn.getAttribute("data-copy-email") || "").trim();
+    if (!email) return;
+
+    let copied = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(email);
+        copied = true;
+      } catch (_) {
+        copied = fallbackCopy(email);
+      }
+    } else {
+      copied = fallbackCopy(email);
+    }
+
+    if (!copied) return;
+
+    const existing = copyTimers.get(btn);
+    if (existing) clearTimeout(existing);
+
+    const icon = btn.querySelector("i");
+    btn.classList.add("is-copied");
+    btn.setAttribute("aria-label", `Copied ${email}`);
+    btn.title = "Copied!";
+    if (icon) {
+      icon.classList.remove("bx-copy");
+      icon.classList.add("bx-check");
+    }
+
+    const timer = setTimeout(() => {
+      btn.classList.remove("is-copied");
+      btn.setAttribute("aria-label", `Copy ${email}`);
+      btn.title = "Copy email address";
+      if (icon) {
+        icon.classList.remove("bx-check");
+        icon.classList.add("bx-copy");
+      }
+      copyTimers.delete(btn);
+    }, 1800);
+    copyTimers.set(btn, timer);
+  });
+})();

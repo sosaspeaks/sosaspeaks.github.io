@@ -23,7 +23,7 @@
     <link rel="manifest" href="/assets/images/homepics/site.webmanifest?v=20260527" />
     <!-- Link to CSS -->
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261201b">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261201b">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261207a">
     <!-- Box icons -->
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
 </head>
@@ -73,10 +73,80 @@
             <img src="assets/images/authors/sosaicon2.jpg" alt="Sosa" class="about-img" data-author-avatar="Sosa">
             <h2 class="about-name">Sosa <span class="about-role">author and main developer</span></h2>
             <div class="profile-socials">
-                <a href="https://www.instagram.com/6tero/"><i class='bx bxl-instagram'></i></a>
-                <a href="https://www.goodreads.com/user/show/186650794-sosaspeaks"><i class='bx bx-book-bookmark'></i></a>
+                <div class="profile-inquiry-group">
+                    <a href="mailto:sosa@sosaspeaks.org?subject=Web%20Design%20Inquiry" class="profile-social-chip is-inquiry" title="Email Sosa for web design or general inquiries">
+                        <i class='bx bx-envelope'></i>
+                        <span>Inquiries &middot; sosa@sosaspeaks.org</span>
+                    </a>
+                    <button type="button" class="profile-copy-btn" data-copy-email="sosa@sosaspeaks.org" aria-label="Copy sosa@sosaspeaks.org" title="Copy email address">
+                        <i class='bx bx-copy' aria-hidden="true"></i>
+                    </button>
+                </div>
+                <a href="https://github.com/sosaspeaks" target="_blank" rel="noopener" class="profile-social-chip">
+                    <i class='bx bxl-github'></i>
+                    <span>GitHub</span>
+                </a>
+                <a href="https://www.instagram.com/6tero/" target="_blank" rel="noopener" class="profile-social-chip">
+                    <i class='bx bxl-instagram'></i>
+                    <span>@6tero</span>
+                </a>
+                <a href="https://www.goodreads.com/user/show/186650794-sosaspeaks" target="_blank" rel="noopener" class="profile-social-chip">
+                    <i class='bx bx-book-bookmark'></i>
+                    <span>Goodreads</span>
+                </a>
             </div>
-            <p class="profile-desc">I do the web development for SosaSpeaks, and I also am an author with a penchant for politics. Outside of that, I'm a classical violinist, a tennis player, and I run a homelab. SosaSpeaks: Style [S2] coming soon</p>
+            <p class="profile-desc">I do the web development for SosaSpeaks, design custom sites for clients, and write with a penchant for politics. Outside of that, I'm a classical violinist, a tennis player, and I run a homelab. SosaSpeaks: Style [S2] coming soon</p>
+
+            <div class="about-subtitle-row">
+                <h3 class="about-subtitle">Selected Web Design &amp; Development</h3>
+                <a href="mailto:sosa@sosaspeaks.org?subject=Web%20Design%20Inquiry" class="about-inquire-link">
+                    <span>Start a project</span>
+                    <i class='bx bx-right-arrow-alt' aria-hidden="true"></i>
+                </a>
+            </div>
+            <!-- Remove `is-featured-single` when adding additional client cards below -->
+            <div class="about-work-shelf is-featured-single">
+                <article class="aero-project-card">
+                    <a href="index.html" class="aero-project-browser" aria-label="Preview of SosaSpeaks.org">
+                        <div class="aero-project-bar">
+                            <span class="aero-project-url">sosaspeaks.org</span>
+                            <span class="aero-project-dots" aria-hidden="true">
+                                <span class="aero-project-dot"></span>
+                                <span class="aero-project-dot"></span>
+                                <span class="aero-project-dot is-close"></span>
+                            </span>
+                        </div>
+                        <div class="aero-project-shot">
+                            <img src="assets/images/projects/sosaspeaks-preview.jpg" alt="SosaSpeaks homepage rendered in Windows 7 Aero Glass style" loading="lazy">
+                        </div>
+                    </a>
+                    <div class="aero-project-body">
+                        <span class="aero-project-eyebrow">Flagship Platform &middot; 2024 &ndash; Present</span>
+                        <h4 class="aero-project-title">SosaSpeaks &amp; SosaSpins</h4>
+                        <p class="aero-project-desc">Independent publication, music listening diary, 3D Cover Flow, and Top 100 studio&mdash;hand-built with zero frameworks, Windows 7 Aero Glass CSS, Supabase, and a custom Cloudflare R2 media worker.</p>
+                        <div class="aero-project-tags">
+                            <span class="aero-project-tag">Design &amp; UI</span>
+                            <span class="aero-project-tag">Vanilla JS</span>
+                            <span class="aero-project-tag">Supabase</span>
+                            <span class="aero-project-tag">Cloudflare R2</span>
+                        </div>
+                        <div class="aero-project-actions">
+                            <a href="index.html" class="aero-project-btn is-primary">
+                                <span>Visit Site</span>
+                                <i class='bx bx-link-external' aria-hidden="true"></i>
+                            </a>
+                            <a href="sosaspins.html" class="aero-project-btn">
+                                <span>Explore SosaSpins</span>
+                            </a>
+                            <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="aero-project-btn">
+                                <i class='bx bxl-github' aria-hidden="true"></i>
+                                <span>Source</span>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
             <h3 class="about-subtitle">Recommended Music</h3>
                 <div class="about-media">
                     <img src="assets/images/authors/media/the-dreaming-album-cover.jpg" alt="" class="about-media-img album-art">
@@ -105,7 +175,10 @@
             <img src="assets/images/authors/rawlsicon1.jpg" alt="rawls" class="about-img" data-author-avatar="rawls">
             <h2 class="about-name">rawls<span class="about-role">author</span></h2>
             <div class="profile-socials">
-                <a href="https://www.instagram.com/_neiaa._/"><i class='bx bxl-instagram'></i></a>
+                <a href="https://www.instagram.com/_neiaa._/" target="_blank" rel="noopener" class="profile-social-chip">
+                    <i class='bx bxl-instagram'></i>
+                    <span>@_neiaa._</span>
+                </a>
             </div>
             <p class="profile-desc">euphonium, viola, tennis; professional opinion-haver. minimalist.</p>
             <h3 class="about-subtitle">Recommended Music</h3>
@@ -156,6 +229,6 @@
     <!-- Link to JS -->
     <button class="to-top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
     <script src="assets/js/site-config.js?v=20261206a"></script>
-    <script src="assets/js/main.js?v=20261129a"></script>
+    <script src="assets/js/main.js?v=20261207a"></script>
 </body>
 </html>
