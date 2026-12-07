@@ -61,7 +61,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const studioToast = document.getElementById("studioToast");
 
   // --- STATE ---
-  let isAdmin = Boolean(window.__sosaStudioIsAdmin);
+  const initialAuth = window.__sosaStudioAuth || {
+    isAdmin: Boolean(window.__sosaStudioIsAdmin),
+    canUseInvoices: Boolean(window.__sosaStudioIsAdmin),
+    isInvoiceOnly: false
+  };
+  let isAdmin = Boolean(initialAuth.isAdmin);
+  let canUseInvoices = Boolean(initialAuth.canUseInvoices);
+  let isInvoiceOnly = Boolean(initialAuth.isInvoiceOnly);
   let activeMode = "writing";
   let state = core.loadInvoiceDraft(getSafeLocalStorage());
   let savedOriginalTitle = null;
@@ -114,16 +121,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // --- WORKSPACE MODE SWITCHING (ADMIN GATED) ---
+  // --- WORKSPACE MODE SWITCHING (ROLE & ADMIN GATED) ---
   function setStudioMode(mode, { updateHash = true } = {}) {
-    if (!isAdmin) return;
-    const next = mode === "invoices" ? "invoices" : "writing";
+    if (!canUseInvoices) return;
+    const next = isInvoiceOnly ? "invoices" : mode === "invoices" ? "invoices" : "writing";
     activeMode = next;
     safeSessionSet(ACTIVE_MODE_KEY, next);
 
     const isInvoices = next === "invoices";
     document.body.classList.toggle("studio-mode-invoices", isInvoices);
-    if (writingWorkspace) writingWorkspace.style.display = isInvoices ? "none" : "flex";
+    if (writingWorkspace) writingWorkspace.style.display = isAdmin && !isInvoices ? "flex" : "none";
     if (invoiceWorkspace) invoiceWorkspace.style.display = isInvoices ? "flex" : "none";
     if (studioNavBadge) {
       studioNavBadge.textContent = isInvoices ? "Invoice Studio" : "Writing Studio";
@@ -151,14 +158,30 @@ document.addEventListener("DOMContentLoaded", () => {
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
   }
 
-  function applyAuthState(authenticated) {
-    isAdmin = Boolean(authenticated);
-    if (!isAdmin) {
+  function applyAuthState(authDetail) {
+    const detail =
+      typeof authDetail === "boolean"
+        ? { isAdmin: authDetail, canUseInvoices: authDetail, isInvoiceOnly: false }
+        : authDetail || {};
+
+    isAdmin = Boolean(detail.isAdmin);
+    isInvoiceOnly = Boolean(detail.isInvoiceOnly);
+    canUseInvoices = Boolean(
+      detail.canUseInvoices !== undefined ? detail.canUseInvoices : isAdmin || isInvoiceOnly
+    );
+
+    if (!canUseInvoices) {
       activeMode = "writing";
       document.body.classList.remove("studio-mode-invoices");
       if (modeSwitcher) modeSwitcher.style.display = "none";
       if (invoiceWorkspace) invoiceWorkspace.style.display = "none";
       if (studioNavBadge) studioNavBadge.textContent = "Writing Studio";
+      return;
+    }
+
+    if (isInvoiceOnly) {
+      if (modeSwitcher) modeSwitcher.style.display = "none";
+      setStudioMode("invoices", { updateHash: false });
       return;
     }
 
@@ -170,11 +193,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   window.addEventListener("studio:auth-change", (ev) => {
-    applyAuthState(Boolean(ev.detail && ev.detail.isAdmin));
+    applyAuthState(ev.detail || {});
   });
 
   window.addEventListener("hashchange", () => {
-    if (!isAdmin) return;
+    if (!canUseInvoices) return;
     if (window.location.hash === "#invoices") {
       setStudioMode("invoices", { updateHash: false });
     }
@@ -183,7 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (modeSwitcher) {
     modeSwitcher.addEventListener("click", (ev) => {
       const btn = ev.target.closest("[data-studio-mode]");
-      if (!btn || !isAdmin) return;
+      if (!btn || !isAdmin || isInvoiceOnly) return;
       setStudioMode(btn.getAttribute("data-studio-mode"));
     });
   }
@@ -827,7 +850,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Handle Ctrl+S cleanly in Invoices mode (local save without native Save Page dialog)
   window.addEventListener("keydown", (e) => {
     if (
-      isAdmin &&
+      canUseInvoices &&
       document.body.classList.contains("studio-mode-invoices") &&
       (e.ctrlKey || e.metaKey) &&
       e.key.toLowerCase() === "s"
@@ -860,7 +883,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (invExportPdfBtn) {
     invExportPdfBtn.addEventListener("click", () => {
-      if (!isAdmin) return;
+      if (!canUseInvoices) return;
       applyPrintTitle();
       window.print();
     });
@@ -869,5 +892,5 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- INITIALIZE ---
   syncFormFromState();
   renderInvoiceSheet();
-  applyAuthState(isAdmin);
+  applyAuthState({ isAdmin, canUseInvoices, isInvoiceOnly });
 });

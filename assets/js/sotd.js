@@ -237,17 +237,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isDataLoaded) renderAll();
   }
 
+  const isFullAdminSession = (sess) =>
+    typeof window.sosaIsFullAdminSession === "function"
+      ? window.sosaIsFullAdminSession(sess)
+      : !!sess;
+
   if (sb && sb.auth) {
     try {
       const { data: { session } } = await sb.auth.getSession();
-      isAdmin = !!session;
+      isAdmin = isFullAdminSession(session);
       updateAdminVisibility();
     } catch (e) {
       console.warn("SOTD auth check:", e);
     }
 
     sb.auth.onAuthStateChange((_event, newSession) => {
-      isAdmin = !!newSession;
+      isAdmin = isFullAdminSession(newSession);
       updateAdminVisibility();
     });
   }

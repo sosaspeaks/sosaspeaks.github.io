@@ -136,7 +136,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const studioToast = document.getElementById("studioToast");
 
   // --- STATE ---
+  let isSignedIn = false;
   let isAdmin = false;
+  let isInvoiceOnlySession = false;
   let allArticles = [];
   let activeFilterTab = "all";
   let currentArticleId = null;
@@ -556,21 +558,42 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- AUTH GATE & SESSION MANAGEMENT ---
   function updateAuthUI(session) {
     const wasAdmin = isAdmin;
-    isAdmin = !!session;
+    const role =
+      typeof window.sosaGetSessionRole === "function"
+        ? window.sosaGetSessionRole(session)
+        : String(session?.user?.app_metadata?.role || "").trim().toLowerCase();
+    isSignedIn = !!session;
+    isInvoiceOnlySession = isSignedIn && role === "invoice";
+    isAdmin = isSignedIn && !isInvoiceOnlySession;
     window.__sosaStudioIsAdmin = isAdmin;
-    if (isAdmin) {
-      const inInvoicesMode = document.body.classList.contains("studio-mode-invoices");
+    window.__sosaStudioAuth = {
+      isSignedIn,
+      isAdmin,
+      canUseInvoices: isSignedIn,
+      isInvoiceOnly: isInvoiceOnlySession,
+      role,
+      email: session?.user?.email || ""
+    };
+
+    if (isSignedIn) {
+      const inInvoicesMode =
+        isInvoiceOnlySession || document.body.classList.contains("studio-mode-invoices");
       if (lockScreen) lockScreen.style.display = "none";
-      if (workspace) workspace.style.display = inInvoicesMode ? "none" : "flex";
+      if (workspace) workspace.style.display = isAdmin && !inInvoicesMode ? "flex" : "none";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_open.png";
       if (adminTriggerBtn) adminTriggerBtn.title = "Signed In (Click to Sign Out)";
       if (studioUserPill && studioUserEmail) {
-        studioUserEmail.textContent = session.user?.email || "admin";
+        studioUserEmail.textContent = session.user?.email || (isInvoiceOnlySession ? "invoice" : "admin");
         studioUserPill.style.display = "inline-flex";
       }
-      if (!wasAdmin) {
+      if (isAdmin && !wasAdmin) {
         initPreviewIframe();
         loadArticlesFromSupabase();
+      }
+      if (!isAdmin) {
+        allArticles = [];
+        currentArticleId = null;
+        isDirty = false;
       }
     } else {
       clearTimeout(autoSaveTimer);
@@ -594,7 +617,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     window.dispatchEvent(
       new CustomEvent("studio:auth-change", {
-        detail: { isAdmin, email: session?.user?.email || "" }
+        detail: {
+          isSignedIn,
+          isAdmin,
+          canUseInvoices: isSignedIn,
+          isInvoiceOnly: isInvoiceOnlySession,
+          role,
+          email: session?.user?.email || ""
+        }
       })
     );
   }
@@ -618,13 +648,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (submitAuthBtn) submitAuthBtn.disabled = true;
 
       try {
-        const { error } = await sb.auth.signInWithPassword({
+        const { data, error } = await sb.auth.signInWithPassword({
           email: authEmailInput.value.trim(),
           password: authPasswordInput.value
         });
         if (error) throw error;
         authPasswordInput.value = "";
-        showToast("Signed in to Writing Studio");
+        const signedInRole =
+          typeof window.sosaGetSessionRole === "function"
+            ? window.sosaGetSessionRole(data?.session)
+            : String(data?.session?.user?.app_metadata?.role || "").trim().toLowerCase();
+        showToast(signedInRole === "invoice" ? "Signed in to Invoice Studio" : "Signed in to SosaSpeaks Studio");
       } catch (err) {
         if (authErrorMessage) {
           const span = authErrorMessage.querySelector(".auth-error-text");
@@ -638,9 +672,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function handleSignOutRequest() {
-    if (!isAdmin || !sb) return;
-    if (isDirty && !confirm("You have unsaved changes. Sign out anyway and discard them?")) return;
-    if (confirm("Sign out of SosaSpeaks Writing Studio?")) {
+    if (!isSignedIn || !sb) return;
+    if (isAdmin && isDirty && !confirm("You have unsaved changes. Sign out anyway and discard them?")) return;
+    if (confirm("Sign out of SosaSpeaks Studio?")) {
       try {
         const { error } = await sb.auth.signOut();
         if (error) throw error;

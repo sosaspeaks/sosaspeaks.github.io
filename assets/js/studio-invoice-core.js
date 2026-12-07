@@ -346,6 +346,28 @@
     return { fitsNaturally: false, zoom };
   }
 
+  function resolveStudioAccess(session) {
+    if (!session || typeof session !== "object") {
+      return {
+        isSignedIn: false,
+        role: "",
+        isInvoiceOnly: false,
+        canWrite: false,
+        canUseInvoices: false
+      };
+    }
+    const rawRole = session.user && session.user.app_metadata && session.user.app_metadata.role;
+    const role = typeof rawRole === "string" ? rawRole.trim().toLowerCase() : "";
+    const isInvoiceOnly = role === "invoice";
+    return {
+      isSignedIn: true,
+      role,
+      isInvoiceOnly,
+      canWrite: !isInvoiceOnly,
+      canUseInvoices: true
+    };
+  }
+
   return {
     DRAFT_STORAGE_KEY,
     HANDLES_STORAGE_KEY,
@@ -366,6 +388,7 @@
     resetClientDraftKeepHandles,
     escapeInvoiceHtml,
     buildPdfDocumentTitle,
-    computePrintFitScale
+    computePrintFitScale,
+    resolveStudioAccess
   };
 });

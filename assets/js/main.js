@@ -130,16 +130,24 @@ const studioQuickLink = document.getElementById("studioQuickLink");
 
 if (adminTriggerBtn) {
   const rootPrefix = window.location.pathname.includes("/articles/") ? "../" : "";
-  const syncNavAdminState = (unlocked) => {
+  const syncNavAdminState = (unlocked, invoiceOnly = false) => {
     if (adminLockIcon) {
       adminLockIcon.src = unlocked
         ? `${rootPrefix}assets/icons/aero/lock_open.png`
         : `${rootPrefix}assets/icons/aero/lock_closed.png`;
       adminLockIcon.alt = unlocked ? "Unlocked" : "Locked";
     }
-    adminTriggerBtn.title = unlocked ? "Admin Mode (Active)" : "Admin Mode";
+    adminTriggerBtn.title = unlocked
+      ? invoiceOnly
+        ? "Invoice Studio (Signed In)"
+        : "Admin Mode (Active)"
+      : "Admin Mode";
     if (studioQuickLink) {
       studioQuickLink.style.display = unlocked ? "inline-flex" : "none";
+      studioQuickLink.href = invoiceOnly
+        ? `${rootPrefix}studio.html#invoices`
+        : `${rootPrefix}studio.html`;
+      studioQuickLink.title = invoiceOnly ? "Invoice Studio" : "Writing Studio";
     }
   };
 
@@ -167,16 +175,23 @@ if (adminTriggerBtn) {
   }
 
   if (hasAuth) {
-    syncNavAdminState(true);
+    syncNavAdminState(true, false);
   }
+
+  const syncFromSession = (session) => {
+    const isInvOnly =
+      typeof window.sosaIsInvoiceOnlySession === "function" &&
+      window.sosaIsInvoiceOnlySession(session);
+    syncNavAdminState(!!session, isInvOnly);
+  };
 
   if (window.supabaseClient && window.supabaseClient.auth) {
     window.supabaseClient.auth
       .getSession()
-      .then(({ data }) => syncNavAdminState(!!(data && data.session)))
-      .catch(() => syncNavAdminState(false));
+      .then(({ data }) => syncFromSession(data && data.session))
+      .catch(() => syncNavAdminState(false, false));
     window.supabaseClient.auth.onAuthStateChange((_ev, session) => {
-      syncNavAdminState(!!session);
+      syncFromSession(session);
     });
   }
 
