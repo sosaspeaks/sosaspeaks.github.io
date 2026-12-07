@@ -70,19 +70,36 @@ if (toTop) {
   });
 }
 
-// Loader
-window.addEventListener("load", () => {
+// Loader (waits for window load + optional homepage Supabase feed readiness, bounded by a safety cap)
+(() => {
   const loader = document.querySelector(".loader");
   if (!loader) return;
 
-  loader.classList.add("loader--hidden");
+  const waitWindowLoad =
+    document.readyState === "complete"
+      ? Promise.resolve()
+      : new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
 
-  loader.addEventListener("transitionend", () => {
-    if (loader.parentNode) {
-      loader.parentNode.removeChild(loader);
-    }
+  const feedReady =
+    window.__sosaHomeFeedReady && typeof window.__sosaHomeFeedReady.then === "function"
+      ? window.__sosaHomeFeedReady.catch(() => {})
+      : Promise.resolve();
+
+  const LOADER_MAX_WAIT_MS = 2500;
+
+  Promise.race([
+    Promise.all([waitWindowLoad, feedReady]),
+    new Promise((resolve) => setTimeout(resolve, LOADER_MAX_WAIT_MS))
+  ]).then(() => {
+    if (!loader.parentNode || loader.classList.contains("loader--hidden")) return;
+    loader.classList.add("loader--hidden");
+    const removeLoader = () => {
+      if (loader.parentNode) loader.parentNode.removeChild(loader);
+    };
+    loader.addEventListener("transitionend", removeLoader, { once: true });
+    setTimeout(removeLoader, 1200);
   });
-});
+})();
 
 // Dark Mode
 let darkMode = safeStorageGet("darkMode");

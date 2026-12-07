@@ -3,12 +3,57 @@
  * Queries published, non-unlisted articles from Supabase and hydrates #postGrid,
  * linking cards to article.html?slug=... while keeping static fallback HTML safe offline.
  */
-(async function initHomeFeed() {
+(function initHomeFeed() {
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
+  const HOME_FEED_CACHE_KEY = "sosa_home_feed_cache_v1";
 
   const postGrid = document.getElementById("postGrid");
   if (!postGrid) return;
+
+  function readCachedFeed() {
+    try {
+      const raw = localStorage.getItem(HOME_FEED_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.articles) || parsed.articles.length === 0) return null;
+      return {
+        articles: parsed.articles,
+        covers: Array.isArray(parsed.covers) ? parsed.covers : []
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeCachedFeed(articles, coverMap) {
+    try {
+      const payload = {
+        articles,
+        covers: Array.from(coverMap.entries())
+      };
+      localStorage.setItem(HOME_FEED_CACHE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function waitForInitialCardImages(limit = 3, maxMs = 400) {
+    const imgs = Array.from(postGrid.querySelectorAll(".post-box img.post-img")).slice(0, limit);
+    if (!imgs.length) return Promise.resolve();
+    const waitOne = (img) => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      if (typeof img.decode === "function") {
+        return img.decode().catch(() => {});
+      }
+      return new Promise((resolve) => {
+        img.addEventListener("load", resolve, { once: true });
+        img.addEventListener("error", resolve, { once: true });
+      });
+    };
+    return Promise.race([
+      Promise.all(imgs.map(waitOne)),
+      new Promise((resolve) => setTimeout(resolve, maxMs))
+    ]);
+  }
 
   const sb =
     window.supabaseClient ||
@@ -210,7 +255,8 @@
     return coverMap;
   }
 
-  function renderPostCard(article, studyCoverMap = new Map()) {
+  function renderPostCard(article, studyCoverMap = new Map(), idx = 0) {
+    const imgLoading = idx < 3 ? "eager" : "lazy";
     const isStudy = article.post_type === "sosa-study";
     const categories = Array.isArray(article.categories) && article.categories.length > 0
       ? article.categories
@@ -251,17 +297,17 @@
             <div class="study-blur-bg" style="background-image: url('${escapeHtml(heroCssUrl)}');"></div>
             <div class="study-cf-floor" aria-hidden="true"></div>
             <div class="study-card-sleeve">
-              <img src="${heroSrc}" alt="${escapeHtml([studyMeta.artist, studyMeta.album].filter(Boolean).join(" — "))}" class="post-img" loading="lazy">
+              <img src="${heroSrc}" alt="${escapeHtml([studyMeta.artist, studyMeta.album].filter(Boolean).join(" — "))}" class="post-img" loading="${imgLoading}">
             </div>
             <div class="study-cf-reflect" aria-hidden="true">
-              <img src="${heroSrc}" alt="" class="study-cf-reflect-img" loading="lazy">
+              <img src="${heroSrc}" alt="" class="study-cf-reflect-img" loading="${imgLoading}">
             </div>
           </div>
         </a>
       `
       : `
         <div class="img-wrapper">
-          <img src="${heroSrc}" alt="" class="post-img" loading="lazy">
+          <img src="${heroSrc}" alt="" class="post-img" loading="${imgLoading}">
         </div>
       `;
 
@@ -377,23 +423,9 @@
     });
   }
 
-  try {
-    const { data, error } = await sb
-      .from("articles")
-      .select(
-        "slug, title, subtitle, hero_image_url, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, published_at, created_at"
-      )
-      .eq("published", true)
-      .eq("unlisted", false)
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    if (!Array.isArray(data)) return;
-
-    renderDynamicFilterTabs(data);
-
-    if (data.length === 0) {
+  function renderFeedPayload(articles, coverMap) {
+    renderDynamicFilterTabs(articles);
+    if (articles.length === 0) {
       postGrid.innerHTML = `
         <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; opacity: 0.75;">
           No published essays found yet.
@@ -401,11 +433,55 @@
       `;
       return;
     }
-
-    const studyCoverMap = await resolveStudyCoversMap(data);
-    postGrid.innerHTML = data.map((article) => renderPostCard(article, studyCoverMap)).join("");
+    postGrid.innerHTML = articles.map((article, idx) => renderPostCard(article, coverMap, idx)).join("");
     applyCurrentCategoryFilter();
-  } catch (err) {
-    console.warn("Failed to hydrate articles from Supabase; retaining fallback cards.", err);
+  }
+
+  let renderedSignature = "";
+  const cached = readCachedFeed();
+  if (cached) {
+    const cachedCoverMap = new Map(cached.covers);
+    renderFeedPayload(cached.articles, cachedCoverMap);
+    renderedSignature = JSON.stringify({ articles: cached.articles, covers: cached.covers });
+  }
+
+  async function refreshFromSupabase() {
+    try {
+      const { data, error } = await sb
+        .from("articles")
+        .select(
+          "slug, title, subtitle, hero_image_url, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, published_at, created_at"
+        )
+        .eq("published", true)
+        .eq("unlisted", false)
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      if (!Array.isArray(data)) return;
+
+      const studyCoverMap = await resolveStudyCoversMap(data);
+      const nextSignature = JSON.stringify({
+        articles: data,
+        covers: Array.from(studyCoverMap.entries())
+      });
+
+      if (nextSignature !== renderedSignature) {
+        renderFeedPayload(data, studyCoverMap);
+        renderedSignature = nextSignature;
+      }
+      writeCachedFeed(data, studyCoverMap);
+    } catch (err) {
+      console.warn("Failed to hydrate articles from Supabase; retaining fallback cards.", err);
+    }
+  }
+
+  if (cached) {
+    // Repeat visit: cached Supabase articles are already in DOM; release loader as soon as top covers decode
+    window.__sosaHomeFeedReady = waitForInitialCardImages(3, 300);
+    refreshFromSupabase();
+  } else {
+    // Cold visit: wait for live Supabase articles + top covers before releasing the page loader
+    window.__sosaHomeFeedReady = refreshFromSupabase().then(() => waitForInitialCardImages(3, 400));
   }
 })();
