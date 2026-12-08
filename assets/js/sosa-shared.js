@@ -90,6 +90,118 @@
     return raw;
   }
 
+  /**
+   * Maps an R2 cover URL (`https://assets.sosaspeaks.org/covers/<stem>.<ext>`)
+   * to its side-by-side 360px WebP thumbnail (`.../covers/thumbs/<stem>.webp`).
+   * Animated GIF covers (e.g. Dariacore series) and non-R2 URLs pass through untouched.
+   */
+  function getCoverThumbUrl(url) {
+    const normalized = normalizeLegacyStorageUrl(url);
+    if (!normalized || typeof normalized !== "string") return normalized || "";
+    const trimmed = normalized.trim();
+    const match = trimmed.match(/^https:\/\/assets\.sosaspeaks\.org\/covers\/([^/?#]+)$/i);
+    if (!match) return trimmed;
+    const filename = match[1];
+    const dotIdx = filename.lastIndexOf(".");
+    const ext = dotIdx > 0 ? filename.slice(dotIdx + 1).toLowerCase() : "";
+    if (ext === "gif") return trimmed;
+    const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+    if (!stem) return trimmed;
+    return `${R2_PUBLIC_BASE}/covers/thumbs/${stem}.webp`;
+  }
+
+  /**
+   * Two-stage image error fallback: if a thumbnail URL 404s (e.g. before backfill),
+   * falls back once to `data-full-src` (the untouched original), then to placeholder.
+   */
+  function handleCoverImgError(img, placeholder = "assets/images/spins/placeholder.png") {
+    if (!img) return;
+    const fullSrc = img.getAttribute("data-full-src");
+    if (fullSrc && img.src !== fullSrc) {
+      img.removeAttribute("data-full-src");
+      img.src = fullSrc;
+      return;
+    }
+    img.onerror = null;
+    img.src = placeholder;
+    img.classList.add("is-loaded");
+  }
+
+  async function createCoverThumbBlob(blobOrFile, maxSize = 360, quality = 0.82) {
+    try {
+      if (!blobOrFile || typeof document === "undefined") return null;
+      const type = String(blobOrFile.type || "").toLowerCase();
+      const name = String(blobOrFile.name || "").toLowerCase();
+      if (type.includes("gif") || name.endsWith(".gif") || type.includes("svg")) return null;
+      // Inspect magic bytes too so mislabeled .jpg/.png animated GIFs are never flattened
+      if (typeof blobOrFile.slice === "function") {
+        const headBuf = await blobOrFile.slice(0, 6).arrayBuffer();
+        const headBytes = new Uint8Array(headBuf);
+        if (
+          headBytes.length >= 6 &&
+          headBytes[0] === 0x47 &&
+          headBytes[1] === 0x49 &&
+          headBytes[2] === 0x46 &&
+          headBytes[3] === 0x38
+        ) {
+          return null;
+        }
+      }
+
+      let width = 0;
+      let height = 0;
+      let drawSource = null;
+      let cleanup = () => {};
+
+      if (typeof createImageBitmap === "function") {
+        const bmp = await createImageBitmap(blobOrFile);
+        width = bmp.width;
+        height = bmp.height;
+        drawSource = bmp;
+        cleanup = () => {
+          try { bmp.close(); } catch (_) {}
+        };
+      } else {
+        const objUrl = URL.createObjectURL(blobOrFile);
+        cleanup = () => URL.revokeObjectURL(objUrl);
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = objUrl;
+        });
+        width = img.naturalWidth;
+        height = img.naturalHeight;
+        drawSource = img;
+      }
+
+      try {
+        if (!width || !height) return null;
+        const scale = Math.min(1, maxSize / Math.max(width, height));
+        const targetW = Math.max(1, Math.round(width * scale));
+        const targetH = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(drawSource, 0, 0, targetW, targetH);
+
+        const webpBlob = await new Promise((resolve) =>
+          canvas.toBlob((b) => resolve(b), "image/webp", quality)
+        );
+        if (!webpBlob || webpBlob.type !== "image/webp") return null;
+        return webpBlob;
+      } finally {
+        cleanup();
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Raster image extensions only (SVG excluded to match Worker/Storage policy)
   function getImageExtFromMime(mime, fallbackName = "") {
     const m = String(mime || "").toLowerCase();
@@ -341,13 +453,23 @@
     requestAnimationFrame(() => memoLightboxEl.classList.add("is-open"));
   }
 
-  async function r2UploadBlob({ endpoint, token, blobOrFile, folder = "covers", filename = "upload.jpg" }) {
+  async function r2UploadBlob({ endpoint, token, blobOrFile, folder = "covers", filename = "upload.jpg", exactFilename = false }) {
     if (!blobOrFile) throw new Error("No image file provided.");
     if (!token) throw new Error("Admin authentication required to upload images to R2.");
     const form = new FormData();
     form.append("file", blobOrFile, filename);
     form.append("folder", folder);
     form.append("filename", filename);
+    if (exactFilename) {
+      form.append("exactFilename", "true");
+    }
+
+    if (folder === "covers") {
+      const thumbBlob = await createCoverThumbBlob(blobOrFile, 360, 0.82);
+      if (thumbBlob) {
+        form.append("thumb", thumbBlob, "thumb.webp");
+      }
+    }
 
     const res = await fetch(endpoint, {
       method: "POST",
@@ -379,6 +501,32 @@
     if (!res.ok || !payload.url) {
       throw new Error(payload.error || `R2 mirror upload failed (HTTP ${res.status})`);
     }
+
+    // Best-effort side-by-side thumb generation for mirrored static covers (skips .gif)
+    if (folder === "covers" && !isLikelyGifUrl(payload.url) && isR2CorsAllowedOrigin()) {
+      const uploadedKey = String(payload.key || "");
+      const baseName = uploadedKey.replace(/^covers\//i, "");
+      const dotIdx = baseName.lastIndexOf(".");
+      const stem = dotIdx > 0 ? baseName.slice(0, dotIdx) : baseName;
+      if (stem && !stem.includes("/")) {
+        fetch(payload.url, { mode: "cors" })
+          .then((r) => (r.ok ? r.blob() : null))
+          .then((blob) => (blob ? createCoverThumbBlob(blob, 360, 0.82) : null))
+          .then((thumbBlob) => {
+            if (!thumbBlob) return;
+            return r2UploadBlob({
+              endpoint,
+              token,
+              blobOrFile: thumbBlob,
+              folder: "covers/thumbs",
+              filename: `${stem}.webp`,
+              exactFilename: true
+            });
+          })
+          .catch(() => {});
+      }
+    }
+
     return payload.url;
   }
 
@@ -436,6 +584,9 @@
     isR2AssetUrl,
     r2CrossOriginAttr,
     normalizeLegacyStorageUrl,
+    getCoverThumbUrl,
+    handleCoverImgError,
+    createCoverThumbBlob,
     getImageExtFromMime,
     sanitizeMemoImageUrl,
     isLikelyGifUrl,
@@ -455,6 +606,7 @@
   });
 
   global.SosaShared = api;
+  global.sosaCoverFallback = handleCoverImgError;
   global.openMemoMediaLightbox = openMemoMediaLightbox;
   global.closeMemoMediaLightbox = closeMemoMediaLightbox;
 })(window);

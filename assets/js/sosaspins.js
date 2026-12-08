@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SOSA_SHARED = window.SosaShared || {};
   const isHostedAssetUrl = SOSA_SHARED.isHostedAssetUrl;
   const normalizeLegacyStorageUrl = SOSA_SHARED.normalizeLegacyStorageUrl;
+  const getCoverThumbUrl = SOSA_SHARED.getCoverThumbUrl || ((u) => u);
   const supabaseClient = typeof window.createSosaSupabaseClient === "function"
     ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -4424,12 +4425,16 @@ function getDominantColorFromImg(imgUrl) {
     const isTop100Dedicated = !!document.getElementById("top100DedicatedPage");
     try {
       if (isTop100Dedicated) {
-        // Dedicated /top100 fast path: skip spins, spin_comments, challenge_backlog, review previews, and sidebar widgets
-        await Promise.all([
-          loadArtistAliases(),
-          fetchTopAlbumsData()
-        ]);
+        // Dedicated /top100 fast path: paint top_albums immediately; fetch artist_profiles & top_artists in background
+        const aliasesPromise = loadArtistAliases().then(() => {
+          if (activeTop100Tab === "artists" && typeof renderTopArtistsView === "function") {
+            top100DataVersion++;
+            renderTopArtistsView();
+          }
+        }).catch(() => {});
+        await fetchTopAlbumsData();
         updateAdminVisibility();
+        void aliasesPromise;
         return;
       }
 
@@ -4890,9 +4895,31 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
   }
 
+  let miniplayerAssetsPromise = null;
+  function ensureMiniplayerAssetsLoaded() {
+    if (document.querySelector('link[href*="miniplayer.css"]') && typeof window.closeMiniPlayer === "function") {
+      return Promise.resolve();
+    }
+    if (miniplayerAssetsPromise) return miniplayerAssetsPromise;
+    const shared = window.SosaShared || {};
+    const tasks = [];
+    if (!document.querySelector('link[href*="miniplayer.css"]') && typeof shared.loadStylesheetOnce === "function") {
+      tasks.push(shared.loadStylesheetOnce("assets/css/miniplayer.css?v=20261129d").catch(() => {}));
+    }
+    if (typeof window.closeMiniPlayer !== "function" && typeof shared.loadScriptOnce === "function") {
+      tasks.push(shared.loadScriptOnce("assets/js/miniplayer.js?v=20261208a").catch(() => {}));
+    }
+    if (!document.querySelector('script[src*="miniplayer-drag.js"]') && typeof shared.loadScriptOnce === "function") {
+      tasks.push(shared.loadScriptOnce("assets/js/miniplayer-drag.js?v=20261123a").catch(() => {}));
+    }
+    miniplayerAssetsPromise = Promise.all(tasks).then(() => undefined);
+    return miniplayerAssetsPromise;
+  }
+
   window.playAudioTrack = async function(url, track = "Track", artist = "", album = "", coverUrl = "") {
     const safeUrl = sanitizeExternalPlayUrl(url);
     if (!safeUrl) return;
+    await ensureMiniplayerAssetsLoaded();
     url = safeUrl;
     const mySeq = ++playTrackSeq;
     if (activeFsCleanup) {
@@ -6253,11 +6280,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       const isSelected = iso === sotdWidgetSelectedDate;
 
       if (dayEntry) {
-        const thumbSrc = normalizeLegacyStorageUrl(dayEntry.cover_url) || "assets/images/spins/placeholder.png";
+        const thumbSrc = getCoverThumbUrl(normalizeLegacyStorageUrl(dayEntry.cover_url)) || "assets/images/spins/placeholder.png";
+        const fullDaySrc = normalizeLegacyStorageUrl(dayEntry.cover_url) || "assets/images/spins/placeholder.png";
         stripCells.push(`
           <button type="button" class="sotd-w-day has-song ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}" data-sotd-date="${iso}" title="${escapeHtml(formatSotdWidgetDate(iso, todayIso))}: ${escapeHtml(dayEntry.artist)} — ${escapeHtml(dayEntry.title)}">
             <span class="sotd-w-dow">${dow}</span>
-            <img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(dayEntry.title)}" class="sotd-w-thumb" loading="lazy" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+            <img src="${escapeHtml(thumbSrc)}" data-full-src="${escapeHtml(fullDaySrc)}" alt="${escapeHtml(dayEntry.title)}" class="sotd-w-thumb" loading="lazy" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
           </button>
         `);
       } else {
@@ -6285,7 +6313,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       </div>
       <div class="sotd-w-row">
         <div class="sotd-w-art-wrap">
-          <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(activeEntry.title)}" class="sotd-w-art" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+          <img src="${escapeHtml(getCoverThumbUrl(coverSrc))}" data-full-src="${escapeHtml(coverSrc)}" alt="${escapeHtml(activeEntry.title)}" class="sotd-w-art" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
         </div>
         <div class="sotd-w-meta">
           <div class="sotd-w-date">${escapeHtml(formatSotdWidgetDate(activeEntry.entry_date, todayIso))}</div>
@@ -6444,7 +6472,169 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     _cachedTop100ContainerEl = null;
   }, { passive: true });
 
+  var top100DataVersion = 0;
+  var topArtistsFetchPromise = null;
+  var lastRenderedTopAlbumsKey = "";
+  var lastRenderedTopArtistsKey = "";
+  var top100CoverObserver = null;
+  var top100CoverQueue = [];
+  var top100CoverActiveCount = 0;
+  var TOP100_MAX_CONCURRENT_COVERS = 6;
+  var TOP100_BLANK_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  var top100SharedTooltipEl = null;
+
+  function ensureTop100FloatingTooltip() {
+    if (top100SharedTooltipEl && top100SharedTooltipEl.isConnected) return top100SharedTooltipEl;
+    top100SharedTooltipEl = document.getElementById("top100FloatingTooltip");
+    if (!top100SharedTooltipEl) {
+      top100SharedTooltipEl = document.createElement("div");
+      top100SharedTooltipEl.id = "top100FloatingTooltip";
+      top100SharedTooltipEl.className = "top100-floating-tooltip";
+      top100SharedTooltipEl.setAttribute("role", "tooltip");
+      document.body.appendChild(top100SharedTooltipEl);
+    }
+    return top100SharedTooltipEl;
+  }
+
+  function showTop100FloatingTooltip(tile) {
+    if (!tile || isTop100Editing) return;
+    const artist = tile.getAttribute("data-tt-artist");
+    const title = tile.getAttribute("data-tt-title");
+    if (!artist && !title) return;
+    const year = tile.getAttribute("data-tt-year") || "";
+    const genre = tile.getAttribute("data-tt-genre") || "";
+    const tip = ensureTop100FloatingTooltip();
+    tip.innerHTML =
+      `<div class="tooltip-artist">${escapeHtml(artist || "")}</div>` +
+      `<div class="tooltip-title">${escapeHtml(title || "")}${year ? ` <span class="tooltip-year">${escapeHtml(year)}</span>` : ""}</div>` +
+      (genre ? `<div class="tooltip-genre">${escapeHtml(genre)}</div>` : "");
+    tip.classList.add("is-visible");
+
+    const container = document.getElementById("top100ExportWrapper") || tile.closest(".top100-window-body") || document.documentElement;
+    if (!_cachedTop100ContainerRect || _cachedTop100ContainerEl !== container) {
+      _cachedTop100ContainerEl = container;
+      _cachedTop100ContainerRect = container.getBoundingClientRect();
+    }
+    const containerRect = _cachedTop100ContainerRect;
+    const tileRect = tile.getBoundingClientRect();
+    const tipW = tip.offsetWidth;
+    const tipH = tip.offsetHeight;
+    const tileCenter = tileRect.left + tileRect.width / 2;
+    const halfW = tipW / 2;
+    const minLeft = Math.max(containerRect.left + 8, 8);
+    const maxRight = Math.min(containerRect.right - 8, (window.innerWidth || 1200) - 8);
+    let shift = 0;
+    if (tileCenter - halfW < minLeft) shift = minLeft - (tileCenter - halfW);
+    else if (tileCenter + halfW > maxRight) shift = maxRight - (tileCenter + halfW);
+    const maxShift = Math.max(0, halfW - 12);
+    shift = Math.max(-maxShift, Math.min(maxShift, shift));
+
+    const left = Math.round(tileCenter - halfW + shift);
+    const top = Math.round(tileRect.top - tipH - 8);
+    tip.style.setProperty("--arrow-shift", `${Math.round(shift)}px`);
+    tip.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+  }
+
+  function hideTop100FloatingTooltip() {
+    if (top100SharedTooltipEl) {
+      top100SharedTooltipEl.classList.remove("is-visible");
+    }
+  }
+
+  function drainTop100CoverQueue() {
+    while (top100CoverActiveCount < TOP100_MAX_CONCURRENT_COVERS && top100CoverQueue.length > 0) {
+      const img = top100CoverQueue.shift();
+      if (!img || !img.isConnected) continue;
+      const targetSrc = img.getAttribute("data-src");
+      if (!targetSrc) continue;
+      img.removeAttribute("data-src");
+      top100CoverActiveCount++;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        img.classList.add("is-loaded");
+        top100CoverActiveCount = Math.max(0, top100CoverActiveCount - 1);
+        drainTop100CoverQueue();
+      };
+      img.addEventListener("load", finish, { once: true });
+      img.addEventListener("error", () => {
+        if (!img.hasAttribute("data-full-src")) finish();
+      });
+      img.src = targetSrc;
+      if (img.complete && img.naturalWidth > 0) finish();
+    }
+  }
+
+  function observeTop100DeferredImages(container) {
+    if (!container) return;
+    const imgs = container.querySelectorAll("img[data-src]");
+    if (!imgs.length) return;
+    if (typeof IntersectionObserver !== "function") {
+      imgs.forEach((img) => {
+        top100CoverQueue.push(img);
+      });
+      drainTop100CoverQueue();
+      return;
+    }
+    if (!top100CoverObserver) {
+      top100CoverObserver = new IntersectionObserver(
+        (entries) => {
+          let queued = false;
+          for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            if (!entry.isIntersecting) continue;
+            const img = entry.target;
+            top100CoverObserver.unobserve(img);
+            if (img.hasAttribute("data-src")) {
+              top100CoverQueue.push(img);
+              queued = true;
+            }
+          }
+          if (queued) drainTop100CoverQueue();
+        },
+        { rootMargin: "140px 0px", threshold: 0.01 }
+      );
+    }
+    imgs.forEach((img) => top100CoverObserver.observe(img));
+  }
+
+  async function hydrateAllTop100Images(rootEl) {
+    if (!rootEl) return;
+    const deferred = Array.from(rootEl.querySelectorAll("img[data-src]"));
+    if (!deferred.length) return;
+    await Promise.all(
+      deferred.map(
+        (img) =>
+          new Promise((resolve) => {
+            const targetSrc = img.getAttribute("data-src");
+            if (!targetSrc) {
+              resolve();
+              return;
+            }
+            if (top100CoverObserver) top100CoverObserver.unobserve(img);
+            img.removeAttribute("data-src");
+            const done = () => {
+              img.classList.add("is-loaded");
+              resolve();
+            };
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", () => {
+              if (!img.hasAttribute("data-full-src")) done();
+            });
+            img.src = targetSrc;
+            if (img.complete && img.naturalWidth > 0) done();
+          })
+      )
+    );
+  }
+
   function adjustTop100Tooltip(tile) {
+    if (!tile) return;
+    if (tile.hasAttribute("data-tt-artist") || tile.hasAttribute("data-tt-title")) {
+      showTop100FloatingTooltip(tile);
+      return;
+    }
     const tooltip = tile.querySelector(".top100-tooltip");
     if (!tooltip) return;
 
@@ -6920,6 +7110,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           if (err) throw err;
           return rows || [];
         };
+
+        // Kick off top_artists in parallel in the background so it never blocks first Top Albums paint
+        topArtistsFetchPromise = fetchTopArtistsCurated(force).then(() => {
+          top100DataVersion++;
+          if (isTop100View && activeTop100Tab === "artists") {
+            renderTopArtistsView(true);
+          }
+        }).catch(() => {});
+
         let data = [];
         let error = null;
         try {
@@ -6946,15 +7145,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         });
         topAlbumsOriginal = JSON.parse(JSON.stringify(topAlbumsState));
         isTop100Loaded = true;
+        top100DataVersion++;
 
-        await fetchTopArtistsCurated(force);
-
-        if (isTop100View) {
-          if (activeTop100Tab === "albums") {
-            renderTop100View();
-          } else {
-            renderTopArtistsView();
-          }
+        if (isTop100View && activeTop100Tab === "albums") {
+          renderTop100View(true);
         }
       } catch (err) {
         console.error("fetchTopAlbumsData exception:", err);
@@ -7152,7 +7346,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (top100WindowTitleSpan) {
         top100WindowTitleSpan.textContent = topAlbumsCount === "all" ? "Sosa's Top Albums Showcase" : `Sosa's Top ${topAlbumsCount} Albums Showcase`;
       }
-      renderTop100View();
+      renderTop100View(false);
     } else {
       if (topAlbumsShowcase) topAlbumsShowcase.style.display = "none";
       if (topArtistsShowcase) topArtistsShowcase.style.display = "block";
@@ -7164,8 +7358,14 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (top100WindowTitleSpan) {
         top100WindowTitleSpan.textContent = topArtistsCount === "all" ? "Sosa's Top Artists Showcase" : `Sosa's Top ${topArtistsCount} Artists Showcase`;
       }
-      renderTopArtistsView();
+      if (topArtistsFetchPromise && !topArtistsLoadedFromSupabase) {
+        topArtistsFetchPromise.then(() => {
+          if (activeTop100Tab === "artists") renderTopArtistsView(true);
+        });
+      }
+      renderTopArtistsView(false);
     }
+    hideTop100FloatingTooltip();
 
     syncBankSortOptions(tab);
     if (isBankOpen) {
@@ -7208,7 +7408,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   };
 
 
-  function renderTop100View() {
+  function renderTop100View(force = true) {
     if (!top100ViewContainer) return;
 
     const maxRank = topAlbumsCount === "all" ? 100 : parseInt(topAlbumsCount, 10);
@@ -7222,6 +7422,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (top100StatusCount) {
       top100StatusCount.textContent = `${assignedCount} / ${maxRank} assigned`;
     }
+
+    const renderKey = `${maxRank}|${isTop100Editing ? 1 : 0}|${isAdmin ? 1 : 0}|${top100DataVersion}|${assignedCount}`;
+    if (!force && lastRenderedTopAlbumsKey === renderKey && top100Podium && top100Podium.children.length > 0) {
+      return;
+    }
+    lastRenderedTopAlbumsKey = renderKey;
 
     renderPodium();
 
@@ -7262,7 +7468,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           <div class="podium-slot ${p.slotClass}" data-rank="${p.rank}" draggable="${isTop100Editing}">
             <div class="podium-badge">${p.badgeText}</div>
             <div class="podium-cover-wrap">
-              <img src="${coverSrc}" alt="${escapeHtml(album.title)}" class="podium-cover-img" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+              <img src="${coverSrc}" alt="${escapeHtml(album.title)}" class="podium-cover-img" fetchpriority="high" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${p.rank}" title="Clear slot #${p.rank}">✕</button>` : ""}
             </div>
             <div class="podium-pedestal">
@@ -7313,14 +7519,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
       if (isPopulated) {
         const coverSrc = album.cover_url || "assets/images/spins/placeholder.png";
+        const thumbCoverSrc = getCoverThumbUrl(coverSrc);
         const ratingVal = (album.rating !== null && album.rating !== undefined && album.rating !== "") ? parseFloat(album.rating).toFixed(1) : "";
         const yearVal = album.release_year ? `(${album.release_year})` : "";
         const genreVal = Array.isArray(album.genres) && album.genres.length ? album.genres[0] : "";
 
         tierHtml += `
-          <div class="top100-card top10-tier-card" data-rank="${r}" draggable="${isTop100Editing}">
+          <div class="top100-card top10-tier-card" data-rank="${r}" draggable="${isTop100Editing}" data-tt-artist="${escapeHtml(album.artist)}" data-tt-title="${escapeHtml(album.title)}" data-tt-year="${escapeHtml(yearVal)}" data-tt-genre="${escapeHtml(genreVal)}">
             <div class="tier-card-cover-wrap">
-              <img src="${coverSrc}" alt="${escapeHtml(album.title)}" class="tier-card-cover" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+              <img src="${thumbCoverSrc}" data-full-src="${coverSrc}" alt="${escapeHtml(album.title)}" class="tier-card-cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png');">
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${r}" title="Clear slot #${r}">✕</button>` : ""}
             </div>
             <div class="tier-card-details">
@@ -7333,11 +7540,6 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                   <span class="tier-card-score">${ratingVal}</span>
                 </div>
               ` : ""}
-            </div>
-            <div class="top100-tooltip">
-              <div class="tooltip-artist">${escapeHtml(album.artist)}</div>
-              <div class="tooltip-title">${escapeHtml(album.title)} ${yearVal ? `<span class="tooltip-year">${yearVal}</span>` : ""}</div>
-              ${genreVal ? `<div class="tooltip-genre">${escapeHtml(genreVal)}</div>` : ""}
             </div>
           </div>
         `;
@@ -7372,19 +7574,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
       if (isPopulated) {
         const coverSrc = album.cover_url || "assets/images/spins/placeholder.png";
+        const thumbCoverSrc = getCoverThumbUrl(coverSrc);
         const yearVal = album.release_year ? `(${album.release_year})` : "";
         const genreVal = Array.isArray(album.genres) && album.genres.length ? album.genres[0] : "";
 
         mainHtml += `
-          <div class="top100-tile" data-rank="${r}" draggable="${isTop100Editing}">
+          <div class="top100-tile" data-rank="${r}" draggable="${isTop100Editing}" data-tt-artist="${escapeHtml(album.artist)}" data-tt-title="${escapeHtml(album.title)}" data-tt-year="${escapeHtml(yearVal)}" data-tt-genre="${escapeHtml(genreVal)}">
             <div class="top100-rank-chip">#${r}</div>
-            <img src="${coverSrc}" alt="${escapeHtml(album.title)}" class="top100-tile-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+            <img src="${TOP100_BLANK_PIXEL}" data-src="${thumbCoverSrc}" data-full-src="${coverSrc}" alt="${escapeHtml(album.title)}" class="top100-tile-img is-deferred" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png', this.classList.add('is-loaded'));">
             ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${r}" title="Clear slot #${r}">✕</button>` : ""}
-            <div class="top100-tooltip">
-              <div class="tooltip-artist">${escapeHtml(album.artist)}</div>
-              <div class="tooltip-title">${escapeHtml(album.title)} ${yearVal ? `<span class="tooltip-year">${yearVal}</span>` : ""}</div>
-              ${genreVal ? `<div class="tooltip-genre">${escapeHtml(genreVal)}</div>` : ""}
-            </div>
           </div>
         `;
       } else {
@@ -7399,9 +7597,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
     top100MainGrid.innerHTML = mainHtml;
     attachSlotEvents(top100MainGrid, false);
+    observeTop100DeferredImages(top100MainGrid);
   }
 
-  function renderTopArtistsView() {
+  function renderTopArtistsView(force = true) {
     if (!topArtistsPodium) return;
 
     const limit = topArtistsCount === "all" ? 50 : parseInt(topArtistsCount, 10);
@@ -7416,6 +7615,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (top100StatusCount) {
       top100StatusCount.textContent = `${assignedCount} / ${limit} artists assigned`;
     }
+
+    const renderKey = `${limit}|${isTop100Editing ? 1 : 0}|${isAdmin ? 1 : 0}|${top100DataVersion}|${assignedCount}`;
+    if (!force && lastRenderedTopArtistsKey === renderKey && topArtistsPodium.children.length > 0) {
+      return;
+    }
+    lastRenderedTopArtistsKey = renderKey;
 
     // 1. Podium (Ranks 1 - 3)
     const podiumRanks = [
@@ -7493,6 +7698,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         const stats = getArtistStats(canonical);
         const hasLiveStats = stats.count > 0;
         const displayImg = getSyncedArtistPortrait(canonical, item) || stats.cover || item.top_album_cover;
+        const displayThumbImg = getCoverThumbUrl(displayImg);
         const topTitle = (stats.topProject && stats.topProject.title) || item.top_album_title || "";
         const fallbackAvg =
           item.avg_rating !== null && item.avg_rating !== undefined && item.avg_rating !== "" && !isNaN(Number(item.avg_rating))
@@ -7505,7 +7711,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         return `
           <div class="artist-tier-card top10-tier-card" data-rank="${r}" data-artist="${escapeHtml(canonical)}" draggable="${isTop100Editing}" title="${escapeHtml(canonical)}">
             <div class="artist-tier-cover-wrap tier-card-cover-wrap">
-              <img src="${displayImg}" alt="${escapeHtml(canonical)}" class="artist-tier-cover tier-card-cover" ${lazyLoad ? 'loading="lazy"' : ''} decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+              <img ${lazyLoad ? `src="${TOP100_BLANK_PIXEL}" data-src="${displayThumbImg}" data-full-src="${displayImg}" class="artist-tier-cover tier-card-cover is-deferred"` : `src="${displayThumbImg}" data-full-src="${displayImg}" class="artist-tier-cover tier-card-cover"`} alt="${escapeHtml(canonical)}" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png', this.classList.add('is-loaded'));">
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${r}" title="Clear slot #${r}">✕</button>` : ""}
               ${showCustomImgBtn ? `<button type="button" class="slot-custom-img-btn" data-rank="${r}" title="Change Custom Image / GIF"><i class='bx bx-image-alt'></i></button>` : ""}
             </div>
@@ -7562,6 +7768,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         }
         topArtistsMainGrid.innerHTML = mainHtml;
         attachSlotEvents(topArtistsMainGrid, true);
+        observeTop100DeferredImages(topArtistsMainGrid);
       } else {
         topArtistsMainSection.style.display = "none";
       }
@@ -7571,32 +7778,47 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   function attachSlotEvents(container, isArtist = false) {
     if (!container) return;
 
-    container.querySelectorAll(".podium-slot, .top100-card, .top100-tile, .artist-tier-card, .artist-grid-card, .top100-slot-empty").forEach(el => {
-      const rank = parseInt(el.getAttribute("data-rank"), 10);
-      if (!rank) return;
+    if (!container.dataset.top100Delegated) {
+      container.dataset.top100Delegated = isArtist ? "artist" : "album";
 
-      el.addEventListener("mouseenter", () => adjustTop100Tooltip(el));
+      container.addEventListener("mouseover", (e) => {
+        const slot = e.target.closest(".top100-card[data-tt-title], .top100-tile[data-tt-title]");
+        if (slot && container.contains(slot)) {
+          showTop100FloatingTooltip(slot);
+        }
+      });
 
-      const clearBtn = el.querySelector(".slot-clear-btn");
-      if (clearBtn) {
-        clearBtn.addEventListener("click", (e) => {
+      container.addEventListener("mouseout", (e) => {
+        const slot = e.target.closest(".top100-card[data-tt-title], .top100-tile[data-tt-title]");
+        if (slot && (!e.relatedTarget || !slot.contains(e.relatedTarget))) {
+          hideTop100FloatingTooltip();
+        }
+      });
+
+      container.addEventListener("click", (e) => {
+        const clearBtn = e.target.closest(".slot-clear-btn");
+        if (clearBtn && container.contains(clearBtn)) {
           e.stopPropagation();
+          const rank = parseInt(clearBtn.getAttribute("data-rank"), 10);
+          if (!rank) return;
           if (isArtist) clearArtistSlot(rank);
           else clearSlot(rank);
-        });
-      }
+          return;
+        }
 
-      const imgBtn = el.querySelector(".slot-custom-img-btn");
-      if (imgBtn) {
-        imgBtn.addEventListener("click", (e) => {
+        const imgBtn = e.target.closest(".slot-custom-img-btn");
+        if (imgBtn && container.contains(imgBtn)) {
           e.stopPropagation();
-          openArtistCustomImageModal(rank);
-        });
-      }
+          const rank = parseInt(imgBtn.getAttribute("data-rank"), 10);
+          if (rank) openArtistCustomImageModal(rank);
+          return;
+        }
 
-      el.addEventListener("click", (e) => {
         if (isTop100Editing) return;
-        if (e.target.closest(".slot-clear-btn") || e.target.closest(".slot-custom-img-btn")) return;
+        const el = e.target.closest(".podium-slot, .top100-card, .top100-tile, .artist-tier-card, .artist-grid-card");
+        if (!el || !container.contains(el)) return;
+        const rank = parseInt(el.getAttribute("data-rank"), 10);
+        if (!rank) return;
 
         if (isArtist) {
           const artistName = el.getAttribute("data-artist");
@@ -7608,49 +7830,54 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           }
         }
       });
+    }
 
-      if (isTop100Editing) {
-        el.addEventListener("dragstart", (e) => {
-          draggedPayload = { type: isArtist ? "artist-grid" : "grid", rank: rank };
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", JSON.stringify(draggedPayload));
-          el.classList.add("is-dragging");
-        });
+    if (!isTop100Editing) return;
 
-        el.addEventListener("dragend", () => {
-          el.classList.remove("is-dragging");
-          document.querySelectorAll(".drag-over").forEach(node => node.classList.remove("drag-over"));
-          draggedPayload = null;
-        });
+    container.querySelectorAll(".podium-slot, .top100-card, .top100-tile, .artist-tier-card, .artist-grid-card, .top100-slot-empty").forEach(el => {
+      const rank = parseInt(el.getAttribute("data-rank"), 10);
+      if (!rank) return;
 
-        el.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-          el.classList.add("drag-over");
-        });
+      el.addEventListener("dragstart", (e) => {
+        draggedPayload = { type: isArtist ? "artist-grid" : "grid", rank: rank };
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", JSON.stringify(draggedPayload));
+        el.classList.add("is-dragging");
+      });
 
-        el.addEventListener("dragleave", (e) => {
-          if (!el.contains(e.relatedTarget)) {
-            el.classList.remove("drag-over");
-          }
-        });
+      el.addEventListener("dragend", () => {
+        el.classList.remove("is-dragging");
+        document.querySelectorAll(".drag-over").forEach(node => node.classList.remove("drag-over"));
+        draggedPayload = null;
+      });
 
-        el.addEventListener("drop", (e) => {
-          e.preventDefault();
+      el.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        el.classList.add("drag-over");
+      });
+
+      el.addEventListener("dragleave", (e) => {
+        if (!el.contains(e.relatedTarget)) {
           el.classList.remove("drag-over");
+        }
+      });
 
-          let payload = draggedPayload;
-          if (!payload) {
-            try {
-              const raw = e.dataTransfer.getData("text/plain");
-              if (raw) payload = JSON.parse(raw);
-            } catch (err) {}
-          }
-          if (!payload) return;
+      el.addEventListener("drop", (e) => {
+        e.preventDefault();
+        el.classList.remove("drag-over");
 
-          handleSlotDrop(payload, rank, isArtist);
-        });
-      }
+        let payload = draggedPayload;
+        if (!payload) {
+          try {
+            const raw = e.dataTransfer.getData("text/plain");
+            if (raw) payload = JSON.parse(raw);
+          } catch (err) {}
+        }
+        if (!payload) return;
+
+        handleSlotDrop(payload, rank, isArtist);
+      });
     });
   }
 
@@ -9361,6 +9588,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
     try {
       document.body.classList.remove("is-admin");
+      hideTop100FloatingTooltip();
+      await hydrateAllTop100Images(top100ExportWrapper);
 
       const dataUrl = await htmlToImage.toPng(top100ExportWrapper, {
         quality: 0.95,
@@ -9542,8 +9771,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   window.ensureSpinRendered = ensureSpinRendered;
   window.setSidebarFilter = setSidebarFilter;
 
-  await loadSpins();
-  initTop100Controller();
+  if (document.getElementById("top100DedicatedPage")) {
+    initTop100Controller();
+    await loadSpins();
+  } else {
+    await loadSpins();
+    initTop100Controller();
+  }
 
   function getEntryIndex(item) {
     if (!item) return -1;
@@ -9609,8 +9843,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       <article class="timeline-row" id="spin-row-${escapeHtml(item.id)}" data-type="${escapeHtml(displayType)}">
         <div class="spin-top-section">
           <div class="spin-cover-wrap">
-            <img class="spin-cover-img" src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png'; if (this.nextElementSibling) this.nextElementSibling.src='assets/images/spins/placeholder.png';">
-            <img class="spin-cover-reflection" src="${escapedCoverSrc}" alt="" loading="lazy" decoding="async" aria-hidden="true" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+            <img class="spin-cover-img" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="if(this.dataset.fullSrc&&this.src!==this.dataset.fullSrc){var f=this.dataset.fullSrc;delete this.dataset.fullSrc;this.src=f;if(this.nextElementSibling)this.nextElementSibling.src=f;return;}this.onerror=null;this.src='assets/images/spins/placeholder.png';if(this.nextElementSibling)this.nextElementSibling.src='assets/images/spins/placeholder.png';">
+            <img class="spin-cover-reflection" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="" loading="lazy" decoding="async" aria-hidden="true" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
           </div>
           <div class="spin-meta-column">
             <!-- 1. Header Line: Title on left, Date on right -->

@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SOSA_SHARED = window.SosaShared || {};
   const isHostedAssetUrl = SOSA_SHARED.isHostedAssetUrl;
   const normalizeLegacyStorageUrl = SOSA_SHARED.normalizeLegacyStorageUrl;
+  const getCoverThumbUrl = SOSA_SHARED.getCoverThumbUrl || ((u) => u);
 
   let sb = window.supabaseClient;
   if (!sb && typeof window.createSosaSupabaseClient === "function") {
@@ -5778,7 +5779,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button type="button" class="tile-icon-btn delete" data-action="delete" data-id="${escapeHtml(album.id)}" title="Remove">✕</button>
         </div>
 
-        <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy" decoding="async"${typeof window.SosaShared?.r2CrossOriginAttr === "function" ? window.SosaShared.r2CrossOriginAttr(coverSrc) : ""}>
+        <img src="${escapeHtml(getCoverThumbUrl(coverSrc))}" data-full-src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy" decoding="async"${typeof window.SosaShared?.r2CrossOriginAttr === "function" ? window.SosaShared.r2CrossOriginAttr(coverSrc) : ""} onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
 
         ${monthBadgeHtml}
         ${badgeHtml}

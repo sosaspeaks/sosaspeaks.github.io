@@ -72,6 +72,11 @@ body::before {
   will-change: transform;
 }
 
+body.dark-mode::before {
+  background-image: none;
+  opacity: 0;
+}
+
 .container {
   width: 100%;
   max-width: 1068px;

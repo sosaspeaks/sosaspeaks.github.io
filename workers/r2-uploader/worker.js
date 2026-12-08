@@ -10,7 +10,8 @@ const YOUTUBE_FETCH_TIMEOUT_MS = 5000;
 const JWT_CACHE_TTL_SECONDS = 60;
 const SC_CLIENT_ID_CACHE_TTL_SECONDS = 6 * 60 * 60;
 const TRACK_LOOKUP_CACHE_TTL_SECONDS = 60 * 60;
-const ALLOWED_FOLDERS = new Set(["covers", "artists", "article-images"]);
+const ALLOWED_FOLDERS = new Set(["covers", "covers/thumbs", "artists", "article-images"]);
+const MAX_THUMB_BYTES = 2 * 1024 * 1024;
 
 function getDefaultCache() {
   try {
@@ -1579,13 +1580,17 @@ export default {
       const reqCt = (request.headers.get("Content-Type") || "").toLowerCase();
       let folder = "covers";
       let requestedName = "upload";
+      let exactFilename = false;
       let bodyBytes;
+      let thumbBytes = null;
 
       if (reqCt.includes("multipart/form-data")) {
         const form = await request.formData();
         const file = form.get("file");
+        const thumbFile = form.get("thumb");
         folder = String(form.get("folder") || "covers").trim().toLowerCase();
         requestedName = String(form.get("filename") || (file && file.name) || "upload");
+        exactFilename = String(form.get("exactFilename") || "").trim().toLowerCase() === "true";
 
         if (!file || typeof file.arrayBuffer !== "function") {
           return jsonResponse({ error: "Missing multipart file field." }, 400, corsHeaders);
@@ -1600,6 +1605,15 @@ export default {
         bodyBytes = await file.arrayBuffer();
         if (bodyBytes.byteLength > MAX_UPLOAD_BYTES) {
           return jsonResponse({ error: "File exceeds 15 MB limit." }, 413, corsHeaders);
+        }
+
+        if (thumbFile && typeof thumbFile.arrayBuffer === "function" && thumbFile.size > 0) {
+          if (thumbFile.size <= MAX_THUMB_BYTES && !String(thumbFile.type || "").toLowerCase().includes("svg")) {
+            const candidateBytes = await thumbFile.arrayBuffer();
+            if (candidateBytes.byteLength > 0 && candidateBytes.byteLength <= MAX_THUMB_BYTES) {
+              thumbBytes = candidateBytes;
+            }
+          }
         }
       } else if (reqCt.includes("application/json")) {
         let payload;
@@ -1619,7 +1633,7 @@ export default {
       }
 
       if (!ALLOWED_FOLDERS.has(folder)) {
-        return jsonResponse({ error: "Invalid folder (must be covers, artists, or article-images)." }, 400, corsHeaders);
+        return jsonResponse({ error: "Invalid folder (must be covers, covers/thumbs, artists, or article-images)." }, 400, corsHeaders);
       }
 
       // Verify actual raster magic bytes (rejects SVG, HTML, polyglots, and spoofed MIME types)
@@ -1633,22 +1647,60 @@ export default {
       }
 
       let filename = sanitizeFilename(requestedName, verifiedMime);
-      // Always include a random hex suffix so immutable R2 writes never collide and skip an extra R2 head() Class B op
       const dotIdx = filename.lastIndexOf(".");
       const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
       const ext = dotIdx > 0 ? filename.slice(dotIdx) : "";
-      filename = `${stem}_${generateShortHexSuffix()}${ext}`;
+      let finalStem = stem;
+      if (folder === "covers/thumbs" && exactFilename) {
+        if (verifiedMime !== "image/webp") {
+          return jsonResponse({ error: "Direct covers/thumbs uploads must be WebP." }, 415, corsHeaders);
+        }
+        // Direct thumb uploads match the exact stem of an existing cover in covers/
+        filename = `${finalStem}.webp`;
+      } else {
+        // Always include a random hex suffix so immutable R2 writes never collide and skip an extra R2 head() Class B op
+        finalStem = `${stem}_${generateShortHexSuffix()}`;
+        filename = `${finalStem}${ext}`;
+      }
       const objectKey = `${folder}/${filename}`;
 
-      await env.ASSETS_BUCKET.put(objectKey, bodyBytes, {
-        httpMetadata: {
-          contentType: verifiedMime,
-          cacheControl: CACHE_CONTROL,
-        },
-      });
+      const putTasks = [
+        env.ASSETS_BUCKET.put(objectKey, bodyBytes, {
+          httpMetadata: {
+            contentType: verifiedMime,
+            cacheControl: CACHE_CONTROL,
+          },
+        }),
+      ];
+
+      let thumbKey = null;
+      if (folder === "covers" && verifiedMime !== "image/gif" && thumbBytes) {
+        const verifiedThumbMime = detectRasterMimeFromBytes(thumbBytes);
+        if (verifiedThumbMime === "image/webp" || verifiedThumbMime === "image/jpeg" || verifiedThumbMime === "image/png") {
+          const thumbExt = verifiedThumbMime === "image/webp" ? "webp" : EXT_FROM_MIME[verifiedThumbMime] || "webp";
+          if (thumbExt === "webp") {
+            thumbKey = `covers/thumbs/${finalStem}.webp`;
+            putTasks.push(
+              env.ASSETS_BUCKET.put(thumbKey, thumbBytes, {
+                httpMetadata: {
+                  contentType: verifiedThumbMime,
+                  cacheControl: CACHE_CONTROL,
+                },
+              })
+            );
+          }
+        }
+      }
+
+      await Promise.all(putTasks);
 
       const publicBase = String(env.R2_PUBLIC_BASE || "https://assets.sosaspeaks.org").replace(/\/+$/, "");
-      return jsonResponse({ ok: true, key: objectKey, url: `${publicBase}/${objectKey}` }, 200, corsHeaders);
+      const responsePayload = { ok: true, key: objectKey, url: `${publicBase}/${objectKey}` };
+      if (thumbKey) {
+        responsePayload.thumbKey = thumbKey;
+        responsePayload.thumbUrl = `${publicBase}/${thumbKey}`;
+      }
+      return jsonResponse(responsePayload, 200, corsHeaders);
     } catch (err) {
       const status = Number.isInteger(err?.httpStatus) ? err.httpStatus : 500;
       return jsonResponse({ error: err?.message || "Worker request failed." }, status, corsHeaders);

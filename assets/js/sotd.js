@@ -38,6 +38,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     return raw;
   }
 
+  function getCoverThumbUrl(url) {
+    if (window.SosaShared && typeof window.SosaShared.getCoverThumbUrl === "function") {
+      return window.SosaShared.getCoverThumbUrl(url);
+    }
+    return url;
+  }
+
   function r2CrossOriginAttr(url) {
     if (window.SosaShared && typeof window.SosaShared.r2CrossOriginAttr === "function") {
       return window.SosaShared.r2CrossOriginAttr(url);
@@ -1442,7 +1449,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <div class="sotd-wk-body">
               <div class="sotd-wk-cover-wrap">
-                <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wk-cover" loading="lazy"${r2CrossOriginAttr(coverSrc)} onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+                <img src="${escapeHtml(getCoverThumbUrl(coverSrc))}" data-full-src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wk-cover" loading="lazy"${r2CrossOriginAttr(coverSrc)} onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this, '${FALLBACK_PLACEHOLDER}') : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
               </div>
               <div class="sotd-wk-copy">
                 <div class="sotd-wk-song" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</div>
@@ -1507,7 +1514,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <span class="sotd-day-num">${day}</span>
             ${isToday ? `<span class="sotd-today-pill">Today</span>` : ""}
             ${hasAudio ? `<button type="button" class="sotd-cell-play-btn" data-cell-play="${iso}" title="Play ${escapeHtml(entry.title)}"><img src="assets/icons/aero/play.png" alt="Play"></button>` : ""}
-            <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wall-art" loading="lazy"${r2CrossOriginAttr(coverSrc)} onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+            <img src="${escapeHtml(getCoverThumbUrl(coverSrc))}" data-full-src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wall-art" loading="lazy"${r2CrossOriginAttr(coverSrc)} onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this, '${FALLBACK_PLACEHOLDER}') : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
             <div class="sotd-wall-caption">
               <div class="sotd-wall-song">${escapeHtml(entry.title)}</div>
               <div class="sotd-wall-artist">${escapeHtml(entry.artist)}</div>
@@ -1551,7 +1558,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const coverSrc = normalizeCoverUrl(entry.cover_url) || FALLBACK_PLACEHOLDER;
           dots.push(`
             <button type="button" class="sotd-year-dot has-song ${isToday ? "is-today" : ""}" data-year-date="${iso}" data-year-month="${m}" title="${escapeHtml(formatShortDate(iso))}: ${escapeHtml(entry.artist)} — ${escapeHtml(entry.title)}">
-              <img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+              <img src="${escapeHtml(getCoverThumbUrl(coverSrc))}" data-full-src="${escapeHtml(coverSrc)}" alt="" loading="lazy" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this, '${FALLBACK_PLACEHOLDER}') : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
             </button>
           `);
         } else {

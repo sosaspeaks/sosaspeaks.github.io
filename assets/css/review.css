@@ -109,6 +109,11 @@ body::before {
     will-change: transform;
 }
 
+body.dark-mode::before {
+    background-image: none;
+    opacity: 0;
+}
+
 header{
     position: fixed;
     top: 0;
