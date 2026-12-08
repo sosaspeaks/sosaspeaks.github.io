@@ -185,7 +185,21 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
 
     try {
       if (typeof supabaseClient !== "undefined" && supabaseClient) {
-        const { data, error } = await supabaseClient.from("artist_profiles").select("*");
+        const cacheApi = window.SosaDataCache;
+        const fetchProfiles = async () => {
+          const { data, error } = await supabaseClient.from("artist_profiles").select("*");
+          if (error) throw error;
+          return data || [];
+        };
+        let data = null;
+        let error = null;
+        try {
+          data = cacheApi
+            ? (await cacheApi.getOrFetch("artist_profiles", fetchProfiles, { minTier: "full", tier: "full", allowEmpty: true })).data
+            : await fetchProfiles();
+        } catch (err) {
+          error = err;
+        }
         if (!error && Array.isArray(data)) {
           artistProfilesTableAvailable = true;
           // Supabase Postgres is authoritative when reachable so localhost and live domains never diverge
@@ -1133,10 +1147,11 @@ function getDominantColorFromImg(imgUrl) {
     return `${mm}/${dd}/${yy}`;
   }
 
-  let allCommentsFullyLoaded = false;
-  const loadedCommentSpinIds = new Set();
+  var allCommentsFullyLoaded = false;
+  var loadedCommentSpinIds = new Set();
 
   async function loadComments(forceFull = false) {
+    if (!loadedCommentSpinIds) loadedCommentSpinIds = new Set();
     try {
       if (forceFull || isAdmin) {
         const { data, error } = await supabaseClient
@@ -4372,10 +4387,17 @@ function getDominantColorFromImg(imgUrl) {
       try {
         const TOP100_SPIN_COLS =
           "id, artist, title, year, type, log_date, rating, rating_shift, relisten, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, review_url";
-        const { data, error } = await supabaseClient
-          .from("spins")
-          .select(TOP100_SPIN_COLS);
-        if (error) throw error;
+        const cacheApi = window.SosaDataCache;
+        const fetchSpinsLite = async () => {
+          const { data, error } = await supabaseClient
+            .from("spins")
+            .select(TOP100_SPIN_COLS);
+          if (error) throw error;
+          return data || [];
+        };
+        const data = cacheApi
+          ? (await cacheApi.getOrFetch("spins", fetchSpinsLite, { minTier: "lite", tier: "lite" })).data
+          : await fetchSpinsLite();
         allEntries = (data || []).map((row) =>
           row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
             ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) }
@@ -4412,17 +4434,33 @@ function getDominantColorFromImg(imgUrl) {
       }
 
       await loadArtistAliases();
-      let [{ data, error }, backlogRes] = await Promise.all([
-        supabaseClient.from("spins").select("*"),
-        supabaseClient.from("challenge_backlog").select("id, artist, title, month, year, release_year, cover_url, position, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, track_ratings"),
+      const cacheApi = window.SosaDataCache;
+      const fetchSpinsFull = async () => {
+        const { data: rows, error: err } = await supabaseClient.from("spins").select("*");
+        if (err) throw err;
+        return rows || [];
+      };
+      const fetchBacklogFull = async () => {
+        let res = await supabaseClient.from("challenge_backlog").select("id, artist, title, month, year, release_year, cover_url, position, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, track_ratings");
+        if (res?.error && String(res.error.message || "").toLowerCase().includes("track_ratings")) {
+          res = await supabaseClient
+            .from("challenge_backlog")
+            .select("id, artist, title, month, year, release_year, cover_url, position, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements");
+        }
+        return res?.data || [];
+      };
+
+      const [data, backlogRows] = await Promise.all([
+        cacheApi
+          ? cacheApi.getOrFetch("spins", fetchSpinsFull, { minTier: "full", tier: "full" }).then(r => r.data)
+          : fetchSpinsFull(),
+        cacheApi
+          ? cacheApi.getOrFetch("challenge_backlog", fetchBacklogFull, { minTier: "full", tier: "full" }).then(r => r.data)
+          : fetchBacklogFull(),
         loadComments()
       ]);
-
-      if (backlogRes?.error && String(backlogRes.error.message || "").toLowerCase().includes("track_ratings")) {
-        backlogRes = await supabaseClient
-          .from("challenge_backlog")
-          .select("id, artist, title, month, year, release_year, cover_url, position, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements");
-      }
+      const error = null;
+      const backlogRes = { data: backlogRows, error: null };
 
       if (error) throw error;
       if (backlogRes && backlogRes.data) {
@@ -6772,13 +6810,22 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     return Promise.resolve();
   };
 
-  async function fetchTopArtistsCurated() {
+  async function fetchTopArtistsCurated(force = false) {
     let loadedFromSupabase = false;
     try {
-      const { data, error } = await supabaseClient
-        .from("top_artists")
-        .select("*")
-        .order("rank", { ascending: true });
+      const cacheApi = window.SosaDataCache;
+      const fetchRows = async () => {
+        const { data: rows, error: err } = await supabaseClient
+          .from("top_artists")
+          .select("*")
+          .order("rank", { ascending: true });
+        if (err) throw err;
+        return rows || [];
+      };
+      const data = cacheApi
+        ? (await cacheApi.getOrFetch("top_artists", fetchRows, { minTier: "full", tier: "full", force })).data
+        : await fetchRows();
+      const error = null;
 
       if (!error && Array.isArray(data) && data.length > 0) {
         topArtistsCuratedState = {};
@@ -6864,10 +6911,24 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (top100FetchPromise && !force) return top100FetchPromise;
     top100FetchPromise = (async () => {
       try {
-        const { data, error } = await supabaseClient
-          .from("top_albums")
-          .select("*")
-          .order("rank", { ascending: true });
+        const cacheApi = window.SosaDataCache;
+        const fetchRows = async () => {
+          const { data: rows, error: err } = await supabaseClient
+            .from("top_albums")
+            .select("*")
+            .order("rank", { ascending: true });
+          if (err) throw err;
+          return rows || [];
+        };
+        let data = [];
+        let error = null;
+        try {
+          data = cacheApi
+            ? (await cacheApi.getOrFetch("top_albums", fetchRows, { minTier: "full", tier: "full", force })).data
+            : await fetchRows();
+        } catch (err) {
+          error = err;
+        }
 
         if (error) {
           console.error("Error fetching top_albums:", error);
@@ -6886,7 +6947,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         topAlbumsOriginal = JSON.parse(JSON.stringify(topAlbumsState));
         isTop100Loaded = true;
 
-        await fetchTopArtistsCurated();
+        await fetchTopArtistsCurated(force);
 
         if (isTop100View) {
           if (activeTop100Tab === "albums") {
@@ -11985,11 +12046,12 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     });
   }
 
-  let _trackUrlFetcherAttached = false;
-  let _trackUrlFetcherLoading = null;
+  var _trackUrlFetcherAttached = false;
+  var _trackUrlFetcherLoading = null;
 
   async function ensureTrackUrlFetcherAttached() {
-    if (_trackUrlFetcherAttached || !isAdmin || !trackRatingsList) return;
+    const listEl = document.getElementById("trackRatingsList");
+    if (_trackUrlFetcherAttached || !isAdmin || !listEl) return;
     if (_trackUrlFetcherLoading) return _trackUrlFetcherLoading;
     _trackUrlFetcherLoading = (async () => {
       try {
@@ -11999,21 +12061,21 @@ if (addTrackRatingRowBtn && trackRatingsList) {
             SOSA_SHARED.loadScriptOnce("assets/js/track-url-fetcher.js?v=20261123a")
           ]);
         }
-        if (window.SosaTrackUrlFetcher && trackRatingsList && !_trackUrlFetcherAttached) {
+        if (window.SosaTrackUrlFetcher && listEl && !_trackUrlFetcherAttached) {
           _trackUrlFetcherAttached = true;
           window.SosaTrackUrlFetcher.attachModal({
-            modalEl: document.getElementById("logModal") || trackRatingsList.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
-            tracksListEl: trackRatingsList,
+            modalEl: document.getElementById("logModal") || listEl.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
+            tracksListEl: listEl,
             fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
             getContext: () => ({
-              artist: String(logArtist?.value || "").trim(),
-              album: String(logTitle?.value || "").trim(),
+              artist: String(document.getElementById("logArtist")?.value || "").trim(),
+              album: String(document.getElementById("logTitle")?.value || "").trim(),
               seedUrl: getActiveRymSeedUrl()
             }),
             setSeedUrl: (url) => {
               currentRymSeedUrl = String(url || "").trim();
-              const curA = String(logArtist?.value || "").trim().toLowerCase();
-              const curT = String(logTitle?.value || "").trim().toLowerCase();
+              const curA = String(document.getElementById("logArtist")?.value || "").trim().toLowerCase();
+              const curT = String(document.getElementById("logTitle")?.value || "").trim().toLowerCase();
               currentRymSeedPair = currentRymSeedUrl ? `${curA}::${curT}` : "";
             },
             getAccessToken: async () => {

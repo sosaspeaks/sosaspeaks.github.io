@@ -3054,11 +3054,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  let _challengeTrackFetcherAttached = false;
-  let _challengeTrackFetcherLoading = null;
+  var _challengeTrackFetcherAttached = false;
+  var _challengeTrackFetcherLoading = null;
 
   async function ensureChallengeTrackUrlFetcherAttached() {
-    if (_challengeTrackFetcherAttached || !isAdmin || !trackRatingsList) return;
+    const listEl = document.getElementById("trackRatingsList");
+    if (_challengeTrackFetcherAttached || !isAdmin || !listEl) return;
     if (_challengeTrackFetcherLoading) return _challengeTrackFetcherLoading;
     _challengeTrackFetcherLoading = (async () => {
       try {
@@ -3068,21 +3069,21 @@ document.addEventListener("DOMContentLoaded", async () => {
             SOSA_SHARED.loadScriptOnce("assets/js/track-url-fetcher.js?v=20261123a")
           ]);
         }
-        if (window.SosaTrackUrlFetcher && trackRatingsList && !_challengeTrackFetcherAttached) {
+        if (window.SosaTrackUrlFetcher && listEl && !_challengeTrackFetcherAttached) {
           _challengeTrackFetcherAttached = true;
           window.SosaTrackUrlFetcher.attachModal({
-            modalEl: trackRatingsList.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
-            tracksListEl: trackRatingsList,
+            modalEl: listEl.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
+            tracksListEl: listEl,
             fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
             getContext: () => ({
-              artist: String(addArtist?.value || "").trim(),
-              album: String(addTitle?.value || "").trim(),
+              artist: String(document.getElementById("addArtist")?.value || "").trim(),
+              album: String(document.getElementById("addTitle")?.value || "").trim(),
               seedUrl: getActiveChallengeSeedUrl()
             }),
             setSeedUrl: (url) => {
               currentChallengeSeedUrl = String(url || "").trim();
-              const curA = String(addArtist?.value || "").trim().toLowerCase();
-              const curT = String(addTitle?.value || "").trim().toLowerCase();
+              const curA = String(document.getElementById("addArtist")?.value || "").trim().toLowerCase();
+              const curT = String(document.getElementById("addTitle")?.value || "").trim().toLowerCase();
               currentChallengeSeedPair = currentChallengeSeedUrl ? `${curA}::${curT}` : "";
             },
             getAccessToken: async () => {
@@ -4986,18 +4987,37 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   let loadDataSeq = 0;
-  async function loadData(preferredMonth = null) {
+  async function loadData(preferredMonth = null, forceRefresh = false) {
     const mySeq = ++loadDataSeq;
     const wasDataLoaded = isDataLoaded;
+    const cacheApi = window.SosaDataCache;
     try {
-      let [backlogRes, spinsRes] = await Promise.all([
-        sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS),
-        sb.from("spins").select(CHALLENGE_SPIN_COLS)
+      const fetchBacklog = async () => {
+        let res = await sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS);
+        if (res?.error && String(res.error.message || "").toLowerCase().includes("type")) {
+          res = await sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS_LEGACY);
+        }
+        if (res.error) throw res.error;
+        return res.data || [];
+      };
+      const fetchSpins = async () => {
+        const res = await sb.from("spins").select(CHALLENGE_SPIN_COLS);
+        if (res.error) throw res.error;
+        return res.data || [];
+      };
+
+      const [backlogRows, spinsRows] = await Promise.all([
+        cacheApi
+          ? cacheApi.getOrFetch("challenge_backlog", fetchBacklog, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+          : fetchBacklog(),
+        cacheApi
+          ? cacheApi.getOrFetch("spins", fetchSpins, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+          : fetchSpins()
       ]);
-      if (backlogRes?.error && String(backlogRes.error.message || "").toLowerCase().includes("type")) {
-        backlogRes = await sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS_LEGACY);
-      }
       if (mySeq !== loadDataSeq) return;
+
+      const backlogRes = { data: backlogRows, error: null };
+      const spinsRes = { data: spinsRows, error: null };
 
       if (backlogRes.error) throw backlogRes.error;
       if (spinsRes.error) throw spinsRes.error;

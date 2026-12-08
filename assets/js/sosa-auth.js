@@ -227,6 +227,9 @@
         detectSessionInUrl: true
       }
     });
+    if (window.SosaDataCache && typeof window.SosaDataCache.attachClientInvalidator === "function") {
+      window.SosaDataCache.attachClientInvalidator(client);
+    }
     window.supabaseClient = client;
     return client;
   };

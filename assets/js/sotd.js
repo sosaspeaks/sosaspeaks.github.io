@@ -1120,12 +1120,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (spinsLoadPromise && !force) return spinsLoadPromise;
     spinsLoadPromise = (async () => {
       try {
-        const { data, error } = await sb
-          .from("spins")
-          .select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings")
-          .order("id", { ascending: false })
-          .limit(500);
-        if (!error && Array.isArray(data)) {
+        const cacheApi = window.SosaDataCache;
+        let data = null;
+        if (cacheApi && !force) {
+          // Reuse full spins cache from /sosaspins if available; never overwrite shared "spins" with SOTD's 8-col subset
+          data = await cacheApi.getTable("spins", { minTier: "full" });
+        }
+        if (!Array.isArray(data)) {
+          const res = await sb
+            .from("spins")
+            .select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings")
+            .order("id", { ascending: false })
+            .limit(500);
+          if (!res.error && Array.isArray(res.data)) {
+            data = res.data;
+          }
+        }
+        if (Array.isArray(data)) {
           spinsList = data;
           buildSpinTrackPool(spinsList);
           spinsLoaded = true;
@@ -1145,12 +1156,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     entriesByDate = new Map(allEntries.map(r => [r.entry_date, r]));
   }
 
-  async function loadData() {
+  async function loadData(forceRefresh = false) {
     try {
-      const sotdRes = await sb
-        .from("song_of_the_day")
-        .select("*")
-        .order("entry_date", { ascending: false });
+      const cacheApi = window.SosaDataCache;
+      let sotdRes = null;
+      if (cacheApi && !forceRefresh) {
+        const cachedRows = await cacheApi.getTable("song_of_the_day", { minTier: "full" });
+        if (cachedRows !== null) {
+          sotdRes = { data: cachedRows, error: null };
+        }
+      }
+      if (!sotdRes) {
+        sotdRes = await sb
+          .from("song_of_the_day")
+          .select("*")
+          .order("entry_date", { ascending: false });
+        if (!sotdRes.error && Array.isArray(sotdRes.data) && cacheApi) {
+          cacheApi.setTable("song_of_the_day", sotdRes.data, { tier: "full" });
+        }
+      }
 
       if (sotdRes.error) {
         const msg = String(sotdRes.error.message || "").toLowerCase();

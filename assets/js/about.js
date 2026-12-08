@@ -146,6 +146,19 @@
     };
 
     try {
+      const cacheApi = window.SosaDataCache;
+      if (cacheApi) {
+        const fullTop100 = await cacheApi.getTable("top_albums", { minTier: "lite" });
+        if (Array.isArray(fullTop100) && fullTop100.length > 0) {
+          renderList(fullTop100.slice(0, 10), `Live sync: sosaspins / top_albums · ${Math.min(fullTop100.length, 10)} albums`);
+          return;
+        }
+        const cachedTop10 = await cacheApi.getTable("top_albums_top10", { minTier: "lite" });
+        if (Array.isArray(cachedTop10) && cachedTop10.length > 0) {
+          renderList(cachedTop10.slice(0, 10), `Live sync: sosaspins / top_albums · ${Math.min(cachedTop10.length, 10)} albums`);
+          return;
+        }
+      }
       const endpoint =
         `${SUPABASE_URL}/rest/v1/top_albums` +
         "?select=rank,title,artist,cover_url&order=rank.asc&limit=10";
@@ -160,6 +173,9 @@
       const rows = await resp.json();
       if (!Array.isArray(rows) || rows.length === 0) {
         throw new Error("Empty top_albums response");
+      }
+      if (cacheApi) {
+        cacheApi.setTable("top_albums_top10", rows.slice(0, 10), { tier: "lite" });
       }
       renderList(rows.slice(0, 10), `Live sync: sosaspins / top_albums · ${Math.min(rows.length, 10)} albums`);
     } catch (err) {

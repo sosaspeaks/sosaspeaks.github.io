@@ -4787,9 +4787,10 @@
   // ============================================================
   // Fetch & Bootstrapping
   // ============================================================
-  async function loadSpinsData() {
+  async function loadSpinsData(forceRefresh = false) {
     const loader = document.getElementById("statsLoader");
     const dashboardContent = document.getElementById("statsDashboardContent");
+    const cacheApi = hasWindow ? window.SosaDataCache : null;
 
     try {
       let data = [];
@@ -4803,37 +4804,60 @@
         const STATS_BACKLOG_COLS_LEGACY =
           "id, artist, title, month, year, release_year, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
 
-        let [spinsRes, backlogRes, profilesRes] = await Promise.all([
-          supabaseClient
+        const fetchSpins = async () => {
+          const res = await supabaseClient
             .from("spins")
             .select(STATS_SPIN_COLS)
-            .order("id", { ascending: false }),
-          supabaseClient
+            .order("id", { ascending: false });
+          if (res?.error) throw res.error;
+          return res?.data || [];
+        };
+
+        const fetchBacklog = async () => {
+          let res = await supabaseClient
             .from("challenge_backlog")
-            .select(STATS_BACKLOG_COLS),
-          supabaseClient
+            .select(STATS_BACKLOG_COLS);
+          if (res?.error && String(res.error.message || "").toLowerCase().includes("type")) {
+            res = await supabaseClient
+              .from("challenge_backlog")
+              .select(STATS_BACKLOG_COLS_LEGACY);
+          }
+          if (res?.error) throw res.error;
+          return res?.data || [];
+        };
+
+        const fetchProfiles = async () => {
+          const res = await supabaseClient
             .from("artist_profiles")
-            .select("canonical_artist,aliases,artist_kind,member_of,portrait_url")
+            .select("canonical_artist,aliases,artist_kind,member_of,portrait_url");
+          if (res?.error) return [];
+          return Array.isArray(res?.data) ? res.data : [];
+        };
+
+        const [spinsRows, backlogRows, profilesRows] = await Promise.all([
+          cacheApi
+            ? cacheApi.getOrFetch("spins", fetchSpins, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+            : fetchSpins(),
+          cacheApi
+            ? cacheApi.getOrFetch("challenge_backlog", fetchBacklog, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+            : fetchBacklog(),
+          cacheApi
+            ? cacheApi.getOrFetch("artist_profiles", fetchProfiles, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+            : fetchProfiles()
         ]);
 
-        if (backlogRes?.error && String(backlogRes.error.message || "").toLowerCase().includes("type")) {
-          backlogRes = await supabaseClient
-            .from("challenge_backlog")
-            .select(STATS_BACKLOG_COLS_LEGACY);
-        }
-
-        if (spinsRes && spinsRes.data && spinsRes.data.length) {
-          data = spinsRes.data.map(row =>
+        if (spinsRows && spinsRows.length) {
+          data = spinsRows.map(row =>
             row && row.cover_url ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) } : row
           );
         }
-        if (backlogRes && backlogRes.data && backlogRes.data.length) {
-          backlogData = backlogRes.data.map(row =>
+        if (backlogRows && backlogRows.length) {
+          backlogData = backlogRows.map(row =>
             row && row.cover_url ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) } : row
           );
         }
-        if (profilesRes && !profilesRes.error && Array.isArray(profilesRes.data)) {
-          profilesData = profilesRes.data.map(row =>
+        if (Array.isArray(profilesRows) && profilesRows.length) {
+          profilesData = profilesRows.map(row =>
             row && row.portrait_url ? { ...row, portrait_url: normalizeLegacyStorageUrl(row.portrait_url) } : row
           );
         }
@@ -5083,7 +5107,7 @@
         const dashboardContent = document.getElementById("statsDashboardContent");
         if (loader) loader.style.display = "flex";
         if (dashboardContent) dashboardContent.style.display = "none";
-        loadSpinsData();
+        loadSpinsData(true);
       });
     }
 
