@@ -1,6 +1,4 @@
-/* Google Fonts Import (Plus Jakarta Sans, Jersey 15, VT323, Odibee Sans, Noto Sans Mono) */
-@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@100..900&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Sans+SC:wght@100..900&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+/* Google Fonts loaded via <link rel="stylesheet"> in HTML <head> (eliminates CSS @import waterfall & eager CJK font downloads) */
 
 /* ============================================================
    Typography Defaults, Color Tokens & Essential Variables
@@ -8,7 +6,7 @@
 :root {
   --font-body: "Plus Jakarta Sans", sans-serif;
   --font-retro: "Jersey 15", sans-serif;
-  --font-mono: "Noto Sans Mono", "Noto Sans TC", "Noto Sans SC", monospace;
+  --font-mono: "Noto Sans Mono", "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", "Apple SD Gothic Neo", "Malgun Gothic", monospace;
   --font-sub: "VT323", monospace;
 
   --container-color: #1a1e21;
@@ -98,11 +96,21 @@ html {
 body {
   margin: 0;
   background-color: var(--bg-color);
-  background-image: var(--bg-gradient);
-  background-attachment: fixed;
   font-family: var(--font-body, "Plus Jakarta Sans"), sans-serif;
   color: var(--text-color);
   transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--bg-gradient);
+  background-repeat: no-repeat;
+  background-size: cover;
+  will-change: transform;
 }
 
 a {
@@ -979,8 +987,6 @@ body.dark-mode .aero-filter-capsule button.filter-item.active,
   background: linear-gradient(180deg, rgba(16, 24, 20, 0.82) 0%, rgba(8, 13, 11, 0.92) 100%);
   border: 1px solid rgba(110, 231, 183, 0.55);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 0.72rem;
   font-weight: 800;
@@ -999,8 +1005,9 @@ body.dark-mode .aero-filter-capsule button.filter-item.active,
   left: 0;
   width: 100%;
   height: 56%;
-  background-size: cover;
-  background-position: bottom center;
+  object-fit: cover;
+  object-position: bottom center;
+  display: block;
   transform: scaleY(-1);
   border-radius: 5px;
   opacity: 0.34;
@@ -1164,7 +1171,7 @@ body.dark-mode .aero-filter-capsule button.filter-item.active,
   box-shadow: 0 0 8px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .cf-status-badge.recalibrate-queue i {
@@ -1201,7 +1208,7 @@ body.dark-mode .aero-filter-capsule button.filter-item.active,
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #e2e8f0;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .cf-genre-chip:hover {
@@ -1234,7 +1241,7 @@ body.dark-mode .aero-filter-capsule button.filter-item.active,
   box-shadow: none;
   font-weight: 500;
   font-size: 0.71rem;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
 .cf-genre-chip.cf-genre-secondary:hover {
@@ -1337,7 +1344,7 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   border: 1px solid rgba(52, 211, 153, 0.42);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.32);
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
 }
 
 .cf-memo-expand-btn:hover {
@@ -1563,7 +1570,7 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   border: 1px solid rgba(255, 255, 255, 0.25) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.4) !important;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 
 .cf-action-btn:hover {
@@ -1617,7 +1624,7 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   color: #f8fafc !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 0, 0, 0.5) !important;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .cf-nav-btn i.bx {
@@ -1838,7 +1845,7 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   color: var(--text-color);
   cursor: pointer;
   margin-left: 4px;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
 .feed-load-more-btn:hover {
@@ -1910,9 +1917,9 @@ body:not(.dark-mode) .cf-genre-chip.cf-genre-secondary:hover {
   left: 0;
   width: 100%;
   height: 40%;
-  background-size: cover;
-  background-position: bottom center;
-  background-repeat: no-repeat;
+  object-fit: cover;
+  object-position: bottom center;
+  display: block;
   transform: scaleY(-1);
   border-radius: 0 !important;
   opacity: 0.35;
@@ -2199,7 +2206,7 @@ body.dark-mode .spin-runtime-tag,
   cursor: help;
   user-select: none;
   filter: drop-shadow(0 1px 1px rgba(16, 185, 129, 0.25)) !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .relisten-icon i,
@@ -2212,7 +2219,7 @@ body.dark-mode .spin-runtime-tag,
   line-height: 1;
   color: #059669 !important;
   filter: drop-shadow(0 1px 1px rgba(16, 185, 129, 0.25)) !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .relisten-icon:hover,
@@ -2508,7 +2515,7 @@ body.dark-mode .rating-shift-box .new-rating i.bx-star {
   border: 1px solid rgba(16, 185, 129, 0.45);
   border-radius: 5px;
   box-shadow: 0 1px 3px rgba(16, 185, 129, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
   flex-shrink: 0;
 }
 
@@ -2548,7 +2555,7 @@ body.dark-mode .rating-shift-box .new-rating i.bx-star {
   background: rgba(0, 0, 0, 0.04);
   border: 1px dashed rgba(0, 0, 0, 0.15);
   border-radius: 4px;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
   font-style: italic;
 }
 
@@ -2615,7 +2622,7 @@ body.dark-mode .rating-shift-box .new-rating i.bx-star {
   background: rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 4px;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   cursor: pointer;
   user-select: none;
   text-transform: none !important;
@@ -2728,7 +2735,7 @@ body.dark-mode .rating-shift-box .new-rating i.bx-star {
   line-height: 1.3;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   user-select: none;
   text-transform: none !important;
 }
@@ -2800,7 +2807,7 @@ body.dark-mode .context-meta-pill.is-movement:hover,
   border: 1px solid rgba(16, 185, 129, 0.25);
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   line-height: 1.3;
   vertical-align: middle;
   user-select: none;
@@ -2843,8 +2850,6 @@ body.dark-mode .context-meta-pill.is-movement:hover,
   box-shadow:
     0 2px 10px rgba(10, 35, 20, 0.03),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .spin-memo-entry p {
@@ -2882,7 +2887,7 @@ body.dark-mode .context-meta-pill.is-movement:hover,
   vertical-align: middle;
   cursor: help;
   line-height: 1;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .category.relisten-tag i {
@@ -2926,7 +2931,7 @@ body.dark-mode .context-meta-pill.is-movement:hover,
   transform: translateY(-1px);
   vertical-align: middle;
   line-height: 1;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .category.recalibrate-queue-tag i {
@@ -3027,8 +3032,6 @@ body.dark-mode .recal-tooltip::after,
     rgba(244, 253, 249, 0.58) 45%,
     rgba(224, 248, 237, 0.42) 100%
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(110, 231, 183, 0.38);
   border-left: 3.5px solid var(--second-color);
   border-radius: 0 8px 8px 0;
@@ -3120,8 +3123,6 @@ body.dark-mode .recal-tooltip::after,
     rgba(244, 253, 249, 0.58) 45%,
     rgba(224, 248, 237, 0.42) 100%
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(110, 231, 183, 0.38);
   border-left: 3.5px solid var(--second-color);
   border-radius: 0 8px 8px 0;
@@ -3696,7 +3697,7 @@ a.inline-quoted-track.song-embed-link {
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  font-family: "Noto Sans Mono", "Noto Sans TC", "Noto Sans SC", monospace;
+  font-family: "Noto Sans Mono", "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", "Apple SD Gothic Neo", "Malgun Gothic", monospace;
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -3729,7 +3730,7 @@ a.inline-quoted-track.song-embed-link {
   background: rgba(219, 234, 254, 0.75) !important;
   border: 1px solid rgba(147, 197, 253, 0.8) !important;
   box-shadow: 0 1px 2px rgba(30, 58, 138, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .single-play-chip:hover {
@@ -4621,7 +4622,7 @@ body.dark-mode .review-preview-cta {
   border: var(--glass-border);
   border-radius: 4px;
   box-shadow: var(--glass-box-shadow);
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
 .review-action-btn:hover {
@@ -5534,7 +5535,7 @@ body.dark-mode .sidebar-heading {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
   box-sizing: border-box !important;
   outline: none !important;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .sosa-search-input:focus {
@@ -5602,7 +5603,7 @@ body.dark-mode .sosa-search-input:focus {
   color: var(--text-color, #111);
   opacity: 0.68;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
   line-height: 1.25;
   user-select: none;
 }
@@ -5659,7 +5660,7 @@ body.dark-mode .top-artists-tab-btn:not(.filter-item).active {
   background: rgba(255, 255, 255, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 7px;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
   cursor: pointer;
   min-width: 0;
 }
@@ -5869,7 +5870,7 @@ body.dark-mode .top-artist-stars i.bx-star {
   border: 1px solid rgba(16, 185, 129, 0.25);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
   user-select: none;
 }
 
@@ -5929,7 +5930,7 @@ body.dark-mode .aero-cloud-toggle-btn:hover {
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 1),
     0 2px 5px rgba(5, 150, 105, 0.08);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
   user-select: none;
 }
@@ -6053,10 +6054,8 @@ body.dark-mode .cloud-tag.active-aero-tag {
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 1px 3px rgba(10, 35, 20, 0.05),
     0 1px 1px rgba(0, 0, 0, 0.03);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
   text-align: left;
 }
@@ -6622,7 +6621,7 @@ body.dark-mode .modal-title {
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 4px;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .modal-close-btn:hover {
@@ -7799,7 +7798,7 @@ body.dark-mode .fav-track-ac-star {
   font-size: 0.72rem;
   padding: 0;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .tag-chip.chip-fav-track.has-link .fav-chip-link-btn {
@@ -7868,7 +7867,7 @@ body.dark-mode .fav-track-ac-star {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .fav-track-link-clear:hover {
@@ -7964,7 +7963,7 @@ body.dark-mode .fav-track-link-badge {
   border-radius: 4px;
   cursor: pointer;
   font-weight: 700;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .modal-form-group .add-track-btn:hover {
@@ -8040,7 +8039,7 @@ body.dark-mode .modal-form-group .add-track-btn:hover {
   cursor: pointer;
   z-index: 6;
   overflow: visible;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .box-floating-paste-btn:hover {
@@ -8320,7 +8319,7 @@ body.dark-mode .tr-row-num {
   border: 1px solid transparent;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .track-rating-input-row:hover .tr-remove-btn,
@@ -8458,7 +8457,7 @@ body.dark-mode .review-action-btn.subtle {
   color: #475569;
   background: rgba(148, 163, 184, 0.22);
   border: 1px solid rgba(148, 163, 184, 0.4);
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
 .aero-queue-badge.aero-queue-float-badge {
@@ -8623,7 +8622,7 @@ body.dark-mode .aero-queue-badge:not(.has-pending) {
   font-weight: 700;
   border-radius: 999px;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 
 .aero-queue-action.approve {
@@ -8721,7 +8720,7 @@ a.inline-quoted-track {
   padding-bottom: 1px;
   text-decoration: none;
   color: var(--second-color);
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
   border-bottom: 1px solid rgba(0, 230, 118, 0.15);
 }
 
@@ -8994,7 +8993,7 @@ a.inline-quoted-track {
     color: #475569;
     font-size: 1.25rem;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   }
 
   .sidebar-drawer-close-btn:hover {
@@ -10839,7 +10838,7 @@ body.dark-mode .tier-card-stars i.bx-star {
   box-sizing: border-box;
   user-select: none;
   cursor: default;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 body.dark-mode .top100-slot-empty {
@@ -11195,7 +11194,7 @@ body.dark-mode .bank-hint-text {
   border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   cursor: grab;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   user-select: none;
 }
 
@@ -12654,7 +12653,7 @@ body.dark-mode .top100-tabs-bar {
   border-bottom: none;
   border-radius: 6px 6px 0 0;
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   outline: none;
   position: relative;
   top: 1px;
@@ -12731,7 +12730,7 @@ body.dark-mode .aero-ctrl-label {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 0 #ffffff;
   outline: none;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 body.dark-mode .aero-select-styled {
@@ -12814,7 +12813,6 @@ body.dark-mode .artist-podium-spins-chip {
   overflow: hidden;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08), inset 0 1px 0 #ffffff;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-  backdrop-filter: blur(8px);
 }
 
 body.dark-mode .artist-tier-card {
@@ -12978,7 +12976,7 @@ body.dark-mode .artist-tier-spins {
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), inset 0 1px 0 #ffffff;
-  transition: all 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
   overflow: hidden;
 }
 
@@ -13196,7 +13194,7 @@ body.dark-mode .bank-placed-badge {
   justify-content: center;
   font-size: 0.8rem;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   backdrop-filter: blur(4px);
   padding: 0;
 }
@@ -13338,7 +13336,7 @@ body.dark-mode .w7-input-field {
   border: 2px solid transparent;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   background: #000;
 }
 
@@ -13592,7 +13590,7 @@ body.dark-mode .artist-project-rating-pill {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(224, 242, 254, 0.82) 100%);
   border: 1px solid rgba(56, 189, 248, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 3px rgba(14, 165, 233, 0.14);
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .artist-project-jump-btn:hover {
@@ -14357,7 +14355,7 @@ body.dark-mode .artist-quick-sec-title {
   border: 1px solid rgba(56, 189, 248, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 3px rgba(14, 165, 233, 0.14);
   font-size: 1rem;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .artist-queue-nav-btn:hover:not(:disabled) {
@@ -16072,7 +16070,7 @@ body.dark-mode .artist-dir-search-input {
   background: #ffffff;
   color: #334155;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .artist-dir-tab.active {
@@ -16128,7 +16126,7 @@ body.dark-mode .artist-dir-list {
   border: 1px solid rgba(148, 163, 184, 0.34);
   text-align: left;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .artist-dir-item:hover {

@@ -1010,7 +1010,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (header) {
     window.addEventListener("scroll", () => {
       header.classList.toggle("shadow", window.scrollY > 0);
-    });
+    }, { passive: true });
 
     window.addEventListener("hashchange", () => {
       const hash = (window.location.hash || "").replace("#", "").toLowerCase().trim();
@@ -2471,6 +2471,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateAdminVisibility() {
     document.body.classList.toggle("is-admin", isAdmin);
+    if (isAdmin && typeof ensureChallengeTrackUrlFetcherAttached === "function") {
+      ensureChallengeTrackUrlFetcherAttached();
+    }
     if (adminLockIcon) {
       adminLockIcon.src = isAdmin ? ICON_UNLOCKED : ICON_LOCKED;
       adminLockIcon.alt = isAdmin ? "Unlocked" : "Locked";
@@ -3051,32 +3054,56 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  if (window.SosaTrackUrlFetcher && trackRatingsList) {
-    window.SosaTrackUrlFetcher.attachModal({
-      modalEl: trackRatingsList.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
-      tracksListEl: trackRatingsList,
-      fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
-      getContext: () => ({
-        artist: String(addArtist?.value || "").trim(),
-        album: String(addTitle?.value || "").trim(),
-        seedUrl: getActiveChallengeSeedUrl()
-      }),
-      setSeedUrl: (url) => {
-        currentChallengeSeedUrl = String(url || "").trim();
-        const curA = String(addArtist?.value || "").trim().toLowerCase();
-        const curT = String(addTitle?.value || "").trim().toLowerCase();
-        currentChallengeSeedPair = currentChallengeSeedUrl ? `${curA}::${curT}` : "";
-      },
-      getAccessToken: async () => {
-        if (typeof sb === "undefined") return "";
-        const { data } = await sb.auth.getSession();
-        return data?.session?.access_token || "";
-      },
-      onUrlsUpdated: () => {
-        syncTrackRatingIndices();
+  let _challengeTrackFetcherAttached = false;
+  let _challengeTrackFetcherLoading = null;
+
+  async function ensureChallengeTrackUrlFetcherAttached() {
+    if (_challengeTrackFetcherAttached || !isAdmin || !trackRatingsList) return;
+    if (_challengeTrackFetcherLoading) return _challengeTrackFetcherLoading;
+    _challengeTrackFetcherLoading = (async () => {
+      try {
+        if (!window.SosaTrackUrlFetcher && typeof SOSA_SHARED.loadStylesheetOnce === "function" && typeof SOSA_SHARED.loadScriptOnce === "function") {
+          await Promise.all([
+            SOSA_SHARED.loadStylesheetOnce("assets/css/track-url-fetcher.css?v=20261122b"),
+            SOSA_SHARED.loadScriptOnce("assets/js/track-url-fetcher.js?v=20261123a")
+          ]);
+        }
+        if (window.SosaTrackUrlFetcher && trackRatingsList && !_challengeTrackFetcherAttached) {
+          _challengeTrackFetcherAttached = true;
+          window.SosaTrackUrlFetcher.attachModal({
+            modalEl: trackRatingsList.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
+            tracksListEl: trackRatingsList,
+            fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
+            getContext: () => ({
+              artist: String(addArtist?.value || "").trim(),
+              album: String(addTitle?.value || "").trim(),
+              seedUrl: getActiveChallengeSeedUrl()
+            }),
+            setSeedUrl: (url) => {
+              currentChallengeSeedUrl = String(url || "").trim();
+              const curA = String(addArtist?.value || "").trim().toLowerCase();
+              const curT = String(addTitle?.value || "").trim().toLowerCase();
+              currentChallengeSeedPair = currentChallengeSeedUrl ? `${curA}::${curT}` : "";
+            },
+            getAccessToken: async () => {
+              if (typeof sb === "undefined") return "";
+              const { data } = await sb.auth.getSession();
+              return data?.session?.access_token || "";
+            },
+            onUrlsUpdated: () => {
+              syncTrackRatingIndices();
+            }
+          });
+        }
+      } catch (err) {
+        console.warn("Could not lazy-load challenge track-url-fetcher:", err);
+      } finally {
+        _challengeTrackFetcherLoading = null;
       }
-    });
+    })();
+    return _challengeTrackFetcherLoading;
   }
+  if (isAdmin) ensureChallengeTrackUrlFetcherAttached();
 
   // Descriptors-Only Clipboard Paste
   const pasteDescriptorsBtn = document.getElementById("pasteDescriptorsBtn");
@@ -4705,10 +4732,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  function openExportStudioModal() {
+  async function openExportStudioModal() {
     if (!exportStudioModal) return;
+    if (!window.SosaChallengeExport && typeof SOSA_SHARED.loadScriptOnce === "function") {
+      try {
+        await SOSA_SHARED.loadScriptOnce("assets/js/challenge-export.js?v=20261208a");
+      } catch (err) {
+        console.error("Failed to lazy-load challenge-export.js:", err);
+      }
+    }
     if (!window.SosaChallengeExport) {
-      alert("Export renderer is still loading. Please try again in a moment.");
+      alert("Export renderer failed to load. Please check your connection and try again.");
       return;
     }
     exportPayloadCache = buildChallengeExportPayload();
@@ -5159,10 +5193,100 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderMonthPickerPopover();
   }
 
+  const CF_WINDOW_RADIUS = 10;
+  let cfCardNodesMap = new Map();
+  let cfCurrentListRef = [];
+
+  function buildChallengeCoverFlowCardEl(album, idx) {
+    const isRelTab = (activeMonth === "recalibrate" || activeMonth === "relisten" || (album.month || "").toLowerCase() === "recalibrate" || !!album.relisten_reason);
+    const match = getMatchingSpin(album, isRelTab);
+    const isDone = isAlbumDone(album, isRelTab);
+    const priorSpin = getPriorSpin(album);
+
+    let coverSrc = (isDone && match && match.cover_url) ? match.cover_url : (album.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER);
+    if (coverSrc.startsWith("../assets/")) coverSrc = coverSrc.replace(/^\.\.\//, "");
+
+    let ratingBadgeHtml = "";
+    if (isDone && match.rating !== null && match.rating !== undefined && match.rating !== "") {
+      const rNum = parseFloat(match.rating);
+      if (!isNaN(rNum)) {
+        ratingBadgeHtml = `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`;
+      }
+    }
+
+    const cfCrossOrigin =
+      typeof window.SosaShared?.r2CrossOriginAttr === "function"
+        ? window.SosaShared.r2CrossOriginAttr(coverSrc)
+        : "";
+
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = `
+      <div class="cf-card ${isDone ? 'is-completed' : ''}"
+           data-cf-index="${idx}"
+           data-id="${escapeHtml(album.id)}"
+           title="${escapeHtml(album.artist)} — ${escapeHtml(album.title)}">
+        <div class="cf-card-sleeve">
+          <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="cf-card-art" loading="lazy" decoding="async"${cfCrossOrigin}>
+          <div class="cf-card-gloss"></div>
+          ${isDone ? `
+            <div class="aero-completed-pill">
+              <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
+                <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"/>
+              </svg>
+              ${ratingBadgeHtml}
+            </div>
+          ` : ''}
+        </div>
+        <img src="${escapeHtml(coverSrc)}" alt="" class="cf-card-reflection" loading="lazy" decoding="async" aria-hidden="true">
+      </div>
+    `;
+    const card = wrapper.firstElementChild;
+    card.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const clickedIdx = parseInt(card.getAttribute("data-cf-index"), 10);
+      const albumId = card.getAttribute("data-id");
+      if (clickedIdx === coverFlowIndex) {
+        if (albumId) openAlbumDetail(albumId);
+      } else {
+        setCoverFlowIndex(clickedIdx);
+      }
+    });
+    return card;
+  }
+
+  function syncChallengeCoverFlowWindow() {
+    if (!coverFlowTrack || !cfCurrentListRef.length) return;
+    const minIdx = Math.max(0, coverFlowIndex - CF_WINDOW_RADIUS);
+    const maxIdx = Math.min(cfCurrentListRef.length - 1, coverFlowIndex + CF_WINDOW_RADIUS);
+
+    for (const [idx, node] of cfCardNodesMap.entries()) {
+      if (idx < minIdx || idx > maxIdx) {
+        if (node.parentNode === coverFlowTrack) coverFlowTrack.removeChild(node);
+        cfCardNodesMap.delete(idx);
+      }
+    }
+
+    for (let idx = minIdx; idx <= maxIdx; idx++) {
+      if (!cfCardNodesMap.has(idx)) {
+        const card = buildChallengeCoverFlowCardEl(cfCurrentListRef[idx], idx);
+        cfCardNodesMap.set(idx, card);
+        coverFlowTrack.appendChild(card);
+      }
+    }
+  }
+
   function renderCoverFlow(list) {
     if (!coverFlowTrack) return;
 
-    if (list.length === 0) {
+    cfCardNodesMap.clear();
+    cfCurrentListRef = Array.isArray(list) ? list : [];
+
+    if (cfCurrentListRef.length === 0) {
       coverFlowTrack.innerHTML = `<div class="cf-empty-state">No albums added for this month yet.</div>`;
       if (cfAlbumTitle) cfAlbumTitle.textContent = "No Albums Added Yet";
       if (cfAlbumArtist) cfAlbumArtist.textContent = "";
@@ -5178,85 +5302,26 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    if (coverFlowIndex >= list.length) {
-      coverFlowIndex = Math.max(0, Math.floor(list.length / 2));
+    if (coverFlowIndex >= cfCurrentListRef.length) {
+      coverFlowIndex = Math.max(0, Math.floor(cfCurrentListRef.length / 2));
     }
 
-    coverFlowTrack.innerHTML = list.map((album, idx) => {
-      const isRelTab = (activeMonth === "recalibrate" || activeMonth === "relisten" || (album.month || "").toLowerCase() === "recalibrate" || !!album.relisten_reason);
-      const match = getMatchingSpin(album, isRelTab);
-      const isDone = isAlbumDone(album, isRelTab);
-      const priorSpin = getPriorSpin(album);
-
-      let coverSrc = (isDone && match && match.cover_url) ? match.cover_url : (album.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER);
-      if (coverSrc.startsWith("../assets/")) coverSrc = coverSrc.replace(/^\.\.\//, "");
-
-      let ratingBadgeHtml = "";
-      if (isDone && match.rating !== null && match.rating !== undefined && match.rating !== "") {
-        const rNum = parseFloat(match.rating);
-        if (!isNaN(rNum)) {
-          ratingBadgeHtml = `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`;
-        }
-      }
-
-      const safeReflectUrl = coverSrc.replace(/'/g, "\\'");
-      const cfCrossOrigin =
-        typeof window.SosaShared?.r2CrossOriginAttr === "function"
-          ? window.SosaShared.r2CrossOriginAttr(coverSrc)
-          : "";
-
-      return `
-        <div class="cf-card ${isDone ? 'is-completed' : ''}"
-             data-cf-index="${idx}"
-             data-id="${album.id}"
-             title="${album.artist} — ${album.title}">
-          <div class="cf-card-sleeve">
-            <img src="${coverSrc}" alt="${album.title}" class="cf-card-art" loading="lazy"${cfCrossOrigin}>
-            <div class="cf-card-gloss"></div>
-            ${isDone ? `
-              <div class="aero-completed-pill">
-                <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
-                  <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"/>
-                </svg>
-                ${ratingBadgeHtml}
-              </div>
-            ` : ''}
-          </div>
-          <div class="cf-card-reflection" style="background-image: url('${safeReflectUrl}');"></div>
-        </div>
-      `;
-    }).join("");
-
-    coverFlowTrack.querySelectorAll(".cf-card").forEach(card => {
-      card.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const clickedIdx = parseInt(card.getAttribute("data-cf-index"), 10);
-        const albumId = card.getAttribute("data-id");
-        if (clickedIdx === coverFlowIndex) {
-          if (albumId) openAlbumDetail(albumId);
-        } else {
-          setCoverFlowIndex(clickedIdx);
-        }
-      });
-    });
-
+    coverFlowTrack.innerHTML = "";
+    syncChallengeCoverFlowWindow();
     updateCoverFlowPositions();
   }
 
   function updateCoverFlowPositions() {
     if (!coverFlowTrack || !currentMonthItems.length) return;
+    syncChallengeCoverFlowWindow();
 
     const cards = coverFlowTrack.querySelectorAll(".cf-card");
     const isMobile = window.innerWidth <= 640;
     const baseOffset = isMobile ? 96 : 152;
     const stepX = isMobile ? 34 : 52;
 
-    cards.forEach((card, idx) => {
+    cards.forEach((card) => {
+      const idx = parseInt(card.getAttribute("data-cf-index"), 10);
       const offset = idx - coverFlowIndex;
       const absOffset = Math.abs(offset);
 

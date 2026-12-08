@@ -4,13 +4,22 @@
    - .aero-filter-capsule (index, sosaspins, top100)
    - .aero-segmented-control (stats)
    - .sidebar-filter-tabs (studio)
+   Uses per-capsule targeted MutationObservers + rAF batching
+   (zero global document.body subtree observer, zero sync offsetWidth flush).
    ============================================================ */
 (function () {
   const CAPSULE_SELECTOR = ".aero-filter-capsule, .aero-segmented-control, .sidebar-filter-tabs";
   const ACTIVE_BTN_SELECTOR = ".active-filter, .active, .is-active";
+  const DYNAMIC_HOST_SELECTOR = ".post-filter, #formatFilters, #top100ViewContainer";
 
   const observedCapsules = new WeakSet();
+  const observedHosts = new WeakSet();
   let resizeObserver = null;
+  let capsuleMutationObserver = null;
+  let hostMutationObserver = null;
+
+  const pendingUpdates = new Map();
+  let rafId = null;
 
   function getOrCreateGlider(capsule) {
     let glider = capsule.querySelector(":scope > .aero-capsule-glider");
@@ -50,10 +59,25 @@
     capsule.classList.add("has-aero-glider");
 
     if (!wasReady || !animate) {
-      // Flush layout before enabling transition so initial placement never flies in from (0, 0)
-      void glider.offsetWidth;
-      glider.classList.add("is-ready");
+      // Enable smooth transitions on the next animation frame without a synchronous layout flush
+      requestAnimationFrame(() => {
+        if (glider.isConnected) glider.classList.add("is-ready");
+      });
     }
+  }
+
+  function scheduleGliderUpdate(capsule, animate) {
+    if (!capsule || !capsule.isConnected) return;
+    pendingUpdates.set(capsule, Boolean(pendingUpdates.get(capsule) || animate));
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      const entries = Array.from(pendingUpdates.entries());
+      pendingUpdates.clear();
+      for (const [cap, anim] of entries) {
+        positionGlider(cap, anim);
+      }
+    });
   }
 
   function registerCapsule(capsule) {
@@ -62,7 +86,15 @@
     if (resizeObserver) {
       resizeObserver.observe(capsule);
     }
-    positionGlider(capsule, false);
+    if (capsuleMutationObserver) {
+      capsuleMutationObserver.observe(capsule, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class"]
+      });
+    }
+    scheduleGliderUpdate(capsule, false);
   }
 
   function scanCapsules(root = document) {
@@ -79,79 +111,77 @@
         for (const entry of entries) {
           const cap = entry.target;
           const glider = cap.querySelector(":scope > .aero-capsule-glider");
-          const alreadyVisible = !!(glider && glider.style.opacity === "1" && glider.classList.contains("is-ready"));
-          positionGlider(cap, alreadyVisible);
+          const alreadyVisible = !!(
+            glider &&
+            glider.style.opacity === "1" &&
+            glider.classList.contains("is-ready")
+          );
+          scheduleGliderUpdate(cap, alreadyVisible);
         }
+      });
+    }
+
+    if (typeof MutationObserver === "function") {
+      capsuleMutationObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.target && m.target.nodeType === 1 && m.target.classList.contains("aero-capsule-glider")) {
+            continue;
+          }
+          const capsule =
+            m.target && m.target.nodeType === 1
+              ? (m.target.matches(CAPSULE_SELECTOR) ? m.target : m.target.closest(CAPSULE_SELECTOR))
+              : null;
+          if (!capsule) continue;
+          if (m.type === "attributes" && m.target === capsule) continue;
+          scheduleGliderUpdate(capsule, m.type === "attributes");
+        }
+      });
+
+      hostMutationObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          m.addedNodes.forEach((node) => {
+            if (node.nodeType === 1) scanCapsules(node);
+          });
+        }
+      });
+
+      document.querySelectorAll(DYNAMIC_HOST_SELECTOR).forEach((host) => {
+        if (observedHosts.has(host)) return;
+        observedHosts.add(host);
+        hostMutationObserver.observe(host, { childList: true });
       });
     }
 
     scanCapsules(document);
 
-    const pendingCapsules = new Set();
-    let rafId = null;
-    function scheduleGliderUpdate(capsule, animate) {
-      if (!capsule) return;
-      pendingCapsules.add({ capsule, animate });
-      if (rafId !== null) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        const batch = Array.from(pendingCapsules);
-        pendingCapsules.clear();
-        const seen = new Map();
-        for (const item of batch) {
-          seen.set(item.capsule, seen.get(item.capsule) || item.animate);
-        }
-        seen.forEach((anim, cap) => positionGlider(cap, anim));
-      });
-    }
+    // Delegated click listener ensures dynamically added capsules outside known hosts register immediately
+    document.addEventListener("click", (e) => {
+      const cap = e.target && e.target.closest ? e.target.closest(CAPSULE_SELECTOR) : null;
+      if (cap) {
+        registerCapsule(cap);
+        scheduleGliderUpdate(cap, true);
+      }
+    }, { passive: true });
 
-    if (typeof MutationObserver === "function" && document.body) {
-      const observer = new MutationObserver((mutations) => {
-        for (const m of mutations) {
-          if (m.type === "attributes" && m.target && m.target.nodeType === 1) {
-            if (m.target.classList.contains("aero-capsule-glider")) continue;
-            if (m.target.matches(CAPSULE_SELECTOR)) continue;
-            const capsule = m.target.closest(CAPSULE_SELECTOR);
-            if (capsule) {
-              registerCapsule(capsule);
-              scheduleGliderUpdate(capsule, true);
-            }
-          } else if (m.type === "childList") {
-            if (m.target && m.target.nodeType === 1 && m.target.classList.contains("aero-capsule-glider")) continue;
-            m.addedNodes.forEach((node) => {
-              if (node.nodeType === 1) {
-                scanCapsules(node);
-              }
-            });
-            if (m.target && m.target.nodeType === 1) {
-              const parentCapsule = m.target.closest(CAPSULE_SELECTOR);
-              if (parentCapsule) {
-                registerCapsule(parentCapsule);
-                scheduleGliderUpdate(parentCapsule, false);
-              }
-            }
-          }
-        }
-      });
-
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["class"]
-      });
-    }
-
+    let resizeRaf = null;
     window.addEventListener("resize", () => {
-      document.querySelectorAll(CAPSULE_SELECTOR).forEach((cap) => positionGlider(cap, false));
-    });
+      if (resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        document.querySelectorAll(CAPSULE_SELECTOR).forEach((cap) => scheduleGliderUpdate(cap, false));
+      });
+    }, { passive: true });
 
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        document.querySelectorAll(CAPSULE_SELECTOR).forEach((cap) => positionGlider(cap, false));
-      }).catch(() => {});
+      document.fonts.ready
+        .then(() => {
+          document.querySelectorAll(CAPSULE_SELECTOR).forEach((cap) => scheduleGliderUpdate(cap, false));
+        })
+        .catch(() => {});
     }
   }
+
+  window.refreshAeroCapsules = scanCapsules;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initAeroCapsules);

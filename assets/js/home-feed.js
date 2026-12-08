@@ -314,13 +314,13 @@
         <a href="${articleUrl}" class="img-wrapper is-study-cover-wrapper" aria-label="${escapeHtml(studyMeta.album || article.title || "Album review")}">
           <span class="study-corner-badge">A Sosa Study <span class="study-corner-kind">&middot; Review</span></span>
           <div class="study-blur-stage">
-            <div class="study-blur-bg" style="background-image: url('${escapeHtml(heroCssUrl)}');"></div>
+            <img src="${heroSrc}" alt="" class="study-blur-bg" loading="${imgLoading}" decoding="async" aria-hidden="true">
             <div class="study-cf-floor" aria-hidden="true"></div>
             <div class="study-card-sleeve">
-              <img src="${heroSrc}" alt="${escapeHtml([studyMeta.artist, studyMeta.album].filter(Boolean).join(" — "))}" class="post-img" loading="${imgLoading}">
+              <img src="${heroSrc}" alt="${escapeHtml([studyMeta.artist, studyMeta.album].filter(Boolean).join(" — "))}" class="post-img" loading="${imgLoading}" decoding="async">
             </div>
             <div class="study-cf-reflect" aria-hidden="true">
-              <img src="${heroSrc}" alt="" class="study-cf-reflect-img" loading="${imgLoading}">
+              <img src="${heroSrc}" alt="" class="study-cf-reflect-img" loading="${imgLoading}" decoding="async">
             </div>
           </div>
         </a>

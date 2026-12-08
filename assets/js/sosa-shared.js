@@ -382,6 +382,51 @@
     return payload.url;
   }
 
+  const _loadedScripts = new Map();
+  const _loadedStyles = new Map();
+
+  function loadScriptOnce(src) {
+    const key = String(src || "").trim();
+    if (!key) return Promise.resolve();
+    if (_loadedScripts.has(key)) return _loadedScripts.get(key);
+    const p = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${key}"]`);
+      if (existing) return resolve();
+      const s = document.createElement("script");
+      s.src = key;
+      s.async = false;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        _loadedScripts.delete(key);
+        reject(new Error(`Failed to load script: ${key}`));
+      };
+      document.body.appendChild(s);
+    });
+    _loadedScripts.set(key, p);
+    return p;
+  }
+
+  function loadStylesheetOnce(href) {
+    const key = String(href || "").trim();
+    if (!key) return Promise.resolve();
+    if (_loadedStyles.has(key)) return _loadedStyles.get(key);
+    const p = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`link[rel="stylesheet"][href="${key}"]`);
+      if (existing) return resolve();
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = key;
+      link.onload = () => resolve();
+      link.onerror = () => {
+        _loadedStyles.delete(key);
+        reject(new Error(`Failed to load stylesheet: ${key}`));
+      };
+      document.head.appendChild(link);
+    });
+    _loadedStyles.set(key, p);
+    return p;
+  }
+
   const api = Object.freeze({
     R2_PUBLIC_BASE,
     escapeHtml,
@@ -404,7 +449,9 @@
     openMemoMediaLightbox,
     closeMemoMediaLightbox,
     r2UploadBlob,
-    r2MirrorUrl
+    r2MirrorUrl,
+    loadScriptOnce,
+    loadStylesheetOnce
   });
 
   global.SosaShared = api;

@@ -191,7 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (header) {
     window.addEventListener("scroll", () => {
       header.classList.toggle("shadow", window.scrollY > 0);
-    });
+    }, { passive: true });
   }
 
   if (themeToggleBtn) {

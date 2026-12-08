@@ -3920,6 +3920,72 @@
     challenge: "Challenge Backlog"
   };
 
+  const dirtyExplorerViews = new Set([
+    "overview", "monthly", "clouds", "years", "calendar", "artists", "challenge"
+  ]);
+
+  function markAllViewsDirty() {
+    dirtyExplorerViews.add("overview");
+    dirtyExplorerViews.add("monthly");
+    dirtyExplorerViews.add("clouds");
+    dirtyExplorerViews.add("years");
+    dirtyExplorerViews.add("calendar");
+    dirtyExplorerViews.add("artists");
+    dirtyExplorerViews.add("challenge");
+  }
+
+  function isCanvasInActiveView(el) {
+    if (!el) return false;
+    const panel = el.closest(".explorer-view-panel");
+    return !panel || panel.getAttribute("data-view") === currentExplorerView;
+  }
+
+  function renderExplorerViewContent(viewName, force = false) {
+    if (!currentMetrics && !challengeMetrics) return;
+    if (!force && !dirtyExplorerViews.has(viewName)) return;
+    dirtyExplorerViews.delete(viewName);
+
+    const m = currentMetrics;
+    if (viewName === "overview") {
+      if (m) {
+        renderOverviewStreakSnapshot(m);
+        renderStrictness(m);
+        renderLeaderboards(m);
+        renderCharts(m);
+      }
+      if (challengeMetrics) renderOverviewChallengePulse(challengeMetrics);
+    } else if (viewName === "monthly") {
+      if (m) {
+        monthlyMetrics = computeMonthlyRecap(filteredSpins, selectedRecapMonth);
+        renderMonthlyRecapView();
+        renderCharts(m);
+      }
+    } else if (viewName === "clouds") {
+      if (m) {
+        renderLeaderboards(m);
+        renderScenesMovements();
+      }
+    } else if (viewName === "years") {
+      if (m) {
+        renderLeaderboards(m);
+        renderCharts(m);
+      }
+    } else if (viewName === "calendar") {
+      if (m) {
+        renderStreakCalendar();
+        renderCharts(m);
+      }
+    } else if (viewName === "artists") {
+      if (m) {
+        renderLeaderboards(m);
+        renderCharts(m);
+      }
+    } else if (viewName === "challenge") {
+      renderChallengeView();
+      if (m) renderCharts(m);
+    }
+  }
+
   function setActiveExplorerView(viewName) {
     if (!EXPLORER_VIEW_LABELS[viewName]) viewName = "overview";
     currentExplorerView = viewName;
@@ -3940,10 +4006,10 @@
     if (crumbEl) crumbEl.textContent = EXPLORER_VIEW_LABELS[viewName];
 
     if (currentMetrics || challengeMetrics) {
-      // Re-render visible Chart.js charts cleanly after un-hiding a tab panel
-      setTimeout(() => {
-        renderCharts(currentMetrics);
-      }, 20);
+      // Lazily render this tab & its Chart.js instances only if dirty
+      requestAnimationFrame(() => {
+        renderExplorerViewContent(viewName);
+      });
     }
   }
 
@@ -4015,7 +4081,7 @@
 
     // 1. Rating Distribution Bell Curve
     const canvasRating = document.getElementById("ratingDistChart");
-    if (canvasRating) {
+    if (isCanvasInActiveView(canvasRating)) {
       destroyChart("ratingDist");
       const ctx = canvasRating.getContext("2d");
       const labels = Object.keys(metrics.ratingBins);
@@ -4068,7 +4134,7 @@
 
     // 2. Decades / Era Distribution
     const canvasDecades = document.getElementById("decadesChart");
-    if (canvasDecades) {
+    if (isCanvasInActiveView(canvasDecades)) {
       destroyChart("decades");
       const ctx = canvasDecades.getContext("2d");
       const decadeKeys = ["Pre-70s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s"].filter(k => metrics.decadeMap[k]);
@@ -4120,7 +4186,7 @@
 
     // 3. Listening Velocity (Line Chart)
     const canvasVelocity = document.getElementById("velocityChart");
-    if (canvasVelocity) {
+    if (isCanvasInActiveView(canvasVelocity)) {
       destroyChart("velocity");
       const ctx = canvasVelocity.getContext("2d");
       const sortedMonths = Object.keys(metrics.monthMap).sort();
@@ -4195,7 +4261,7 @@
 
     // 4. Top Genres Horizontal Bar
     const canvasGenres = document.getElementById("topGenresChart");
-    if (canvasGenres) {
+    if (isCanvasInActiveView(canvasGenres)) {
       destroyChart("topGenres");
       const ctx = canvasGenres.getContext("2d");
       const genreLabels = metrics.topPrimaryGenres.map(g => g.genre);
@@ -4246,7 +4312,7 @@
 
     // 5. Format & Re-Spin Doughnut (Overview Row 2)
     const canvasFormatMix = document.getElementById("formatMixChart");
-    if (canvasFormatMix && metrics.formatBreakdown && metrics.formatBreakdown.length) {
+    if (isCanvasInActiveView(canvasFormatMix) && metrics.formatBreakdown && metrics.formatBreakdown.length) {
       destroyChart("formatMix");
       const ctx = canvasFormatMix.getContext("2d");
       chartInstances.formatMix = new Chart(ctx, {
@@ -4282,7 +4348,7 @@
 
     // 6. Average Rating by Release Year Trend (Years & Eras View)
     const canvasYearTrend = document.getElementById("yearTrendChart");
-    if (canvasYearTrend && metrics.allYears && metrics.allYears.length) {
+    if (isCanvasInActiveView(canvasYearTrend) && metrics.allYears && metrics.allYears.length) {
       destroyChart("yearTrend");
       const eligibleYears = [...metrics.allYears]
         .filter(y => y.count >= 2 && parseFloat(y.avg) > 0)
@@ -4339,7 +4405,7 @@
 
     // 7. Day-of-Week Listening Rhythm (Calendar & Velocity View)
     const canvasWeekday = document.getElementById("weekdayChart");
-    if (canvasWeekday && metrics.weekdayStats) {
+    if (isCanvasInActiveView(canvasWeekday) && metrics.weekdayStats) {
       destroyChart("weekday");
       const ctx = canvasWeekday.getContext("2d");
       chartInstances.weekday = new Chart(ctx, {
@@ -4384,7 +4450,7 @@
 
     // 8. Top Artists by Listening Time (Artists View)
     const canvasArtistRuntime = document.getElementById("artistRuntimeChart");
-    if (canvasArtistRuntime && metrics.artistRuntimeTop && metrics.artistRuntimeTop.length) {
+    if (isCanvasInActiveView(canvasArtistRuntime) && metrics.artistRuntimeTop && metrics.artistRuntimeTop.length) {
       destroyChart("artistRuntime");
       const ctx = canvasArtistRuntime.getContext("2d");
       chartInstances.artistRuntime = new Chart(ctx, {
@@ -4433,7 +4499,7 @@
       const monthlyList = challengeMetrics.monthsBreakdown.filter(m => !m.isRecal);
 
       const canvasChalMonths = document.getElementById("challengeMonthsChart");
-      if (canvasChalMonths && monthlyList.length) {
+      if (isCanvasInActiveView(canvasChalMonths) && monthlyList.length) {
         destroyChart("challengeMonths");
         const ctx = canvasChalMonths.getContext("2d");
         chartInstances.challengeMonths = new Chart(ctx, {
@@ -4476,7 +4542,7 @@
 
       const canvasChalDelta = document.getElementById("challengeDeltaChart");
       const scoredMonths = monthlyList.filter(m => m.avgRym !== null && m.avgActual !== null);
-      if (canvasChalDelta && scoredMonths.length) {
+      if (isCanvasInActiveView(canvasChalDelta) && scoredMonths.length) {
         destroyChart("challengeDelta");
         const ctx = canvasChalDelta.getContext("2d");
         chartInstances.challengeDelta = new Chart(ctx, {
@@ -4520,7 +4586,7 @@
 
     // 11. Monthly Daily Cadence Chart (Days 1..end of month)
     const canvasMonthlyDaily = document.getElementById("monthlyDailyChart");
-    if (canvasMonthlyDaily && monthlyMetrics && monthlyMetrics.dailyCadence) {
+    if (isCanvasInActiveView(canvasMonthlyDaily) && monthlyMetrics && monthlyMetrics.dailyCadence) {
       destroyChart("monthlyDaily");
       const ctx = canvasMonthlyDaily.getContext("2d");
       const days = monthlyMetrics.dailyCadence;
@@ -4569,7 +4635,7 @@
     // 12 & 13. Challenge Backlog Composition Charts (Genres & Decades)
     const chalBd = challengeMetrics && challengeMetrics.activeBreakdown ? challengeMetrics.activeBreakdown : null;
     const canvasChalGenres = document.getElementById("chalGenresChart");
-    if (canvasChalGenres) {
+    if (isCanvasInActiveView(canvasChalGenres)) {
       destroyChart("chalGenres");
       if (chalBd && chalBd.topPrimaryGenres && chalBd.topPrimaryGenres.length) {
         const ctx = canvasChalGenres.getContext("2d");
@@ -4612,7 +4678,7 @@
     }
 
     const canvasChalDecades = document.getElementById("chalDecadesChart");
-    if (canvasChalDecades) {
+    if (isCanvasInActiveView(canvasChalDecades)) {
       destroyChart("chalDecades");
       if (chalBd && chalBd.decadeCounts && chalBd.decadeCounts.length) {
         const ctx = canvasChalDecades.getContext("2d");
@@ -4691,6 +4757,10 @@
     const metrics = computeStats(filteredSpins);
     currentMetrics = metrics;
     monthlyMetrics = computeMonthlyRecap(filteredSpins, selectedRecapMonth);
+    const navMonthlyBadge = document.getElementById("navMonthlyBadge");
+    if (navMonthlyBadge) {
+      navMonthlyBadge.textContent = monthlyMetrics && monthlyMetrics.shortLabel ? monthlyMetrics.shortLabel : "—";
+    }
 
     const crumbScope = document.getElementById("statsBreadcrumbScope");
     if (crumbScope) {
@@ -4698,13 +4768,8 @@
     }
 
     renderResourceTelemetry(metrics);
-    renderOverviewStreakSnapshot(metrics);
-    renderStrictness(metrics);
-    renderLeaderboards(metrics);
-    renderScenesMovements();
-    renderStreakCalendar();
-    renderMonthlyRecapView();
-    renderCharts(metrics);
+    markAllViewsDirty();
+    renderExplorerViewContent(currentExplorerView, true);
 
     const statusCount = document.getElementById("statsStatusRecordCount");
     if (statusCount) {
@@ -4813,9 +4878,9 @@
       setActiveExplorerView(currentExplorerView);
       setCloudWorkspaceMode(cloudWorkspaceMode);
       applyFilter(currentFilter || "all");
-      renderOverviewChallengePulse(challengeMetrics);
-      renderChallengeView();
-      renderCharts(currentMetrics);
+      if (currentExplorerView !== "overview") {
+        renderOverviewChallengePulse(challengeMetrics);
+      }
     } catch (err) {
       console.error("Error loading stats:", err);
       if (loader) {
@@ -5048,7 +5113,8 @@
         }
         setTimeout(() => {
           if (currentMetrics) {
-            renderCharts(currentMetrics);
+            markAllViewsDirty();
+            renderExplorerViewContent(currentExplorerView, true);
           }
         }, 120);
       });

@@ -169,7 +169,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261129f";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261208b";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -537,7 +537,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function calculateWordCount(html) {
-    const text = stripHtml(html).replace(/\s+/g, " ").trim();
+    // Fast regex tag stripping instead of per-keystroke DOMParser allocation
+    const text = String(html || "")
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(?:[a-z]+|#\d+|#x[0-9a-f]+);/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!text) return 0;
     return text.split(" ").filter(Boolean).length;
   }
@@ -1028,7 +1034,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261129f" : "assets/css/style.css?v=20261129f";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261208b";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -1784,6 +1790,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     return out;
   }
 
+  let codeHighlightRaf = null;
+
   function syncCodeHighlight() {
     if (!htmlHighlightCode || !bodyHtmlEditor) return;
     htmlHighlightCode.innerHTML = highlightHtmlCode(bodyHtmlEditor.value);
@@ -1791,6 +1799,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       htmlHighlightLayer.scrollTop = bodyHtmlEditor.scrollTop;
       htmlHighlightLayer.scrollLeft = bodyHtmlEditor.scrollLeft;
     }
+  }
+
+  function scheduleCodeHighlight() {
+    if (codeHighlightRaf !== null) return;
+    codeHighlightRaf = requestAnimationFrame(() => {
+      codeHighlightRaf = null;
+      syncCodeHighlight();
+    });
   }
 
   // MS Word Ribbon Dropdown Menus
@@ -1999,7 +2015,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Tab indentation + scroll/input sync for syntax highlighting overlay
   if (bodyHtmlEditor) {
-    bodyHtmlEditor.addEventListener("input", syncCodeHighlight);
+    bodyHtmlEditor.addEventListener("input", scheduleCodeHighlight);
     bodyHtmlEditor.addEventListener("scroll", () => {
       if (htmlHighlightLayer) {
         htmlHighlightLayer.scrollTop = bodyHtmlEditor.scrollTop;
@@ -2028,6 +2044,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 <head>
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseDir)}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="${escapeHtml(cssHref)}">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
   <style>

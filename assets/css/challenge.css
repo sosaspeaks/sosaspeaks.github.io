@@ -1,5 +1,4 @@
-/* Google Fonts Import (Plus Jakarta Sans, Jersey 15, VT323) */
-@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap');
+/* Google Fonts loaded via <link rel="stylesheet"> in HTML <head> (eliminates CSS @import waterfall) */
 
 /* ============================================================
    Typography Defaults, Color Tokens & Essential Variables
@@ -56,11 +55,21 @@
 body {
   margin: 0;
   background-color: var(--bg-color);
-  background-image: var(--bg-gradient);
-  background-attachment: fixed;
   color: var(--text-color);
   font-family: var(--font-body) !important;
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--bg-gradient);
+  background-repeat: no-repeat;
+  background-size: cover;
+  will-change: transform;
 }
 
 .container {
@@ -613,7 +622,7 @@ body.recalibrate-active menu.w7-month-tabs button[data-tab-type="relisten"] {
   position: relative;
   top: 1px;
   box-shadow: inset 0 1px 0 #ffffff, 0 -1px 3px rgba(15, 23, 42, 0.06);
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .aero-calendar-tab-btn .cal-count-badge {
@@ -756,7 +765,7 @@ body.dark-mode .aero-month-popover .pop-year-heading {
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(148, 163, 184, 0.28);
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .aero-month-popover .pop-month-btn:hover {
@@ -842,7 +851,7 @@ body.dark-mode .aero-month-popover .pop-month-pill {
     rgba(236, 253, 245, 0.9) 100%
   );
   box-shadow: inset 0 1px 0 #ffffff, 0 -1px 3px rgba(16, 185, 129, 0.12);
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .aero-add-tab-btn:hover {
@@ -1201,7 +1210,7 @@ body.dark-mode .aero-month-popover .pop-month-pill {
     0 1px 3px rgba(0, 0, 0, 0.08);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Responsive Command Bar Text Labels */
@@ -1419,8 +1428,6 @@ body.is-admin #addNewMonthBtn.admin-only[style*="display: none"] {
     inset 0 -1px 1px rgba(16, 185, 129, 0.35),
     0 2px 5px rgba(0, 0, 0, 0.6),
     0 0 8px rgba(16, 185, 129, 0.45) !important;
-  backdrop-filter: blur(6px) saturate(160%);
-  -webkit-backdrop-filter: blur(6px) saturate(160%);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -1737,7 +1744,7 @@ body.is-admin .tile-icon-btn.delete {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 2px 6px rgba(16, 185, 129, 0.25);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .swap-move-open-btn:hover {
@@ -1770,7 +1777,7 @@ body.is-admin .tile-icon-btn.delete {
   background: rgba(255, 255, 255, 0.88);
   color: #475569;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .swap-m-pill:hover {
@@ -1837,7 +1844,7 @@ body.is-admin .tile-icon-btn.delete {
   cursor: pointer;
   text-align: left;
   font-family: var(--font-body), sans-serif;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
   min-width: 0;
 }
 
@@ -2275,7 +2282,7 @@ select.sosa-search-input.compact-meta-input {
     inset 0 -1px 1px rgba(0, 0, 0, 0.05),
     0 1px 2px rgba(0, 0, 0, 0.08) !important;
   color: #1e293b !important;
-  transition: all 0.15s ease !important;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease !important;
 }
 
 .custom-month-trigger:hover,
@@ -2362,7 +2369,7 @@ select.sosa-search-input.compact-meta-input {
   color: #1e293b !important;
   cursor: pointer !important;
   text-align: left !important;
-  transition: all 0.12s ease !important;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, color 0.12s ease !important;
 }
 
 .custom-month-item i {
@@ -2654,7 +2661,7 @@ body.dark-mode .aero-icon-tooltip::after {
     inset 0 1px 1px #ffffff,
     inset 0 -1px 1px rgba(0, 0, 0, 0.05),
     0 1px 2px rgba(0, 0, 0, 0.08) !important;
-  transition: all 0.15s ease !important;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease !important;
 }
 
 .aero-btn-action:hover {
@@ -3199,7 +3206,7 @@ body.dark-mode .desc-label,
   line-height: 1.3;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   user-select: none;
   text-transform: none !important;
 }
@@ -3268,7 +3275,7 @@ body.dark-mode .context-meta-pill.is-movement,
   border: 1px solid rgba(16, 185, 129, 0.3);
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   line-height: 1.3;
   vertical-align: middle;
   user-select: none;
@@ -3445,7 +3452,7 @@ body.dark-mode .fav-label,
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  font-family: "Noto Sans Mono", "Noto Sans TC", monospace;
+  font-family: "Noto Sans Mono", "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", "Apple SD Gothic Neo", "Malgun Gothic", monospace;
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -3455,7 +3462,7 @@ body.dark-mode .fav-label,
   border-radius: 14px;
   box-shadow: 0 1px 2px rgba(30, 58, 138, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   text-decoration: none !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: default;
 }
 
@@ -3484,7 +3491,7 @@ body.dark-mode .fav-track-chip i,
   background: rgba(219, 234, 254, 0.75) !important;
   border: 1px solid rgba(147, 197, 253, 0.8) !important;
   box-shadow: 0 1px 2px rgba(30, 58, 138, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .single-play-chip:hover,
@@ -3523,8 +3530,6 @@ body.dark-mode .fav-track-chip.song-embed-link:hover,
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 6px;
   box-shadow: 0 2px 10px rgba(10, 35, 20, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .modal-spin-history {
@@ -3795,8 +3800,6 @@ body.dark-mode .modal-detail-body .spin-memo-entry {
     rgba(244, 253, 249, 0.58) 45%,
     rgba(224, 248, 237, 0.42) 100%
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(110, 231, 183, 0.38);
   border-left: 3.5px solid var(--second-color, #10b981);
   border-radius: 0 8px 8px 0;
@@ -3884,8 +3887,6 @@ body.dark-mode .spin-memo-entry bilingual::before,
     rgba(244, 253, 249, 0.58) 45%,
     rgba(224, 248, 237, 0.42) 100%
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(110, 231, 183, 0.38);
   border-left: 3.5px solid var(--second-color, #10b981);
   border-radius: 0 8px 8px 0;
@@ -4198,7 +4199,7 @@ body.dark-mode .spin-memo-entry blockquote.side-by-side > *:nth-child(2)::after,
     inset 0 1px 1px rgba(255, 255, 255, 0.9),
     inset 0 -1px 1px rgba(0, 0, 0, 0.25),
     0 2px 8px rgba(16, 185, 129, 0.35) !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .review-action-btn:hover {
@@ -4433,7 +4434,7 @@ body.dark-mode .inline-quoted-lyric .inline-lyric-qm {
   cursor: pointer;
   z-index: 6;
   overflow: visible;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .box-floating-paste-btn:hover {
@@ -4515,7 +4516,7 @@ body.dark-mode .spin-track-ratings-card label {
   border-radius: 4px;
   cursor: pointer;
   font-weight: 700;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .add-track-btn:hover {
@@ -4736,7 +4737,7 @@ body.dark-mode .tr-row-num {
   border: 1px solid transparent;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .track-rating-input-row:hover .tr-remove-btn,
@@ -5822,7 +5823,7 @@ body.dark-mode .art-choice-item .source-tag {
     padding-bottom: 1px;
     text-decoration: none;
     color: var(--second-color);
-    transition: all 0.2s ease;
+    transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
     border-bottom: 1px solid rgba(0, 230, 118, 0.15);
 }
 
@@ -6332,8 +6333,9 @@ body.dark-mode .art-choice-item .source-tag {
   left: 0;
   width: 100%;
   height: 58%;
-  background-size: cover;
-  background-position: bottom center;
+  object-fit: cover;
+  object-position: bottom center;
+  display: block;
   transform: scaleY(-1);
   border-radius: 4px;
   opacity: 0.34;
@@ -6452,7 +6454,7 @@ body.dark-mode .art-choice-item .source-tag {
   border: 1px solid rgba(255, 255, 255, 0.25) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.4) !important;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 
 .cf-action-btn:hover {
@@ -6507,7 +6509,7 @@ body.dark-mode .art-choice-item .source-tag {
   color: #f8fafc !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 0, 0, 0.5) !important;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .cf-nav-btn i.bx {
@@ -6736,7 +6738,7 @@ body.dark-mode .art-choice-item .source-tag {
   color: #1e293b;
   cursor: pointer;
   text-align: left;
-  transition: all 0.12s ease;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, color 0.12s ease;
 }
 
 .aero-menu-item i {
@@ -7148,8 +7150,6 @@ body.dark-mode .aero-relisten-badge .relisten-spin-icon {
   right: 5px;
   z-index: 4;
   background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   color: #fef3c7;
   font-family: var(--font-body), "Segoe UI", sans-serif;
   font-size: 0.65rem;
@@ -7267,7 +7267,7 @@ body.dark-mode .relisten-hero-badge {
     rgba(254, 243, 199, 0.85) 100%
   );
   box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.05), inset 0 1px 0 #ffffff;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   user-select: none;
 }
 
@@ -7380,7 +7380,7 @@ body.dark-mode .aero-redo-tab-btn.active {
   justify-content: center;
   cursor: pointer;
   z-index: 2;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .explorer-search-clear-btn:hover {
@@ -7419,7 +7419,7 @@ body.dark-mode .aero-redo-tab-btn.active {
   font-weight: 700;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .search-month-chip:hover {
@@ -7458,8 +7458,6 @@ body.dark-mode .aero-redo-tab-btn.active {
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1.2;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
   transition: opacity 0.15s ease;
 }
@@ -8803,7 +8801,7 @@ body.is-admin .tile-icon-btn.return-queue:hover {
   white-space: nowrap;
   cursor: pointer;
   box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(180, 83, 9, 0.1);
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .monthly-recal-pull-btn:hover {

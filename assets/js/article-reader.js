@@ -706,9 +706,24 @@
 
     const isStudy = article.post_type === "sosa-study";
     const isPoetry = article.post_type === "poetry";
+    const needsMiniPlayer =
+      isStudy ||
+      /video-embed|song-embed-link|playAudioTrack|<video\b|<audio\b/i.test(article.body_html || "");
+
+    if (needsMiniPlayer && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
+      try {
+        await Promise.all([
+          window.SosaShared.loadStylesheetOnce("assets/css/miniplayer.css?v=20261129d"),
+          window.SosaShared.loadScriptOnce("assets/js/miniplayer.js?v=20261208a")
+        ]);
+        window.SosaShared.loadScriptOnce("assets/js/miniplayer-drag.js?v=20261123a").catch(() => {});
+      } catch (mpErr) {
+        console.warn("Could not lazy-load miniplayer bundle:", mpErr);
+      }
+    }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261201b");
+      await swapStylesheet("assets/css/review.css?v=20261208b");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);

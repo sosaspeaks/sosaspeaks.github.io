@@ -1000,6 +1000,9 @@ function getDominantColorFromImg(imgUrl) {
     if (isAdmin && !allCommentsFullyLoaded && !document.getElementById("top100DedicatedPage")) {
       loadComments(true);
     }
+    if (isAdmin && typeof ensureTrackUrlFetcherAttached === "function") {
+      ensureTrackUrlFetcherAttached();
+    }
 
     if (adminLockIcon) {
       adminLockIcon.src = isAdmin ? ICON_UNLOCKED : ICON_LOCKED;
@@ -6396,22 +6399,30 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     return allEntriesById.get(String(id)) || null;
   }
 
+  let _cachedTop100ContainerRect = null;
+  let _cachedTop100ContainerEl = null;
+  window.addEventListener("resize", () => {
+    _cachedTop100ContainerRect = null;
+    _cachedTop100ContainerEl = null;
+  }, { passive: true });
+
   function adjustTop100Tooltip(tile) {
     const tooltip = tile.querySelector(".top100-tooltip");
     if (!tooltip) return;
 
-    // Reset shift to measure true unshifted geometry
-    tooltip.style.setProperty("--arrow-shift", "0px");
-
+    // Read geometry before mutating styles; cache container rect across hovers
+    const container = document.getElementById("top100ExportWrapper") || tile.closest(".top100-window-body") || document.documentElement;
+    if (!_cachedTop100ContainerRect || _cachedTop100ContainerEl !== container) {
+      _cachedTop100ContainerEl = container;
+      _cachedTop100ContainerRect = container.getBoundingClientRect();
+    }
+    const containerRect = _cachedTop100ContainerRect;
     const tileRect = tile.getBoundingClientRect();
     const tooltipWidth = tooltip.offsetWidth;
     if (!tooltipWidth) return;
 
     const tileCenter = tileRect.left + tileRect.width / 2;
     const halfWidth = tooltipWidth / 2;
-
-    const container = document.getElementById("top100ExportWrapper") || tile.closest(".top100-window-body") || document.documentElement;
-    const containerRect = container.getBoundingClientRect();
 
     const minLeft = Math.max(containerRect.left + 8, 8);
     const maxRight = Math.min(containerRect.right - 8, (window.innerWidth || 1200) - 8);
@@ -6655,6 +6666,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       }
 
       const stats = getArtistStats(canonical);
+      const hasLiveStats = stats.count > 0;
+      const storedAvg =
+        item.avg_rating !== null && item.avg_rating !== undefined && item.avg_rating !== "" && !isNaN(Number(item.avg_rating))
+          ? Number(item.avg_rating).toFixed(2)
+          : "0.00";
+      const storedSpins = Number.isFinite(Number(item.spins_count)) ? Number(item.spins_count) : 0;
       const normalized = {
         ...item,
         rank: r,
@@ -6662,8 +6679,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         top_album_title: (stats.topProject && stats.topProject.title) || item.top_album_title || "",
         top_album_cover: (stats.topProject && stats.topProject.cover_url) || stats.cover || item.top_album_cover || "",
         top_album_rating: stats.topRating || item.top_album_rating || "",
-        avg_rating: stats.avg,
-        spins_count: stats.count
+        avg_rating: hasLiveStats ? stats.avg : storedAvg,
+        spins_count: hasLiveStats ? stats.count : storedSpins
       };
       seenByCanonical.set(key, normalized);
       cleanedEntries.push(normalized);
@@ -7353,10 +7370,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (isPopulated) {
         const canonical = getCanonicalArtist(item.artist);
         const stats = getArtistStats(canonical);
+        const hasLiveStats = stats.count > 0;
         const displayImg = getSyncedArtistPortrait(canonical, item) || stats.cover || item.top_album_cover;
         const topTitle = (stats.topProject && stats.topProject.title) || item.top_album_title || "";
-        const ratingStr = stats.avg;
-        const spinsStr = stats.count;
+        const fallbackAvg =
+          item.avg_rating !== null && item.avg_rating !== undefined && item.avg_rating !== "" && !isNaN(Number(item.avg_rating))
+            ? Number(item.avg_rating).toFixed(2)
+            : "0.00";
+        const ratingStr = hasLiveStats ? stats.avg : fallbackAvg;
+        const spinsStr = hasLiveStats ? stats.count : (Number.isFinite(Number(item.spins_count)) ? Number(item.spins_count) : 0);
         const showCustomImgBtn = isTop100Editing || isAdmin;
 
         return `
@@ -7408,10 +7430,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (item && item.artist) {
         const canonical = getCanonicalArtist(item.artist);
         const stats = getArtistStats(canonical);
+        const hasLiveStats = stats.count > 0;
         const displayImg = getSyncedArtistPortrait(canonical, item) || stats.cover || item.top_album_cover;
         const topTitle = (stats.topProject && stats.topProject.title) || item.top_album_title || "";
-        const ratingStr = stats.avg;
-        const spinsStr = stats.count;
+        const fallbackAvg =
+          item.avg_rating !== null && item.avg_rating !== undefined && item.avg_rating !== "" && !isNaN(Number(item.avg_rating))
+            ? Number(item.avg_rating).toFixed(2)
+            : "0.00";
+        const ratingStr = hasLiveStats ? stats.avg : fallbackAvg;
+        const spinsStr = hasLiveStats ? stats.count : (Number.isFinite(Number(item.spins_count)) ? Number(item.spins_count) : 0);
         const showCustomImgBtn = isTop100Editing || isAdmin;
 
         return `
@@ -8409,8 +8436,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     openAeroModal(top100DetailModal);
   }
 
-  function openArtistQuickModal(artistName, rank = null) {
+  async function openArtistQuickModal(artistName, rank = null) {
     if (typeof closeTop100Modal === "function") closeTop100Modal();
+    if (document.getElementById("top100DedicatedPage") && !top100SpinsLoaded) {
+      await ensureTop100SpinsLoaded();
+    }
     const modal = document.getElementById("artistQuickModal");
     const body = document.getElementById("artistQuickModalBody");
     const titleEl = document.getElementById("artistQuickTitle");
@@ -9241,14 +9271,26 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   }
 
   async function exportTop100Image() {
-    if (!window.htmlToImage) {
-      alert("Export library is still loading. Please try again in a moment.");
-      return;
-    }
     if (!top100ExportWrapper || !top100ExportImageBtn) return;
 
     const origBtnHtml = top100ExportImageBtn.innerHTML;
     top100ExportImageBtn.disabled = true;
+    top100ExportImageBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Loading...`;
+
+    if (!window.htmlToImage && typeof SOSA_SHARED.loadScriptOnce === "function") {
+      try {
+        await SOSA_SHARED.loadScriptOnce("https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js");
+      } catch (loadErr) {
+        console.error("Failed to lazy-load html-to-image:", loadErr);
+      }
+    }
+    if (!window.htmlToImage) {
+      top100ExportImageBtn.disabled = false;
+      top100ExportImageBtn.innerHTML = origBtnHtml;
+      alert("Export library failed to load. Please check your connection and try again.");
+      return;
+    }
+
     top100ExportImageBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Rendering...`;
 
     const wasEditing = isTop100Editing;
@@ -9506,8 +9548,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       <article class="timeline-row" id="spin-row-${escapeHtml(item.id)}" data-type="${escapeHtml(displayType)}">
         <div class="spin-top-section">
           <div class="spin-cover-wrap">
-            <img class="spin-cover-img" src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(assets/images/spins/placeholder.png)';">
-            <div class="spin-cover-reflection" style="background-image: url('${reflectCoverCss}');" aria-hidden="true"></div>
+            <img class="spin-cover-img" src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png'; if (this.nextElementSibling) this.nextElementSibling.src='assets/images/spins/placeholder.png';">
+            <img class="spin-cover-reflection" src="${escapedCoverSrc}" alt="" loading="lazy" decoding="async" aria-hidden="true" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
           </div>
           <div class="spin-meta-column">
             <!-- 1. Header Line: Title on left, Date on right -->
@@ -9971,15 +10013,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   }
   window.ensureSpinRendered = ensureSpinRendered;
 
-  window.addEventListener("scroll", () => {
-    if (!feed || renderedFeedCount >= currentFeedEntries.length || isAppendingFeedBatch) return;
-    const sentinel = document.getElementById("feedScrollSentinel");
-    if (!sentinel) return;
-    const rect = sentinel.getBoundingClientRect();
-    if (rect.top <= window.innerHeight + 600) {
-      appendNextFeedBatch();
-    }
-  }, { passive: true });
+  // Redundant window scroll getBoundingClientRect() listener removed — IntersectionObserver handles sentinel batching without layout thrashing.
 
 window.toggleDescriptors = function(idx, btn) {
     const box = document.getElementById(`desc-box-${idx}`);
@@ -11951,32 +11985,56 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     });
   }
 
-  if (window.SosaTrackUrlFetcher && trackRatingsList) {
-    window.SosaTrackUrlFetcher.attachModal({
-      modalEl: document.getElementById("logModal") || trackRatingsList.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
-      tracksListEl: trackRatingsList,
-      fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
-      getContext: () => ({
-        artist: String(logArtist?.value || "").trim(),
-        album: String(logTitle?.value || "").trim(),
-        seedUrl: getActiveRymSeedUrl()
-      }),
-      setSeedUrl: (url) => {
-        currentRymSeedUrl = String(url || "").trim();
-        const curA = String(logArtist?.value || "").trim().toLowerCase();
-        const curT = String(logTitle?.value || "").trim().toLowerCase();
-        currentRymSeedPair = currentRymSeedUrl ? `${curA}::${curT}` : "";
-      },
-      getAccessToken: async () => {
-        if (typeof supabaseClient === "undefined") return "";
-        const { data } = await supabaseClient.auth.getSession();
-        return data?.session?.access_token || "";
-      },
-      onUrlsUpdated: () => {
-        if (typeof syncTrackRatingIndices === "function") syncTrackRatingIndices();
+  let _trackUrlFetcherAttached = false;
+  let _trackUrlFetcherLoading = null;
+
+  async function ensureTrackUrlFetcherAttached() {
+    if (_trackUrlFetcherAttached || !isAdmin || !trackRatingsList) return;
+    if (_trackUrlFetcherLoading) return _trackUrlFetcherLoading;
+    _trackUrlFetcherLoading = (async () => {
+      try {
+        if (!window.SosaTrackUrlFetcher && typeof SOSA_SHARED.loadStylesheetOnce === "function" && typeof SOSA_SHARED.loadScriptOnce === "function") {
+          await Promise.all([
+            SOSA_SHARED.loadStylesheetOnce("assets/css/track-url-fetcher.css?v=20261122b"),
+            SOSA_SHARED.loadScriptOnce("assets/js/track-url-fetcher.js?v=20261123a")
+          ]);
+        }
+        if (window.SosaTrackUrlFetcher && trackRatingsList && !_trackUrlFetcherAttached) {
+          _trackUrlFetcherAttached = true;
+          window.SosaTrackUrlFetcher.attachModal({
+            modalEl: document.getElementById("logModal") || trackRatingsList.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
+            tracksListEl: trackRatingsList,
+            fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
+            getContext: () => ({
+              artist: String(logArtist?.value || "").trim(),
+              album: String(logTitle?.value || "").trim(),
+              seedUrl: getActiveRymSeedUrl()
+            }),
+            setSeedUrl: (url) => {
+              currentRymSeedUrl = String(url || "").trim();
+              const curA = String(logArtist?.value || "").trim().toLowerCase();
+              const curT = String(logTitle?.value || "").trim().toLowerCase();
+              currentRymSeedPair = currentRymSeedUrl ? `${curA}::${curT}` : "";
+            },
+            getAccessToken: async () => {
+              if (typeof supabaseClient === "undefined") return "";
+              const { data } = await supabaseClient.auth.getSession();
+              return data?.session?.access_token || "";
+            },
+            onUrlsUpdated: () => {
+              if (typeof syncTrackRatingIndices === "function") syncTrackRatingIndices();
+            }
+          });
+        }
+      } catch (err) {
+        console.warn("Could not lazy-load track-url-fetcher:", err);
+      } finally {
+        _trackUrlFetcherLoading = null;
       }
-    });
+    })();
+    return _trackUrlFetcherLoading;
   }
+  if (isAdmin) ensureTrackUrlFetcherAttached();
 
   const pasteDescriptorsBtn = document.getElementById("pasteDescriptorsBtn");
   if (pasteDescriptorsBtn) {
