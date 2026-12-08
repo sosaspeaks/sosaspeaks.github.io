@@ -1485,6 +1485,29 @@ body.dark-mode .window.w7-modal-window .window-body {
   align-items: center;
   text-decoration: none;
 }
+.nav-custom-btn,
+#adminTriggerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+#adminTriggerBtn i {
+  font-size: 1.5rem;
+  color: var(--text-color);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+#adminTriggerBtn:hover i {
+  color: var(--second-color);
+  transform: scale(1.1);
+}
+.dark-mode #adminTriggerBtn i {
+  color: var(--dark-text-color);
+}
 .aero-filter-capsule.is-compact {
   padding: 3px;
   gap: 2px;
