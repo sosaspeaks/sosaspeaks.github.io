@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261208c">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261208d">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261129a">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
@@ -440,6 +440,25 @@
 
             <!-- Relisten Metadata Fields (Shown when Month is Recalibrate) -->
             <div id="relistenFieldsContainer" class="modal-relisten-fields-box" style="display: none; margin-bottom: 0.25rem;">
+              <div class="recal-spin-search-wrap" id="recalSpinSearchWrap">
+                <div class="recal-spin-search-head">
+                  <label for="recalSpinSearchInput" class="modal-field-sublabel">
+                    <i class='bx bx-history'></i> Autofill from Past Spins
+                  </label>
+                  <span id="recalSpinSearchStatus" class="recal-spin-search-status" aria-live="polite"></span>
+                </div>
+                <div class="recal-spin-search-input-box">
+                  <i class='bx bx-search recal-spin-search-icon' aria-hidden="true"></i>
+                  <input
+                    type="text"
+                    id="recalSpinSearchInput"
+                    class="sosa-search-input recal-spin-search-input"
+                    placeholder="Search all historical spins by album or artist..."
+                    autocomplete="off">
+                  <button type="button" id="recalSpinSearchClearBtn" class="recal-spin-search-clear" aria-label="Clear spin search" style="display: none;">&times;</button>
+                </div>
+                <div id="recalSpinSearchResults" class="recal-spin-search-dropdown" role="listbox" aria-label="Historical spin search results" style="display: none;"></div>
+              </div>
               <div class="modal-split-row">
                 <div style="flex: 1;">
                   <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 3px;"><i class='bx bx-revision'></i> Relisten Reason:</label>
@@ -777,7 +796,7 @@
   <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261208d"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
-  <script src="assets/js/challenge.js?v=20261208g"></script>
+  <script src="assets/js/challenge.js?v=20261208h"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261123a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

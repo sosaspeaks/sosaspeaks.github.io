@@ -4235,6 +4235,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function closeAddChallengeModal() {
     closeAeroModal(addModal, () => {
       closeCustomMonthMenu();
+      if (typeof resetAddModalSpinSearch === "function") resetAddModalSpinSearch();
+      isEditingRecalEntry = false;
     });
   }
 
@@ -8003,18 +8005,264 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   // ============================================================
-  // PULL FROM RECALIBRATE QUEUE MODAL & RETURN TO QUEUE (ADMIN)
+  // PULL FROM RECALIBRATE QUEUE & HISTORICAL SPINS SEARCH (ADMIN)
   // ============================================================
   const pullRecalibrateModal = document.getElementById("pullRecalibrateModal");
   const pullRecalModalBody = document.getElementById("pullRecalModalBody");
   const closePullRecalModalBtn = document.getElementById("closePullRecalModalBtn");
   let pullRecalSearchQuery = "";
   let pullRecalReasonFilter = "all";
+  let pullRecalMode = "queue"; // "queue" | "spins"
+  let pullRecalSpinQuery = "";
+  let pullRecalSelectedReason = "Memory Fog";
+  let pullRecalSpinResults = [];
+  let pullRecalSpinLoading = false;
+  let pullRecalSpinError = "";
+  let pullRecalSpinDebounceTimer = null;
+  let pullRecalSpinSearchSeq = 0;
+
+  // Shared server-side historical spins search (Issue #111)
+  const HISTORICAL_SPIN_SEARCH_COLS =
+    "id, artist, title, year, type, log_date, rating, rym_rating, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements";
+  const HISTORICAL_SPIN_SEARCH_LIMIT = 25;
+  const historicalSpinSearchCache = new Map();
+
+  function sanitizePostgrestIlikeTerm(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[,()]/g, " ")
+      .replace(/[%_\\]/g, (ch) => `\\${ch}`)
+      .replace(/\s+/g, " ")
+      .slice(0, 80);
+  }
+
+  async function searchHistoricalSpins(rawQuery) {
+    const cleaned = sanitizePostgrestIlikeTerm(rawQuery);
+    if (!cleaned || !sb) return [];
+    const cacheKey = cleaned.toLowerCase();
+    if (historicalSpinSearchCache.has(cacheKey)) {
+      return historicalSpinSearchCache.get(cacheKey);
+    }
+
+    const pattern = `%${cleaned}%`;
+    const { data, error } = await sb
+      .from("spins")
+      .select(HISTORICAL_SPIN_SEARCH_COLS)
+      .or(`title.ilike.${pattern},artist.ilike.${pattern}`)
+      .order("id", { ascending: false })
+      .limit(HISTORICAL_SPIN_SEARCH_LIMIT);
+
+    if (error) throw error;
+
+    const normalized = (data || []).map((row) => ({
+      ...row,
+      cover_url: row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
+        ? normalizeLegacyStorageUrl(row.cover_url)
+        : (row ? row.cover_url : "")
+    }));
+
+    if (historicalSpinSearchCache.size >= 30) {
+      const oldestKey = historicalSpinSearchCache.keys().next().value;
+      if (oldestKey !== undefined) historicalSpinSearchCache.delete(oldestKey);
+    }
+    historicalSpinSearchCache.set(cacheKey, normalized);
+    return normalized;
+  }
+
+  function formatSpinRatingBadge(rating) {
+    if (rating === null || rating === undefined || rating === "") return "";
+    const n = Number(rating);
+    if (!Number.isFinite(n)) return "";
+    return `${n.toFixed(1)}★`;
+  }
+
+  async function autofillAddModalFromSpin(spin) {
+    if (!spin) return;
+    if (addArtist) addArtist.value = spin.artist || "";
+    if (addTitle) addTitle.value = spin.title || "";
+    if (addReleaseYear) addReleaseYear.value = spin.year || "";
+    if (addRuntime) addRuntime.value = spin.runtime || "";
+    if (addRymRating) {
+      addRymRating.value = spin.rym_rating !== null && spin.rym_rating !== undefined ? spin.rym_rating : "";
+    }
+    if (addPrevRating) {
+      const rNum = spin.rating !== null && spin.rating !== undefined && spin.rating !== "" ? Number(spin.rating) : NaN;
+      addPrevRating.value = Number.isFinite(rNum) ? rNum.toFixed(1) : "";
+    }
+    if (addReleaseType) {
+      const resolvedType = normalizeChallengeReleaseType(spin.type || "Album");
+      let matched = false;
+      for (const opt of addReleaseType.options) {
+        if (opt.value.toLowerCase() === resolvedType.toLowerCase()) {
+          addReleaseType.value = opt.value;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) addReleaseType.value = "Album";
+    }
+
+    let fullCover = normalizeLegacyStorageUrl(spin.cover_url || "") || "";
+    if (fullCover.startsWith("../assets/")) fullCover = fullCover.replace(/^\.\.\//, "");
+    if (addCoverUrl) addCoverUrl.value = fullCover;
+    if (addPreviewImg) addPreviewImg.src = fullCover || FALLBACK_PLACEHOLDER;
+
+    if (window.addGenresManager) window.addGenresManager.setTags(safeToArray(spin.genres));
+    if (window.addSecondaryGenresManager) window.addSecondaryGenresManager.setTags(safeToArray(spin.secondary_genres));
+    if (window.addDescriptorsManager) window.addDescriptorsManager.setTags(safeToArray(spin.descriptors));
+    if (window.addScenesManager) window.addScenesManager.setTags(safeToArray(spin.scenes));
+    if (window.addMovementsManager) window.addMovementsManager.setTags(safeToArray(spin.movements));
+
+    const statusEl = document.getElementById("recalSpinSearchStatus");
+    if (statusEl) {
+      const dateSuffix = spin.log_date ? ` (${spin.log_date})` : "";
+      statusEl.textContent = `Autofilled${dateSuffix}`;
+      statusEl.classList.add("is-success");
+    }
+
+    // Lazily hydrate single-spin track_ratings without bloating search payloads
+    if (spin.id && sb) {
+      try {
+        const { data: richSpin } = await sb
+          .from("spins")
+          .select("track_ratings")
+          .eq("id", spin.id)
+          .maybeSingle();
+        if (richSpin && Array.isArray(richSpin.track_ratings) && richSpin.track_ratings.length) {
+          setChallengeModalTrackRows(richSpin.track_ratings);
+        }
+      } catch (_) {}
+    }
+  }
+
+  // Bind #addModal Recalibrate Historical Spins Autofill Search
+  const recalSpinSearchInput = document.getElementById("recalSpinSearchInput");
+  const recalSpinSearchResults = document.getElementById("recalSpinSearchResults");
+  const recalSpinSearchStatus = document.getElementById("recalSpinSearchStatus");
+  const recalSpinSearchClearBtn = document.getElementById("recalSpinSearchClearBtn");
+  let addModalSpinDebounceTimer = null;
+  let addModalSpinSearchSeq = 0;
+
+  function resetAddModalSpinSearch() {
+    clearTimeout(addModalSpinDebounceTimer);
+    addModalSpinSearchSeq++;
+    if (recalSpinSearchInput) recalSpinSearchInput.value = "";
+    if (recalSpinSearchClearBtn) recalSpinSearchClearBtn.style.display = "none";
+    if (recalSpinSearchResults) {
+      recalSpinSearchResults.innerHTML = "";
+      recalSpinSearchResults.style.display = "none";
+    }
+    if (recalSpinSearchStatus) {
+      recalSpinSearchStatus.textContent = "";
+      recalSpinSearchStatus.classList.remove("is-success");
+    }
+  }
+
+  function renderAddModalSpinDropdown(rows, queryText) {
+    if (!recalSpinSearchResults) return;
+    if (!rows.length) {
+      recalSpinSearchResults.innerHTML = `<div class="recal-spin-empty">No past spins matched "${escapeHtml(queryText)}".</div>`;
+      recalSpinSearchResults.style.display = "block";
+      return;
+    }
+
+    recalSpinSearchResults.innerHTML = rows
+      .map((spin, idx) => {
+        const fullCover = spin.cover_url || FALLBACK_PLACEHOLDER;
+        const thumbCover = getCoverThumbUrl(fullCover);
+        const yearStr = spin.year ? ` (${escapeHtml(spin.year)})` : "";
+        const ratingBadge = formatSpinRatingBadge(spin.rating);
+        const dateStr = spin.log_date ? escapeHtml(spin.log_date) : "Unlogged date";
+        return `
+          <button type="button" class="recal-spin-result-row" role="option" data-spin-idx="${idx}">
+            <img class="recal-spin-result-cover" src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
+            <div class="recal-spin-result-info">
+              <div class="recal-spin-result-title">${escapeHtml(spin.title || "Untitled")}${yearStr}</div>
+              <div class="recal-spin-result-artist">${escapeHtml(spin.artist || "Unknown Artist")}</div>
+            </div>
+            <div class="recal-spin-result-badges">
+              ${ratingBadge ? `<span class="recal-spin-rating-chip">${escapeHtml(ratingBadge)}</span>` : ""}
+              <span class="recal-spin-date-chip">${dateStr}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join("");
+    recalSpinSearchResults.style.display = "block";
+
+    recalSpinSearchResults.querySelectorAll(".recal-spin-result-row[data-spin-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = rows[Number(btn.getAttribute("data-spin-idx"))];
+        if (!picked) return;
+        recalSpinSearchResults.style.display = "none";
+        if (recalSpinSearchInput) recalSpinSearchInput.value = `${picked.artist || ""} — ${picked.title || ""}`.trim();
+        if (recalSpinSearchClearBtn) recalSpinSearchClearBtn.style.display = "inline-flex";
+        autofillAddModalFromSpin(picked);
+      });
+    });
+  }
+
+  if (recalSpinSearchInput) {
+    recalSpinSearchInput.addEventListener("input", () => {
+      const q = (recalSpinSearchInput.value || "").trim();
+      if (recalSpinSearchClearBtn) recalSpinSearchClearBtn.style.display = q ? "inline-flex" : "none";
+      clearTimeout(addModalSpinDebounceTimer);
+      if (recalSpinSearchStatus) recalSpinSearchStatus.classList.remove("is-success");
+
+      if (q.length < 2) {
+        addModalSpinSearchSeq++;
+        if (recalSpinSearchResults) recalSpinSearchResults.style.display = "none";
+        if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = q.length === 1 ? "Type 2+ chars..." : "";
+        return;
+      }
+
+      if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = "Searching...";
+      const seq = ++addModalSpinSearchSeq;
+      addModalSpinDebounceTimer = setTimeout(async () => {
+        try {
+          const rows = await searchHistoricalSpins(q);
+          if (seq !== addModalSpinSearchSeq) return;
+          if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = `${rows.length} match${rows.length === 1 ? "" : "es"}`;
+          renderAddModalSpinDropdown(rows, q);
+        } catch (err) {
+          if (seq !== addModalSpinSearchSeq) return;
+          if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = "Search failed";
+          if (recalSpinSearchResults) {
+            recalSpinSearchResults.innerHTML = `<div class="recal-spin-empty">Could not search spins: ${escapeHtml(err.message || "Error")}</div>`;
+            recalSpinSearchResults.style.display = "block";
+          }
+        }
+      }, 260);
+    });
+  }
+
+  if (recalSpinSearchClearBtn) {
+    recalSpinSearchClearBtn.addEventListener("click", () => {
+      resetAddModalSpinSearch();
+      if (recalSpinSearchInput) recalSpinSearchInput.focus();
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (recalSpinSearchResults && recalSpinSearchResults.style.display !== "none") {
+      const wrap = document.getElementById("recalSpinSearchWrap");
+      if (wrap && !wrap.contains(e.target)) {
+        recalSpinSearchResults.style.display = "none";
+      }
+    }
+  });
 
   function closePullRecalibrateModal() {
+    clearTimeout(pullRecalSpinDebounceTimer);
+    pullRecalSpinSearchSeq++;
     closeAeroModal(pullRecalibrateModal, () => {
       pullRecalSearchQuery = "";
       pullRecalReasonFilter = "all";
+      pullRecalMode = "queue";
+      pullRecalSpinQuery = "";
+      pullRecalSpinResults = [];
+      pullRecalSpinLoading = false;
+      pullRecalSpinError = "";
     });
   }
 
@@ -8031,6 +8279,181 @@ document.addEventListener("DOMContentLoaded", async () => {
       closePullRecalibrateModal();
     }
   });
+
+  function renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel) {
+    const gridEl = document.getElementById("pullRecalCandidatesGrid");
+    if (!gridEl) return;
+
+    const q = (pullRecalSpinQuery || "").trim();
+    if (pullRecalSpinLoading) {
+      gridEl.innerHTML = `<div class="swap-empty-note"><span class="w7-spinner"></span> Searching all historical spins...</div>`;
+      return;
+    }
+    if (pullRecalSpinError) {
+      gridEl.innerHTML = `<div class="swap-empty-note">Search failed: ${escapeHtml(pullRecalSpinError)}</div>`;
+      return;
+    }
+    if (q.length < 2) {
+      gridEl.innerHTML = `<div class="swap-empty-note">Type at least 2 characters to search across your entire historical <code>spins</code> archive (returns up to ${HISTORICAL_SPIN_SEARCH_LIMIT} matches).</div>`;
+      return;
+    }
+    if (!pullRecalSpinResults.length) {
+      gridEl.innerHTML = `<div class="swap-empty-note">No historical spins matched "${escapeHtml(q)}".</div>`;
+      return;
+    }
+
+    const monthKeys = new Set(
+      backlogEntries
+        .filter((a) => (a.month || "").toLowerCase().trim() === targetMonth)
+        .map((a) => `${(a.artist || "").trim().toLowerCase()}::${(a.title || "").trim().toLowerCase()}`)
+    );
+
+    gridEl.innerHTML = pullRecalSpinResults
+      .map((spin, idx) => {
+        const fullCover = spin.cover_url || FALLBACK_PLACEHOLDER;
+        const thumbCover = getCoverThumbUrl(fullCover);
+        const yearStr = spin.year ? ` (${escapeHtml(spin.year)})` : "";
+        const ratingBadge = formatSpinRatingBadge(spin.rating);
+        const dateStr = spin.log_date ? escapeHtml(spin.log_date) : "No date";
+        const dupKey = `${(spin.artist || "").trim().toLowerCase()}::${(spin.title || "").trim().toLowerCase()}`;
+        const alreadyInMonth = monthKeys.has(dupKey);
+        const disabledAttr = !canPull || alreadyInMonth ? "disabled" : "";
+        return `
+          <div class="pull-recal-spin-card-wrap">
+            <button type="button" class="swap-cand-card" data-pull-spin-idx="${idx}" ${disabledAttr} title="${alreadyInMonth ? "Already in " + escapeHtml(targetMonthLabel) : "Add " + escapeHtml(spin.artist) + " — " + escapeHtml(spin.title) + " to " + escapeHtml(targetMonthLabel) + " Recalibrate"}">
+              <img src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="${escapeHtml(spin.title || "")}" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
+              <div class="swap-cand-meta">
+                <div class="swap-cand-title">${escapeHtml(spin.title || "Untitled")}${yearStr}</div>
+                <div class="swap-cand-artist">${escapeHtml(spin.artist || "Unknown Artist")}</div>
+                <div class="pull-recal-spin-submeta">
+                  ${ratingBadge ? `<span class="recal-spin-rating-chip">${escapeHtml(ratingBadge)}</span>` : ""}
+                  <span class="recal-spin-date-chip">${dateStr}</span>
+                  ${alreadyInMonth ? `<span class="swap-done-chip">In Month</span>` : ""}
+                </div>
+              </div>
+              <span class="swap-cand-icon" aria-hidden="true"><i class='bx ${alreadyInMonth ? "bx-check-circle" : "bx-plus-circle"}'></i></span>
+            </button>
+            <button type="button" class="pull-recal-spin-edit-btn" data-edit-spin-idx="${idx}" ${!canPull ? "disabled" : ""} title="Autofill in Backlog Form to edit before saving" aria-label="Edit before saving">
+              <i class='bx bx-edit-alt'></i>
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    gridEl.querySelectorAll(".swap-cand-card[data-pull-spin-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = pullRecalSpinResults[Number(btn.getAttribute("data-pull-spin-idx"))];
+        if (picked) executeAddHistoricalSpinToMonthRecalibrate(picked, btn);
+      });
+    });
+
+    gridEl.querySelectorAll(".pull-recal-spin-edit-btn[data-edit-spin-idx]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const picked = pullRecalSpinResults[Number(btn.getAttribute("data-edit-spin-idx"))];
+        if (picked) openAddModalPrefilledFromHistoricalSpin(picked, targetMonth);
+      });
+    });
+  }
+
+  function openAddModalPrefilledFromHistoricalSpin(spin, targetMonth) {
+    closePullRecalibrateModal();
+    if (!isAdmin || !addModal) return;
+    populateMonthSelectOptions();
+    if (editEntryId) editEntryId.value = "";
+    if (addAlbumForm) addAlbumForm.reset();
+    resetAddModalSpinSearch();
+    if (addMonth) addMonth.value = targetMonth;
+    isEditingRecalEntry = true;
+    if (relistenFieldsContainer) relistenFieldsContainer.style.display = "block";
+    if (addRelistenReason) addRelistenReason.value = pullRecalSelectedReason || "Memory Fog";
+    closeCustomMonthMenu();
+    syncCustomMonthDropdownUI();
+    if (submitAddAlbumBtn) submitAddAlbumBtn.textContent = "Save to Recalibrate";
+    openAeroModal(addModal);
+    autofillAddModalFromSpin(spin);
+  }
+
+  async function executeAddHistoricalSpinToMonthRecalibrate(spin, triggerBtn) {
+    if (!isAdmin || !spin) return;
+    const targetMonth = (activeMonth || "").toLowerCase().trim();
+    if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
+
+    const monthEntries = backlogEntries.filter((a) => (a.month || "").toLowerCase().trim() === targetMonth);
+    const currentRecalList = monthEntries.filter((a) => isRecalEntry(a));
+    if (currentRecalList.length >= MAX_MONTHLY_RECALIBRATE) {
+      alert(`This month already has ${MAX_MONTHLY_RECALIBRATE} Recalibrate albums.`);
+      return;
+    }
+
+    if (triggerBtn) triggerBtn.disabled = true;
+
+    const targetYear = resolveBacklogMonthTabYear(targetMonth);
+    const maxPos = monthEntries.reduce(
+      (max, entry) => Math.max(max, entry.position !== null && entry.position !== undefined ? entry.position : -1),
+      -1
+    );
+    const parsedYear = spin.year ? parseInt(spin.year, 10) : NaN;
+    const parsedPrev = spin.rating !== null && spin.rating !== undefined && spin.rating !== "" ? parseFloat(spin.rating) : NaN;
+    const parsedRym = spin.rym_rating !== null && spin.rym_rating !== undefined && spin.rym_rating !== "" ? parseFloat(spin.rym_rating) : NaN;
+
+    let spinTracks = [];
+    if (spin.id && sb) {
+      try {
+        const { data: richSpin } = await sb
+          .from("spins")
+          .select("track_ratings")
+          .eq("id", spin.id)
+          .maybeSingle();
+        if (richSpin && Array.isArray(richSpin.track_ratings)) spinTracks = richSpin.track_ratings;
+      } catch (_) {}
+    }
+
+    const newRecord = {
+      artist: (spin.artist || "").trim(),
+      title: (spin.title || "").trim(),
+      release_year: Number.isFinite(parsedYear) ? parsedYear : null,
+      type: normalizeChallengeReleaseType(spin.type || "Album"),
+      cover_url: normalizeLegacyStorageUrl(spin.cover_url || "") || "",
+      runtime: (spin.runtime || "").trim(),
+      rym_rating: Number.isFinite(parsedRym) ? parsedRym : null,
+      month: targetMonth,
+      year: targetYear,
+      position: maxPos + 1,
+      relisten_reason: pullRecalSelectedReason || "Memory Fog",
+      prev_rating: Number.isFinite(parsedPrev) ? parsedPrev : null,
+      genres: safeToArray(spin.genres),
+      secondary_genres: safeToArray(spin.secondary_genres),
+      descriptors: safeToArray(spin.descriptors),
+      scenes: safeToArray(spin.scenes),
+      movements: safeToArray(spin.movements),
+      track_ratings: spinTracks
+    };
+
+    try {
+      const { data: inserted, error } = await sb.from("challenge_backlog").insert([newRecord]).select();
+      if (error) throw error;
+      if (inserted && inserted[0]) {
+        const row = inserted[0];
+        if (row.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+          row.cover_url = normalizeLegacyStorageUrl(row.cover_url);
+        }
+        backlogEntries.push(row);
+        saveLocalRelistenMeta(row.id, {
+          relisten_reason: newRecord.relisten_reason,
+          prev_rating: newRecord.prev_rating
+        });
+      }
+      updateMonthPillCounts();
+      renderGrid();
+      renderPullRecalibrateModalContent();
+    } catch (err) {
+      console.error("Failed to add historical spin to Recalibrate:", err);
+      alert("Failed to add historical spin: " + (err.message || "Unknown error"));
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
 
   function renderPullRecalibrateModalContent() {
     if (!pullRecalModalBody) return;
@@ -8050,33 +8473,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Only real challenge_backlog rows in the unscheduled Recalibrate queue can be moved directly
     const queueEntries = getRelistenEntries().filter(item => !String(item.id).startsWith("spin_"));
 
-    const reasonCounts = new Map();
-    queueEntries.forEach(item => {
-      const r = getAlbumRelistenReason(item);
-      reasonCounts.set(r, (reasonCounts.get(r) || 0) + 1);
-    });
-
-    const reasonPillsHtml = [
-      `<button type="button" class="swap-m-pill${pullRecalReasonFilter === "all" ? " active" : ""}" data-pull-reason="all"><span>All</span> <span class="swap-m-count">(${queueEntries.length})</span></button>`,
-      ...RELISTEN_REASONS
-        .filter(r => (reasonCounts.get(r) || 0) > 0)
-        .map(r => `
-          <button type="button" class="swap-m-pill${pullRecalReasonFilter === r ? " active" : ""}" data-pull-reason="${escapeHtml(r)}">
-            <span>${escapeHtml(r)}</span> <span class="swap-m-count">(${reasonCounts.get(r)})</span>
-          </button>
-        `)
-    ].join("");
-
-    const qNorm = normalizeSearchText(pullRecalSearchQuery);
-    const filteredQueue = queueEntries.filter(item => {
-      if (pullRecalReasonFilter !== "all" && getAlbumRelistenReason(item).toLowerCase() !== pullRecalReasonFilter.toLowerCase()) {
-        return false;
-      }
-      if (!qNorm) return true;
-      const hay = normalizeSearchText(`${item.artist || ""} ${item.title || ""} ${item.release_year || ""} ${getAlbumRelistenReason(item)}`);
-      return hay.includes(qNorm);
-    });
-
     const fullNoticeHtml = !canPull ? `
       <div class="pull-recal-full-notice">
         <i class='bx bx-info-circle'></i>
@@ -8084,45 +8480,59 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
     ` : "";
 
-    const candidatesHtml = filteredQueue.length
-      ? filteredQueue.map(item => {
-          const priorSpin = getPriorSpin(item);
-          let cUrl = item.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER;
-          if (cUrl.startsWith("../assets/")) cUrl = cUrl.replace(/^\.\.\//, "");
-          const reason = getAlbumRelistenReason(item);
-          const prevR = getAlbumPrevRating(item);
-          const prevStr = prevR !== null ? ` • ${prevR.toFixed(1)}★` : "";
-          return `
-            <button type="button" class="swap-cand-card" data-pull-recal-id="${escapeHtml(item.id)}" ${canPull ? "" : "disabled"} title="Add ${escapeHtml(item.artist)} — ${escapeHtml(item.title)} to ${escapeHtml(targetMonthLabel)}">
-              <img src="${escapeHtml(cUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.src='${FALLBACK_PLACEHOLDER}'">
-              <div class="swap-cand-meta">
-                <div class="swap-cand-title">${escapeHtml(item.title || "Untitled")}</div>
-                <div class="swap-cand-artist">${escapeHtml(item.artist || "Unknown Artist")}</div>
-                <div class="pull-recal-cand-reason"><i class='bx bx-revision'></i> ${escapeHtml(reason)}${escapeHtml(prevStr)}</div>
-              </div>
-              <span class="swap-cand-icon" aria-hidden="true"><i class='bx bx-plus-circle'></i></span>
-            </button>
-          `;
-        }).join("")
-      : `<div class="swap-empty-note">${queueEntries.length === 0 ? "Your Recalibrate Queue is empty!" : "No queued relistens match this filter."}</div>`;
-
-    pullRecalModalBody.innerHTML = `
-      <div class="swap-modal-inner">
-        <div class="swap-source-banner pull-recal-banner">
-          <div class="swap-source-left">
-            <div class="swap-source-text">
-              <div class="swap-source-kicker">Scheduling Into ${escapeHtml(targetMonthLabel)}</div>
-              <div class="swap-source-title">Pick up to ${MAX_MONTHLY_RECALIBRATE} albums from your Recalibrate Queue</div>
-            </div>
-          </div>
-          <div class="pull-recal-cap-pills">
-            <span class="pull-cap-pill${recalFull ? " is-full" : ""}"><i class='bx bx-revision'></i> ${currentRecalCount} / ${MAX_MONTHLY_RECALIBRATE} Recal</span>
-            <span class="pull-cap-pill"><i class='bx bx-grid-alt'></i> ${currentTotalCount} Total</span>
-          </div>
+    const modeTabsHtml = `
+      <div class="pull-recal-mode-bar">
+        <div class="pull-recal-mode-tabs" role="tablist" aria-label="Recalibrate Picker Source">
+          <button type="button" class="pull-recal-mode-btn${pullRecalMode === "queue" ? " active" : ""}" data-pull-mode="queue" role="tab" aria-selected="${pullRecalMode === "queue"}">
+            <i class='bx bx-revision'></i> Recalibrate Queue (${queueEntries.length})
+          </button>
+          <button type="button" class="pull-recal-mode-btn${pullRecalMode === "spins" ? " active" : ""}" data-pull-mode="spins" role="tab" aria-selected="${pullRecalMode === "spins"}">
+            <i class='bx bx-history'></i> Search All Past Spins
+          </button>
         </div>
+        ${pullRecalMode === "spins" ? `
+          <label class="pull-recal-reason-select-wrap">
+            <span>Reason:</span>
+            <select id="pullRecalReasonSelect" class="sosa-search-input">
+              ${RELISTEN_REASONS.map((r) => `<option value="${escapeHtml(r)}"${r === pullRecalSelectedReason ? " selected" : ""}>${escapeHtml(r)}</option>`).join("")}
+            </select>
+          </label>
+        ` : ""}
+      </div>
+    `;
 
-        ${fullNoticeHtml}
+    let controlsHtml = "";
+    let candidatesHtml = "";
 
+    if (pullRecalMode === "queue") {
+      const reasonCounts = new Map();
+      queueEntries.forEach(item => {
+        const r = getAlbumRelistenReason(item);
+        reasonCounts.set(r, (reasonCounts.get(r) || 0) + 1);
+      });
+
+      const reasonPillsHtml = [
+        `<button type="button" class="swap-m-pill${pullRecalReasonFilter === "all" ? " active" : ""}" data-pull-reason="all"><span>All</span> <span class="swap-m-count">(${queueEntries.length})</span></button>`,
+        ...RELISTEN_REASONS
+          .filter(r => (reasonCounts.get(r) || 0) > 0)
+          .map(r => `
+            <button type="button" class="swap-m-pill${pullRecalReasonFilter === r ? " active" : ""}" data-pull-reason="${escapeHtml(r)}">
+              <span>${escapeHtml(r)}</span> <span class="swap-m-count">(${reasonCounts.get(r)})</span>
+            </button>
+          `)
+      ].join("");
+
+      const qNorm = normalizeSearchText(pullRecalSearchQuery);
+      const filteredQueue = queueEntries.filter(item => {
+        if (pullRecalReasonFilter !== "all" && getAlbumRelistenReason(item).toLowerCase() !== pullRecalReasonFilter.toLowerCase()) {
+          return false;
+        }
+        if (!qNorm) return true;
+        const hay = normalizeSearchText(`${item.artist || ""} ${item.title || ""} ${item.release_year || ""} ${getAlbumRelistenReason(item)}`);
+        return hay.includes(qNorm);
+      });
+
+      controlsHtml = `
         <div class="swap-controls-row">
           <div class="swap-month-pills" role="tablist" aria-label="Filter by Relisten Reason">
             ${reasonPillsHtml}
@@ -8132,6 +8542,59 @@ document.addEventListener("DOMContentLoaded", async () => {
             <input type="text" id="pullRecalSearchInput" class="sosa-search-input swap-search-input" placeholder="Search Recalibrate queue by artist, title, or reason..." value="${escapeHtml(pullRecalSearchQuery)}">
           </div>
         </div>
+      `;
+
+      candidatesHtml = filteredQueue.length
+        ? filteredQueue.map(item => {
+            const priorSpin = getPriorSpin(item);
+            let cUrl = item.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER;
+            if (cUrl.startsWith("../assets/")) cUrl = cUrl.replace(/^\.\.\//, "");
+            const thumbUrl = getCoverThumbUrl(cUrl);
+            const reason = getAlbumRelistenReason(item);
+            const prevR = getAlbumPrevRating(item);
+            const prevStr = prevR !== null ? ` • ${prevR.toFixed(1)}★` : "";
+            return `
+              <button type="button" class="swap-cand-card" data-pull-recal-id="${escapeHtml(item.id)}" ${canPull ? "" : "disabled"} title="Add ${escapeHtml(item.artist)} — ${escapeHtml(item.title)} to ${escapeHtml(targetMonthLabel)}">
+                <img src="${escapeHtml(thumbUrl)}" data-full-src="${escapeHtml(cUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
+                <div class="swap-cand-meta">
+                  <div class="swap-cand-title">${escapeHtml(item.title || "Untitled")}</div>
+                  <div class="swap-cand-artist">${escapeHtml(item.artist || "Unknown Artist")}</div>
+                  <div class="pull-recal-cand-reason"><i class='bx bx-revision'></i> ${escapeHtml(reason)}${escapeHtml(prevStr)}</div>
+                </div>
+                <span class="swap-cand-icon" aria-hidden="true"><i class='bx bx-plus-circle'></i></span>
+              </button>
+            `;
+          }).join("")
+        : `<div class="swap-empty-note">${queueEntries.length === 0 ? "Your Recalibrate Queue is empty — switch to \"Search All Past Spins\" above to pull any historical spin!" : "No queued relistens match this filter."}</div>`;
+    } else {
+      controlsHtml = `
+        <div class="swap-controls-row">
+          <div class="swap-search-wrap" style="flex: 1;">
+            <i class='bx bx-search swap-search-icon'></i>
+            <input type="text" id="pullRecalSpinSearchInput" class="sosa-search-input swap-search-input" placeholder="Search all historical spins by album title or artist..." value="${escapeHtml(pullRecalSpinQuery)}" autocomplete="off">
+          </div>
+        </div>
+      `;
+    }
+
+    pullRecalModalBody.innerHTML = `
+      <div class="swap-modal-inner">
+        <div class="swap-source-banner pull-recal-banner">
+          <div class="swap-source-left">
+            <div class="swap-source-text">
+              <div class="swap-source-kicker">Scheduling Into ${escapeHtml(targetMonthLabel)}</div>
+              <div class="swap-source-title">${pullRecalMode === "spins" ? "Search entire spins history to autofill a Recalibrate slot" : `Pick up to ${MAX_MONTHLY_RECALIBRATE} albums from your Recalibrate Queue`}</div>
+            </div>
+          </div>
+          <div class="pull-recal-cap-pills">
+            <span class="pull-cap-pill${recalFull ? " is-full" : ""}"><i class='bx bx-revision'></i> ${currentRecalCount} / ${MAX_MONTHLY_RECALIBRATE} Recal</span>
+            <span class="pull-cap-pill"><i class='bx bx-grid-alt'></i> ${currentTotalCount} Total</span>
+          </div>
+        </div>
+
+        ${fullNoticeHtml}
+        ${modeTabsHtml}
+        ${controlsHtml}
 
         <div class="swap-candidates-grid" id="pullRecalCandidatesGrid">
           ${candidatesHtml}
@@ -8139,33 +8602,93 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
     `;
 
-    pullRecalModalBody.querySelectorAll(".swap-m-pill[data-pull-reason]").forEach(btn => {
+    pullRecalModalBody.querySelectorAll(".pull-recal-mode-btn[data-pull-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        pullRecalReasonFilter = btn.getAttribute("data-pull-reason") || "all";
+        const nextMode = btn.getAttribute("data-pull-mode") || "queue";
+        if (nextMode === pullRecalMode) return;
+        pullRecalMode = nextMode;
         renderPullRecalibrateModalContent();
-      });
-    });
-
-    const searchEl = document.getElementById("pullRecalSearchInput");
-    if (searchEl) {
-      searchEl.addEventListener("input", () => {
-        pullRecalSearchQuery = searchEl.value || "";
-        const caret = searchEl.selectionStart;
-        renderPullRecalibrateModalContent();
-        const nextInput = document.getElementById("pullRecalSearchInput");
-        if (nextInput) {
-          nextInput.focus();
-          try { nextInput.setSelectionRange(caret, caret); } catch (_) {}
+        if (pullRecalMode === "spins") {
+          const inp = document.getElementById("pullRecalSpinSearchInput");
+          if (inp) inp.focus();
         }
       });
-    }
-
-    pullRecalModalBody.querySelectorAll(".swap-cand-card[data-pull-recal-id]").forEach(card => {
-      card.addEventListener("click", () => {
-        const albumId = card.getAttribute("data-pull-recal-id");
-        if (albumId) executePullFromRecalibrateQueue(albumId);
-      });
     });
+
+    if (pullRecalMode === "queue") {
+      pullRecalModalBody.querySelectorAll(".swap-m-pill[data-pull-reason]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          pullRecalReasonFilter = btn.getAttribute("data-pull-reason") || "all";
+          renderPullRecalibrateModalContent();
+        });
+      });
+
+      const searchEl = document.getElementById("pullRecalSearchInput");
+      if (searchEl) {
+        searchEl.addEventListener("input", () => {
+          pullRecalSearchQuery = searchEl.value || "";
+          const caret = searchEl.selectionStart;
+          renderPullRecalibrateModalContent();
+          const nextInput = document.getElementById("pullRecalSearchInput");
+          if (nextInput) {
+            nextInput.focus();
+            try { nextInput.setSelectionRange(caret, caret); } catch (_) {}
+          }
+        });
+      }
+
+      pullRecalModalBody.querySelectorAll(".swap-cand-card[data-pull-recal-id]").forEach(card => {
+        card.addEventListener("click", () => {
+          const albumId = card.getAttribute("data-pull-recal-id");
+          if (albumId) executePullFromRecalibrateQueue(albumId);
+        });
+      });
+    } else {
+      const reasonSel = document.getElementById("pullRecalReasonSelect");
+      if (reasonSel) {
+        reasonSel.addEventListener("change", () => {
+          pullRecalSelectedReason = reasonSel.value || "Memory Fog";
+        });
+      }
+
+      renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+
+      const spinSearchEl = document.getElementById("pullRecalSpinSearchInput");
+      if (spinSearchEl) {
+        spinSearchEl.addEventListener("input", () => {
+          pullRecalSpinQuery = spinSearchEl.value || "";
+          clearTimeout(pullRecalSpinDebounceTimer);
+          const q = pullRecalSpinQuery.trim();
+          pullRecalSpinError = "";
+
+          if (q.length < 2) {
+            pullRecalSpinSearchSeq++;
+            pullRecalSpinLoading = false;
+            pullRecalSpinResults = [];
+            renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+            return;
+          }
+
+          pullRecalSpinLoading = true;
+          renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+          const seq = ++pullRecalSpinSearchSeq;
+          pullRecalSpinDebounceTimer = setTimeout(async () => {
+            try {
+              const rows = await searchHistoricalSpins(q);
+              if (seq !== pullRecalSpinSearchSeq) return;
+              pullRecalSpinResults = rows;
+              pullRecalSpinLoading = false;
+              renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+            } catch (err) {
+              if (seq !== pullRecalSpinSearchSeq) return;
+              pullRecalSpinLoading = false;
+              pullRecalSpinError = err.message || "Search failed";
+              renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+            }
+          }, 260);
+        });
+      }
+    }
   }
 
   function openPullRecalibrateModal() {
@@ -8173,6 +8696,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (activeMonth === "recalibrate" || activeMonth === "relisten") return;
     pullRecalSearchQuery = "";
     pullRecalReasonFilter = "all";
+    pullRecalMode = "queue";
+    pullRecalSpinQuery = "";
+    pullRecalSpinResults = [];
+    pullRecalSpinLoading = false;
+    pullRecalSpinError = "";
     renderPullRecalibrateModalContent();
     openAeroModal(pullRecalibrateModal);
   }
@@ -8390,6 +8918,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
       isEditingRecalEntry = false;
+      resetAddModalSpinSearch();
       if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
       if (addRelistenReason) addRelistenReason.value = "Memory Fog";
       if (addPrevRating) addPrevRating.value = "";
@@ -8600,7 +9129,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             track_ratings: trackRatings
           };
 
-          if (targetMonth === "recalibrate") {
+          const shouldSaveNewRelistenMeta = targetMonth === "recalibrate" || isEditingRecalEntry;
+          if (shouldSaveNewRelistenMeta) {
             newRecord.relisten_reason = relistenReasonVal;
             newRecord.prev_rating = prevRatingVal;
           }
@@ -8627,7 +9157,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                   saveLocalRymRating(retryInserted[0].id, rymRatingVal);
                   saveLocalChallengeTracks(retryInserted[0].id, trackRatings);
                   saveLocalChallengeType(retryInserted[0].id, releaseTypeVal);
-                  if (targetMonth === "recalibrate") {
+                  if (shouldSaveNewRelistenMeta) {
                     saveLocalRelistenMeta(retryInserted[0].id, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
                   }
                 }
@@ -8657,6 +9187,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (addReleaseType) addReleaseType.value = "Album";
         if (addRymRating) addRymRating.value = "";
         if (addPrevRating) addPrevRating.value = "";
+        isEditingRecalEntry = false;
+        resetAddModalSpinSearch();
         if (relistenFieldsContainer) relistenFieldsContainer.style.display = "none";
         window.addGenresManager.setTags([]);
         window.addSecondaryGenresManager.setTags([]);

@@ -10862,3 +10862,369 @@ body.dark-mode .export-dim-readout {
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* ============================================================
+   ISSUE #111: HISTORICAL SPINS SEARCH FOR RECALIBRATE ENTRIES
+   (Both #addModal Autofill & #pullRecalibrateModal Picker)
+   ============================================================ */
+.recal-spin-search-wrap {
+  position: relative;
+  margin-bottom: 0.55rem;
+}
+
+.recal-spin-search-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.recal-spin-search-head .modal-field-sublabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #b45309;
+  margin: 0;
+}
+
+body.dark-mode .recal-spin-search-head .modal-field-sublabel {
+  color: #fcd34d;
+}
+
+.recal-spin-search-status {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recal-spin-search-status.is-success {
+  color: #059669;
+}
+
+body.dark-mode .recal-spin-search-status {
+  color: #94a3b8;
+}
+
+body.dark-mode .recal-spin-search-status.is-success {
+  color: #6ee7b7;
+}
+
+.recal-spin-search-input-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.recal-spin-search-icon {
+  position: absolute;
+  left: 9px;
+  font-size: 0.95rem;
+  color: #d97706;
+  pointer-events: none;
+}
+
+.recal-spin-search-input {
+  padding-left: 28px !important;
+  padding-right: 26px !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+.recal-spin-search-input:focus {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2) !important;
+}
+
+.recal-spin-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.recal-spin-search-clear:hover {
+  background: rgba(148, 163, 184, 0.22);
+  color: #0f172a;
+}
+
+body.dark-mode .recal-spin-search-clear:hover {
+  color: #f8fafc;
+}
+
+.recal-spin-search-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  max-height: 250px;
+  overflow-y: auto;
+  border-radius: 8px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22), inset 0 1px 0 #ffffff;
+}
+
+body.dark-mode .recal-spin-search-dropdown {
+  background: rgba(15, 23, 42, 0.97);
+  border-color: rgba(251, 191, 36, 0.42);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+.recal-spin-result-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.recal-spin-result-row:hover,
+.recal-spin-result-row:focus-visible {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: rgba(245, 158, 11, 0.55);
+  outline: none;
+}
+
+body.dark-mode .recal-spin-result-row:hover,
+body.dark-mode .recal-spin-result-row:focus-visible {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.recal-spin-result-cover {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 4px !important;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+}
+
+.recal-spin-result-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.recal-spin-result-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .recal-spin-result-title {
+  color: #f8fafc;
+}
+
+.recal-spin-result-artist {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .recal-spin-result-artist {
+  color: #94a3b8;
+}
+
+.recal-spin-result-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.recal-spin-rating-chip {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  white-space: nowrap;
+}
+
+body.dark-mode .recal-spin-rating-chip {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+}
+
+.recal-spin-date-chip {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+  white-space: nowrap;
+}
+
+body.dark-mode .recal-spin-date-chip {
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+
+.recal-spin-empty {
+  padding: 10px 12px;
+  font-size: 0.74rem;
+  color: #64748b;
+  text-align: center;
+}
+
+body.dark-mode .recal-spin-empty {
+  color: #94a3b8;
+}
+
+/* Pull Recalibrate Modal — Mode Switcher & Historical Search Controls */
+.pull-recal-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pull-recal-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+body.dark-mode .pull-recal-mode-tabs {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.pull-recal-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body.dark-mode .pull-recal-mode-btn {
+  color: #cbd5e1;
+}
+
+.pull-recal-mode-btn.active {
+  color: #ffffff;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  border-color: #b45309;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.pull-recal-reason-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+body.dark-mode .pull-recal-reason-select-wrap {
+  color: #cbd5e1;
+}
+
+.pull-recal-reason-select-wrap select {
+  font-size: 0.74rem;
+  padding: 4px 8px;
+  max-width: 175px;
+}
+
+.pull-recal-spin-card-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.pull-recal-spin-card-wrap .swap-cand-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.pull-recal-spin-edit-btn {
+  width: 30px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(255, 255, 255, 0.85);
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.pull-recal-spin-edit-btn:hover {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+body.dark-mode .pull-recal-spin-edit-btn {
+  background: rgba(30, 41, 59, 0.78);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+
+body.dark-mode .pull-recal-spin-edit-btn:hover {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.pull-recal-spin-submeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
