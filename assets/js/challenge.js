@@ -188,26 +188,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   let activeRelistenReason = "all";
 
   const RELISTEN_REASONS = [
-    "Memory Fog",
-    "Perspective Shift",
-    "Tunnel Vision",
-    "Second Chance",
-    "Time Capsule",
-    "Ill-Timed",
-    "Discography Run",
-    "Slow Burn"
+    "Hazy",
+    "Longevity",
+    "Fresh Ears",
+    "Deep Dive"
   ];
 
   const REASON_MIGRATION_MAP = {
-    "single-track lock": "Tunnel Vision",
-    "nostalgia check": "Time Capsule",
-    "acquired taste": "Slow Burn",
-    "vibe mismatch": "Ill-Timed",
-    "format upgrade": "Perspective Shift"
+    "memory fog": "Hazy",
+    "time capsule": "Longevity",
+    "nostalgia check": "Longevity",
+    "perspective shift": "Fresh Ears",
+    "second chance": "Fresh Ears",
+    "ill-timed": "Fresh Ears",
+    "slow burn": "Fresh Ears",
+    "acquired taste": "Fresh Ears",
+    "vibe mismatch": "Fresh Ears",
+    "format upgrade": "Fresh Ears",
+    "tunnel vision": "Deep Dive",
+    "discography run": "Deep Dive",
+    "single-track lock": "Deep Dive"
   };
 
   function normalizeRelistenReason(rawReason) {
-    if (!rawReason) return "Memory Fog";
+    if (!rawReason) return "Hazy";
     const trimmed = String(rawReason).trim();
     const lower = trimmed.toLowerCase();
     if (REASON_MIGRATION_MAP[lower]) {
@@ -471,7 +475,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (album.relisten_reason) return normalizeRelistenReason(album.relisten_reason);
     const local = getLocalRelistenMeta()[album.id];
     if (local && local.relisten_reason) return normalizeRelistenReason(local.relisten_reason);
-    return "Memory Fog";
+    return "Hazy";
   }
 
   function getAlbumPrevRating(album) {
@@ -558,7 +562,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         movements: s.movements,
         track_ratings: Array.isArray(s.track_ratings) ? s.track_ratings : [],
         month: "recalibrate",
-        relisten_reason: s.relisten_reason || "Perspective Shift",
+        relisten_reason: s.relisten_reason || "Fresh Ears",
         prev_rating: (s.rating_shift && s.rating_shift.from) ? s.rating_shift.from : null,
         is_spin_source: true
       });
@@ -8014,7 +8018,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let pullRecalReasonFilter = "all";
   let pullRecalMode = "queue"; // "queue" | "spins"
   let pullRecalSpinQuery = "";
-  let pullRecalSelectedReason = "Memory Fog";
+  let pullRecalSelectedReason = "Hazy";
   let pullRecalSpinResults = [];
   let pullRecalSpinLoading = false;
   let pullRecalSpinError = "";
@@ -8367,7 +8371,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (addMonth) addMonth.value = targetMonth;
     isEditingRecalEntry = true;
     if (relistenFieldsContainer) relistenFieldsContainer.style.display = "block";
-    if (addRelistenReason) addRelistenReason.value = pullRecalSelectedReason || "Memory Fog";
+    if (addRelistenReason) addRelistenReason.value = pullRecalSelectedReason || "Hazy";
     closeCustomMonthMenu();
     syncCustomMonthDropdownUI();
     if (submitAddAlbumBtn) submitAddAlbumBtn.textContent = "Save to Recalibrate";
@@ -8421,7 +8425,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       month: targetMonth,
       year: targetYear,
       position: maxPos + 1,
-      relisten_reason: pullRecalSelectedReason || "Memory Fog",
+      relisten_reason: pullRecalSelectedReason || "Hazy",
       prev_rating: Number.isFinite(parsedPrev) ? parsedPrev : null,
       genres: safeToArray(spin.genres),
       secondary_genres: safeToArray(spin.secondary_genres),
@@ -8647,7 +8651,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const reasonSel = document.getElementById("pullRecalReasonSelect");
       if (reasonSel) {
         reasonSel.addEventListener("change", () => {
-          pullRecalSelectedReason = reasonSel.value || "Memory Fog";
+          pullRecalSelectedReason = reasonSel.value || "Hazy";
         });
       }
 
@@ -8920,7 +8924,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       isEditingRecalEntry = false;
       resetAddModalSpinSearch();
       if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
-      if (addRelistenReason) addRelistenReason.value = "Memory Fog";
+      if (addRelistenReason) addRelistenReason.value = "Hazy";
       if (addPrevRating) addPrevRating.value = "";
 
       window.addGenresManager.setTags([]);
@@ -8983,7 +8987,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? addMonth.value.trim().toLowerCase()
           : activeMonth.toLowerCase();
 
-        const relistenReasonVal = addRelistenReason ? addRelistenReason.value : "Memory Fog";
+        const relistenReasonVal = addRelistenReason ? addRelistenReason.value : "Hazy";
         const parsedPrev = (addPrevRating && addPrevRating.value.trim()) ? parseFloat(addPrevRating.value.trim()) : NaN;
         const prevRatingVal = Number.isFinite(parsedPrev) ? parsedPrev : null;
 
