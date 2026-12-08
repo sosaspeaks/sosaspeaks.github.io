@@ -5,7 +5,7 @@ const REMOTE_FETCH_TIMEOUT_MS = 12000;
 const AUTH_FETCH_TIMEOUT_MS = 8000;
 const MAX_BATCH_TRACKS = 50;
 const MAX_SC_PER_TRACK_LOOKUPS = 20;
-const ALLOWED_FOLDERS = new Set(["covers", "artists"]);
+const ALLOWED_FOLDERS = new Set(["covers", "artists", "article-images"]);
 
 // Raster image allowlist only (SVG intentionally excluded to prevent stored XSS)
 const EXT_FROM_MIME = {
@@ -1456,7 +1456,7 @@ export default {
       }
 
       if (!ALLOWED_FOLDERS.has(folder)) {
-        return jsonResponse({ error: "Invalid folder (must be covers or artists)." }, 400, corsHeaders);
+        return jsonResponse({ error: "Invalid folder (must be covers, artists, or article-images)." }, 400, corsHeaders);
       }
 
       // Verify actual raster magic bytes (rejects SVG, HTML, polyglots, and spoofed MIME types)

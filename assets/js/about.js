@@ -26,7 +26,11 @@
     if (!raw) return "";
     if (raw.startsWith(LEGACY_STORAGE_PREFIX)) {
       const rest = raw.slice(LEGACY_STORAGE_PREFIX.length);
-      if (rest.startsWith("covers/") || rest.startsWith("artists/")) {
+      if (
+        rest.startsWith("covers/") ||
+        rest.startsWith("artists/") ||
+        rest.startsWith("article-images/")
+      ) {
         return `${R2_PUBLIC_BASE}/${rest}`;
       }
     }

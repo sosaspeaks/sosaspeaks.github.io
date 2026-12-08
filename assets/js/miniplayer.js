@@ -145,7 +145,7 @@
             <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
           </div>
           <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-            <img src="assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
+            <img src="assets/icons/aero/close.png" alt="Close" class="mini-close-icon">
           </button>
         </div>
 
@@ -181,8 +181,8 @@
             <div class="wmp-orb-stage">
               <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
                 <div class="wmp-orb-glass-reflection"></div>
-                <img src="assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-                <img src="assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
+                <img src="assets/icons/aero/play.png" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
+                <img src="assets/icons/aero/pause.png" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
               </button>
             </div>
             <button type="button" class="wmp-ctrl-btn" id="wmpFfBtn" onclick="wmpSkip(10)" title="Fast Forward 10s">
@@ -618,8 +618,8 @@
                   <i class='bx bx-rewind'></i>
                 </button>
                 <button type="button" class="wmp-vid-orb-btn" id="wmpVidPlayBtn" title="Play / Pause" aria-label="Play or Pause">
-                  <img src="assets/icons/aero/play.ico" alt="Play" id="wmpVidPlayIcon">
-                  <img src="assets/icons/aero/pause.ico" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
+                  <img src="assets/icons/aero/play.png" alt="Play" id="wmpVidPlayIcon">
+                  <img src="assets/icons/aero/pause.png" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
                 </button>
                 <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidFfBtn" title="Forward 10s" aria-label="Forward 10 seconds">
                   <i class='bx bx-fast-forward'></i>

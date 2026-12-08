@@ -26,7 +26,7 @@
     <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
     <!-- Link to CSS -->
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261201b">
+    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261208a">
     <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
     <link rel="stylesheet" href="assets/css/dock.css?v=20261129a">
     <link rel="stylesheet" href="assets/css/track-url-fetcher.css?v=20261122b">
@@ -53,10 +53,10 @@
                   />
                 </button>
                 <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
                 <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
-                    <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                    <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -122,7 +122,7 @@
               <button type="button" id="composerPrompt" class="aero-admin-icon-btn admin-log-btn admin-only" style="display: none;" aria-label="Log a Spin">
                 <span class="taskbar-tooltip admin-tooltip">Log a Spin</span>
                 <div class="admin-icon-stage admin-stage-emerald">
-                  <img src="assets/icons/aero/log.ico" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <img src="assets/icons/aero/log.png" alt="" class="aero-admin-icon" aria-hidden="true">
                   <div class="admin-icon-reflection admin-refl-log" aria-hidden="true"></div>
                 </div>
               </button>
@@ -146,14 +146,14 @@
               <a href="/studio" class="aero-admin-icon-btn admin-studio-btn admin-only" style="display: none; text-decoration: none;" aria-label="Writing Studio">
                 <span class="taskbar-tooltip admin-tooltip">Writing Studio</span>
                 <div class="admin-icon-stage admin-stage-emerald">
-                  <img src="assets/icons/aero/edit.ico" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <img src="assets/icons/aero/edit.png" alt="" class="aero-admin-icon" aria-hidden="true">
                   <div class="admin-icon-reflection admin-refl-studio" aria-hidden="true"></div>
                 </div>
               </a>
               <button type="button" id="openArtistDirectoryBtn" class="aero-admin-icon-btn admin-artists-btn admin-only" style="display: none;" aria-label="Artist Directory">
                 <span class="taskbar-tooltip admin-tooltip">Artist Directory</span>
                 <div class="admin-icon-stage admin-stage-sky">
-                  <img src="assets/icons/aero/wlm.ico" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <img src="assets/icons/aero/wlm.png" alt="" class="aero-admin-icon" aria-hidden="true">
                   <div class="admin-icon-reflection admin-refl-queue" aria-hidden="true"></div>
                 </div>
               </button>
@@ -766,7 +766,7 @@
     <div class="window glass w7-modal-window artist-dir-window" role="dialog" aria-modal="true" aria-labelledby="artistDirTitle">
       <div class="title-bar">
         <div class="title-bar-text" id="artistDirTitle">
-          <img src="assets/icons/aero/wlm.ico" alt="" class="w7-title-icon">
+          <img src="assets/icons/aero/wlm.png" alt="" class="w7-title-icon">
           <span>Artist Directory &amp; Metadata Manager</span>
         </div>
         <div class="title-bar-controls">
@@ -1000,7 +1000,7 @@
           <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
         </div>
         <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-          <img src="assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
+          <img src="assets/icons/aero/close.png" alt="Close" class="mini-close-icon">
         </button>
       </div>
 
@@ -1041,8 +1041,8 @@
           <div class="wmp-orb-stage">
             <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
               <div class="wmp-orb-glass-reflection"></div>
-              <img src="assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
             </button>
           </div>
 
@@ -1069,17 +1069,12 @@
       </div>
     </div>
 
-    <!-- JQuery Link -->
-    <script
-			  src="https://code.jquery.com/jquery-3.7.1.js"
-			  integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4="
-			  crossorigin="anonymous"></script>
     <!-- Link to JS -->
     <button type="button" class="to-top" aria-label="Scroll to top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/sosa-auth.js?v=20261129a"></script>
-<script src="assets/js/sosa-shared.js?v=20261207g"></script>
-<script src="assets/js/miniplayer.js?v=20261129d"></script>
+<script src="assets/js/sosa-shared.js?v=20261208b"></script>
+<script src="assets/js/miniplayer.js?v=20261208a"></script>
     <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
@@ -1088,7 +1083,7 @@
         <span class="taskbar-tooltip">Timeline Feed</span>
         <div class="start-orb-glass">
           <div class="start-orb-reflection"></div>
-          <img src="assets/images/homepics/Folder203.ico" alt="Timeline Feed" class="start-orb-icon">
+          <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
         </div>
       </a>
 
@@ -1097,7 +1092,7 @@
         <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
           <span class="taskbar-tooltip">Challenge Grid</span>
           <div class="app-btn-plate">
-            <img src="assets/icons/aero/challenge.ico" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+            <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
           </div>
         </a>
         <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
@@ -1122,9 +1117,8 @@
     </div>
   </nav>
 
-  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
   <script src="assets/js/track-url-fetcher.js?v=20261123a"></script>
-  <script src="assets/js/sosaspins.js?v=20261207g"></script>
+  <script src="assets/js/sosaspins.js?v=20261208a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261123a"></script>
   <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>

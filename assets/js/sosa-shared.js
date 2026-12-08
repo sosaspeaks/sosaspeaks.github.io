@@ -57,7 +57,21 @@
 
   function isHostedAssetUrl(url) {
     const u = String(url || "").trim();
-    return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
+    return u.includes("assets.sosaspeaks.org");
+  }
+
+  function isR2AssetUrl(url) {
+    return /^https:\/\/assets\.sosaspeaks\.org\//i.test(String(url || "").trim());
+  }
+
+  function isR2CorsAllowedOrigin() {
+    const origin =
+      typeof global !== "undefined" && global.location ? String(global.location.origin || "") : "";
+    return origin === "https://sosaspeaks.org" || origin === "https://sosaspeaks.github.io";
+  }
+
+  function r2CrossOriginAttr(url) {
+    return isR2AssetUrl(url) && isR2CorsAllowedOrigin() ? ' crossorigin="anonymous"' : "";
   }
 
   function normalizeLegacyStorageUrl(url) {
@@ -65,7 +79,11 @@
     const raw = String(url).trim();
     if (raw.startsWith(LEGACY_STORAGE_PREFIX)) {
       const rest = raw.slice(LEGACY_STORAGE_PREFIX.length);
-      if (rest.startsWith("covers/") || rest.startsWith("artists/")) {
+      if (
+        rest.startsWith("covers/") ||
+        rest.startsWith("artists/") ||
+        rest.startsWith("article-images/")
+      ) {
         return `${R2_PUBLIC_BASE}/${rest}`;
       }
     }
@@ -370,6 +388,8 @@
     safeToArray,
     parseLogDate,
     isHostedAssetUrl,
+    isR2AssetUrl,
+    r2CrossOriginAttr,
     normalizeLegacyStorageUrl,
     getImageExtFromMime,
     sanitizeMemoImageUrl,

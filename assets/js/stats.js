@@ -18,6 +18,22 @@
         : null)
     : null;
 
+  const normalizeLegacyStorageUrl =
+    hasWindow && window.SosaShared && typeof window.SosaShared.normalizeLegacyStorageUrl === "function"
+      ? window.SosaShared.normalizeLegacyStorageUrl
+      : (url) => {
+          if (!url) return url;
+          const raw = String(url).trim();
+          const prefix = "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+          if (raw.startsWith(prefix)) {
+            const rest = raw.slice(prefix.length);
+            if (rest.startsWith("covers/") || rest.startsWith("artists/") || rest.startsWith("article-images/")) {
+              return `https://assets.sosaspeaks.org/${rest}`;
+            }
+          }
+          return raw;
+        };
+
   const DEFAULT_ARTIST_ALIASES = [
     { primary: "JPEGMAFIA", aliases: ["Devon Hendryx"] },
     { primary: "Jane Remover", aliases: ["leroy"] },
@@ -4715,27 +4731,46 @@
       let backlogData = [];
       let profilesData = [];
       if (supabaseClient) {
-        const [spinsRes, backlogRes, profilesRes] = await Promise.all([
+        const STATS_SPIN_COLS =
+          "id, artist, title, year, type, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, rym_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+        const STATS_BACKLOG_COLS =
+          "id, artist, title, month, year, release_year, type, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+        const STATS_BACKLOG_COLS_LEGACY =
+          "id, artist, title, month, year, release_year, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+
+        let [spinsRes, backlogRes, profilesRes] = await Promise.all([
           supabaseClient
             .from("spins")
-            .select("*")
+            .select(STATS_SPIN_COLS)
             .order("id", { ascending: false }),
           supabaseClient
             .from("challenge_backlog")
-            .select("*"),
+            .select(STATS_BACKLOG_COLS),
           supabaseClient
             .from("artist_profiles")
             .select("canonical_artist,aliases,artist_kind,member_of,portrait_url")
         ]);
 
+        if (backlogRes?.error && String(backlogRes.error.message || "").toLowerCase().includes("type")) {
+          backlogRes = await supabaseClient
+            .from("challenge_backlog")
+            .select(STATS_BACKLOG_COLS_LEGACY);
+        }
+
         if (spinsRes && spinsRes.data && spinsRes.data.length) {
-          data = spinsRes.data;
+          data = spinsRes.data.map(row =>
+            row && row.cover_url ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) } : row
+          );
         }
         if (backlogRes && backlogRes.data && backlogRes.data.length) {
-          backlogData = backlogRes.data;
+          backlogData = backlogRes.data.map(row =>
+            row && row.cover_url ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) } : row
+          );
         }
         if (profilesRes && !profilesRes.error && Array.isArray(profilesRes.data)) {
-          profilesData = profilesRes.data;
+          profilesData = profilesRes.data.map(row =>
+            row && row.portrait_url ? { ...row, portrait_url: normalizeLegacyStorageUrl(row.portrait_url) } : row
+          );
         }
       }
 

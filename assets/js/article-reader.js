@@ -88,9 +88,29 @@
     return (tmp.textContent || tmp.innerText || "").trim();
   }
 
+  const R2_PUBLIC_BASE = "https://assets.sosaspeaks.org";
+  const LEGACY_STORAGE_PREFIX =
+    "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+
+  function normalizeLegacyStorageUrl(url) {
+    if (!url) return "";
+    const raw = String(url).trim();
+    if (raw.startsWith(LEGACY_STORAGE_PREFIX)) {
+      const rest = raw.slice(LEGACY_STORAGE_PREFIX.length);
+      if (
+        rest.startsWith("covers/") ||
+        rest.startsWith("artists/") ||
+        rest.startsWith("article-images/")
+      ) {
+        return `${R2_PUBLIC_BASE}/${rest}`;
+      }
+    }
+    return raw;
+  }
+
   function normalizeAssetPath(url) {
     if (!url) return "";
-    const trimmed = String(url).trim();
+    const trimmed = normalizeLegacyStorageUrl(url);
     if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
     return trimmed
       .replace(/^(\.\.\/)+assets\//i, "assets/")
@@ -99,10 +119,15 @@
 
   function normalizeBodyHtmlAssets(html) {
     if (!html) return "";
-    return String(html).replace(
-      /(src|href)=["']((?:\.\.\/)+|\/)?assets\//gi,
-      '$1="assets/'
-    );
+    return String(html)
+      .replace(
+        /https:\/\/gxgfuomkjrhixcjfvhvj\.supabase\.co\/storage\/v1\/object\/public\/(covers|artists|article-images)\//gi,
+        `${R2_PUBLIC_BASE}/$1/`
+      )
+      .replace(
+        /(src|href)=["']((?:\.\.\/)+|\/)?assets\//gi,
+        '$1="assets/'
+      );
   }
 
   function preservePoetryLeadingSpaces(line) {
@@ -353,8 +378,8 @@
   function showErrorWindow({ title, heading, message, isAdmin = false, slug = "" }) {
     document.title = `${heading} — SosaSpeaks`;
     if (statusTitleText) statusTitleText.textContent = title || "SosaSpeaks Archive — Error";
-    if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/close.ico";
-    if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/close.ico";
+    if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/close.png";
+    if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/close.png";
     if (statusHeading) statusHeading.textContent = heading || "Article Not Found";
     if (statusCopy) statusCopy.textContent = message || "This article could not be loaded.";
     if (statusProgressTrack) statusProgressTrack.style.display = "none";
@@ -453,13 +478,21 @@
         : "";
 
     const heroUrl = normalizeAssetPath(article.hero_image_url);
+    const isCorsOrigin =
+      window.location &&
+      (window.location.origin === "https://sosaspeaks.org" ||
+        window.location.origin === "https://sosaspeaks.github.io");
+    const heroCrossOrigin =
+      isCorsOrigin && /^https:\/\/assets\.sosaspeaks\.org\//i.test(heroUrl)
+        ? ' crossorigin="anonymous"'
+        : "";
     const heroCaption = (article.hero_image_caption || "").trim();
     const heroOrigCls = article.hero_original_dimensions ? " is-original-hero" : "";
     const heroHtml = heroUrl
       ? `
         <div class="post-image-wrapper aero-media-window is-hero-window${heroOrigCls}${heroCaption ? " has-caption" : ""}" data-aero-enhanced="1">
           <div class="aero-media-viewport">
-            <img src="${escapeHtml(heroUrl)}" alt="${escapeHtml(stripHtml(article.title))}" class="header-img">
+            <img src="${escapeHtml(heroUrl)}" alt="${escapeHtml(stripHtml(article.title))}" class="header-img"${heroCrossOrigin}>
           </div>
           ${
             heroCaption
@@ -516,6 +549,14 @@
     const album = escapeHtml(article.study_album || stripHtml(article.title));
     const year = article.study_year ? `(${escapeHtml(article.study_year)})` : "";
     const coverUrl = normalizeAssetPath(article.hero_image_url || "assets/images/spins/placeholder.png");
+    const isCorsOrigin =
+      window.location &&
+      (window.location.origin === "https://sosaspeaks.org" ||
+        window.location.origin === "https://sosaspeaks.github.io");
+    const coverCrossOrigin =
+      isCorsOrigin && /^https:\/\/assets\.sosaspeaks\.org\//i.test(coverUrl)
+        ? ' crossorigin="anonymous"'
+        : "";
     const dateStr = formatDisplayDate(article.published_at || article.created_at);
     const categories = Array.isArray(article.categories) && article.categories.length > 0
       ? article.categories
@@ -542,7 +583,7 @@
         <div class="study-cover-frame">
           <div class="study-cover-stage">
             <div class="study-cover-sleeve">
-              <img src="${escapeHtml(coverUrl)}" alt="${artist} — ${album}" class="study-album-cover" id="studyCoverImg">
+              <img src="${escapeHtml(coverUrl)}" alt="${artist} — ${album}" class="study-album-cover" id="studyCoverImg"${coverCrossOrigin}>
               <div class="study-cover-gloss"></div>
             </div>
             <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('${escapeHtml(coverUrl)}');"></div>
@@ -700,7 +741,7 @@
 
     if (article.post_type === "sosa-study") {
       try {
-        await loadScript("assets/js/sosa-study.js?v=20261123b");
+        await loadScript("assets/js/sosa-study.js?v=20261208a");
       } catch (scriptErr) {
         console.warn("Could not load sosa-study.js:", scriptErr);
       }
@@ -1129,8 +1170,8 @@
               <i class='bx bx-rewind'></i>
             </button>
             <button type="button" class="aero-vid-orb-btn js-vid-play-btn" title="Play / Pause" aria-label="Play or Pause">
-              <img src="assets/icons/aero/play.ico" alt="Play" class="js-vid-play-icon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="js-vid-pause-icon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="js-vid-play-icon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="js-vid-pause-icon" style="display: none;">
             </button>
             <button type="button" class="wmp-ctrl-btn aero-vid-ctrl-sm js-vid-ff" title="Forward 10s" aria-label="Forward 10 seconds">
               <i class='bx bx-fast-forward'></i>

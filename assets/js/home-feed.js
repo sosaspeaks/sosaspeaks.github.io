@@ -84,9 +84,29 @@
     return (doc.body && doc.body.textContent ? doc.body.textContent : "").trim();
   }
 
+  const R2_PUBLIC_BASE = "https://assets.sosaspeaks.org";
+  const LEGACY_STORAGE_PREFIX =
+    "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+
+  function normalizeLegacyStorageUrl(url) {
+    if (!url || typeof url !== "string") return "";
+    const raw = url.trim();
+    if (raw.startsWith(LEGACY_STORAGE_PREFIX)) {
+      const rest = raw.slice(LEGACY_STORAGE_PREFIX.length);
+      if (
+        rest.startsWith("covers/") ||
+        rest.startsWith("artists/") ||
+        rest.startsWith("article-images/")
+      ) {
+        return `${R2_PUBLIC_BASE}/${rest}`;
+      }
+    }
+    return raw;
+  }
+
   function sanitizeUrl(url) {
     if (!url || typeof url !== "string") return "";
-    const trimmed = url.trim();
+    const trimmed = normalizeLegacyStorageUrl(url);
     if (/^(https?:\/\/|assets\/|\.\/|\/)/i.test(trimmed)) {
       return escapeHtml(trimmed);
     }
@@ -95,7 +115,7 @@
 
   function sanitizeCssUrl(url) {
     if (!url || typeof url !== "string") return "";
-    const trimmed = url.trim();
+    const trimmed = normalizeLegacyStorageUrl(url);
     if (!/^(https?:\/\/|assets\/|\.\/|\/)/i.test(trimmed)) return "";
     return trimmed.replace(/['"()\\\r\n]/g, (ch) => encodeURIComponent(ch));
   }
@@ -243,7 +263,7 @@
           if (!r?.cover_url) return;
           const k = normalizeStudyKey(r.artist, r.title);
           if (k !== "::" && !coverMap.has(k)) {
-            coverMap.set(k, r.cover_url);
+            coverMap.set(k, normalizeLegacyStorageUrl(r.cover_url));
           }
         });
       };

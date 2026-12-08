@@ -88,9 +88,9 @@
     if (_coverCache.has(url)) return _coverCache.get(url);
 
     const promise = (async () => {
-      // Primary: CORS fetch -> ObjectURL bypasses Chrome/Safari's non-CORS <img> disk-cache trap
+      // Primary: CORS fetch -> ObjectURL uses the browser HTTP cache (with 1-year immutable R2 headers)
       try {
-        const res = await fetch(url, { mode: "cors", cache: "no-cache" });
+        const res = await fetch(url, { mode: "cors", cache: "default" });
         if (res.ok) {
           const blob = await res.blob();
           const objUrl = URL.createObjectURL(blob);

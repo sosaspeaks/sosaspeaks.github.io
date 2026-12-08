@@ -2218,10 +2218,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }, durationMs);
   }
 
-  window.importBacklogToSpin = function(albumId) {
+  window.importBacklogToSpin = async function(albumId) {
     const album = backlogEntries.find(a => String(a.id) === String(albumId)) ||
                   (typeof getRelistenEntries === "function" ? getRelistenEntries().find(a => String(a.id) === String(albumId)) : null);
     if (!album) return;
+    await hydrateReleaseRichFields(album, []);
 
     let targetCover = album.cover_url || "";
     if (targetCover.startsWith("assets/")) targetCover = "../" + targetCover;
@@ -2257,12 +2258,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl("/sosaspins?action=logSpin") : "/sosaspins?action=logSpin";
   };
 
-  window.importRelistenToSpin = function(albumId) {
+  window.importRelistenToSpin = async function(albumId) {
     const album = backlogEntries.find(a => String(a.id) === String(albumId)) ||
                   getRelistenEntries().find(a => String(a.id) === String(albumId));
     if (!album) return;
 
     const priorSpin = getPriorSpin(album);
+    await hydrateReleaseRichFields(album, [priorSpin]);
 
     let targetCover = album.cover_url || (priorSpin ? priorSpin.cover_url : "") || "";
     if (targetCover.startsWith("assets/")) targetCover = "../" + targetCover;
@@ -3547,7 +3549,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? `data-play-url="${safeUrl}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${metaArtist}" data-play-album="${metaAlbum}" data-play-cover="${metaCover}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="event.preventDefault(); if (typeof window.playAudioTrackFromEl === 'function') window.playAudioTrackFromEl(this); else window.open(this.href, '_blank', 'noopener,noreferrer');"`
         : "";
       const playSlotHtml = hasUrl
-        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></a>`
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></a>`
         : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
       const nameHtml = hasUrl
         ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-name song-embed-link" ${playDataAttrs}>${escapeHtml(tr.title || "")}</a>`
@@ -3694,7 +3696,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.closeChallengeDetailModal = closeChallengeDetailModal;
 
   // Detail Modal Logic
-  window.openAlbumDetail = function(albumId) {
+  window.openAlbumDetail = async function(albumId) {
     if (!detailModal || !modalBody) return;
 
     const album = backlogEntries.find(a => String(a.id) === String(albumId)) ||
@@ -3710,6 +3712,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const match = getMatchingSpin(album, isRecalibrate);
     const priorSpin = getPriorSpin(album);
     const allSpins = getAlbumSpins(album);
+
+    // Lazy-fetch memo & track_ratings for only this single release on demand
+    await hydrateReleaseRichFields(album, [match, priorSpin, ...allSpins]);
 
     let recalibrateHeroHtml = "";
     if (isRecalibrate && relistenReason) {
@@ -3850,7 +3855,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                   <div class="fav-tracks-row">
                     <span class="fav-label">Audio:</span>
                     <div class="fav-tracks-chips">
-                      <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip single-play-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>
+                      <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip single-play-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>
                     </div>
                   </div>
                 </div>`;
@@ -3861,7 +3866,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               const title = parts[0].trim().replace(/^["“]|["”]$/g, "");
               const link = resolveFavTrackUrl(title, parts[1] ? parts[1].trim() : "", matchedTrackRatings);
               return link
-                ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>`
+                ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>`
                 : `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(title)}</span>`;
             }).join("");
 
@@ -4883,18 +4888,81 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {}
   }
 
-  // Load Data (sequence-guarded against overlapping refreshes)
+  // Load Data (sequence-guarded against overlapping refreshes; omits heavy memo & track_ratings on boot)
   const CHALLENGE_SPIN_COLS =
-    "id, artist, title, year, type, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, memo, track_ratings";
+    "id, artist, title, year, type, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks";
+  const CHALLENGE_BACKLOG_COLS =
+    "id, artist, title, month, year, release_year, type, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+  const CHALLENGE_BACKLOG_COLS_LEGACY =
+    "id, artist, title, month, year, release_year, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+
+  async function hydrateReleaseRichFields(album, spinsList = []) {
+    const tasks = [];
+    if (album && album.id && !String(album.id).startsWith("spin_") && !album._richLoaded) {
+      tasks.push(
+        sb.from("challenge_backlog")
+          .select("id, track_ratings")
+          .eq("id", album.id)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (!error && data && Array.isArray(data.track_ratings)) {
+              album.track_ratings = data.track_ratings;
+            }
+            album._richLoaded = true;
+          })
+          .catch(() => { album._richLoaded = true; })
+      );
+    }
+
+    const uniqueSpins = [];
+    const seenIds = new Set();
+    (spinsList || []).forEach((s) => {
+      if (!s || !s.id || s._richLoaded || seenIds.has(s.id)) return;
+      seenIds.add(s.id);
+      uniqueSpins.push(s);
+    });
+    if (uniqueSpins.length > 0) {
+      const spinIds = uniqueSpins.map((s) => s.id);
+      tasks.push(
+        sb.from("spins")
+          .select("id, memo, track_ratings")
+          .in("id", spinIds)
+          .then(({ data, error }) => {
+            if (!error && Array.isArray(data)) {
+              const byId = new Map(data.map((r) => [String(r.id), r]));
+              uniqueSpins.forEach((s) => {
+                const hit = byId.get(String(s.id));
+                if (hit) {
+                  s.memo = hit.memo ?? s.memo;
+                  if (Array.isArray(hit.track_ratings)) s.track_ratings = hit.track_ratings;
+                }
+                s._richLoaded = true;
+              });
+            } else {
+              uniqueSpins.forEach((s) => { s._richLoaded = true; });
+            }
+          })
+          .catch(() => { uniqueSpins.forEach((s) => { s._richLoaded = true; }); })
+      );
+    }
+
+    if (tasks.length) {
+      await Promise.all(tasks);
+    }
+  }
+
   let loadDataSeq = 0;
   async function loadData(preferredMonth = null) {
     const mySeq = ++loadDataSeq;
     const wasDataLoaded = isDataLoaded;
     try {
-      const [backlogRes, spinsRes] = await Promise.all([
-        sb.from("challenge_backlog").select("*"),
+      let [backlogRes, spinsRes] = await Promise.all([
+        sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS),
         sb.from("spins").select(CHALLENGE_SPIN_COLS)
       ]);
+      if (backlogRes?.error && String(backlogRes.error.message || "").toLowerCase().includes("type")) {
+        backlogRes = await sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS_LEGACY);
+      }
       if (mySeq !== loadDataSeq) return;
 
       if (backlogRes.error) throw backlogRes.error;
@@ -4904,6 +4972,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const localTracksMap = getLocalChallengeTracks();
       const localTypesMap = getLocalChallengeTypes();
       backlogEntries = (backlogRes.data || []).map(entry => {
+        if (entry.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+          entry.cover_url = normalizeLegacyStorageUrl(entry.cover_url);
+        }
         entry._raw_relisten_reason = entry.relisten_reason;
         if (entry.relisten_reason) {
           entry.relisten_reason = normalizeRelistenReason(entry.relisten_reason);
@@ -4930,7 +5001,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         return posA - posB;
       });
 
-      loggedSpins = (spinsRes.data || []).sort((a, b) => {
+      loggedSpins = (spinsRes.data || []).map(spin => {
+        if (spin && spin.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+          spin.cover_url = normalizeLegacyStorageUrl(spin.cover_url);
+        }
+        return spin;
+      }).sort((a, b) => {
         const timeA = parseLogDate(a.log_date);
         const timeB = parseLogDate(b.log_date);
         if (timeB !== timeA) return timeB - timeA;
@@ -5124,6 +5200,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       const safeReflectUrl = coverSrc.replace(/'/g, "\\'");
+      const cfCrossOrigin =
+        typeof window.SosaShared?.r2CrossOriginAttr === "function"
+          ? window.SosaShared.r2CrossOriginAttr(coverSrc)
+          : "";
 
       return `
         <div class="cf-card ${isDone ? 'is-completed' : ''}"
@@ -5131,7 +5211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
              data-id="${album.id}"
              title="${album.artist} — ${album.title}">
           <div class="cf-card-sleeve">
-            <img src="${coverSrc}" alt="${album.title}" class="cf-card-art" loading="lazy">
+            <img src="${coverSrc}" alt="${album.title}" class="cf-card-art" loading="lazy"${cfCrossOrigin}>
             <div class="cf-card-gloss"></div>
             ${isDone ? `
               <div class="aero-completed-pill">
@@ -5613,7 +5693,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button type="button" class="tile-icon-btn delete" data-action="delete" data-id="${escapeHtml(album.id)}" title="Remove">✕</button>
         </div>
 
-        <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy" decoding="async">
+        <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy" decoding="async"${typeof window.SosaShared?.r2CrossOriginAttr === "function" ? window.SosaShared.r2CrossOriginAttr(coverSrc) : ""}>
 
         ${monthBadgeHtml}
         ${badgeHtml}
@@ -8114,7 +8194,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let isEditingRecalEntry = false;
 
   // Admin Modal Logic
-  window.openEditModal = function(e, albumId) {
+  window.openEditModal = async function(e, albumId) {
     if (e) e.stopPropagation();
     if (!isAdmin) return;
 
@@ -8125,6 +8205,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const album = backlogEntries.find(a => String(a.id) === String(albumId));
     if (!album) return;
+
+    const albumMonthInit = (album.month || activeMonth).toLowerCase();
+    const isRelInit = albumMonthInit === "recalibrate" || isRecalEntry(album);
+    await hydrateReleaseRichFields(album, [getMatchingSpin(album, isRelInit), getPriorSpin(album)]);
 
     populateMonthSelectOptions();
 

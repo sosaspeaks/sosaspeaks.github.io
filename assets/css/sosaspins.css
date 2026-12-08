@@ -400,7 +400,7 @@ body.dark-mode .msngr-icon {
   width: 100%;
   min-height: 25vh;
   background: var(--hero-bottom-shadow),
-              url(/assets/images/homepics/homeheader4.png);
+              url(/assets/images/homepics/homeheader4.webp);
   background-size: 100%;
   background-position: center 30%;
   background-repeat: no-repeat;
@@ -4743,15 +4743,15 @@ body.dark-mode .review-action-btn.rym-import-btn:hover {
 }
 
 .action-icon-reflection.edit-reflection {
-  background-image: url('../icons/aero/edit.ico');
+  background-image: url('../icons/aero/edit.png');
 }
 
 .action-icon-reflection.delete-reflection {
-  background-image: url('../icons/aero/delete-empty.ico');
+  background-image: url('../icons/aero/delete-empty.png');
 }
 
 .action-icon-btn.delete-btn:hover .delete-reflection {
-  background-image: url('../icons/aero/delete-full.ico');
+  background-image: url('../icons/aero/delete-full.png');
 }
 
 /* Floor Contact Shadows for Action Stages */
@@ -4784,7 +4784,7 @@ body.dark-mode .review-action-btn.rym-import-btn:hover {
 
 .action-icon-btn.delete-btn:hover .aero-action-icon,
 .action-icon-btn.delete-btn:hover .delete-icon {
-  content: url("../icons/aero/delete-full.ico");
+  content: url("../icons/aero/delete-full.png");
   filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.95)) drop-shadow(0 0 16px rgba(248, 113, 113, 0.7));
 }
 
@@ -12173,9 +12173,9 @@ body.dark-mode .spins-admin-divider,
   z-index: 1;
 }
 
-.admin-refl-log { background-image: url('../icons/aero/log.ico'); }
+.admin-refl-log { background-image: url('../icons/aero/log.png'); }
 .admin-refl-queue { background-image: url('../icons/aero/discuss.png'); }
-.admin-refl-studio { background-image: url('../icons/aero/edit.ico'); }
+.admin-refl-studio { background-image: url('../icons/aero/edit.png'); }
 .admin-refl-clock svg { display: block; }
 
 .admin-icon-stage::after {

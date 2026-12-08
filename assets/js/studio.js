@@ -5,6 +5,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
   const STORAGE_BUCKET = "article-images";
+  const R2_UPLOAD_ENDPOINT =
+    localStorage.getItem("r2_upload_endpoint") || "https://upload.sosaspeaks.org/upload";
 
   const siteCfg = window.SOSA_SITE_CONFIG;
   const AUTHOR_PRESETS = {
@@ -1323,24 +1325,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     setSaveStatus("saving", isAutoSave ? "Auto-saving draft..." : "Saving...");
 
     try {
+      const STUDIO_SAVE_RETURN_COLS = "id, slug, updated_at, published, unlisted, published_at, created_at";
       let savedRow = null;
       if (targetIdAtStart) {
         const { data, error } = await sb
           .from("articles")
           .update(payload)
           .eq("id", targetIdAtStart)
-          .select()
+          .select(STUDIO_SAVE_RETURN_COLS)
           .single();
         if (error) throw error;
-        savedRow = data;
+        const prior = allArticles.find((a) => a.id === targetIdAtStart) || {};
+        savedRow = { ...prior, ...payload, ...data };
       } else {
         const { data, error } = await sb
           .from("articles")
           .insert(payload)
-          .select()
+          .select(STUDIO_SAVE_RETURN_COLS)
           .single();
         if (error) throw error;
-        savedRow = data;
+        savedRow = { ...payload, ...data };
         // Bind ID immediately so a lock RPC error never orphans or duplicates this row on retry
         if (editorSessionToken === sessionTokenAtStart) {
           currentArticleId = savedRow.id;
@@ -1441,7 +1445,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // --- IMAGE UPLOAD TO SUPABASE STORAGE (article-images) ---
+  // --- IMAGE UPLOAD TO CLOUDFLARE R2 (article-images, 1-year immutable cache) ---
   const ALLOWED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
   const ALLOWED_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "avif"]);
   const MAX_STUDIO_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -1462,17 +1466,43 @@ document.addEventListener("DOMContentLoaded", async () => {
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40);
     const slugFolder = slugify(metaSlug.value || metaTitle.value || "uploads") || "uploads";
-    const filePath = `${slugFolder}/${Date.now()}_${safeBase}.${ext}`;
+    const r2Filename = `${slugFolder}_${Date.now()}_${safeBase}.${ext}`;
 
-    setSaveStatus("saving", "Uploading image...");
-    const { error } = await sb.storage
-      .from(STORAGE_BUCKET)
-      .upload(filePath, file, { cacheControl: "3600", upsert: false, contentType: mime || undefined });
+    setSaveStatus("saving", "Uploading image to R2...");
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      throw new Error("Admin authentication required to upload images.");
+    }
 
-    if (error) throw error;
+    const form = new FormData();
+    form.append("file", file, r2Filename);
+    form.append("folder", STORAGE_BUCKET);
+    form.append("filename", r2Filename);
 
-    const { data: pubData } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
-    return pubData?.publicUrl || null;
+    const res = await fetch(R2_UPLOAD_ENDPOINT, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (res.ok && payload.url) {
+      return payload.url;
+    }
+
+    // Graceful fallback ONLY if the R2 Worker has not yet been redeployed with "article-images"
+    if (res.status === 400 && /invalid folder/i.test(String(payload.error || ""))) {
+      console.warn("R2 worker does not yet allow 'article-images'; falling back to Supabase Storage until worker redeploy.");
+      const filePath = `${slugFolder}/${Date.now()}_${safeBase}.${ext}`;
+      const { error } = await sb.storage
+        .from(STORAGE_BUCKET)
+        .upload(filePath, file, { cacheControl: "31536000", upsert: false, contentType: mime || undefined });
+      if (error) throw error;
+      const { data: pubData } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+      return pubData?.publicUrl || null;
+    }
+
+    throw new Error(payload.error || `R2 upload failed (HTTP ${res.status})`);
   }
 
   if (heroImageFileInput) {
@@ -2284,7 +2314,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                    if (t.includes("|")) {
                      const [tName] = t.split("|").map((s) => s.trim());
                      const cleanName = tName.replace(/^["“]|["”]$/g, "");
-                     return `<span class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(cleanName)}</span>`;
+                     return `<span class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(cleanName)}</span>`;
                    }
                    return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(t)}</span>`;
                  })
@@ -2788,8 +2818,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="aero-video-hud-center">
             <button type="button" class="wmp-ctrl-btn aero-vid-ctrl-sm js-vid-rw" title="Rewind 10s"><i class='bx bx-rewind'></i></button>
             <button type="button" class="aero-vid-orb-btn js-vid-play-btn" title="Play / Pause">
-              <img src="assets/icons/aero/play.ico" alt="Play" class="js-vid-play-icon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="js-vid-pause-icon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="js-vid-play-icon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="js-vid-pause-icon" style="display: none;">
             </button>
             <button type="button" class="wmp-ctrl-btn aero-vid-ctrl-sm js-vid-ff" title="Forward 10s"><i class='bx bx-fast-forward'></i></button>
           </div>

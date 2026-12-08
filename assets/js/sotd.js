@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function isHostedAssetUrl(url) {
     const u = String(url || "").trim();
-    return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
+    return u.includes("assets.sosaspeaks.org");
   }
 
   function normalizeCoverUrl(url) {
@@ -26,12 +26,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     const prefix = "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
     if (raw.startsWith(prefix)) {
       const rest = raw.slice(prefix.length);
-      if (rest.startsWith("covers/") || rest.startsWith("artists/")) {
+      if (
+        rest.startsWith("covers/") ||
+        rest.startsWith("artists/") ||
+        rest.startsWith("article-images/")
+      ) {
         raw = `${R2_PUBLIC_BASE}/${rest}`;
       }
     }
     if (raw.startsWith("../assets/")) raw = raw.replace(/^\.\.\//, "");
     return raw;
+  }
+
+  function r2CrossOriginAttr(url) {
+    if (window.SosaShared && typeof window.SosaShared.r2CrossOriginAttr === "function") {
+      return window.SosaShared.r2CrossOriginAttr(url);
+    }
+    const origin = window.location ? window.location.origin : "";
+    const allowed = origin === "https://sosaspeaks.org" || origin === "https://sosaspeaks.github.io";
+    return allowed && /^https:\/\/assets\.sosaspeaks\.org\//i.test(String(url || "").trim())
+      ? ' crossorigin="anonymous"'
+      : "";
   }
 
   function escapeHtml(str) {
@@ -715,8 +730,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                   <i class='bx bx-rewind'></i>
                 </button>
                 <button type="button" class="wmp-vid-orb-btn" id="wmpVidPlayBtn" title="Play / Pause" aria-label="Play or Pause">
-                  <img src="assets/icons/aero/play.ico" alt="Play" id="wmpVidPlayIcon">
-                  <img src="assets/icons/aero/pause.ico" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
+                  <img src="assets/icons/aero/play.png" alt="Play" id="wmpVidPlayIcon">
+                  <img src="assets/icons/aero/pause.png" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
                 </button>
                 <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidFfBtn" title="Forward 10s" aria-label="Forward 10 seconds">
                   <i class='bx bx-fast-forward'></i>
@@ -1096,17 +1111,46 @@ document.addEventListener("DOMContentLoaded", async () => {
     return match ? match.id : null;
   }
 
+  let spinsLoaded = false;
+  let spinsLoadPromise = null;
+
+  async function ensureAdminSpinsLoaded(force = false) {
+    if (!isAdmin) return spinsList;
+    if (spinsLoaded && !force) return spinsList;
+    if (spinsLoadPromise && !force) return spinsLoadPromise;
+    spinsLoadPromise = (async () => {
+      try {
+        const { data, error } = await sb
+          .from("spins")
+          .select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings")
+          .order("id", { ascending: false })
+          .limit(500);
+        if (!error && Array.isArray(data)) {
+          spinsList = data;
+          buildSpinTrackPool(spinsList);
+          spinsLoaded = true;
+        }
+      } catch (err) {
+        console.warn("Could not lazy-load spins for SOTD quick-pick:", err);
+      } finally {
+        spinsLoadPromise = null;
+      }
+      return spinsList;
+    })();
+    return spinsLoadPromise;
+  }
+
+  function rebuildSotdEntryMaps() {
+    allEntries.sort((a, b) => String(b.entry_date || "").localeCompare(String(a.entry_date || "")));
+    entriesByDate = new Map(allEntries.map(r => [r.entry_date, r]));
+  }
+
   async function loadData() {
     try {
-      const [sotdRes, spinsRes] = await Promise.all([
-        sb.from("song_of_the_day").select("*").order("entry_date", { ascending: false }),
-        sb.from("spins").select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings").order("id", { ascending: false }).limit(500)
-      ]);
-
-      if (!spinsRes.error && Array.isArray(spinsRes.data)) {
-        spinsList = spinsRes.data;
-        buildSpinTrackPool(spinsList);
-      }
+      const sotdRes = await sb
+        .from("song_of_the_day")
+        .select("*")
+        .order("entry_date", { ascending: false });
 
       if (sotdRes.error) {
         const msg = String(sotdRes.error.message || "").toLowerCase();
@@ -1299,7 +1343,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       : "";
 
     const playBtnHtml = hasAudio
-      ? `<button type="button" class="aero-command-btn sotd-play-month-btn" data-hero-action="play" data-date="${escapeHtml(entry.entry_date)}"><img src="assets/icons/aero/play.ico" alt="" class="sotd-btn-play-icon"> Play Track</button>`
+      ? `<button type="button" class="aero-command-btn sotd-play-month-btn" data-hero-action="play" data-date="${escapeHtml(entry.entry_date)}"><img src="assets/icons/aero/play.png" alt="" class="sotd-btn-play-icon"> Play Track</button>`
       : "";
 
     const spinLinkHtml = spinId
@@ -1314,8 +1358,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     sotdHeroStrip.innerHTML = `
       <div class="sotd-hero-left">
         <button type="button" class="sotd-hero-cover-btn ${hasAudio ? "is-playable" : ""}" data-hero-action="${hasAudio ? "play" : "none"}" data-date="${escapeHtml(entry.entry_date)}" title="${hasAudio ? "Play Track" : escapeHtml(entry.title)}">
-          <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-hero-cover" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
-          ${hasAudio ? `<span class="sotd-hero-play-veil"><img src="assets/icons/aero/play.ico" alt=""></span>` : ""}
+          <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-hero-cover"${r2CrossOriginAttr(coverSrc)} onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+          ${hasAudio ? `<span class="sotd-hero-play-veil"><img src="assets/icons/aero/play.png" alt=""></span>` : ""}
         </button>
         <div class="sotd-hero-copy">
           <div class="sotd-hero-kicker-row">
@@ -1357,7 +1401,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? `<div class="sotd-wk-note">“${escapeHtml(entry.note)}”</div>`
           : "";
         const playHtml = hasAudio
-          ? `<button type="button" class="sotd-wk-play-btn" data-week-play="${day.iso}" title="Play ${escapeHtml(entry.title)}" aria-label="Play ${escapeHtml(entry.title)}"><img src="assets/icons/aero/play.ico" alt="Play"></button>`
+          ? `<button type="button" class="sotd-wk-play-btn" data-week-play="${day.iso}" title="Play ${escapeHtml(entry.title)}" aria-label="Play ${escapeHtml(entry.title)}"><img src="assets/icons/aero/play.png" alt="Play"></button>`
           : "";
         const spinHtml = spinId
           ? `<a href="/sosaspins?highlight=${encodeURIComponent(spinId)}" class="sotd-wk-icon-link" title="View Album Spin" aria-label="View Album Spin"><i class='bx bx-disc'></i></a>`
@@ -1374,7 +1418,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <div class="sotd-wk-body">
               <div class="sotd-wk-cover-wrap">
-                <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wk-cover" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+                <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wk-cover" loading="lazy"${r2CrossOriginAttr(coverSrc)} onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
               </div>
               <div class="sotd-wk-copy">
                 <div class="sotd-wk-song" title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</div>
@@ -1438,8 +1482,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                title="${escapeHtml(formatShortDate(iso))}: ${escapeHtml(entry.artist)} — ${escapeHtml(entry.title)}">
             <span class="sotd-day-num">${day}</span>
             ${isToday ? `<span class="sotd-today-pill">Today</span>` : ""}
-            ${hasAudio ? `<button type="button" class="sotd-cell-play-btn" data-cell-play="${iso}" title="Play ${escapeHtml(entry.title)}"><img src="assets/icons/aero/play.ico" alt="Play"></button>` : ""}
-            <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wall-art" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+            ${hasAudio ? `<button type="button" class="sotd-cell-play-btn" data-cell-play="${iso}" title="Play ${escapeHtml(entry.title)}"><img src="assets/icons/aero/play.png" alt="Play"></button>` : ""}
+            <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(entry.title)}" class="sotd-wall-art" loading="lazy"${r2CrossOriginAttr(coverSrc)} onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
             <div class="sotd-wall-caption">
               <div class="sotd-wall-song">${escapeHtml(entry.title)}</div>
               <div class="sotd-wall-artist">${escapeHtml(entry.artist)}</div>
@@ -1838,6 +1882,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     openAeroModal(sotdLogModal);
     setTimeout(() => { if (sotdQuickPickInput) sotdQuickPickInput.focus(); }, 50);
+    // Lazy-load logged spins ONLY for authenticated admins when opening the log modal
+    ensureAdminSpinsLoaded().then(() => {
+      if (sotdQuickPickInput && sotdQuickPickInput.value.trim()) {
+        sotdQuickPickInput.dispatchEvent(new Event("input"));
+      }
+    });
   }
   window.openSotdLogModal = openSotdLogModal;
 
@@ -1984,7 +2034,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           if (res.ok) {
             const payload = await res.json().catch(() => ({}));
-            const first = Array.isArray(payload.results) ? payload.results[0] : null;
+            const firstMatch = Array.isArray(payload.matches) ? payload.matches[0]?.match : null;
+            const firstLegacy = Array.isArray(payload.results) ? payload.results[0] : null;
+            const first = firstMatch || firstLegacy;
             if (first && first.url) foundUrl = first.url;
           }
         }
@@ -2094,8 +2146,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         selectedDateIso = entryDate;
 
+        // Update local state in-place instead of re-downloading the full table
+        const normalizedSaved = {
+          ...payload,
+          entry_date: String(payload.entry_date || "").slice(0, 10),
+          cover_url: normalizeCoverUrl(payload.cover_url)
+        };
+        allEntries = allEntries.filter(
+          (r) => r.entry_date !== normalizedSaved.entry_date && (!origDate || r.entry_date !== origDate)
+        );
+        allEntries.push(normalizedSaved);
+        rebuildSotdEntryMaps();
+
         closeAeroModal(sotdLogModal);
-        await loadData();
+        renderAll();
       } catch (err) {
         console.error("Failed saving SOTD:", err);
         alert("Failed to save Song of the Day: " + err.message);
@@ -2119,8 +2183,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         const { error } = await sb.from("song_of_the_day").delete().eq("entry_date", origDate);
         if (error) throw error;
+        allEntries = allEntries.filter((r) => r.entry_date !== origDate);
+        rebuildSotdEntryMaps();
+        if (selectedDateIso === origDate && !entriesByDate.has(selectedDateIso) && allEntries.length > 0) {
+          selectedDateIso = allEntries[0].entry_date;
+        }
         closeAeroModal(sotdLogModal);
-        await loadData();
+        renderAll();
       } catch (err) {
         alert("Failed to delete entry: " + err.message);
       } finally {

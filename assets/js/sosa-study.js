@@ -168,24 +168,43 @@
     const reviewLookupPattern = cleanSlug ? `slug=${cleanSlug}` : currentPath;
     if (!reviewLookupPattern && (!artist || !album)) return;
 
+    const STUDY_SPIN_COLS =
+      "id, artist, title, year, cover_url, rating, rating_shift, relisten, log_date, created_at, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, track_ratings, review_url";
+    const sanitizePostgrestFilterVal = (val) =>
+      String(val || "").replace(/[,()\\"]/g, " ").trim();
+
     let spin = null;
 
-    if (reviewLookupPattern) {
+    if (reviewLookupPattern && artist && album) {
+      const safeUrlPat = sanitizePostgrestFilterVal(reviewLookupPattern);
+      const safeArtist = sanitizePostgrestFilterVal(artist);
+      const safeAlbum = sanitizePostgrestFilterVal(album);
+      const { data: combined } = await sb
+        .from("spins")
+        .select(STUDY_SPIN_COLS)
+        .or(`review_url.ilike.*${safeUrlPat}*,and(artist.ilike.${safeArtist},title.ilike.${safeAlbum})`)
+        .order("id", { ascending: false })
+        .limit(5);
+      if (Array.isArray(combined) && combined.length > 0) {
+        const lowerPat = reviewLookupPattern.toLowerCase();
+        spin =
+          combined.find((r) => String(r.review_url || "").toLowerCase().includes(lowerPat)) ||
+          combined[0];
+      }
+    } else if (reviewLookupPattern) {
       const { data: urlMatches } = await sb
         .from("spins")
-        .select("*")
+        .select(STUDY_SPIN_COLS)
         .ilike("review_url", `%${reviewLookupPattern}%`)
         .order("id", { ascending: false })
         .limit(1);
       if (urlMatches && urlMatches.length > 0) {
         spin = urlMatches[0];
       }
-    }
-
-    if (!spin && artist && album) {
+    } else if (artist && album) {
       const { data: exactMatches } = await sb
         .from("spins")
-        .select("*")
+        .select(STUDY_SPIN_COLS)
         .ilike("artist", artist)
         .ilike("title", album)
         .order("id", { ascending: false })
@@ -198,7 +217,7 @@
     if (!spin && (artist || album)) {
       const cleanToken = (album || artist).replace(/[%_]/g, "").trim();
       if (cleanToken) {
-        let q = sb.from("spins").select("*").order("id", { ascending: false }).limit(20);
+        let q = sb.from("spins").select(STUDY_SPIN_COLS).order("id", { ascending: false }).limit(20);
         q = album ? q.ilike("title", `%${cleanToken}%`) : q.ilike("artist", `%${cleanToken}%`);
         const { data: fuzzyList } = await q;
         if (fuzzyList && fuzzyList.length > 0) {
@@ -241,7 +260,22 @@
     // --- A. COVER ART ---
     const coverImg = document.getElementById("studyCoverImg");
     const caption = document.getElementById("studyCoverCaption");
-    let finalCover = spin.cover_url;
+    const normalizeStudyCoverUrl = (url) => {
+      if (!url) return "";
+      if (window.SosaShared && typeof window.SosaShared.normalizeLegacyStorageUrl === "function") {
+        return window.SosaShared.normalizeLegacyStorageUrl(url);
+      }
+      const raw = String(url).trim();
+      const prefix = "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+      if (raw.startsWith(prefix)) {
+        const rest = raw.slice(prefix.length);
+        if (rest.startsWith("covers/") || rest.startsWith("artists/") || rest.startsWith("article-images/")) {
+          return `https://assets.sosaspeaks.org/${rest}`;
+        }
+      }
+      return raw;
+    };
+    let finalCover = normalizeStudyCoverUrl(spin.cover_url);
 
     if (finalCover && finalCover.startsWith("assets/")) {
       finalCover = "/" + finalCover;
@@ -253,6 +287,14 @@
     }
 
     if (coverImg && finalCover) {
+      const origin = window.location ? window.location.origin : "";
+      const isR2CorsAllowed =
+        origin === "https://sosaspeaks.org" || origin === "https://sosaspeaks.github.io";
+      if (isR2CorsAllowed && /^https:\/\/assets\.sosaspeaks\.org\//i.test(finalCover)) {
+        coverImg.crossOrigin = "anonymous";
+      } else {
+        coverImg.removeAttribute("crossorigin");
+      }
       coverImg.src = finalCover;
       coverImg.alt = `${spin.artist} — ${spin.title}`;
 
@@ -425,7 +467,7 @@
           const safeUrl = resolvedUrl.replace(/'/g, "\\'");
           return `
             <span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeName}', '${safeArt}', '${safeAlb}', '${safeCov}')">
-              <span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeStudyHtml(cleanName)}
+              <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeStudyHtml(cleanName)}
             </span>`;
         }
         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeStudyHtml(cleanName)}</span>`;
@@ -485,7 +527,7 @@
           ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
           : "";
         const playSlotHtml = hasUrl
-          ? `<button type="button" class="track-play-slot has-play" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}" title="Play ${escapeStudyHtml(rawTitle)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
+          ? `<button type="button" class="track-play-slot has-play" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}" title="Play ${escapeStudyHtml(rawTitle)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
           : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
         const titleHtml = hasUrl
           ? `<span class="track-name song-embed-link" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}">${escapeStudyHtml(rawTitle)}</span>`
@@ -889,8 +931,8 @@ let wmpIsSeeking = false;
                   <i class='bx bx-rewind'></i>
                 </button>
                 <button type="button" class="wmp-vid-orb-btn" id="wmpVidPlayBtn" title="Play / Pause" aria-label="Play or Pause">
-                  <img src="/assets/icons/aero/play.ico" alt="Play" id="wmpVidPlayIcon">
-                  <img src="/assets/icons/aero/pause.ico" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
+                  <img src="/assets/icons/aero/play.png" alt="Play" id="wmpVidPlayIcon">
+                  <img src="/assets/icons/aero/pause.png" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
                 </button>
                 <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidFfBtn" title="Forward 10s" aria-label="Forward 10 seconds">
                   <i class='bx bx-fast-forward'></i>

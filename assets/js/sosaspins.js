@@ -997,6 +997,9 @@ function getDominantColorFromImg(imgUrl) {
 
   function updateAdminVisibility() {
     document.body.classList.toggle("is-admin", isAdmin);
+    if (isAdmin && !allCommentsFullyLoaded && !document.getElementById("top100DedicatedPage")) {
+      loadComments(true);
+    }
 
     if (adminLockIcon) {
       adminLockIcon.src = isAdmin ? ICON_UNLOCKED : ICON_LOCKED;
@@ -1127,20 +1130,59 @@ function getDominantColorFromImg(imgUrl) {
     return `${mm}/${dd}/${yy}`;
   }
 
-  async function loadComments() {
-    try {
-      const { data, error } = await supabaseClient
-        .from("spin_comments")
-        .select("*")
-        .order("created_at", { ascending: true });
+  let allCommentsFullyLoaded = false;
+  const loadedCommentSpinIds = new Set();
 
-      if (error) throw error;
-      allComments = data || [];
+  async function loadComments(forceFull = false) {
+    try {
+      if (forceFull || isAdmin) {
+        const { data, error } = await supabaseClient
+          .from("spin_comments")
+          .select("id, spin_id, display_name, comment_text, status, created_at")
+          .order("created_at", { ascending: true });
+
+        if (error) throw error;
+        allComments = data || [];
+        allCommentsFullyLoaded = true;
+      } else {
+        // Public boot: fetch lightweight count metadata only; defer full comment_text until drawer expand
+        const { data, error } = await supabaseClient
+          .from("spin_comments")
+          .select("id, spin_id, status")
+          .eq("status", "approved");
+
+        if (error) throw error;
+        allComments = (data || []).map(row => ({ ...row, _summaryOnly: true }));
+        allCommentsFullyLoaded = false;
+        loadedCommentSpinIds.clear();
+      }
     } catch (err) {
       console.error("Failed to load spin_comments from Supabase:", err);
       allComments = [];
     }
     updateQueueBadge();
+  }
+
+  async function loadCommentsForSpin(spinId) {
+    const numId = Number(spinId);
+    if (!Number.isFinite(numId) || allCommentsFullyLoaded || loadedCommentSpinIds.has(numId)) return;
+    try {
+      const { data, error } = await supabaseClient
+        .from("spin_comments")
+        .select("id, spin_id, display_name, comment_text, status, created_at")
+        .eq("spin_id", numId)
+        .eq("status", "approved")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      loadedCommentSpinIds.add(numId);
+      allComments = allComments.filter(c => !(Number(c.spin_id) === numId && c.status === "approved"));
+      if (Array.isArray(data) && data.length) {
+        allComments.push(...data);
+      }
+      refreshSpinDiscussDom(numId);
+    } catch (err) {
+      console.warn(`Failed to lazy-load comments for spin #${numId}:`, err);
+    }
   }
 
   function getApprovedCommentsForSpin(spinId) {
@@ -1173,6 +1215,9 @@ function getDominantColorFromImg(imgUrl) {
     if (approved.length === 0) {
       return `<div class="spin-comments-empty">No comments yet. Be the first to share your thoughts!</div>`;
     }
+    if (approved.some(c => c._summaryOnly)) {
+      return `<div class="spin-comments-empty">Loading comments...</div>`;
+    }
     return approved.map(c => `
       <div class="spin-comment-item" data-comment-id="${escapeHtml(c.id)}">
         <div class="spin-comment-header">
@@ -1182,8 +1227,8 @@ function getDominantColorFromImg(imgUrl) {
           <div class="spin-comment-meta-right">
             <span class="spin-comment-date">${escapeHtml(formatCommentDate(c.created_at))}</span>
             ${isAdmin ? `
-              <button type="button" class="comment-delete-btn admin-only" onclick="deleteSpinComment(${Number(c.id)}, ${Number(spinId)})" title="Delete comment" onmouseenter="const img=this.querySelector('img'); if(img) img.src='assets/icons/aero/delete-full.ico';" onmouseleave="const img=this.querySelector('img'); if(img) img.src='assets/icons/aero/delete-empty.ico';">
-                <img src="assets/icons/aero/delete-empty.ico" alt="Delete" class="aero-action-icon delete-icon" style="width: 14px; height: 14px;">
+              <button type="button" class="comment-delete-btn admin-only" onclick="deleteSpinComment(${Number(c.id)}, ${Number(spinId)})" title="Delete comment" onmouseenter="const img=this.querySelector('img'); if(img) img.src='assets/icons/aero/delete-full.png';" onmouseleave="const img=this.querySelector('img'); if(img) img.src='assets/icons/aero/delete-empty.png';">
+                <img src="assets/icons/aero/delete-empty.png" alt="Delete" class="aero-action-icon delete-icon" style="width: 14px; height: 14px;">
               </button>
             ` : ""}
           </div>
@@ -1228,6 +1273,7 @@ function getDominantColorFromImg(imgUrl) {
     if (isHidden) {
       openDiscussSpinIds.add(Number(spinId));
       if (actualBtn) actualBtn.classList.add("is-open");
+      loadCommentsForSpin(spinId);
     } else {
       openDiscussSpinIds.delete(Number(spinId));
       if (actualBtn) actualBtn.classList.remove("is-open");
@@ -1300,12 +1346,15 @@ function getDominantColorFromImg(imgUrl) {
     }
   };
 
-  function openQueueModal() {
+  async function openQueueModal() {
     if (!isAdmin) {
       alert("Admin access required to view the moderation queue.");
       return;
     }
     if (!commentQueueModal) return;
+    if (!allCommentsFullyLoaded) {
+      await loadComments(true);
+    }
     renderQueueModal();
     openAeroModal(commentQueueModal);
   }
@@ -3259,7 +3308,7 @@ function getDominantColorFromImg(imgUrl) {
         if (url) {
           const safeTrack = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
           const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-          return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+          return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
         }
         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(name)}</span>`;
       }).join("");
@@ -4237,10 +4286,19 @@ function getDominantColorFromImg(imgUrl) {
     if (slugToUrls.size > 0) {
       try {
         const slugs = Array.from(slugToUrls.keys());
-        const { data: artRows, error: artErr } = await supabaseClient
+        // Never download full articles.body_html on feed boot; prefer lightweight excerpt column (sql/019)
+        let { data: artRows, error: artErr } = await supabaseClient
           .from("articles")
-          .select("slug, title, subtitle, read_time, post_type, categories, body_html")
+          .select("slug, title, subtitle, read_time, post_type, categories, excerpt")
           .in("slug", slugs);
+        if (artErr && String(artErr.message || "").toLowerCase().includes("excerpt")) {
+          const fallbackRes = await supabaseClient
+            .from("articles")
+            .select("slug, title, subtitle, read_time, post_type, categories")
+            .in("slug", slugs);
+          artRows = fallbackRes.data;
+          artErr = fallbackRes.error;
+        }
         if (!artErr && Array.isArray(artRows)) {
           artRows.forEach((row) => {
             const urls = slugToUrls.get(row.slug) || [];
@@ -4252,7 +4310,7 @@ function getDominantColorFromImg(imgUrl) {
               eyebrow: isStudy ? "Sosa Study" : "Full Review",
               readTime: String(row.read_time || "").trim(),
               quote: stripHtmlToPlainText(row.subtitle || "") || stripHtmlToPlainText(row.title || ""),
-              excerpt: extractReviewExcerptFromHtml(row.body_html || "", false)
+              excerpt: String(row.excerpt || "").trim()
             };
             urls.forEach((u) => {
               reviewPreviewCache.set(u, previewObj);
@@ -4298,8 +4356,58 @@ function getDominantColorFromImg(imgUrl) {
     `;
   }
 
+  let top100SpinsLoaded = false;
+  let top100SpinsLoadPromise = null;
+
+  async function ensureTop100SpinsLoaded() {
+    if (top100SpinsLoaded || (Array.isArray(allEntries) && allEntries.length > 0)) {
+      top100SpinsLoaded = true;
+      return allEntries;
+    }
+    if (top100SpinsLoadPromise) return top100SpinsLoadPromise;
+    top100SpinsLoadPromise = (async () => {
+      try {
+        const TOP100_SPIN_COLS =
+          "id, artist, title, year, type, log_date, rating, rating_shift, relisten, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, review_url";
+        const { data, error } = await supabaseClient
+          .from("spins")
+          .select(TOP100_SPIN_COLS);
+        if (error) throw error;
+        allEntries = (data || []).map((row) =>
+          row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
+            ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) }
+            : row
+        ).sort((a, b) => {
+          const timeA = parseLogDate(a.log_date);
+          const timeB = parseLogDate(b.log_date);
+          if (timeB !== timeA) return timeB - timeA;
+          return (b.id || 0) - (a.id || 0);
+        });
+        allEntriesById = null;
+        top100SpinsLoaded = true;
+      } catch (err) {
+        console.warn("Could not lazy-load spins for Top 100:", err);
+      } finally {
+        top100SpinsLoadPromise = null;
+      }
+      return allEntries;
+    })();
+    return top100SpinsLoadPromise;
+  }
+
   async function loadSpins() {
+    const isTop100Dedicated = !!document.getElementById("top100DedicatedPage");
     try {
+      if (isTop100Dedicated) {
+        // Dedicated /top100 fast path: skip spins, spin_comments, challenge_backlog, review previews, and sidebar widgets
+        await Promise.all([
+          loadArtistAliases(),
+          fetchTopAlbumsData()
+        ]);
+        updateAdminVisibility();
+        return;
+      }
+
       await loadArtistAliases();
       let [{ data, error }, backlogRes] = await Promise.all([
         supabaseClient.from("spins").select("*"),
@@ -4315,12 +4423,20 @@ function getDominantColorFromImg(imgUrl) {
 
       if (error) throw error;
       if (backlogRes && backlogRes.data) {
-        backlogTagEntries = backlogRes.data;
+        backlogTagEntries = backlogRes.data.map((row) =>
+          row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
+            ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) }
+            : row
+        );
         window.backlogTagEntries = backlogTagEntries;
       }
 
       // Sort chronologically by log_date descending (newest dates first)
-      allEntries = (data || []).sort((a, b) => {
+      allEntries = (data || []).map((row) =>
+        row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
+          ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) }
+          : row
+      ).sort((a, b) => {
         const timeA = parseLogDate(a.log_date);
         const timeB = parseLogDate(b.log_date);
 
@@ -4347,10 +4463,8 @@ function getDominantColorFromImg(imgUrl) {
       }
 
       allEntriesById = null;
-      await Promise.all([
-        fetchTopAlbumsData(),
-        prefetchReviewPreviews(allEntries)
-      ]);
+      top100SpinsLoaded = true;
+      await prefetchReviewPreviews(allEntries);
       buildActiveRecalibrateMap();
       buildSidebarWidgets(allEntries);
       loadSotdSidebarWidget();
@@ -4815,8 +4929,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                   <i class='bx bx-rewind'></i>
                 </button>
                 <button type="button" class="wmp-vid-orb-btn" id="wmpVidPlayBtn" title="Play / Pause" aria-label="Play or Pause">
-                  <img src="assets/icons/aero/play.ico" alt="Play" id="wmpVidPlayIcon">
-                  <img src="assets/icons/aero/pause.ico" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
+                  <img src="assets/icons/aero/play.png" alt="Play" id="wmpVidPlayIcon">
+                  <img src="assets/icons/aero/pause.png" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
                 </button>
                 <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidFfBtn" title="Forward 10s" aria-label="Forward 10 seconds">
                   <i class='bx bx-fast-forward'></i>
@@ -5815,7 +5929,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             spinsCfFavTracks.style.display = "flex";
             spinsCfFavTracks.innerHTML = `
               <span class="fav-track-chip song-embed-link single-play-chip" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')">
-                <span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
+                <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
               </span>
             `;
           } else {
@@ -5831,7 +5945,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             if (url) {
               const safeTrack = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
               const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-              return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+              return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
             }
             return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
           }).join("");
@@ -5880,7 +5994,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (isAdmin && originalIdx !== -1) {
         actionsHtml += `
           <button type="button" class="cf-action-btn" onclick="editSpin(${originalIdx})">
-            <img src="assets/icons/aero/edit.ico" alt="Edit" class="aero-action-icon" style="width: 14px; height: 14px; margin-right: 4px;"> Edit Spin
+            <img src="assets/icons/aero/edit.png" alt="Edit" class="aero-action-icon" style="width: 14px; height: 14px; margin-right: 4px;"> Edit Spin
           </button>
         `;
       }
@@ -6139,7 +6253,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         </div>
         ${hasAudio ? `
           <button type="button" class="sotd-w-play-btn" id="sotdWidgetPlayBtn" title="Play ${escapeHtml(activeEntry.title)}" aria-label="Play ${escapeHtml(activeEntry.title)}">
-            <img src="assets/icons/aero/play.ico" alt="Play">
+            <img src="assets/icons/aero/play.png" alt="Play">
           </button>
         ` : ""}
       </div>
@@ -6653,6 +6767,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         topArtistsCuratedState = {};
         data.forEach(row => {
           if (row.rank >= 1 && row.rank <= 50 && row.artist) {
+            if (typeof normalizeLegacyStorageUrl === "function") {
+              if (row.custom_image) row.custom_image = normalizeLegacyStorageUrl(row.custom_image);
+              if (row.top_album_cover) row.top_album_cover = normalizeLegacyStorageUrl(row.top_album_cover);
+            }
             topArtistsCuratedState[row.rank] = row;
           }
         });
@@ -6742,6 +6860,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         topAlbumsState = {};
         (data || []).forEach(row => {
           if (row.rank >= 1 && row.rank <= 100) {
+            if (row.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+              row.cover_url = normalizeLegacyStorageUrl(row.cover_url);
+            }
             topAlbumsState[row.rank] = row;
           }
         });
@@ -6893,6 +7014,14 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
     if (isTop100Editing) {
       window.toggleBankDrawer(true);
+      // Lazy-load spins for the Album Bank on /top100 when entering admin edit mode
+      if (!top100SpinsLoaded && document.getElementById("top100DedicatedPage")) {
+        ensureTop100SpinsLoaded().then(() => {
+          if (typeof renderAlbumBank === "function") renderAlbumBank();
+          if (activeTop100Tab === "albums") renderTop100View();
+          else renderTopArtistsView();
+        });
+      }
     } else {
       window.toggleBankDrawer(false);
     }
@@ -7956,8 +8085,30 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
   }
 
-  function openTop100DetailModal(rank, album) {
+  async function openTop100DetailModal(rank, album) {
     if (!top100DetailModal || !top100ModalBody) return;
+
+    // On dedicated /top100 where full spins aren't preloaded, fetch only this album's spins on demand
+    if (document.getElementById("top100DedicatedPage") && !top100SpinsLoaded && album && album.artist && album.title && !album._liveSpinHydrated) {
+      try {
+        const { data: singleSpins } = await supabaseClient
+          .from("spins")
+          .select("id, artist, title, year, type, log_date, rating, rating_shift, relisten, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, memo, track_ratings, review_url")
+          .ilike("artist", album.artist)
+          .ilike("title", album.title)
+          .order("id", { ascending: false })
+          .limit(5);
+        if (Array.isArray(singleSpins) && singleSpins.length) {
+          album.live_spin = singleSpins[0];
+          album._liveSpins = singleSpins.map(row =>
+            row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
+              ? { ...row, cover_url: normalizeLegacyStorageUrl(row.cover_url) }
+              : row
+          );
+        }
+      } catch (_) {}
+      album._liveSpinHydrated = true;
+    }
 
     const displayTitle = album.title || "Untitled";
     const displayArtist = album.artist || "Unknown Artist";
@@ -7977,7 +8128,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       return false;
     });
     matchingSpins = sortSpinsNewestFirst(matchingSpins);
-    if (!matchingSpins.length && album.live_spin) {
+    if (!matchingSpins.length && Array.isArray(album._liveSpins) && album._liveSpins.length) {
+      matchingSpins = sortSpinsNewestFirst(album._liveSpins);
+    } else if (!matchingSpins.length && album.live_spin) {
       matchingSpins = [album.live_spin];
     }
     const latestSpin = matchingSpins[0] || null;
@@ -8100,7 +8253,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         const safeCover = (album.cover_url || "").replace(/'/g, "\\'");
         if (url && (url.startsWith("http://") || url.startsWith("https://"))) {
           const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-          return `<span class="fav-track-chip song-embed-link single-play-chip" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')" title="Play ${escapeHtml(name)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+          return `<span class="fav-track-chip song-embed-link single-play-chip" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')" title="Play ${escapeHtml(name)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
         }
         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(name)}</span>`;
       }).join("");
@@ -9265,11 +9418,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       }
     });
 
-    // Check if loaded with #top100 or on top100.html
+    // Check if loaded with #top100 or on top100.html (defer top_albums/top_artists on /sosaspins)
     if (window.location.hash === "#top100" || document.getElementById("top100DedicatedPage")) {
       setTop100View(true);
-    } else if (!isTop100Loaded) {
-      fetchTopAlbumsData();
     }
   }
 
@@ -9454,7 +9605,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                       <span class="fav-label"><img src="assets/icons/aero/audio.png" alt="Audio" class="aero-audio-icon"> Audio:</span>
                       <div class="fav-tracks-chips">
                         <span class="fav-track-chip song-embed-link single-play-chip" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(item.title || "Track")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)">
-                          <span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
+                          <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
                         </span>
                       </div>
                     </div>
@@ -9470,7 +9621,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                         const name = parts[0];
                         const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
                         if (url) {
-                          return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+                          return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
                         }
                         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
                       }).join("")}
@@ -9506,14 +9657,14 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                   <button type="button" class="action-icon-btn edit-btn admin-only" onclick="editSpin(${originalIdx})" aria-label="Edit Spin">
                     <span class="action-tooltip">Edit Spin</span>
                     <div class="action-icon-stage edit-icon-stage">
-                      <img src="assets/icons/aero/edit.ico" alt="Edit" class="aero-action-icon edit-icon">
+                      <img src="assets/icons/aero/edit.png" alt="Edit" class="aero-action-icon edit-icon">
                       <div class="action-icon-reflection edit-reflection" aria-hidden="true"></div>
                     </div>
                   </button>
-                  <button type="button" class="action-icon-btn delete-btn admin-only" onclick="deleteSpin(${originalIdx})" aria-label="Delete Spin" onmouseenter="const img=this.querySelector('.delete-icon'); if(img) img.src='assets/icons/aero/delete-full.ico';" onmouseleave="const img=this.querySelector('.delete-icon'); if(img) img.src='assets/icons/aero/delete-empty.ico';">
+                  <button type="button" class="action-icon-btn delete-btn admin-only" onclick="deleteSpin(${originalIdx})" aria-label="Delete Spin" onmouseenter="const img=this.querySelector('.delete-icon'); if(img) img.src='assets/icons/aero/delete-full.png';" onmouseleave="const img=this.querySelector('.delete-icon'); if(img) img.src='assets/icons/aero/delete-empty.png';">
                     <span class="action-tooltip">Delete Spin</span>
                     <div class="action-icon-stage delete-icon-stage">
-                      <img src="assets/icons/aero/delete-empty.ico" alt="Delete" class="aero-action-icon delete-icon">
+                      <img src="assets/icons/aero/delete-empty.png" alt="Delete" class="aero-action-icon delete-icon">
                       <div class="action-icon-reflection delete-reflection" aria-hidden="true"></div>
                     </div>
                   </button>
@@ -9558,7 +9709,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                         ? `data-play-url="${escapeHtml(cleanTrUrl)}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="playAudioTrackFromEl(this)"`
                         : "";
                       const playOrbHtml = hasUrl
-                        ? `<button type="button" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
+                        ? `<button type="button" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
                         : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
                       const favGutterStarHtml = isFavTrack
                         ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`

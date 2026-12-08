@@ -377,7 +377,7 @@ i.bx-sun:hover {
     width: 100%;
     min-height: 25vh;
     background: var(--hero-bottom-shadow),
-    url(/assets/images/homepics/homeheader4.png);
+    url(/assets/images/homepics/homeheader4.webp);
     background-size: 100%;
     background-position: center 30%;
     background-repeat: no-repeat;
