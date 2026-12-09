@@ -2202,6 +2202,7 @@ body.dark-mode .spin-runtime-tag,
 .relisten-icon,
 .spin-star-rating .relisten-icon,
 .study-rating-shift .relisten-icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2210,35 +2211,45 @@ body.dark-mode .spin-runtime-tag,
   line-height: 1;
   cursor: help;
   user-select: none;
-  filter: drop-shadow(0 1px 1px rgba(16, 185, 129, 0.25)) !important;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.relisten-icon i,
-.relisten-icon i.bx,
-.spin-star-rating .relisten-icon i,
-.spin-star-rating .relisten-icon i.bx,
-.study-rating-shift .relisten-icon i,
-.study-rating-shift .relisten-icon i.bx {
+.relisten-icon > i,
+.relisten-icon > i.bx,
+.spin-star-rating .relisten-icon > i,
+.spin-star-rating .relisten-icon > i.bx,
+.study-rating-shift .relisten-icon > i,
+.study-rating-shift .relisten-icon > i.bx {
   font-size: 1.05rem;
   line-height: 1;
   color: #059669 !important;
   filter: drop-shadow(0 1px 1px rgba(16, 185, 129, 0.25)) !important;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.relisten-icon:hover,
-.relisten-icon:hover i,
-.relisten-icon:hover i.bx,
-.spin-star-rating .relisten-icon:hover,
-.spin-star-rating .relisten-icon:hover i,
-.spin-star-rating .relisten-icon:hover i.bx,
-.study-rating-shift .relisten-icon:hover,
-.study-rating-shift .relisten-icon:hover i,
-.study-rating-shift .relisten-icon:hover i.bx {
+.relisten-icon:hover > i,
+.relisten-icon:hover > i.bx,
+.relisten-icon:focus-visible > i,
+.relisten-icon:focus-visible > i.bx,
+.spin-star-rating .relisten-icon:hover > i,
+.spin-star-rating .relisten-icon:hover > i.bx,
+.spin-star-rating .relisten-icon:focus-visible > i,
+.spin-star-rating .relisten-icon:focus-visible > i.bx,
+.study-rating-shift .relisten-icon:hover > i,
+.study-rating-shift .relisten-icon:hover > i.bx,
+.study-rating-shift .relisten-icon:focus-visible > i,
+.study-rating-shift .relisten-icon:focus-visible > i.bx {
   color: #047857 !important;
   transform: scale(1.12);
   filter: drop-shadow(0 1px 2px rgba(16, 185, 129, 0.4)) !important;
+}
+
+.relisten-icon:focus-visible,
+.cf-status-badge.relisten-badge:focus-visible {
+  outline: 2px solid rgba(16, 185, 129, 0.55);
+  outline-offset: 2px;
+  border-radius: 999px;
 }
 
 body.dark-mode .relisten-icon,
@@ -2247,43 +2258,133 @@ body.dark-mode .spin-star-rating .relisten-icon,
 .dark-mode .spin-star-rating .relisten-icon,
 body.dark-mode .study-rating-shift .relisten-icon,
 .dark-mode .study-rating-shift .relisten-icon,
-body.dark-mode .relisten-icon i,
-.dark-mode .relisten-icon i,
-body.dark-mode .relisten-icon i.bx,
-.dark-mode .relisten-icon i.bx,
-body.dark-mode .spin-star-rating .relisten-icon i,
-.dark-mode .spin-star-rating .relisten-icon i,
-body.dark-mode .spin-star-rating .relisten-icon i.bx,
-.dark-mode .spin-star-rating .relisten-icon i.bx,
-body.dark-mode .study-rating-shift .relisten-icon i,
-.dark-mode .study-rating-shift .relisten-icon i,
-body.dark-mode .study-rating-shift .relisten-icon i.bx,
-.dark-mode .study-rating-shift .relisten-icon i.bx {
+body.dark-mode .relisten-icon > i,
+.dark-mode .relisten-icon > i,
+body.dark-mode .relisten-icon > i.bx,
+.dark-mode .relisten-icon > i.bx,
+body.dark-mode .spin-star-rating .relisten-icon > i,
+.dark-mode .spin-star-rating .relisten-icon > i,
+body.dark-mode .spin-star-rating .relisten-icon > i.bx,
+.dark-mode .spin-star-rating .relisten-icon > i.bx,
+body.dark-mode .study-rating-shift .relisten-icon > i,
+.dark-mode .study-rating-shift .relisten-icon > i,
+body.dark-mode .study-rating-shift .relisten-icon > i.bx,
+.dark-mode .study-rating-shift .relisten-icon > i.bx {
   color: #34d399 !important;
   filter: drop-shadow(0 1px 1px rgba(52, 211, 153, 0.3)) !important;
 }
 
-body.dark-mode .relisten-icon:hover,
-.dark-mode .relisten-icon:hover,
-body.dark-mode .relisten-icon:hover i,
-.dark-mode .relisten-icon:hover i,
-body.dark-mode .relisten-icon:hover i.bx,
-.dark-mode .relisten-icon:hover i.bx,
-body.dark-mode .spin-star-rating .relisten-icon:hover,
-.dark-mode .spin-star-rating .relisten-icon:hover,
-body.dark-mode .spin-star-rating .relisten-icon:hover i,
-.dark-mode .spin-star-rating .relisten-icon:hover i,
-body.dark-mode .spin-star-rating .relisten-icon:hover i.bx,
-.dark-mode .spin-star-rating .relisten-icon:hover i.bx,
-body.dark-mode .study-rating-shift .relisten-icon:hover,
-.dark-mode .study-rating-shift .relisten-icon:hover,
-body.dark-mode .study-rating-shift .relisten-icon:hover i,
-.dark-mode .study-rating-shift .relisten-icon:hover i,
-body.dark-mode .study-rating-shift .relisten-icon:hover i.bx,
-.dark-mode .study-rating-shift .relisten-icon:hover i.bx {
+body.dark-mode .relisten-icon:hover > i,
+.dark-mode .relisten-icon:hover > i,
+body.dark-mode .relisten-icon:hover > i.bx,
+.dark-mode .relisten-icon:hover > i.bx,
+body.dark-mode .relisten-icon:focus-visible > i,
+.dark-mode .relisten-icon:focus-visible > i,
+body.dark-mode .relisten-icon:focus-visible > i.bx,
+.dark-mode .relisten-icon:focus-visible > i.bx,
+body.dark-mode .spin-star-rating .relisten-icon:hover > i,
+.dark-mode .spin-star-rating .relisten-icon:hover > i,
+body.dark-mode .spin-star-rating .relisten-icon:hover > i.bx,
+.dark-mode .spin-star-rating .relisten-icon:hover > i.bx,
+body.dark-mode .spin-star-rating .relisten-icon:focus-visible > i,
+.dark-mode .spin-star-rating .relisten-icon:focus-visible > i,
+body.dark-mode .spin-star-rating .relisten-icon:focus-visible > i.bx,
+.dark-mode .spin-star-rating .relisten-icon:focus-visible > i.bx,
+body.dark-mode .study-rating-shift .relisten-icon:hover > i,
+.dark-mode .study-rating-shift .relisten-icon:hover > i,
+body.dark-mode .study-rating-shift .relisten-icon:hover > i.bx,
+.dark-mode .study-rating-shift .relisten-icon:hover > i.bx {
   color: #6ee7b7 !important;
   transform: scale(1.12);
   filter: drop-shadow(0 1px 2px rgba(52, 211, 153, 0.5)) !important;
+}
+
+/* Issue #52: Aero Glass Pill (Emerald) Tooltip for Relisten Icon & Cover Flow Badge */
+.cf-status-badge.relisten-badge {
+  position: relative;
+  cursor: help;
+}
+
+.relisten-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 160;
+  background: linear-gradient(
+    180deg,
+    rgba(236, 253, 245, 0.97) 0%,
+    rgba(209, 250, 229, 0.95) 100%
+  );
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  color: #065f46;
+  box-shadow:
+    0 5px 14px rgba(6, 95, 70, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.relisten-tooltip > i.bx {
+  font-size: 0.8rem !important;
+  line-height: 1;
+  color: #059669 !important;
+  filter: none !important;
+}
+
+.relisten-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 4px;
+  border-style: solid;
+  border-color: rgba(209, 250, 229, 0.96) transparent transparent transparent;
+}
+
+.relisten-icon:hover .relisten-tooltip,
+.relisten-icon:focus-visible .relisten-tooltip,
+.cf-status-badge.relisten-badge:hover .relisten-tooltip,
+.cf-status-badge.relisten-badge:focus-visible .relisten-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+body.dark-mode .relisten-tooltip,
+.dark-mode .relisten-tooltip {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 78, 59, 0.96) 0%,
+    rgba(4, 47, 46, 0.97) 100%
+  );
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(167, 243, 208, 0.2);
+}
+
+body.dark-mode .relisten-tooltip > i.bx,
+.dark-mode .relisten-tooltip > i.bx {
+  color: #6ee7b7 !important;
+}
+
+body.dark-mode .relisten-tooltip::after,
+.dark-mode .relisten-tooltip::after {
+  border-color: rgba(4, 47, 46, 0.97) transparent transparent transparent;
 }
 
 /* ============================================================

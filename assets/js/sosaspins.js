@@ -5931,7 +5931,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         infoPills.push(`<span class="cf-status-badge unlistened"><i class='bx bx-time-five'></i> ${escapeHtml(item.runtime)}</span>`);
       }
       if (item.relisten) {
-        infoPills.push(`<span class="cf-status-badge completed relisten-badge" title="Relisten: This symbol signifies that this spin is a relisten" aria-label="Relisten: This symbol signifies that this spin is a relisten"><i class='bx bx-rotate-left'></i></span>`);
+        infoPills.push(`<span class="cf-status-badge completed relisten-badge" tabindex="0" aria-label="Relisten: revisited spin"><i class='bx bx-rotate-left' aria-hidden="true"></i><span class="relisten-tooltip" role="tooltip"><i class='bx bx-rotate-left' aria-hidden="true"></i>Relisten</span></span>`);
       } else {
         const recalMeta = getActiveRecalibrateMeta(item);
         if (recalMeta) {
@@ -9877,11 +9877,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                 <span class="active-spin-stars">${getStarString(parsedRating)}</span>
                 <small class="spin-rating-num">(${parsedRating.toFixed(1)})</small>
               `}
-              ${item.relisten ? `<span class="relisten-icon" title="Relisten: This symbol signifies that this spin is a relisten" aria-label="Relisten: This symbol signifies that this spin is a relisten"><i class='bx bx-rotate-left'></i></span>` : ""}
+              ${item.relisten ? `<span class="relisten-icon" tabindex="0" aria-label="Relisten: revisited spin"><i class='bx bx-rotate-left' aria-hidden="true"></i><span class="relisten-tooltip" role="tooltip"><i class='bx bx-rotate-left' aria-hidden="true"></i>Relisten</span></span>` : ""}
             </div>
           ` : (item.relisten ? `
             <div class="spin-star-rating">
-              <span class="relisten-icon" title="Relisten: This symbol signifies that this spin is a relisten" aria-label="Relisten: This symbol signifies that this spin is a relisten"><i class='bx bx-rotate-left'></i></span>
+              <span class="relisten-icon" tabindex="0" aria-label="Relisten: revisited spin"><i class='bx bx-rotate-left' aria-hidden="true"></i><span class="relisten-tooltip" role="tooltip"><i class='bx bx-rotate-left' aria-hidden="true"></i>Relisten</span></span>
             </div>
           ` : "")}
 
