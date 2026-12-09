@@ -1072,13 +1072,68 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Dynamic Suggestion Pool Getters
-  function getLiveGenrePool() {
-    const set = new Set();
-    [...backlogEntries, ...loggedSpins].forEach(item => {
-      safeToArray(item.genres).forEach(g => set.add(g));
-      safeToArray(item.secondary_genres).forEach(g => set.add(g));
+  function highlightAutocompleteMatch(text, query) {
+    const safeText = escapeHtml(text);
+    const q = String(query || "").trim();
+    if (!q) return safeText;
+    const lowerText = text.toLowerCase();
+    const lowerQ = q.toLowerCase();
+    const idx = lowerText.indexOf(lowerQ);
+    if (idx === -1) return safeText;
+    const before = escapeHtml(text.slice(0, idx));
+    const match = escapeHtml(text.slice(idx, idx + q.length));
+    const after = escapeHtml(text.slice(idx + q.length));
+    return `${before}<mark class="ac-match-hl">${match}</mark>${after}`;
+  }
+
+  // Issue #119: Backlog Search Bar Autocomplete Pool (Artists & Genres from Challenge Backlog)
+  function getBacklogSearchAutocompletePool() {
+    const artistMap = new Map();
+    const genreMap = new Map();
+    const addMapCount = (map, rawVal, kind) => {
+      const label = String(rawVal || "").trim();
+      if (!label) return;
+      const key = label.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { label, kind, total: 0 });
+      }
+      map.get(key).total += 1;
+    };
+    backlogEntries.forEach(entry => {
+      addMapCount(artistMap, entry.artist, "Artist");
+      const seenGenres = new Set();
+      [...safeToArray(entry.genres), ...safeToArray(entry.secondary_genres)].forEach(g => {
+        const clean = String(g || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenGenres.has(k)) {
+          seenGenres.add(k);
+          addMapCount(genreMap, clean, "Genre");
+        }
+      });
     });
-    return Array.from(set).sort();
+    return [...artistMap.values(), ...genreMap.values()].sort(
+      (a, b) => (b.total - a.total) || a.label.localeCompare(b.label)
+    );
+  }
+
+  function getLiveGenrePoolWithCounts() {
+    const map = new Map();
+    const addGenre = (g) => {
+      const clean = String(g || "").trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) map.set(key, { label: clean, total: 0 });
+      map.get(key).total += 1;
+    };
+    [...backlogEntries, ...loggedSpins].forEach(item => {
+      safeToArray(item.genres).forEach(addGenre);
+      safeToArray(item.secondary_genres).forEach(addGenre);
+    });
+    return Array.from(map.values()).sort((a, b) => (b.total - a.total) || a.label.localeCompare(b.label));
+  }
+
+  function getLiveGenrePool() {
+    return getLiveGenrePoolWithCounts().map(entry => entry.label).sort();
   }
 
   function getLiveDescriptorPool() {
@@ -1270,7 +1325,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     handleAutocomplete() {
       if (!this.dropdown) return;
-      const query = this.input.value.trim().toLowerCase();
+      const rawQuery = this.input.value.trim();
+      const query = rawQuery.toLowerCase();
       let pool = [];
       try {
         pool = this.getPool() || [];
@@ -1283,20 +1339,49 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      const matches = query
-        ? pool.filter(item => item.toLowerCase().includes(query) && !this.tags.includes(item)).slice(0, 8)
-        : pool.filter(item => !this.tags.includes(item)).slice(0, 8);
+      const normalizedPool = pool.map(entry =>
+        typeof entry === "string" ? { label: entry, total: 0 } : entry
+      );
+      const selectedLower = new Set(this.tags.map(t => t.toLowerCase()));
+      const filtered = normalizedPool.filter(entry => {
+        if (!entry || !entry.label) return false;
+        if (selectedLower.has(entry.label.toLowerCase())) return false;
+        if (!query) return true;
+        return entry.label.toLowerCase().includes(query);
+      });
 
-      if (matches.length === 0) {
+      if (filtered.length === 0) {
         this.closeDropdown();
         return;
       }
 
-      this.dropdown.innerHTML = matches.map((m, idx) => `
-        <div class="aero-autocomplete-item ${idx === 0 ? 'active' : ''}" data-val="${m}">
-          ${m}
+      if (query) {
+        filtered.sort((a, b) => {
+          const aStarts = a.label.toLowerCase().startsWith(query) ? 1 : 0;
+          const bStarts = b.label.toLowerCase().startsWith(query) ? 1 : 0;
+          if (aStarts !== bStarts) return bStarts - aStarts;
+          if ((b.total || 0) !== (a.total || 0)) return (b.total || 0) - (a.total || 0);
+          return a.label.localeCompare(b.label);
+        });
+      }
+
+      const matches = filtered.slice(0, 8);
+      const matchCountText = `${filtered.length} ${filtered.length === 1 ? "match" : "matches"}`;
+
+      this.dropdown.innerHTML = `
+        <div class="aero-autocomplete-list">
+          ${matches.map((m, idx) => `
+            <div class="aero-autocomplete-item ${idx === 0 ? "active" : ""}" data-val="${escapeHtml(m.label)}" role="option" aria-selected="${idx === 0 ? "true" : "false"}">
+              <span class="ac-item-label">${highlightAutocompleteMatch(m.label, rawQuery)}</span>
+              ${m.total > 0 ? `<span class="ac-count-pill">${m.total}×</span>` : ""}
+            </div>
+          `).join("")}
         </div>
-      `).join("");
+        <div class="aero-autocomplete-footer">
+          <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> select</span>
+          <span>${matchCountText}</span>
+        </div>
+      `;
 
       this.highlightIdx = 0;
       this.dropdown.style.display = "block";
@@ -1312,7 +1397,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderHighlight(items) {
       items.forEach((it, idx) => {
-        it.classList.toggle("active", idx === this.highlightIdx);
+        const isAct = idx === this.highlightIdx;
+        it.classList.toggle("active", isAct);
+        it.setAttribute("aria-selected", isAct ? "true" : "false");
+        if (isAct && typeof it.scrollIntoView === "function") {
+          it.scrollIntoView({ block: "nearest" });
+        }
       });
     }
 
@@ -1402,7 +1492,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     dropdownId: "genresDropdown",
     hiddenInputId: "addGenres",
     chipClass: "chip-primary",
-    getPool: getLiveGenrePool
+    getPool: getLiveGenrePoolWithCounts
   });
 
   window.addSecondaryGenresManager = new TagInputManager({
@@ -1411,7 +1501,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     dropdownId: "secondaryGenresDropdown",
     hiddenInputId: "addSecondaryGenres",
     chipClass: "chip-secondary",
-    getPool: getLiveGenrePool
+    getPool: getLiveGenrePoolWithCounts
   });
 
   window.addDescriptorsManager = new TagInputManager({
@@ -1602,8 +1692,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       clearTimeout(_backlogSearchDebounceTimer);
       _backlogSearchDebounceTimer = null;
     }
+    backlogSearchPills = [];
+    renderBacklogSearchPills();
     backlogSearchQuery = "";
     if (backlogSearchInput) backlogSearchInput.value = "";
+    syncBacklogSearchQuery();
     if (backlogSearchClearBtn) backlogSearchClearBtn.style.display = "none";
     if (backlogSearchSummaryBar) {
       backlogSearchSummaryBar.style.display = "none";
@@ -1612,15 +1705,176 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (rerender && typeof renderGrid === "function") renderGrid();
   }
 
+  const backlogSearchInputWrap = document.getElementById("backlogSearchInputWrap");
+  const backlogSearchPillsEl = document.getElementById("backlogSearchPills");
+  const backlogSearchDropdown = document.getElementById("backlogSearchDropdown");
+  let backlogSearchPills = [];
+  let backlogSearchHighlightIdx = -1;
+
+  function syncBacklogSearchQuery() {
+    const pillTerms = backlogSearchPills.map(p => p.value).filter(Boolean);
+    const typed = backlogSearchInput ? backlogSearchInput.value.trim() : "";
+    backlogSearchQuery = [...pillTerms, typed].filter(Boolean).join(" ");
+    const hasAny = !!backlogSearchQuery.trim();
+    if (backlogSearchClearBtn) {
+      backlogSearchClearBtn.style.display = hasAny ? "inline-flex" : "none";
+    }
+    if (backlogSearchInput) {
+      if (!backlogSearchInput.dataset.defaultPlaceholder) {
+        backlogSearchInput.dataset.defaultPlaceholder = backlogSearchInput.placeholder || "";
+      }
+      backlogSearchInput.placeholder = backlogSearchPills.length
+        ? "Add another filter or type to narrow..."
+        : backlogSearchInput.dataset.defaultPlaceholder;
+    }
+  }
+
+  function renderBacklogSearchPills() {
+    if (!backlogSearchPillsEl) return;
+    if (!backlogSearchPills.length) {
+      backlogSearchPillsEl.innerHTML = "";
+      backlogSearchPillsEl.style.display = "none";
+      return;
+    }
+    backlogSearchPillsEl.style.display = "inline-flex";
+    backlogSearchPillsEl.innerHTML = backlogSearchPills.map((pill, idx) => `
+      <span class="explorer-search-pill ${pill.kind === "Genre" ? "is-genre" : "is-artist"}" data-pill-idx="${idx}">
+        <span class="explorer-search-pill-kind">${escapeHtml(pill.kind)}</span>
+        <span class="explorer-search-pill-val">${escapeHtml(pill.value)}</span>
+        <button type="button" class="explorer-search-pill-remove" data-pill-idx="${idx}" aria-label="Remove ${escapeHtml(pill.value)} filter">&times;</button>
+      </span>
+    `).join("");
+
+    backlogSearchPillsEl.querySelectorAll(".explorer-search-pill-remove").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute("data-pill-idx"), 10);
+        if (!Number.isNaN(idx)) removeBacklogSearchPill(idx);
+      });
+    });
+  }
+
+  function removeBacklogSearchPill(idx) {
+    backlogSearchPills.splice(idx, 1);
+    renderBacklogSearchPills();
+    syncBacklogSearchQuery();
+    renderGrid({ fromSearchInput: true });
+    if (backlogSearchInput) backlogSearchInput.focus();
+  }
+
+  function closeBacklogSearchDropdown() {
+    if (backlogSearchDropdown) backlogSearchDropdown.style.display = "none";
+    backlogSearchHighlightIdx = -1;
+  }
+
+  function renderBacklogSearchAutocomplete() {
+    if (!backlogSearchInput || !backlogSearchDropdown) return;
+    const rawQuery = backlogSearchInput.value.trim();
+    const query = normalizeSearchText(rawQuery);
+    if (!query) {
+      closeBacklogSearchDropdown();
+      return;
+    }
+
+    const activeKeys = new Set(backlogSearchPills.map(p => `${p.kind.toLowerCase()}::${p.value.toLowerCase()}`));
+    const pool = getBacklogSearchAutocompletePool();
+    const filtered = pool.filter(entry => {
+      if (activeKeys.has(`${entry.kind.toLowerCase()}::${entry.label.toLowerCase()}`)) return false;
+      return normalizeSearchText(entry.label).includes(query);
+    });
+    if (!filtered.length) {
+      closeBacklogSearchDropdown();
+      return;
+    }
+
+    filtered.sort((a, b) => {
+      const aStarts = normalizeSearchText(a.label).startsWith(query) ? 1 : 0;
+      const bStarts = normalizeSearchText(b.label).startsWith(query) ? 1 : 0;
+      if (aStarts !== bStarts) return bStarts - aStarts;
+      if (b.total !== a.total) return b.total - a.total;
+      return a.label.localeCompare(b.label);
+    });
+
+    const matches = filtered.slice(0, 8);
+    const matchCountText = `${filtered.length} ${filtered.length === 1 ? "match" : "matches"}`;
+
+    backlogSearchDropdown.innerHTML = `
+      <div class="aero-autocomplete-list">
+        ${matches.map((m, idx) => `
+          <div class="aero-autocomplete-item ${idx === 0 ? "active" : ""}" data-val="${escapeHtml(m.label)}" data-kind="${escapeHtml(m.kind)}" role="option" aria-selected="${idx === 0 ? "true" : "false"}">
+            <span class="ac-item-label">
+              <span class="ac-kind-tag ${m.kind === "Genre" ? "is-genre" : "is-artist"}">${m.kind}</span>
+              ${highlightAutocompleteMatch(m.label, rawQuery)}
+            </span>
+            <span class="ac-count-pill">${m.total} ${m.total === 1 ? "album" : "albums"}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div class="aero-autocomplete-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> select</span>
+        <span>${matchCountText}</span>
+      </div>
+    `;
+
+    backlogSearchHighlightIdx = 0;
+    backlogSearchDropdown.style.display = "block";
+
+    backlogSearchDropdown.querySelectorAll(".aero-autocomplete-item").forEach((el) => {
+      el.onmousedown = (e) => {
+        e.preventDefault();
+        selectBacklogSearchSuggestion(el.getAttribute("data-val"), el.getAttribute("data-kind"));
+      };
+    });
+  }
+
+  function selectBacklogSearchSuggestion(val, kind = "Artist") {
+    if (!backlogSearchInput) return;
+    const cleanVal = String(val || "").trim();
+    if (!cleanVal) return;
+    const cleanKind = kind === "Genre" ? "Genre" : "Artist";
+    const exists = backlogSearchPills.some(
+      p => p.kind === cleanKind && p.value.toLowerCase() === cleanVal.toLowerCase()
+    );
+    if (!exists) {
+      backlogSearchPills.push({ kind: cleanKind, value: cleanVal });
+    }
+    backlogSearchInput.value = "";
+    renderBacklogSearchPills();
+    syncBacklogSearchQuery();
+    if (_backlogSearchDebounceTimer) {
+      clearTimeout(_backlogSearchDebounceTimer);
+      _backlogSearchDebounceTimer = null;
+    }
+    closeBacklogSearchDropdown();
+    renderGrid({ fromSearchInput: true });
+    backlogSearchInput.focus();
+  }
+
+  function updateBacklogSearchHighlight(items) {
+    items.forEach((it, idx) => {
+      const isAct = idx === backlogSearchHighlightIdx;
+      it.classList.toggle("active", isAct);
+      it.setAttribute("aria-selected", isAct ? "true" : "false");
+      if (isAct && typeof it.scrollIntoView === "function") {
+        it.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  if (backlogSearchInputWrap && backlogSearchInput) {
+    backlogSearchInputWrap.addEventListener("click", (e) => {
+      if (!e.target.closest(".explorer-search-pill-remove") && !e.target.closest(".explorer-search-clear-btn") && !e.target.closest(".explorer-search-autocomplete")) {
+        backlogSearchInput.focus();
+      }
+    });
+  }
+
   if (backlogSearchInput) {
     backlogSearchInput.addEventListener("input", () => {
-      backlogSearchQuery = backlogSearchInput.value || "";
-      const hasVal = !!backlogSearchQuery.trim();
-      if (backlogSearchClearBtn) {
-        backlogSearchClearBtn.style.display = hasVal ? "inline-flex" : "none";
-      }
+      syncBacklogSearchQuery();
+      renderBacklogSearchAutocomplete();
       if (_backlogSearchDebounceTimer) clearTimeout(_backlogSearchDebounceTimer);
-      if (!hasVal) {
+      if (!backlogSearchQuery.trim()) {
         _backlogSearchDebounceTimer = null;
         renderGrid({ fromSearchInput: true });
         return;
@@ -1631,21 +1885,67 @@ document.addEventListener("DOMContentLoaded", async () => {
       }, 75);
     });
 
+    backlogSearchInput.addEventListener("focus", () => {
+      if (backlogSearchInput.value.trim()) {
+        renderBacklogSearchAutocomplete();
+      }
+    });
+
     backlogSearchInput.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && backlogSearchInput.value) {
+      const isDropdownOpen = backlogSearchDropdown && backlogSearchDropdown.style.display !== "none";
+      if (isDropdownOpen) {
+        const items = backlogSearchDropdown.querySelectorAll(".aero-autocomplete-item");
+        if (e.key === "ArrowDown" && items.length) {
+          e.preventDefault();
+          backlogSearchHighlightIdx = Math.min(backlogSearchHighlightIdx + 1, items.length - 1);
+          updateBacklogSearchHighlight(items);
+          return;
+        } else if (e.key === "ArrowUp" && items.length) {
+          e.preventDefault();
+          backlogSearchHighlightIdx = Math.max(backlogSearchHighlightIdx - 1, 0);
+          updateBacklogSearchHighlight(items);
+          return;
+        } else if (e.key === "Enter" && backlogSearchHighlightIdx >= 0 && items[backlogSearchHighlightIdx]) {
+          e.preventDefault();
+          const activeEl = items[backlogSearchHighlightIdx];
+          selectBacklogSearchSuggestion(activeEl.getAttribute("data-val"), activeEl.getAttribute("data-kind"));
+          return;
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeBacklogSearchDropdown();
+          return;
+        }
+      }
+
+      if (e.key === "Backspace" && !backlogSearchInput.value && backlogSearchPills.length > 0) {
+        e.preventDefault();
+        removeBacklogSearchPill(backlogSearchPills.length - 1);
+        return;
+      }
+
+      if (e.key === "Escape" && (backlogSearchInput.value || backlogSearchPills.length)) {
         e.preventDefault();
         e.stopPropagation();
         clearBacklogSearch();
       } else if (e.key === "Enter" && _backlogSearchDebounceTimer) {
         clearTimeout(_backlogSearchDebounceTimer);
         _backlogSearchDebounceTimer = null;
+        closeBacklogSearchDropdown();
         renderGrid({ fromSearchInput: true });
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (backlogSearchDropdown && !backlogSearchInput.contains(e.target) && !backlogSearchDropdown.contains(e.target)) {
+        closeBacklogSearchDropdown();
       }
     });
   }
 
   if (backlogSearchClearBtn) {
     backlogSearchClearBtn.addEventListener("click", () => {
+      closeBacklogSearchDropdown();
       clearBacklogSearch();
       if (backlogSearchInput) backlogSearchInput.focus();
     });
