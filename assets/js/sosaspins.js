@@ -9843,7 +9843,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       <article class="timeline-row" id="spin-row-${escapeHtml(item.id)}" data-type="${escapeHtml(displayType)}">
         <div class="spin-top-section">
           <div class="spin-cover-wrap">
-            <img class="spin-cover-img" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="if(this.dataset.fullSrc&&this.src!==this.dataset.fullSrc){var f=this.dataset.fullSrc;delete this.dataset.fullSrc;this.src=f;if(this.nextElementSibling)this.nextElementSibling.src=f;return;}this.onerror=null;this.src='assets/images/spins/placeholder.png';if(this.nextElementSibling)this.nextElementSibling.src='assets/images/spins/placeholder.png';">
+            <img class="spin-cover-img" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
             <img class="spin-cover-reflection" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="" loading="lazy" decoding="async" aria-hidden="true" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
           </div>
           <div class="spin-meta-column">
