@@ -651,14 +651,13 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
   }
 
   function updateSingleModeFields() {
-    const isSingle = (logType && logType.value.trim().toLowerCase() === "single");
     if (favTracksFieldWrap) {
-      favTracksFieldWrap.style.display = isSingle ? "none" : "";
+      favTracksFieldWrap.style.display = "";
     } else if (logFavTracks) {
-      logFavTracks.style.display = isSingle ? "none" : "";
+      logFavTracks.style.display = "";
     }
     if (logSingleAudioUrl) {
-      logSingleAudioUrl.style.display = isSingle ? "block" : "none";
+      logSingleAudioUrl.style.display = "none";
     }
   }
 
@@ -3858,8 +3857,11 @@ function getDominantColorFromImg(imgUrl) {
     });
   }
 
+  let pendingCrateSingleId = null;
+  let pendingCrateSingleStatus = null;
+
   // ============================================================
-  // PREFILL FROM CHALLENGE DASHBOARD (Log this Spin ➔)
+  // PREFILL FROM CHALLENGE DASHBOARD / 7" CRATES (Log this Spin ➔)
   // ============================================================
   async function checkHandoffFromChallenge() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -3943,13 +3945,26 @@ function getDominantColorFromImg(imgUrl) {
           document.getElementById("logMovements").value = item.movements || "";
         }
 
-        // 4. Pre-fill runtime, RYM rating, or tracklist/ratings if available
+        // 4. Pre-fill runtime, RYM rating, single audio URL, memo, or tracklist/ratings if available
         if (logRuntime && item.runtime) {
           logRuntime.value = item.runtime;
         }
         if (logRymRating && item.rym_rating) {
           logRymRating.value = item.rym_rating;
         }
+        if (logSingleAudioUrl && item.audio_url) {
+          logSingleAudioUrl.value = item.audio_url;
+        }
+        if (item.fav_tracks) {
+          const parsedHandoffFavs = parseFavTracks(item.fav_tracks);
+          if (window.logFavTracksManager) window.logFavTracksManager.setTracks(parsedHandoffFavs);
+          else if (logFavTracks) logFavTracks.value = parsedHandoffFavs.join("; ");
+        }
+        if (logMemo && item.memo) {
+          logMemo.value = item.memo;
+        }
+        pendingCrateSingleId = item.crate_single_id || null;
+        pendingCrateSingleStatus = item.crate_single_status || null;
         if (Array.isArray(item.track_ratings) && item.track_ratings.length > 0 && typeof applyImportedTracksToModal === "function") {
           const isSingleHandoff = (document.getElementById("logType")?.value || "").trim().toLowerCase() === "single";
           applyImportedTracksToModal(
@@ -4446,11 +4461,13 @@ function getDominantColorFromImg(imgUrl) {
         return rows || [];
       };
       const fetchBacklogFull = async () => {
-        let res = await supabaseClient.from("challenge_backlog").select("id, artist, title, month, year, release_year, cover_url, position, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, track_ratings");
-        if (res?.error && String(res.error.message || "").toLowerCase().includes("track_ratings")) {
+        let res = await supabaseClient
+          .from("challenge_backlog")
+          .select("id, artist, title, month, year, release_year, type, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, track_ratings, created_at");
+        if (res?.error && /track_ratings|type/i.test(String(res.error.message || ""))) {
           res = await supabaseClient
             .from("challenge_backlog")
-            .select("id, artist, title, month, year, release_year, cover_url, position, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements");
+            .select("id, artist, title, month, year, release_year, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at");
         }
         return res?.data || [];
       };
@@ -5984,40 +6001,21 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
     if (spinsCfFavTracks) {
       const favList = parseFavTracks(item.fav_tracks);
-      const isSingle = (item.type || "").trim().toLowerCase() === "single";
       const itemTrackRatings = Array.isArray(item.track_ratings) ? item.track_ratings : [];
-      if (favList.length || (isSingle && itemTrackRatings.length)) {
-        if (isSingle) {
-          const first = favList[0] || "";
-          const explicitUrl = first.includes("|") ? first.split("|")[1].trim() : (first.startsWith("http") ? first.trim() : "");
-          const url = resolveFavTrackUrl(item.title, explicitUrl, itemTrackRatings) || (itemTrackRatings[0] && /^https?:\/\//i.test(String(itemTrackRatings[0].url || "")) ? itemTrackRatings[0].url.trim() : null);
+      if (favList.length) {
+        spinsCfFavTracks.style.display = "flex";
+        spinsCfFavTracks.innerHTML = favList.map(t => {
+          const isBareUrl = !t.includes("|") && /^https?:\/\//i.test(t.trim());
+          const parts = isBareUrl ? [item.title || "Track", t.trim()] : (t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""]);
+          const name = parts[0] || item.title || "Track";
+          const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
           if (url) {
-            const safeTrack = (item.title || "Track").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+            const safeTrack = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
             const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-            spinsCfFavTracks.style.display = "flex";
-            spinsCfFavTracks.innerHTML = `
-              <span class="fav-track-chip song-embed-link single-play-chip" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')">
-                <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
-              </span>
-            `;
-          } else {
-            spinsCfFavTracks.style.display = "none";
-            spinsCfFavTracks.innerHTML = "";
+            return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
           }
-        } else {
-          spinsCfFavTracks.style.display = "flex";
-          spinsCfFavTracks.innerHTML = favList.map(t => {
-            const parts = t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""];
-            const name = parts[0];
-            const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
-            if (url) {
-              const safeTrack = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-              const safeUrl = url.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-              return `<span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
-            }
-            return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
-          }).join("");
-        }
+          return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
+        }).join("");
       } else {
         spinsCfFavTracks.style.display = "none";
         spinsCfFavTracks.innerHTML = "";
@@ -9930,42 +9928,24 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             const favList = parseFavTracks(item.fav_tracks);
             const itemTrackRatings = Array.isArray(item.track_ratings) ? item.track_ratings : [];
             let favHtml = "";
-            if (favList.length || ((item.type || "").trim().toLowerCase() === "single" && itemTrackRatings.length)) {
-              const isSingle = (item.type || "").trim().toLowerCase() === "single";
-              if (isSingle) {
-                const first = favList[0] || "";
-                const explicitUrl = first && first.includes("|") ? first.split("|")[1].trim() : (first && first.startsWith("http") ? first.trim() : "");
-                const url = resolveFavTrackUrl(item.title, explicitUrl, itemTrackRatings) || (itemTrackRatings[0] && /^https?:\/\//i.test(String(itemTrackRatings[0].url || "")) ? itemTrackRatings[0].url.trim() : null);
-                if (url) {
-                  favHtml = `
-                    <div class="fav-tracks-row single-audio-row">
-                      <span class="fav-label"><img src="assets/icons/aero/audio.png" alt="Audio" class="aero-audio-icon"> Audio:</span>
-                      <div class="fav-tracks-chips">
-                        <span class="fav-track-chip song-embed-link single-play-chip" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(item.title || "Track")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrack(this.dataset.playUrl, this.dataset.playTrack, this.dataset.playArtist, this.dataset.playAlbum, this.dataset.playCover)">
-                          <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(item.title)}
-                        </span>
-                      </div>
-                    </div>
-                  `;
-                }
-              } else {
-                favHtml = `
-                  <div class="fav-tracks-row">
-                    <span class="fav-label">Fav Tracks:</span>
-                    <div class="fav-tracks-chips">
-                      ${favList.map(t => {
-                        const parts = t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""];
-                        const name = parts[0];
-                        const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
-                        if (url) {
-                          return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
-                        }
-                        return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
-                      }).join("")}
-                    </div>
+            if (favList.length) {
+              favHtml = `
+                <div class="fav-tracks-row">
+                  <span class="fav-label">Fav Tracks:</span>
+                  <div class="fav-tracks-chips">
+                    ${favList.map(t => {
+                      const isBareUrl = !t.includes("|") && /^https?:\/\//i.test(t.trim());
+                      const parts = isBareUrl ? [item.title || "Track", t.trim()] : (t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""]);
+                      const name = parts[0] || item.title || "Track";
+                      const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
+                      if (url) {
+                        return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+                      }
+                      return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
+                    }).join("")}
                   </div>
-                `;
-              }
+                </div>
+              `;
             }
 
             const spinId = item.id;
@@ -11379,20 +11359,17 @@ if (addTrackRatingRowBtn && trackRatingsList) {
       document.getElementById("logMovements").value = safeToArray(item.movements).join(", ");
     }
     const isSingle = (item.type || "").trim().toLowerCase() === "single";
+    const parsedTracks = parseFavTracks(item.fav_tracks);
+    if (window.logFavTracksManager) window.logFavTracksManager.setTracks(parsedTracks);
+    if (logFavTracks) logFavTracks.value = parsedTracks.join("; ");
     if (isSingle) {
-      const rawFav = parseFavTracks(item.fav_tracks);
       let audioUrl = "";
-      if (rawFav.length > 0) {
-        const first = rawFav[0];
+      if (parsedTracks.length > 0) {
+        const first = parsedTracks[0];
         audioUrl = first.includes("|") ? first.split("|")[1].trim() : (first.startsWith("http") ? first.trim() : "");
       }
       if (logSingleAudioUrl) logSingleAudioUrl.value = audioUrl;
-      if (window.logFavTracksManager) window.logFavTracksManager.setTracks([]);
-      if (logFavTracks) logFavTracks.value = "";
     } else {
-      const parsedTracks = parseFavTracks(item.fav_tracks);
-      if (window.logFavTracksManager) window.logFavTracksManager.setTracks(parsedTracks);
-      if (logFavTracks) logFavTracks.value = parsedTracks.join("; ");
       if (logSingleAudioUrl) logSingleAudioUrl.value = "";
     }
     updateSingleModeFields();
@@ -11608,13 +11585,11 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     }
 
     const isSingle = (spinData.type || "").trim().toLowerCase() === "single";
+    if (window.logFavTracksManager) window.logFavTracksManager.setTracks(spinData.fav_tracks || "");
+    if (logFavTracks) logFavTracks.value = spinData.fav_tracks || "";
     if (isSingle) {
       if (logSingleAudioUrl) logSingleAudioUrl.value = spinData.single_audio_url || "";
-      if (window.logFavTracksManager) window.logFavTracksManager.setTracks([]);
-      if (logFavTracks) logFavTracks.value = "";
     } else {
-      if (window.logFavTracksManager) window.logFavTracksManager.setTracks(spinData.fav_tracks || "");
-      if (logFavTracks) logFavTracks.value = spinData.fav_tracks || "";
       if (logSingleAudioUrl) logSingleAudioUrl.value = "";
     }
 
@@ -11721,19 +11696,8 @@ if (addTrackRatingRowBtn && trackRatingsList) {
         const parsedRymVal = (logRymRatingEl && logRymRatingEl.value.trim()) ? parseFloat(logRymRatingEl.value) : NaN;
         const rymRatingVal = Number.isFinite(parsedRymVal) ? parsedRymVal : null;
         const logTypeVal = document.getElementById("logType").value;
-        const isSubmittingSingle = (logTypeVal || "").trim().toLowerCase() === "single";
-        let favTracksPayload = [];
-        if (isSubmittingSingle) {
-          const singleAudio = logSingleAudioUrl ? logSingleAudioUrl.value.trim() : "";
-          if (singleAudio) {
-            favTracksPayload = singleAudio.includes("|")
-              ? [singleAudio]
-              : [`${titleVal} | ${singleAudio}`];
-          }
-        } else {
-          if (window.logFavTracksManager) window.logFavTracksManager.commitPendingInput();
-          favTracksPayload = parseFavTracks(document.getElementById("logFavTracks").value || "");
-        }
+        if (window.logFavTracksManager) window.logFavTracksManager.commitPendingInput();
+        const favTracksPayload = parseFavTracks(document.getElementById("logFavTracks").value || "");
 
         const spinData = {
           artist: artistVal,
@@ -11796,9 +11760,11 @@ if (addTrackRatingRowBtn && trackRatingsList) {
             }
           }
         } else {
-          let { error } = await supabaseClient
+          let { data: insertedRow, error } = await supabaseClient
             .from("spins")
-            .insert([spinData]);
+            .insert([spinData])
+            .select("id")
+            .single();
 
           if (error) {
             const errMsg = String(error.message || "").toLowerCase();
@@ -11811,11 +11777,29 @@ if (addTrackRatingRowBtn && trackRatingsList) {
               if (errMsg.includes("movements") && hasEmptyMovements) delete retryPayload.movements;
               const retryRes = await supabaseClient
                 .from("spins")
-                .insert([retryPayload]);
+                .insert([retryPayload])
+                .select("id")
+                .single();
               if (retryRes.error) return alert("Error saving spin: " + retryRes.error.message);
+              insertedRow = retryRes.data;
             } else {
               return alert("Error saving spin: " + error.message);
             }
+          }
+
+          if (pendingCrateSingleId && insertedRow && insertedRow.id) {
+            const cratePatch = { spin_id: insertedRow.id };
+            if (!pendingCrateSingleStatus || pendingCrateSingleStatus === "unplayed") {
+              cratePatch.status = "keep";
+              cratePatch.triaged_at = new Date().toISOString();
+            }
+            const { error: crateErr } = await supabaseClient
+              .from("crate_singles")
+              .update(cratePatch)
+              .eq("id", pendingCrateSingleId);
+            if (crateErr) console.warn("Could not link crate_singles.spin_id:", crateErr);
+            pendingCrateSingleId = null;
+            pendingCrateSingleStatus = null;
           }
         }
 

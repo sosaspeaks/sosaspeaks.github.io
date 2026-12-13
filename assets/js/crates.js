@@ -168,6 +168,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const singleNotesInput = document.getElementById("singleNotesInput");
   const singleFormStatusMsg = document.getElementById("singleFormStatusMsg");
   const deleteSingleBtn = document.getElementById("deleteSingleBtn");
+  const saveAndSpinSingleBtn = document.getElementById("saveAndSpinSingleBtn");
   const saveSingleBtn = document.getElementById("saveSingleBtn");
 
   // Promote to LP Modal
@@ -209,13 +210,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let sortBy = "newest";
   let searchQuery = "";
   let showEmptyCrates = false;
-  let primaryCrateOnly = (() => {
-    try {
-      return localStorage.getItem("sosa_crates_primary_only") === "1";
-    } catch (_) {
-      return false;
-    }
-  })();
+  // Global 1-crate-only default for all public visitors (admins can optionally toggle)
+  let primaryCrateOnly = true;
 
   let selectedSingleId = null;
   let selectedSide = "A"; // "A" | "B"
@@ -228,6 +224,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let formStatusValue = "unplayed";
   let formLabelColor = "";
   let isSavingSingle = false;
+  let spinOnSave = false;
 
   // Promote modal state
   let promoteTargetMonth = { month: "recalibrate", year: new Date().getFullYear(), label: "Recalibrate Queue", count: 0 };
@@ -346,7 +343,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         el.style.display = isAdmin ? "" : "none";
       }
     });
-    if (selectedSingleId !== null) renderTurntableDeck();
+    if (!isAdmin && !primaryCrateOnly) {
+      primaryCrateOnly = true;
+      renderAll();
+    } else if (selectedSingleId !== null) {
+      renderTurntableDeck();
+    }
   }
 
   function openAuthModal() {
@@ -1047,7 +1049,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="record-45-meta">
               <div class="record-45-title" title="${escapeHtml(single.title)}">${escapeHtml(single.title)}</div>
               <div class="record-45-artist" title="${escapeHtml(single.artist)}">
-                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}
+                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}${single.spin_id ? ` <span class="record-45-logged-badge" title="Logged to SosaSpins"><i class='bx bx-check'></i> Logged</span>` : ""}
               </div>
               ${hasBSide ? `<div class="record-45-bside" title="B-Side: ${escapeHtml(single.b_side_title)}">B-Side: ${escapeHtml(single.b_side_title)}</div>` : ""}
               <div class="record-45-genres">
@@ -1168,6 +1170,11 @@ document.addEventListener("DOMContentLoaded", async () => {
               ? `<a href="/challenge" class="turntable-source-link" style="color:#059669;"><i class='bx bx-check-circle'></i> Queued in Challenge Backlog →</a>`
               : ""
           }
+          ${
+            single.spin_id
+              ? `<a href="/sosaspins" class="turntable-source-link turntable-logged-link"><i class='bx bx-check-double'></i> Logged to SosaSpins →</a>`
+              : ""
+          }
         </div>
       </div>
 
@@ -1175,6 +1182,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         ${
           isAdmin
             ? `
+              ${
+                !single.spin_id
+                  ? `<button type="button" class="triage-action-btn is-log-spin" id="deckLogSpinBtn">
+                      <i class='bx bx-check-double'></i> Log Spin
+                    </button>`
+                  : `<div class="turntable-logged-pill"><i class='bx bx-check-double'></i> Logged to Spins</div>`
+              }
               <button type="button" class="triage-action-btn is-keep${status === "keep" ? " is-current" : ""}" data-triage-action="keep">
                 <i class='bx bx-check-circle'></i> Keep 45
               </button>
@@ -1235,6 +1249,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("deckEditSingleBtn")?.addEventListener("click", () => {
       openSingleFormModal(single);
+    });
+
+    document.getElementById("deckLogSpinBtn")?.addEventListener("click", () => {
+      handoffSingleToSosaSpinsModal(single);
     });
 
     document.getElementById("deckNextJukeboxBtn")?.addEventListener("click", triggerJukebox);
@@ -2128,11 +2146,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   function openSingleFormModal(existing = null) {
     if (!singleFormModal || !isAdmin) return;
     setSingleFormStatus("");
+    spinOnSave = false;
     const isEdit = !!existing;
     if (singleFormModalTitleText) {
       singleFormModalTitleText.querySelector("span").textContent = isEdit
         ? `Edit 7" Single — ${existing.title}`
-        : 'Queue 7" Single';
+        : 'Add 7" Single';
     }
 
     singleEditId.value = isEdit ? String(existing.id) : "";
@@ -2181,9 +2200,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (deleteSingleBtn) deleteSingleBtn.style.display = isEdit ? "inline-flex" : "none";
+    if (saveAndSpinSingleBtn) saveAndSpinSingleBtn.style.display = isEdit ? "none" : "inline-flex";
     singleFormModal.style.display = "flex";
     setTimeout(() => singleArtistInput && singleArtistInput.focus(), 50);
   }
+
+  saveAndSpinSingleBtn?.addEventListener("click", () => {
+    spinOnSave = true;
+    if (singleForm && typeof singleForm.requestSubmit === "function") {
+      singleForm.requestSubmit(saveSingleBtn);
+    } else if (singleForm) {
+      singleForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    }
+  });
 
   function closeSingleFormModal() {
     if (singleFormModal) singleFormModal.style.display = "none";
@@ -2326,17 +2355,26 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       }
 
-      if (savedRow) {
+      if (savedRow && (spinOnSave || (editId && String(selectedSingleId) === String(editId)))) {
         selectedSingleId = savedRow.id;
         selectedSide = "A";
         selectedFromJukebox = false;
       }
 
+      const wasSpinOnSave = spinOnSave;
+      spinOnSave = false;
       closeSingleFormModal();
       updateUnmappedBadge();
       renderAll();
-      showToast(editId ? `Updated "${title}".` : `Queued 7" single "${title}"!`);
+      showToast(
+        editId
+          ? `Updated "${title}".`
+          : wasSpinOnSave
+          ? `Added "${title}" & loaded onto turntable!`
+          : `Added 7" single "${title}" to crate!`
+      );
     } catch (err) {
+      spinOnSave = false;
       setSingleFormStatus("Save failed: " + (err.message || "Unknown error"));
     } finally {
       isSavingSingle = false;
@@ -2621,15 +2659,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   togglePrimaryOnlyBtn?.addEventListener("click", () => {
+    if (!isAdmin) return;
     primaryCrateOnly = !primaryCrateOnly;
-    try {
-      if (primaryCrateOnly) localStorage.setItem("sosa_crates_primary_only", "1");
-      else localStorage.removeItem("sosa_crates_primary_only");
-    } catch (_) {}
     renderAll();
     showToast(
       primaryCrateOnly
-        ? "Hiding cross-crate duplicates — each 7\" sits in its first genre's top crate."
+        ? "1 Crate Only — each 7\" sits in its first genre's top crate."
         : "Showing each 7\" in every matching parent crate."
     );
   });
@@ -2770,6 +2805,76 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
   });
+
+  // ============================================================
+  // HANDOFF 7" SINGLE -> SOSASPINS LOG MODAL (/sosaspins)
+  // ============================================================
+  function handoffSingleToSosaSpinsModal(single) {
+    if (!single || !isAdmin) return;
+    const audioA = sanitizeHttpUrl(single.audio_url) || "";
+    const audioB = sanitizeHttpUrl(single.b_side_audio_url) || "";
+    const bSideTitle = String(single.b_side_title || "").trim();
+    const hasBSide = !!(bSideTitle || audioB);
+    const favTracks = [];
+    if (single.title) {
+      favTracks.push(audioA ? `${single.title} | ${audioA}` : single.title);
+    }
+    if (hasBSide) {
+      const bLabel = bSideTitle || "Side B";
+      favTracks.push(audioB ? `${bLabel} | ${audioB}` : bLabel);
+    }
+    const trackRatings = hasBSide
+      ? [
+          {
+            title: single.title || "Side A",
+            url: audioA,
+            duration: single.runtime || ""
+          },
+          {
+            title: bSideTitle || "Side B",
+            url: audioB,
+            duration: ""
+          }
+        ]
+      : [
+          {
+            title: single.title || "Side A",
+            url: audioA,
+            duration: single.runtime || ""
+          }
+        ];
+
+    try {
+      sessionStorage.setItem(
+        "sosaspins_prefill_spin",
+        JSON.stringify({
+          artist: single.artist || "",
+          title: single.title || "",
+          release_year: single.release_year || "",
+          type: "Single",
+          cover_url: normalizeCoverUrl(single.cover_url || ""),
+          genres: Core.toStringArray(single.genres).join(", "),
+          secondary_genres: Core.toStringArray(single.secondary_genres).join(", "),
+          runtime: single.runtime || "",
+          audio_url: audioA,
+          b_side_title: bSideTitle,
+          b_side_audio_url: audioB,
+          fav_tracks: favTracks,
+          track_ratings: trackRatings,
+          memo: single.notes || "",
+          crate_single_id: single.id,
+          crate_single_status: Core.normalizeTriageStatus(single.status)
+        })
+      );
+    } catch (err) {
+      console.warn("Could not store prefill spin in sessionStorage:", err);
+    }
+    const targetUrl =
+      typeof window.sosaPageUrl === "function"
+        ? window.sosaPageUrl("/sosaspins?action=logSpin")
+        : "/sosaspins?action=logSpin";
+    window.location.href = targetUrl;
+  }
 
   // Boot!
   await loadData(false);

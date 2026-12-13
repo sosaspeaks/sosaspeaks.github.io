@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
   <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261213a">
-  <link rel="stylesheet" href="assets/css/crates.css?v=20261212l">
+  <link rel="stylesheet" href="assets/css/crates.css?v=20261213a">
   <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261212h">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -115,9 +115,9 @@
             <span class="cmd-text-short">Empty</span>
           </button>
 
-          <button type="button" id="togglePrimaryOnlyBtn" class="aero-command-btn crates-empty-toggle-btn" aria-pressed="false" title="Place each 7&quot; only in its first genre's top-level crate (hide duplicates across crates)">
+          <button type="button" id="togglePrimaryOnlyBtn" class="aero-command-btn crates-empty-toggle-btn admin-only" style="display: none;" aria-pressed="true" title="Place each 7&quot; only in its first genre's top-level crate (hide duplicates across crates)">
             <i class='bx bx-layer'></i>
-            <span class="cmd-text-full" id="togglePrimaryOnlyLabel">Hide Duplicates</span>
+            <span class="cmd-text-full" id="togglePrimaryOnlyLabel">1 Crate Only</span>
             <span class="cmd-text-short">1 Crate</span>
           </button>
         </div>
@@ -145,8 +145,8 @@
 
           <button type="button" id="openAddSingleBtn" class="aero-command-btn add-emerald-btn admin-only" style="display: none;">
             <i class='bx bx-plus'></i>
-            <span class="cmd-text-full">Queue 7&quot;</span>
-            <span class="cmd-text-short">Queue</span>
+            <span class="cmd-text-full">Add 7&quot;</span>
+            <span class="cmd-text-short">Add 7&quot;</span>
           </button>
         </div>
       </div>
@@ -235,7 +235,7 @@
       <div class="title-bar">
         <div class="title-bar-text" id="singleFormModalTitleText">
           <i class='bx bx-disc' style="color: #f97316; vertical-align: middle; margin-right: 4px;"></i>
-          <span>Queue 7&quot; Single</span>
+          <span>Add 7&quot; Single</span>
         </div>
         <div class="title-bar-controls">
           <button type="button" id="closeSingleFormModalBtn" aria-label="Close" class="is-close"></button>
@@ -424,8 +424,11 @@
           <button type="button" id="deleteSingleBtn" class="aero-btn-action crates-delete-btn" style="display: none;">
             <i class='bx bx-trash'></i> Remove 7&quot;
           </button>
-          <div style="display: flex; gap: 8px; margin-left: auto;">
+          <div style="display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end;">
             <button type="button" id="cancelSingleFormBtn" class="aero-btn-action">Cancel</button>
+            <button type="button" id="saveAndSpinSingleBtn" class="aero-btn-action rym-import-btn" title="Save to crate and immediately load onto the 45 RPM turntable">
+              <i class='bx bx-play-circle'></i> Save &amp; Spin
+            </button>
             <button type="submit" id="saveSingleBtn" class="aero-btn-action primary-save-btn">Save to Crate</button>
           </div>
         </div>
@@ -662,7 +665,7 @@
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/crates-core.js?v=20261212i"></script>
   <script src="assets/js/genre-hierarchy-modal.js?v=20261212m"></script>
-  <script src="assets/js/crates.js?v=20261212m"></script>
+  <script src="assets/js/crates.js?v=20261213c"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

@@ -1588,6 +1588,114 @@ body.dark-mode .modal-detail-rating .stars-gold i.bx-star {
   opacity: 1;
 }
 
+/* Windows 7 Aero Glass Floating Tooltip for Challenge Grid Tiles (matches SosaSpins .action-tooltip) */
+.challenge-aero-tile-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  max-width: min(320px, calc(100vw - 20px));
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 9500;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(240, 245, 250, 0.94) 100%
+  );
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 #ffffff;
+  color: #1e293b;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.challenge-aero-tile-tooltip.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.challenge-aero-tile-tooltip.is-below {
+  transform: translateY(-4px);
+}
+
+.challenge-aero-tile-tooltip.is-below.is-visible {
+  transform: translateY(0);
+}
+
+.challenge-aero-tile-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--catt-arrow-x, 50%);
+  transform: translateX(-50%);
+  border-width: 5px;
+  border-style: solid;
+  border-color: rgba(240, 245, 250, 0.94) transparent transparent transparent;
+}
+
+.challenge-aero-tile-tooltip.is-below::after {
+  top: auto;
+  bottom: 100%;
+  border-color: transparent transparent rgba(255, 255, 255, 0.97) transparent;
+}
+
+.challenge-aero-tile-tooltip .catt-main {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0f172a;
+}
+
+.challenge-aero-tile-tooltip .catt-meta {
+  margin-top: 2px;
+  font-size: 0.67rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #047857;
+}
+
+body.dark-mode .challenge-aero-tile-tooltip {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 59, 0.96) 0%,
+    rgba(15, 23, 42, 0.96) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f1f5f9;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+body.dark-mode .challenge-aero-tile-tooltip::after {
+  border-color: rgba(15, 23, 42, 0.96) transparent transparent transparent;
+}
+
+body.dark-mode .challenge-aero-tile-tooltip.is-below::after {
+  border-color: transparent transparent rgba(30, 41, 59, 0.96) transparent;
+}
+
+body.dark-mode .challenge-aero-tile-tooltip .catt-main {
+  color: #f8fafc;
+}
+
+body.dark-mode .challenge-aero-tile-tooltip .catt-meta {
+  color: #6ee7b7;
+}
+
+@media (hover: none) {
+  .challenge-aero-tile-tooltip {
+    display: none !important;
+  }
+}
+
 .tile-admin-actions,
 .tile-icon-btn.delete,
 .tile-icon-btn.edit,

@@ -6087,13 +6087,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       middleAdminBtn = `<button type="button" class="tile-icon-btn swap" data-action="swap" data-id="${escapeHtml(album.id)}" title="Swap position with another album">⇄</button>`;
     }
 
+    const tipMain = `${album.artist || ""} — ${album.title || ""}${yearTooltip}`.trim();
+    const tipMetaParts = [];
+    if (album.runtime) tipMetaParts.push(album.runtime);
+    if (rymScore) tipMetaParts.push(`RYM ${parseFloat(rymScore).toFixed(2)} ★`);
+    if (isSearchActive && monthMeta.label) tipMetaParts.push(monthMeta.label);
+    if (itemIsRel && prevRating !== null) tipMetaParts.push(`Prior ${prevRating.toFixed(1)} ★`);
+    if (itemIsRel && reason) tipMetaParts.push(reason);
+    const tipMeta = tipMetaParts.join(" · ");
+
     return `
       <div class="${tileClasses}"
            draggable="${canDrag}"
            data-id="${escapeHtml(album.id)}"
            data-index="${idx}"
            data-tile-group="${isMonthlyRecal ? "recal" : "discovery"}"
-           title="${escapeHtml(album.artist)} — ${escapeHtml(album.title)}${escapeHtml(yearTooltip)}${escapeHtml(runtimeTooltip)}${escapeHtml(rymTooltip)}${escapeHtml(monthTooltip)}${escapeHtml(prevRatingTooltip)}${escapeHtml(reasonTooltip)}">
+           data-aero-tip-main="${escapeHtml(tipMain)}"
+           data-aero-tip-meta="${escapeHtml(tipMeta)}">
 
         <div class="tile-admin-actions">
           <button type="button" class="tile-icon-btn edit" data-action="edit" data-id="${escapeHtml(album.id)}" title="Edit">✎</button>
@@ -9540,6 +9550,81 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderGrid();
     });
   });
+
+  // Floating Windows 7 Aero Glass Tooltip for Challenge Grid Tiles
+  (function initChallengeTileAeroTooltip() {
+    if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
+    let tipEl = document.getElementById("challengeAeroTileTooltip");
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.id = "challengeAeroTileTooltip";
+      tipEl.className = "challenge-aero-tile-tooltip";
+      tipEl.setAttribute("role", "tooltip");
+      tipEl.innerHTML = `<div class="catt-main"></div><div class="catt-meta"></div>`;
+      document.body.appendChild(tipEl);
+    }
+    const mainEl = tipEl.querySelector(".catt-main");
+    const metaEl = tipEl.querySelector(".catt-meta");
+    let activeTile = null;
+
+    function hideTip() {
+      activeTile = null;
+      tipEl.classList.remove("is-visible");
+    }
+
+    function positionTip(tile) {
+      const rect = tile.getBoundingClientRect();
+      const tipRect = tipEl.getBoundingClientRect();
+      const pad = 10;
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(pad, Math.min(left, window.innerWidth - tipRect.width - pad));
+
+      let top = rect.top - tipRect.height - 9;
+      let below = false;
+      if (top < pad) {
+        top = rect.bottom + 9;
+        below = true;
+      }
+
+      const arrowX = Math.max(12, Math.min(rect.left + rect.width / 2 - left, tipRect.width - 12));
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+      tipEl.style.setProperty("--catt-arrow-x", `${Math.round(arrowX)}px`);
+      tipEl.classList.toggle("is-below", below);
+    }
+
+    document.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
+      const tile = e.target && e.target.closest ? e.target.closest(".topster-tile[data-aero-tip-main]") : null;
+      if (!tile) {
+        if (activeTile) hideTip();
+        return;
+      }
+      if (tile === activeTile) return;
+      activeTile = tile;
+      const mainText = tile.getAttribute("data-aero-tip-main") || "";
+      const metaText = tile.getAttribute("data-aero-tip-meta") || "";
+      if (mainEl) mainEl.textContent = mainText;
+      if (metaEl) {
+        metaEl.textContent = metaText;
+        metaEl.style.display = metaText ? "" : "none";
+      }
+      positionTip(tile);
+      tipEl.classList.add("is-visible");
+    });
+
+    document.addEventListener("pointerout", (e) => {
+      if (!activeTile) return;
+      const nextTile = e.relatedTarget && e.relatedTarget.closest
+        ? e.relatedTarget.closest(".topster-tile[data-aero-tip-main]")
+        : null;
+      if (nextTile !== activeTile) hideTip();
+    });
+
+    window.addEventListener("scroll", hideTip, { passive: true });
+    document.addEventListener("dragstart", hideTip, true);
+    document.addEventListener("mousedown", hideTip, true);
+  })();
 
   updateAdminVisibility();
   loadData();
