@@ -13854,6 +13854,15 @@ if (addTrackRatingRowBtn && trackRatingsList) {
       });
     }
 
+    const openGenreHierarchyBtn = document.getElementById("openGenreHierarchyBtn");
+    if (openGenreHierarchyBtn) {
+      openGenreHierarchyBtn.addEventListener("click", () => {
+        if (window.SosaGenreHierarchyModal && typeof window.SosaGenreHierarchyModal.open === "function") {
+          window.SosaGenreHierarchyModal.open({ sb, isAdmin });
+        }
+      });
+    }
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && dirModal.style.display !== "none") {
         const openWrap = dirModal.querySelector(".artist-dir-combo-wrap.is-open");

@@ -12,6 +12,7 @@
   --taskbar-top100-glow: #f59e0b;
   --taskbar-stats-glow: #a855f7;
   --taskbar-sotd-glow: #ec4899;
+  --taskbar-crates-glow: #f97316;
 }
 
 /* ============================================================
@@ -294,6 +295,20 @@ body.dark-mode .aero-taskbar-container::before {
     0 3px 10px rgba(236, 72, 153, 0.28);
 }
 
+/* 7" Crates Hover (45 RPM Vinyl Tangerine) */
+.taskbar-app-btn[data-portal="crates"]:hover .app-btn-plate {
+  background: radial-gradient(
+    circle at 38% 30%,
+    rgba(254, 215, 170, 0.66) 0%,
+    rgba(249, 115, 22, 0.28) 65%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 10px rgba(249, 115, 22, 0.35),
+    0 3px 10px rgba(249, 115, 22, 0.28);
+}
+
 /* ============================================================
    Active Running Portal State + Bottom Glowing Indicator Pip
    ============================================================ */
@@ -367,6 +382,11 @@ body.dark-mode .taskbar-app-btn.is-active .app-btn-plate {
   box-shadow: 0 0 8px rgba(236, 72, 153, 0.88);
 }
 
+.taskbar-app-btn.is-active[data-portal="crates"]::after {
+  background: var(--taskbar-crates-glow);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.88);
+}
+
 .taskbar-start-orb.is-active .start-orb-glass {
   box-shadow:
     inset 0 1px 0 #ffffff,
@@ -400,6 +420,13 @@ body.dark-mode .taskbar-app-btn.is-active .app-btn-plate {
     inset 0 1px 0 #ffffff,
     0 0 0 1px rgba(236, 72, 153, 0.25),
     0 2px 8px rgba(236, 72, 153, 0.25);
+}
+
+.taskbar-app-btn.is-active[data-portal="crates"] .app-btn-plate {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(249, 115, 22, 0.28),
+    0 2px 8px rgba(249, 115, 22, 0.26);
 }
 
 /* ============================================================

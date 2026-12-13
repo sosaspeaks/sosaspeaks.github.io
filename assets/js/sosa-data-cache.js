@@ -29,7 +29,9 @@
     "artist_profiles",
     "top_albums",
     "top_artists",
-    "song_of_the_day"
+    "song_of_the_day",
+    "crate_singles",
+    "genre_parents"
   ]);
 
   const memoryStore = new Map();

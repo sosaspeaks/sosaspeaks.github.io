@@ -1,0 +1,979 @@
+/* ============================================================================
+   SosaSpins — Shared Genre Hierarchy Directory & Lineage Chart Modal
+   Concept A Split-Pane Windows 7 Aero Glass Manager (paired with Artist Directory)
+   ============================================================================ */
+
+.genre-dir-backdrop {
+  z-index: 100040 !important;
+}
+
+.genre-dir-window {
+  width: min(1040px, 95vw) !important;
+  height: min(82dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.genre-dir-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px 12px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* Top Toolbar (mirrors Artist Directory) */
+.genre-dir-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.genre-dir-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 210px;
+  max-width: 360px;
+}
+
+.genre-dir-search-wrap i {
+  position: absolute;
+  left: 10px;
+  color: #64748b;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+
+.genre-dir-search-input {
+  width: 100%;
+  padding: 6px 10px 6px 30px;
+  border-radius: 7px;
+  border: 1px solid rgba(140, 175, 210, 0.65);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+body.dark-mode .genre-dir-search-input {
+  background: rgba(15, 23, 42, 0.78);
+  border-color: rgba(148, 195, 255, 0.26);
+  color: #f1f5f9;
+}
+
+.genre-dir-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.genre-dir-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(140, 175, 210, 0.45);
+}
+
+body.dark-mode .genre-dir-tabs {
+  background: rgba(15, 23, 42, 0.5);
+  border-color: rgba(148, 195, 255, 0.22);
+}
+
+.genre-dir-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.genre-dir-tab.active {
+  background: var(--aero-emerald-gloss);
+  border-color: var(--aero-emerald-border);
+  color: #fff;
+  box-shadow: var(--aero-emerald-shadow);
+}
+
+body.dark-mode .genre-dir-tab {
+  color: #cbd5e1;
+}
+
+body.dark-mode .genre-dir-tab.active {
+  color: #fff;
+}
+
+.genre-dir-tab-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  opacity: 0.86;
+}
+
+/* Split Pane Container */
+.genre-dir-split {
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Left Sidebar: Parent Crates Directory */
+.genre-dir-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(140, 175, 210, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+body.dark-mode .genre-dir-sidebar {
+  background: rgba(15, 23, 42, 0.52);
+  border-color: rgba(148, 195, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.genre-parent-row-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1e293b;
+  font-family: var(--font-body);
+  font-size: 0.79rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+body.dark-mode .genre-parent-row-btn {
+  color: #e2e8f0;
+}
+
+.genre-parent-row-btn:hover {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(140, 175, 210, 0.48);
+}
+
+body.dark-mode .genre-parent-row-btn:hover {
+  background: rgba(51, 65, 85, 0.55);
+  border-color: rgba(148, 195, 255, 0.26);
+}
+
+.genre-parent-row-btn.is-active {
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.96) 0%, rgba(209, 250, 229, 0.84) 100%);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #065f46;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+body.dark-mode .genre-parent-row-btn.is-active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+.genre-parent-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.genre-parent-row-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.genre-parent-row-count {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #475569;
+  flex-shrink: 0;
+}
+
+body.dark-mode .genre-parent-row-count {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+/* Right Main Pane */
+.genre-dir-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(140, 175, 210, 0.45);
+  padding: 12px 14px;
+}
+
+body.dark-mode .genre-dir-main {
+  background: rgba(15, 23, 42, 0.48);
+  border-color: rgba(148, 195, 255, 0.2);
+}
+
+/* Admin Quick-Add Bar */
+.genre-dir-add-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.78) 0%, rgba(209, 250, 229, 0.54) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  flex-shrink: 0;
+}
+
+body.dark-mode .genre-dir-add-bar {
+  background: rgba(6, 78, 59, 0.28);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.genre-dir-add-bar input {
+  flex: 1;
+  min-width: 170px;
+  height: 32px;
+  font-size: 0.8rem !important;
+}
+
+/* Chart Zoom & Export Action Strip */
+.gh-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(140, 175, 210, 0.42);
+  flex-shrink: 0;
+}
+
+body.dark-mode .gh-chart-controls {
+  background: rgba(15, 23, 42, 0.56);
+  border-color: rgba(148, 195, 255, 0.2);
+}
+
+.gh-zoom-group,
+.gh-export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.gh-zoom-readout {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  min-width: 44px;
+  text-align: center;
+  color: #334155;
+}
+
+body.dark-mode .gh-zoom-readout {
+  color: #cbd5e1;
+}
+
+.gh-chart-zoom-canvas {
+  transform-origin: top center;
+  transition: transform 0.14s ease;
+  width: 100%;
+}
+
+/* Scrollable Stage Inside Main Pane */
+.genre-dir-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 2px 14px;
+}
+
+/* ============================================================================
+   INTERACTIVE HIERARCHY ORG CHART / LINEAGE TREE
+   ============================================================================ */
+.gh-chart-root-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  --node-accent: #10b981;
+}
+
+/* Top Root Node */
+.gh-root-node {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 11px 22px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(232, 244, 253, 0.86) 52%, rgba(214, 234, 250, 0.82) 100%);
+  border: 1.5px solid var(--node-accent);
+  box-shadow:
+    0 8px 20px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+  text-align: center;
+  min-width: 220px;
+}
+
+body.dark-mode .gh-root-node {
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.92) 0%, rgba(30, 41, 59, 0.94) 55%, rgba(15, 23, 42, 0.96) 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.gh-root-badge {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--node-accent);
+  color: #fff;
+}
+
+.gh-root-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+body.dark-mode .gh-root-title {
+  color: #f8fafc;
+}
+
+.gh-root-meta {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #475569;
+}
+
+body.dark-mode .gh-root-meta {
+  color: #94a3b8;
+}
+
+/* Vertical Trunk Line from Root Node */
+.gh-trunk-stem {
+  width: 2px;
+  height: 22px;
+  background: linear-gradient(180deg, var(--node-accent) 0%, rgba(148, 163, 184, 0.72) 100%);
+}
+
+/* Horizontal Bus Connector Bar */
+.gh-branch-bus {
+  position: relative;
+  width: 100%;
+  padding-top: 16px;
+}
+
+.gh-branch-bus::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 163, 184, 0.68) 6%,
+    rgba(148, 163, 184, 0.68) 94%,
+    transparent 100%
+  );
+}
+
+/* Macro Overview Tree (All Parent Crates branching from SosaSpins Root) */
+.gh-macro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(192px, 1fr));
+  gap: 14px 12px;
+  width: 100%;
+}
+
+.gh-macro-branch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--aero-glass-surface);
+  border: 1px solid rgba(140, 175, 210, 0.52);
+  border-top: 3px solid var(--branch-accent, #10b981);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.08), var(--aero-specular-top);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  transition: transform 0.16s var(--ease-out-quart), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.gh-macro-branch::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  background: rgba(148, 163, 184, 0.58);
+}
+
+.gh-macro-branch:hover {
+  transform: translateY(-2px);
+  border-color: var(--branch-accent, #10b981);
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.14);
+}
+
+.gh-macro-branch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.gh-macro-branch-name {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+body.dark-mode .gh-macro-branch-name {
+  color: #f8fafc;
+}
+
+.gh-macro-branch-cnt {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #334155;
+}
+
+body.dark-mode .gh-macro-branch-cnt {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+/* Mini Sub-Tree Leaf List inside Macro Card */
+.gh-macro-leaves {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 10px;
+  border-left: 1.5px solid rgba(148, 163, 184, 0.48);
+  margin-left: 4px;
+}
+
+.gh-macro-leaf {
+  position: relative;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #334155;
+  padding-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .gh-macro-leaf {
+  color: #cbd5e1;
+}
+
+.gh-macro-leaf::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  width: 10px;
+  height: 1.5px;
+  background: rgba(148, 163, 184, 0.48);
+}
+
+.gh-macro-more {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: #64748b;
+  padding-left: 8px;
+  margin-top: 2px;
+}
+
+/* Focused Parent Crate Hierarchy Chart (Branching Columns with Elbow Connectors) */
+.gh-tree-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px 14px;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.gh-tree-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 14px;
+  border-left: 2px solid rgba(148, 163, 184, 0.55);
+}
+
+.gh-tree-col::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: -2px;
+  width: 2px;
+  height: 18px;
+  background: rgba(148, 163, 184, 0.55);
+}
+
+.gh-leaf-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--aero-glass-surface);
+  border: 1px solid rgba(140, 175, 210, 0.5);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), var(--aero-specular-top);
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #0f172a;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+body.dark-mode .gh-leaf-node {
+  color: #f1f5f9;
+  border-color: rgba(148, 195, 255, 0.22);
+}
+
+/* Elbow horizontal connector tick from column spine to leaf node */
+.gh-leaf-node::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 13px;
+  height: 2px;
+  background: rgba(148, 163, 184, 0.55);
+}
+
+.gh-leaf-node:hover {
+  border-color: var(--node-accent, #10b981);
+}
+
+.gh-leaf-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gh-leaf-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.gh-leaf-usage {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.07);
+  color: #475569;
+}
+
+body.dark-mode .gh-leaf-usage {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.gh-leaf-edit-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(140, 175, 210, 0.45);
+  background: rgba(255, 255, 255, 0.72);
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.gh-leaf-edit-btn:hover {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #065f46;
+}
+
+body.dark-mode .gh-leaf-edit-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 195, 255, 0.24);
+  color: #cbd5e1;
+}
+
+/* Directory List & Unmapped Rows */
+.gh-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gh-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(140, 175, 210, 0.42);
+}
+
+body.dark-mode .gh-list-row {
+  background: rgba(30, 41, 59, 0.65);
+  border-color: rgba(148, 195, 255, 0.18);
+}
+
+.gh-list-row.is-unmapped {
+  background: linear-gradient(180deg, rgba(254, 249, 195, 0.85) 0%, rgba(254, 240, 138, 0.65) 100%);
+  border-color: rgba(217, 119, 6, 0.42);
+}
+
+body.dark-mode .gh-list-row.is-unmapped {
+  background: rgba(120, 53, 15, 0.34);
+  border-color: rgba(251, 191, 36, 0.38);
+}
+
+.gh-list-genre {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+body.dark-mode .gh-list-genre {
+  color: #f8fafc;
+}
+
+.gh-list-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Multi-Level Nested Sub-Tree Cards inside Focused Crate Chart */
+.gh-multilevel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 14px 12px;
+  width: 100%;
+  align-items: start;
+}
+
+.gh-branch-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--aero-glass-surface);
+  border: 1px solid rgba(140, 175, 210, 0.54);
+  border-top: 3px solid var(--node-accent, #10b981);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.08), var(--aero-specular-top);
+}
+
+.gh-branch-card::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  background: rgba(148, 163, 184, 0.58);
+}
+
+.gh-branch-card.is-direct-leaves {
+  border-top-style: dashed;
+}
+
+.gh-branch-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(140, 175, 210, 0.32);
+}
+
+body.dark-mode .gh-branch-card-head {
+  border-bottom-color: rgba(148, 195, 255, 0.16);
+}
+
+.gh-branch-card-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+body.dark-mode .gh-branch-card-title {
+  color: #f8fafc;
+}
+
+.gh-branch-subcnt {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+body.dark-mode .gh-branch-subcnt {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.gh-nested-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gh-nested-children {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 13px;
+  margin-left: 4px;
+  border-left: 2px solid rgba(148, 163, 184, 0.48);
+}
+
+.gh-leaf-node.is-branch-head {
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.82) 0%, rgba(209, 250, 229, 0.56) 100%);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+body.dark-mode .gh-leaf-node.is-branch-head {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.36);
+}
+
+.gh-macro-kid-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #059669;
+  opacity: 0.9;
+}
+
+body.dark-mode .gh-macro-kid-tag {
+  color: #34d399;
+}
+
+.gh-list-genre-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.gh-list-lineage {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: #64748b;
+  padding-left: 16px;
+}
+
+body.dark-mode .gh-list-lineage {
+  color: #94a3b8;
+}
+
+/* Searchable Floating Reassign Parent Popover */
+.gh-floating-picker {
+  position: fixed;
+  z-index: 100060;
+  width: 272px;
+  max-height: 330px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--aero-popover-bg);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.32), var(--aero-specular-top);
+  backdrop-filter: var(--aero-blur-popover);
+  -webkit-backdrop-filter: var(--aero-blur-popover);
+}
+
+.gh-picker-search-wrap {
+  padding-bottom: 5px;
+}
+
+.gh-picker-search-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(140, 175, 210, 0.65);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  outline: none;
+}
+
+body.dark-mode .gh-picker-search-input {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(148, 195, 255, 0.28);
+  color: #f1f5f9;
+}
+
+.gh-picker-options-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.gh-picker-opt-sub {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  opacity: 0.68;
+  padding-left: 15px;
+}
+
+.gh-floating-picker-head {
+  padding: 4px 8px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(140, 175, 210, 0.35);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #059669;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .gh-floating-picker-head {
+  color: #34d399;
+}
+
+.gh-floating-picker .aero-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.gh-floating-picker .aero-menu-item:hover {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+/* Modal Footer */
+.genre-dir-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(140, 175, 210, 0.32);
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+body.dark-mode .genre-dir-footer {
+  border-top-color: rgba(148, 195, 255, 0.16);
+  color: #94a3b8;
+}
+
+@media (max-width: 760px) {
+  .genre-dir-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 132px minmax(0, 1fr);
+  }
+
+  .genre-dir-sidebar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    align-items: center;
+  }
+
+  .genre-parent-row-btn {
+    width: auto;
+    flex-shrink: 0;
+  }
+}
