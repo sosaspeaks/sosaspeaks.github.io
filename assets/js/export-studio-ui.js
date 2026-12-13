@@ -54,13 +54,28 @@
       return Math.round((canvasEl.width || 0) / 2) || canvasEl.width || 0;
     }
 
+    function getLogicalHeight() {
+      if (!canvasEl) return 0;
+      const attrH = parseFloat(canvasEl.dataset.logicalHeight || "0");
+      if (attrH > 0) return attrH;
+      return Math.round((canvasEl.height || 0) / 2) || canvasEl.height || 0;
+    }
+
     function applyZoomUI() {
       if (!stageEl || !canvasEl) return;
       const logicalW = getLogicalWidth();
+      const logicalH = getLogicalHeight();
 
       if (mode === "fit" || !logicalW) {
         stageEl.classList.remove("is-zoomed");
-        canvasEl.style.width = "";
+        if (logicalW > 0 && logicalH > 0 && stageEl.clientWidth > 60 && stageEl.clientHeight > 80) {
+          const availW = Math.max(120, stageEl.clientWidth - 44);
+          const availH = Math.max(120, stageEl.clientHeight - 82);
+          const fitScale = Math.min(1, availW / logicalW, availH / logicalH);
+          canvasEl.style.width = `${Math.max(120, Math.round(logicalW * fitScale))}px`;
+        } else {
+          canvasEl.style.width = "";
+        }
         if (zoomReadoutEl) zoomReadoutEl.textContent = "Fit";
       } else {
         stageEl.classList.add("is-zoomed");
