@@ -252,7 +252,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const hasCover = cleanCover && !cleanCover.includes("placeholder.png");
     const thumbCover = hasCover ? (getCoverThumbUrl(cleanCover) || cleanCover) : "";
     const coverBgHtml = hasCover
-      ? `<img class="vinyl-label-cover-bg" src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(cleanCover)}" alt="" loading="lazy" decoding="async"${r2CrossOriginAttr(thumbCover)} onerror="this.style.display='none'">`
+      ? `<img class="vinyl-label-cover-bg" src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(cleanCover)}" alt="" loading="lazy" decoding="async"${r2CrossOriginAttr(thumbCover)} onerror="if(this.dataset.fullSrc&&this.src!==this.dataset.fullSrc){this.src=this.dataset.fullSrc;this.removeAttribute('data-full-src');}else{this.style.display='none';}">`
       : "";
     return `
       <div class="vinyl-disc-45" style="--vinyl-label: ${escapeHtml(labelColor)};" aria-hidden="true">
