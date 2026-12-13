@@ -719,8 +719,11 @@
     const { allScenes, allMovements } = computeScenesAndMovements(spins);
     const calendar = computeStreakAndCalendar(spins);
 
+    const strictDenom = ratedCount > 0 ? ratedCount : totalSpins;
+
     return {
       totalSpins,
+      ratedCount,
       albumCount,
       singleCount,
       epCount,
@@ -746,10 +749,10 @@
         count4,
         count3,
         countSub3,
-        pct5: ((count5 / totalSpins) * 100).toFixed(1),
-        pct4: ((count4 / totalSpins) * 100).toFixed(1),
-        pct3: ((count3 / totalSpins) * 100).toFixed(1),
-        pctSub3: ((countSub3 / totalSpins) * 100).toFixed(1)
+        pct5: ratedCount > 0 ? ((count5 / strictDenom) * 100).toFixed(1) : "0.0",
+        pct4: ratedCount > 0 ? ((count4 / strictDenom) * 100).toFixed(1) : "0.0",
+        pct3: ratedCount > 0 ? ((count3 / strictDenom) * 100).toFixed(1) : "0.0",
+        pctSub3: ratedCount > 0 ? ((countSub3 / strictDenom) * 100).toFixed(1) : "0.0"
       },
       topArtists,
       artistRuntimeTop,
@@ -1411,9 +1414,17 @@
     setText("teleRuntimeSub", `Avg album runtime: ${metrics.avgRuntimeFormatted}`);
     setLedTrack("teleBarRuntime", metrics.totalSeconds > 0 ? Math.min(100, (metrics.totalSeconds / 1200000) * 100) : 0);
 
-    setText("teleRating", `${metrics.avgRating} ★`);
-    setText("teleRatingSub", `Spread (Std Dev): ±${metrics.stdDev}`);
-    setLedTrack("teleBarRating", (avgNum / 5) * 100);
+    const hasRated = typeof metrics.ratedCount === "number" ? metrics.ratedCount > 0 : avgNum > 0;
+    setText("teleRating", hasRated ? `${metrics.avgRating} ★` : "— ★");
+    setText(
+      "teleRatingSub",
+      !hasRated
+        ? "No rated entries yet"
+        : (currentFilter === "backlog" && metrics.ratedCount < metrics.totalSpins
+            ? `Spread: ±${metrics.stdDev} • ${metrics.ratedCount}/${metrics.totalSpins} rated`
+            : `Spread (Std Dev): ±${metrics.stdDev}`)
+    );
+    setLedTrack("teleBarRating", hasRated ? (avgNum / 5) * 100 : 0);
 
     setText("teleStreak", `${curStreak}d`);
     setText("teleStreakSub", `Best: ${cal.longestStreak || 0} days (${cal.totalActiveDays || 0} active)`);
@@ -4727,8 +4738,66 @@
     all: "All Spins",
     albums: "Albums",
     singles: "Singles & EPs",
-    relistens: "Relistens"
+    relistens: "Relistens",
+    backlog: "Challenge Backlog"
   };
+
+  function buildBacklogAsSpins(backlogList, spinsList) {
+    const entries = Array.isArray(backlogList) ? backlogList : [];
+    const spins = Array.isArray(spinsList) ? spinsList : [];
+    const isPendingStub = s => s && (s.relisten_pending === true || (s.relisten === true && (s.rating === null || s.rating === undefined || s.rating === "")));
+    const isRelisten = s => s && !s.relisten_pending && (s.relisten === true || s.relisten === "true" || !!s.rating_shift);
+
+    const spinMap = {};
+    spins.forEach(s => {
+      if (!s || isPendingStub(s)) return;
+      const k = `${String(s.artist || "").trim().toLowerCase()}::${String(s.title || "").trim().toLowerCase()}`;
+      if (k === "::") return;
+      if (!spinMap[k]) spinMap[k] = [];
+      spinMap[k].push(s);
+    });
+
+    const pickArray = (primary, fallback) => {
+      const a = safeToArray(primary);
+      return a.length ? a : safeToArray(fallback);
+    };
+
+    return entries.map(entry => {
+      const rawMonth = String(entry.month || "").trim().toLowerCase();
+      const isRecal = rawMonth === "recalibrate" || rawMonth === "relisten" || !!entry.relisten_reason;
+      const key = `${String(entry.artist || "").trim().toLowerCase()}::${String(entry.title || "").trim().toLowerCase()}`;
+      const matchedList = spinMap[key] || [];
+      const matchedSpin = isRecal ? (matchedList.find(s => isRelisten(s)) || null) : (matchedList[0] || null);
+
+      const hasSpinRating = matchedSpin && matchedSpin.rating !== null && matchedSpin.rating !== undefined && matchedSpin.rating !== "";
+      const releaseYear = entry.release_year || (matchedSpin && matchedSpin.year) || null;
+
+      return {
+        id: entry.id,
+        artist: entry.artist || (matchedSpin && matchedSpin.artist) || "",
+        title: entry.title || (matchedSpin && matchedSpin.title) || "",
+        year: releaseYear,
+        type: entry.type || (matchedSpin && matchedSpin.type) || "album",
+        relisten: Boolean((matchedSpin && isRelisten(matchedSpin)) || isRecal),
+        rating: hasSpinRating ? matchedSpin.rating : null,
+        rating_shift: matchedSpin ? matchedSpin.rating_shift : null,
+        log_date: matchedSpin ? matchedSpin.log_date : null,
+        created_at: matchedSpin && matchedSpin.created_at ? matchedSpin.created_at : null,
+        cover_url: entry.cover_url || (matchedSpin && matchedSpin.cover_url) || "",
+        runtime: entry.runtime || (matchedSpin && matchedSpin.runtime) || "",
+        rym_rating: entry.rym_rating !== null && entry.rym_rating !== undefined && entry.rym_rating !== ""
+          ? entry.rym_rating
+          : (matchedSpin ? matchedSpin.rym_rating : null),
+        genres: pickArray(entry.genres, matchedSpin && matchedSpin.genres),
+        secondary_genres: pickArray(entry.secondary_genres, matchedSpin && matchedSpin.secondary_genres),
+        descriptors: pickArray(entry.descriptors, matchedSpin && matchedSpin.descriptors),
+        scenes: pickArray(entry.scenes, matchedSpin && matchedSpin.scenes),
+        movements: pickArray(entry.movements, matchedSpin && matchedSpin.movements),
+        _fromBacklog: true,
+        _isDone: !!matchedSpin
+      };
+    });
+  }
 
   function applyFilter(filterType) {
     currentFilter = filterType;
@@ -4750,6 +4819,8 @@
       });
     } else if (filterType === "relistens") {
       filteredSpins = allSpins.filter(s => s.relisten === true);
+    } else if (filterType === "backlog") {
+      filteredSpins = buildBacklogAsSpins(backlogEntries, allSpins);
     } else {
       filteredSpins = [...allSpins];
     }
@@ -4773,7 +4844,12 @@
 
     const statusCount = document.getElementById("statsStatusRecordCount");
     if (statusCount) {
-      statusCount.textContent = `${filteredSpins.length} of ${allSpins.length} records analyzed`;
+      if (filterType === "backlog") {
+        const spunCount = filteredSpins.filter(s => s._isDone).length;
+        statusCount.textContent = `${filteredSpins.length} challenge backlog entries analyzed (${spunCount} spun)`;
+      } else {
+        statusCount.textContent = `${filteredSpins.length} of ${allSpins.length} records analyzed`;
+      }
     }
 
     const statusStreak = document.getElementById("statsStatusStreak");
@@ -5378,6 +5454,7 @@
       resolveChallengeMonthYear,
       computeChallengeStats,
       computeChallengeBreakdown,
+      buildBacklogAsSpins,
       computeMonthlyRecap
     };
   }

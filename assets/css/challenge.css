@@ -5479,6 +5479,11 @@ body.dark-mode .track-score.is-unrated {
   color: #047857;
 }
 
+.ac-kind-tag.is-descriptor {
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+}
+
 .aero-autocomplete-menu {
   position: absolute !important;
   top: calc(100% + 4px) !important;
@@ -5888,6 +5893,11 @@ body.dark-mode .ac-kind-tag.is-artist {
 body.dark-mode .ac-kind-tag.is-genre {
   background: rgba(52, 211, 153, 0.18);
   color: #6ee7b7;
+}
+
+body.dark-mode .ac-kind-tag.is-descriptor {
+  background: rgba(167, 139, 250, 0.2);
+  color: #c4b5fd;
 }
 
 body.dark-mode .aero-autocomplete-footer {
@@ -7527,6 +7537,12 @@ body.dark-mode .aero-redo-tab-btn.active {
   color: #065f46;
 }
 
+.explorer-search-pill.is-descriptor {
+  border-color: rgba(139, 92, 246, 0.36);
+  background: linear-gradient(180deg, rgba(245, 243, 255, 0.96) 0%, rgba(237, 233, 254, 0.9) 100%);
+  color: #5b21b6;
+}
+
 .explorer-search-pill-kind {
   font-size: 0.6rem;
   font-weight: 800;
@@ -7758,6 +7774,12 @@ body.dark-mode .explorer-search-pill.is-genre {
   border-color: rgba(52, 211, 153, 0.38);
   background: linear-gradient(180deg, rgba(6, 78, 59, 0.88) 0%, rgba(4, 47, 46, 0.85) 100%);
   color: #a7f3d0;
+}
+
+body.dark-mode .explorer-search-pill.is-descriptor {
+  border-color: rgba(167, 139, 250, 0.38);
+  background: linear-gradient(180deg, rgba(76, 29, 149, 0.82) 0%, rgba(46, 16, 101, 0.85) 100%);
+  color: #ddd6fe;
 }
 
 body.dark-mode .explorer-search-pill-remove {

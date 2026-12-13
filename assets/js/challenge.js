@@ -1086,10 +1086,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     return `${before}<mark class="ac-match-hl">${match}</mark>${after}`;
   }
 
-  // Issue #119: Backlog Search Bar Autocomplete Pool (Artists & Genres from Challenge Backlog)
+  // Issue #119: Backlog Search Bar Autocomplete Pool (Artists, Genres & Descriptors from Challenge Backlog)
   function getBacklogSearchAutocompletePool() {
     const artistMap = new Map();
     const genreMap = new Map();
+    const descriptorMap = new Map();
     const addMapCount = (map, rawVal, kind) => {
       const label = String(rawVal || "").trim();
       if (!label) return;
@@ -1110,8 +1111,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           addMapCount(genreMap, clean, "Genre");
         }
       });
+      const seenDescriptors = new Set();
+      safeToArray(entry.descriptors).forEach(d => {
+        const clean = String(d || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenDescriptors.has(k)) {
+          seenDescriptors.add(k);
+          addMapCount(descriptorMap, clean, "Descriptor");
+        }
+      });
     });
-    return [...artistMap.values(), ...genreMap.values()].sort(
+    return [...artistMap.values(), ...genreMap.values(), ...descriptorMap.values()].sort(
       (a, b) => (b.total - a.total) || a.label.localeCompare(b.label)
     );
   }
@@ -1644,13 +1654,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const _albumSearchHaystackCache = new WeakMap();
 
   function getAlbumSearchHaystack(album, monthMeta) {
-    const sig = `${monthMeta.label}|${album.artist || ""}|${album.title || ""}|${album.month || ""}|${album.relisten_reason || ""}`;
-    const cached = _albumSearchHaystackCache.get(album);
-    if (cached && cached.sig === sig) return cached.haystack;
-
     const genres = safeToArray(album.genres);
     const secondaryGenres = safeToArray(album.secondary_genres);
     const descriptors = safeToArray(album.descriptors);
+    const sig = `${monthMeta.label}|${album.artist || ""}|${album.title || ""}|${album.month || ""}|${album.relisten_reason || ""}|${genres.join(",")}|${secondaryGenres.join(",")}|${descriptors.join(",")}`;
+    const cached = _albumSearchHaystackCache.get(album);
+    if (cached && cached.sig === sig) return cached.haystack;
+
     const scenes = safeToArray(album.scenes);
     const movements = safeToArray(album.movements);
     const haystack = normalizeSearchText([
@@ -1729,6 +1739,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  function getBacklogSearchKindClass(kind) {
+    if (kind === "Genre") return "is-genre";
+    if (kind === "Descriptor") return "is-descriptor";
+    return "is-artist";
+  }
+
   function renderBacklogSearchPills() {
     if (!backlogSearchPillsEl) return;
     if (!backlogSearchPills.length) {
@@ -1738,7 +1754,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     backlogSearchPillsEl.style.display = "inline-flex";
     backlogSearchPillsEl.innerHTML = backlogSearchPills.map((pill, idx) => `
-      <span class="explorer-search-pill ${pill.kind === "Genre" ? "is-genre" : "is-artist"}" data-pill-idx="${idx}">
+      <span class="explorer-search-pill ${getBacklogSearchKindClass(pill.kind)}" data-pill-idx="${idx}">
         <span class="explorer-search-pill-kind">${escapeHtml(pill.kind)}</span>
         <span class="explorer-search-pill-val">${escapeHtml(pill.value)}</span>
         <button type="button" class="explorer-search-pill-remove" data-pill-idx="${idx}" aria-label="Remove ${escapeHtml(pill.value)} filter">&times;</button>
@@ -1803,7 +1819,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ${matches.map((m, idx) => `
           <div class="aero-autocomplete-item ${idx === 0 ? "active" : ""}" data-val="${escapeHtml(m.label)}" data-kind="${escapeHtml(m.kind)}" role="option" aria-selected="${idx === 0 ? "true" : "false"}">
             <span class="ac-item-label">
-              <span class="ac-kind-tag ${m.kind === "Genre" ? "is-genre" : "is-artist"}">${m.kind}</span>
+              <span class="ac-kind-tag ${getBacklogSearchKindClass(m.kind)}">${m.kind}</span>
               ${highlightAutocompleteMatch(m.label, rawQuery)}
             </span>
             <span class="ac-count-pill">${m.total} ${m.total === 1 ? "album" : "albums"}</span>
@@ -1831,7 +1847,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!backlogSearchInput) return;
     const cleanVal = String(val || "").trim();
     if (!cleanVal) return;
-    const cleanKind = kind === "Genre" ? "Genre" : "Artist";
+    const cleanKind = kind === "Genre" ? "Genre" : (kind === "Descriptor" ? "Descriptor" : "Artist");
     const exists = backlogSearchPills.some(
       p => p.kind === cleanKind && p.value.toLowerCase() === cleanVal.toLowerCase()
     );
