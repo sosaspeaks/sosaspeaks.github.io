@@ -25,10 +25,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
   <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261213a">
   <link rel="stylesheet" href="assets/css/sotd.css?v=20261213a">
+  <link rel="stylesheet" href="assets/css/export-studio.css?v=20261213d">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
@@ -127,6 +128,9 @@
         </div>
 
         <div class="command-group-right">
+          <button type="button" id="openSotdExportBtn" class="aero-command-btn" title="Export Day or Week Card">
+            <i class='bx bx-export'></i> <span class="cmd-text-full">Export Studio</span><span class="cmd-text-short">Export</span>
+          </button>
           <button type="button" id="openSotdLogModalBtn" class="aero-command-btn add-emerald-btn admin-only" style="display: none;">
             <i class='bx bx-plus'></i> <span class="cmd-text-full">Log Today's Song</span><span class="cmd-text-short">Log</span>
           </button>
@@ -437,6 +441,106 @@
     </div>
   </div>
 
+  <!-- SOTD Export Studio Modal (Single Day & Single Week) -->
+  <div id="sotdExportStudioModal" class="sosa-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="sotdExportStudioTitle">
+    <div class="window w7-modal-window export-studio-window">
+      <div class="title-bar">
+        <div class="title-bar-text" id="sotdExportStudioTitle">
+          <i class='bx bx-export' style="margin-right: 4px; vertical-align: middle;"></i>
+          SosaSpins — SOTD Export Studio
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" class="is-close" id="closeSotdExportModalBtn" aria-label="Close"></button>
+        </div>
+      </div>
+
+      <div class="window-body export-studio-body">
+        <div class="export-studio-toolbar">
+          <div class="export-control-group">
+            <span class="export-control-label">Scope</span>
+            <div class="export-segmented" id="sotdExportScopeGroup" role="group" aria-label="Export Scope">
+              <button type="button" class="export-seg-btn is-active" data-sotd-scope="day">Single Day</button>
+              <button type="button" class="export-seg-btn" data-sotd-scope="week">Single Week</button>
+            </div>
+          </div>
+
+          <div class="export-control-group">
+            <span class="export-control-label" id="sotdExportPeriodKindLabel">Day</span>
+            <div class="export-segmented" role="group" aria-label="Select Period">
+              <button type="button" class="export-seg-btn" id="sotdExportPrevBtn" title="Previous"><i class='bx bx-chevron-left'></i></button>
+              <span id="sotdExportPeriodLabel" style="padding: 0 8px; font-family: 'Noto Sans Mono', monospace; font-size: 0.72rem; font-weight: 700; white-space: nowrap;">—</span>
+              <button type="button" class="export-seg-btn" id="sotdExportNextBtn" title="Next"><i class='bx bx-chevron-right'></i></button>
+            </div>
+          </div>
+
+          <div class="export-control-group">
+            <span class="export-control-label">Theme</span>
+            <div class="export-segmented" id="sotdExportThemeGroup" role="group" aria-label="Export Theme">
+              <button type="button" class="export-seg-btn is-active" data-sotd-theme="aero">Aero</button>
+              <button type="button" class="export-seg-btn" data-sotd-theme="terminal">CRT</button>
+              <button type="button" class="export-seg-btn" data-sotd-theme="editorial">Editorial</button>
+              <button type="button" class="export-seg-btn" data-sotd-theme="obsidian">Obsidian</button>
+            </div>
+          </div>
+
+          <div class="export-control-group">
+            <span class="export-control-label">Format</span>
+            <div class="export-segmented" id="sotdExportFormatGroup" role="group" aria-label="Export Format">
+              <button type="button" class="export-seg-btn is-active" data-sotd-format="square" data-scope-only="day">Square 1:1</button>
+              <button type="button" class="export-seg-btn" data-sotd-format="story" data-scope-only="day">Story 9:16</button>
+              <button type="button" class="export-seg-btn" data-sotd-format="card" data-scope-only="day">Card 16:9</button>
+              <button type="button" class="export-seg-btn" data-sotd-format="poster" data-scope-only="week" style="display: none;">Week Poster</button>
+              <button type="button" class="export-seg-btn" data-sotd-format="square" data-scope-only="week" style="display: none;">Square 1:1</button>
+              <button type="button" class="export-seg-btn" data-sotd-format="story" data-scope-only="week" style="display: none;">Story 9:16</button>
+            </div>
+          </div>
+
+          <div class="export-control-group">
+            <button type="button" class="export-toggle-chip is-active" id="sotdExportNotesToggle" aria-pressed="true">
+              <i class='bx bx-message-square-detail'></i> Notes
+            </button>
+          </div>
+        </div>
+
+        <div class="export-stage-shell">
+          <div class="export-preview-stage" id="sotdExportStage">
+            <div class="export-canvas-frame">
+              <canvas id="sotdExportCanvas" class="export-preview-canvas"></canvas>
+            </div>
+            <div class="export-preview-loading" id="sotdExportLoading" style="display: none;">
+              <div class="aero-loader-ring"></div>
+              <span>Rendering high-res preview...</span>
+            </div>
+          </div>
+
+          <div class="export-zoom-hud" role="toolbar" aria-label="Preview Zoom Controls">
+            <button type="button" class="export-zoom-btn is-active" id="sotdZoomFitBtn" title="Fit to viewer">Fit</button>
+            <button type="button" class="export-zoom-btn" id="sotdZoom100Btn" title="Actual size (100%)">100%</button>
+            <span class="export-zoom-sep" aria-hidden="true"></span>
+            <button type="button" class="export-zoom-btn" id="sotdZoomOutBtn" title="Zoom out" aria-label="Zoom out">&minus;</button>
+            <span class="export-zoom-readout" id="sotdZoomReadout">Fit</span>
+            <button type="button" class="export-zoom-btn" id="sotdZoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+
+        <div class="export-studio-footer">
+          <div class="export-dim-readout" id="sotdExportDimReadout">Rendering...</div>
+          <div class="export-studio-actions">
+            <button type="button" id="sotdExportOpenTabBtn" class="aero-command-btn export-secondary-btn">
+              <i class='bx bx-link-external'></i> Open in Tab
+            </button>
+            <button type="button" id="sotdExportCopyBtn" class="aero-command-btn export-secondary-btn">
+              <i class='bx bx-copy'></i> Copy Image
+            </button>
+            <button type="button" id="sotdExportDownloadBtn" class="aero-command-btn export-primary-btn">
+              <i class='bx bx-download'></i> Download PNG
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
@@ -488,7 +592,8 @@
   <script src="assets/js/sosa-auth.js?v=20261208e"></script>
   <script src="assets/js/sosa-shared.js?v=20261212a"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
-  <script src="assets/js/sotd.js?v=20261208f"></script>
+  <script src="assets/js/export-studio-ui.js?v=20261213b"></script>
+  <script src="assets/js/sotd.js?v=20261213c"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

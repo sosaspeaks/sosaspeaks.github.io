@@ -313,6 +313,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else if (e.key === "Escape") {
       if (adminAuthModal && adminAuthModal.style.display === "flex") closeAuthDialog();
       if (sotdLogModal && sotdLogModal.style.display === "flex") closeAeroModal(sotdLogModal);
+      if (sotdExportStudioModal && sotdExportStudioModal.style.display === "flex") closeSotdExportStudio();
     }
   });
 
@@ -1381,6 +1382,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       ? `<a href="/sosaspins?highlight=${encodeURIComponent(spinId)}" class="aero-command-btn" title="Jump to album spin"><i class='bx bx-disc'></i> View Spin ↗</a>`
       : "";
 
+    const exportDayBtnHtml = `<button type="button" class="aero-command-btn" data-hero-action="export-day" data-date="${escapeHtml(entry.entry_date)}" title="Export this day's song card"><i class='bx bx-export'></i> Export</button>`;
+
     const adminBtnsHtml = isAdmin
       ? `<button type="button" class="aero-command-btn sotd-hero-admin-btn" data-hero-action="edit" data-date="${escapeHtml(entry.entry_date)}" title="Edit this day's song"><i class='bx bx-edit-alt'></i> Edit</button>`
       : "";
@@ -1407,6 +1410,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div class="sotd-hero-actions">
         ${playBtnHtml}
         ${spinLinkHtml}
+        ${exportDayBtnHtml}
         ${adminBtnsHtml}
       </div>
     `;
@@ -1819,6 +1823,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (action === "play" && date) {
         const entry = entriesByDate.get(date);
         if (entry) playEntry(entry);
+      } else if (action === "export-day" && date) {
+        openSotdExportStudio("day", date);
       } else if (action === "edit" && date && isAdmin) {
         openSotdLogModal(date);
       } else if (action === "log-today" && isAdmin) {
@@ -2226,6 +2232,289 @@ document.addEventListener("DOMContentLoaded", async () => {
       } finally {
         sotdDeleteEntryBtn.disabled = false;
       }
+    });
+  }
+
+  // ============================================================
+  // SOTD EXPORT STUDIO (Single Day & Single Week)
+  // ============================================================
+  const openSotdExportBtn = document.getElementById("openSotdExportBtn");
+  const sotdExportStudioModal = document.getElementById("sotdExportStudioModal");
+  const closeSotdExportModalBtn = document.getElementById("closeSotdExportModalBtn");
+  const sotdExportScopeGroup = document.getElementById("sotdExportScopeGroup");
+  const sotdExportPeriodKindLabel = document.getElementById("sotdExportPeriodKindLabel");
+  const sotdExportPrevBtn = document.getElementById("sotdExportPrevBtn");
+  const sotdExportNextBtn = document.getElementById("sotdExportNextBtn");
+  const sotdExportPeriodLabel = document.getElementById("sotdExportPeriodLabel");
+  const sotdExportThemeGroup = document.getElementById("sotdExportThemeGroup");
+  const sotdExportFormatGroup = document.getElementById("sotdExportFormatGroup");
+  const sotdExportNotesToggle = document.getElementById("sotdExportNotesToggle");
+  const sotdExportCanvas = document.getElementById("sotdExportCanvas");
+  const sotdExportLoading = document.getElementById("sotdExportLoading");
+  const sotdExportDimReadout = document.getElementById("sotdExportDimReadout");
+
+  let sotdExportScriptPromise = null;
+  function ensureSotdExportLoaded() {
+    if (window.SosaSotdExport) return Promise.resolve(window.SosaSotdExport);
+    if (sotdExportScriptPromise) return sotdExportScriptPromise;
+    sotdExportScriptPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "assets/js/sotd-export.js?v=20261213a";
+      s.onload = () => (window.SosaSotdExport ? resolve(window.SosaSotdExport) : reject(new Error("SosaSotdExport unavailable")));
+      s.onerror = () => reject(new Error("Failed to load sotd-export.js"));
+      document.head.appendChild(s);
+    });
+    return sotdExportScriptPromise;
+  }
+
+  const sotdExportState = {
+    scope: "day",
+    dateIso: todayIso,
+    weekStart: getSundayOfWeek(todayObj),
+    theme: "aero",
+    dayFormat: "square",
+    weekFormat: "poster",
+    showNotes: true,
+    renderSeq: 0,
+    viewer: null
+  };
+
+  function getSotdExportFilename() {
+    if (sotdExportState.scope === "week") {
+      const startIso = toIsoDate(
+        sotdExportState.weekStart.getFullYear(),
+        sotdExportState.weekStart.getMonth(),
+        sotdExportState.weekStart.getDate()
+      );
+      return `sotd-week-${startIso}-${sotdExportState.weekFormat}-${sotdExportState.theme}.png`;
+    }
+    return `sotd-${sotdExportState.dateIso}-${sotdExportState.dayFormat}-${sotdExportState.theme}.png`;
+  }
+
+  function ensureSotdExportViewer() {
+    if (sotdExportState.viewer) return sotdExportState.viewer;
+    if (!window.SosaExportStudioUI || !sotdExportCanvas) return null;
+    sotdExportState.viewer = window.SosaExportStudioUI.attachViewer({
+      stageEl: document.getElementById("sotdExportStage"),
+      canvasEl: sotdExportCanvas,
+      zoomFitBtn: document.getElementById("sotdZoomFitBtn"),
+      zoom100Btn: document.getElementById("sotdZoom100Btn"),
+      zoomOutBtn: document.getElementById("sotdZoomOutBtn"),
+      zoomInBtn: document.getElementById("sotdZoomInBtn"),
+      zoomReadoutEl: document.getElementById("sotdZoomReadout"),
+      openTabBtn: document.getElementById("sotdExportOpenTabBtn"),
+      copyBtn: document.getElementById("sotdExportCopyBtn"),
+      downloadBtn: document.getElementById("sotdExportDownloadBtn"),
+      getFilename: getSotdExportFilename
+    });
+    return sotdExportState.viewer;
+  }
+
+  function syncSotdExportControls() {
+    const isWeek = sotdExportState.scope === "week";
+    if (sotdExportScopeGroup) {
+      sotdExportScopeGroup.querySelectorAll("[data-sotd-scope]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-sotd-scope") === sotdExportState.scope);
+      });
+    }
+    if (sotdExportPeriodKindLabel) {
+      sotdExportPeriodKindLabel.textContent = isWeek ? "Week" : "Day";
+    }
+    if (sotdExportPeriodLabel) {
+      if (isWeek) {
+        const endDate = addDays(sotdExportState.weekStart, 6);
+        const sIso = toIsoDate(sotdExportState.weekStart.getFullYear(), sotdExportState.weekStart.getMonth(), sotdExportState.weekStart.getDate());
+        const eIso = toIsoDate(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+        sotdExportPeriodLabel.textContent = `${formatShortDate(sIso)} – ${formatShortDate(eIso)}`;
+      } else {
+        sotdExportPeriodLabel.textContent = formatShortDate(sotdExportState.dateIso);
+      }
+    }
+    if (sotdExportThemeGroup) {
+      sotdExportThemeGroup.querySelectorAll("[data-sotd-theme]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-sotd-theme") === sotdExportState.theme);
+      });
+    }
+    if (sotdExportFormatGroup) {
+      const activeFmt = isWeek ? sotdExportState.weekFormat : sotdExportState.dayFormat;
+      sotdExportFormatGroup.querySelectorAll("[data-sotd-format]").forEach((btn) => {
+        const only = btn.getAttribute("data-scope-only");
+        const visible = only === sotdExportState.scope;
+        btn.style.display = visible ? "" : "none";
+        btn.classList.toggle("is-active", visible && btn.getAttribute("data-sotd-format") === activeFmt);
+      });
+    }
+    if (sotdExportNotesToggle) {
+      sotdExportNotesToggle.classList.toggle("is-active", sotdExportState.showNotes);
+      sotdExportNotesToggle.setAttribute("aria-pressed", sotdExportState.showNotes ? "true" : "false");
+    }
+  }
+
+  async function renderSotdExportPreview() {
+    if (!sotdExportCanvas) return;
+    const seq = ++sotdExportState.renderSeq;
+    if (sotdExportLoading) sotdExportLoading.style.display = "flex";
+    if (sotdExportDimReadout) sotdExportDimReadout.textContent = "Rendering...";
+
+    try {
+      const exporter = await ensureSotdExportLoaded();
+      if (seq !== sotdExportState.renderSeq) return;
+
+      const isWeek = sotdExportState.scope === "week";
+      let payload;
+      if (isWeek) {
+        const rawDays = getWeekDays(sotdExportState.weekStart);
+        payload = {
+          scope: "week",
+          days: rawDays.map((d) => ({
+            iso: d.iso,
+            dayOfWeek: d.date.getDay(),
+            entry: entriesByDate.get(d.iso) || null
+          }))
+        };
+      } else {
+        payload = {
+          scope: "day",
+          dateIso: sotdExportState.dateIso,
+          entry: entriesByDate.get(sotdExportState.dateIso) || null
+        };
+      }
+
+      const res = await exporter.renderPoster(sotdExportCanvas, payload, {
+        theme: sotdExportState.theme,
+        format: isWeek ? sotdExportState.weekFormat : sotdExportState.dayFormat,
+        showNotes: sotdExportState.showNotes,
+        scale: 2
+      });
+      if (seq !== sotdExportState.renderSeq) return;
+
+      const viewer = ensureSotdExportViewer();
+      if (viewer) viewer.setFit();
+      if (sotdExportDimReadout && res) {
+        sotdExportDimReadout.textContent = `${res.width} × ${res.height} px · PNG`;
+      }
+    } catch (err) {
+      console.error("SOTD export render failed:", err);
+      if (sotdExportDimReadout) sotdExportDimReadout.textContent = "Render failed";
+    } finally {
+      if (seq === sotdExportState.renderSeq && sotdExportLoading) {
+        sotdExportLoading.style.display = "none";
+      }
+    }
+  }
+
+  function openSotdExportStudio(initialScope, initialDateIso) {
+    if (!sotdExportStudioModal) return;
+    const targetIso = initialDateIso || selectedDateIso || (allEntries[0] ? allEntries[0].entry_date : todayIso);
+    sotdExportState.scope = initialScope === "week" ? "week" : "day";
+    sotdExportState.dateIso = targetIso;
+    const dObj = parseIsoDate(targetIso);
+    sotdExportState.weekStart = initialScope === "week"
+      ? new Date(viewWeekStart.getFullYear(), viewWeekStart.getMonth(), viewWeekStart.getDate())
+      : getSundayOfWeek(dObj || todayObj);
+
+    syncSotdExportControls();
+    openAeroModal(sotdExportStudioModal);
+    ensureSotdExportViewer();
+    renderSotdExportPreview();
+  }
+
+  function closeSotdExportStudio() {
+    if (!sotdExportStudioModal) return;
+    closeAeroModal(sotdExportStudioModal, () => {
+      if (sotdExportState.viewer) sotdExportState.viewer.cleanup();
+    });
+  }
+
+  if (openSotdExportBtn) {
+    openSotdExportBtn.addEventListener("click", () => {
+      openSotdExportStudio(viewMode === "week" ? "week" : "day", selectedDateIso);
+    });
+  }
+  if (closeSotdExportModalBtn) {
+    closeSotdExportModalBtn.addEventListener("click", closeSotdExportStudio);
+  }
+  if (sotdExportStudioModal) {
+    sotdExportStudioModal.addEventListener("click", (e) => {
+      if (e.target === sotdExportStudioModal) closeSotdExportStudio();
+    });
+  }
+  if (sotdExportScopeGroup) {
+    sotdExportScopeGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sotd-scope]");
+      if (!btn) return;
+      const next = btn.getAttribute("data-sotd-scope");
+      if (next && next !== sotdExportState.scope) {
+        sotdExportState.scope = next;
+        if (next === "week") {
+          const dObj = parseIsoDate(sotdExportState.dateIso);
+          if (dObj) sotdExportState.weekStart = getSundayOfWeek(dObj);
+        }
+        syncSotdExportControls();
+        renderSotdExportPreview();
+      }
+    });
+  }
+  if (sotdExportPrevBtn) {
+    sotdExportPrevBtn.addEventListener("click", () => {
+      if (sotdExportState.scope === "week") {
+        sotdExportState.weekStart = addDays(sotdExportState.weekStart, -7);
+      } else {
+        const dObj = parseIsoDate(sotdExportState.dateIso) || todayObj;
+        const prev = addDays(dObj, -1);
+        sotdExportState.dateIso = toIsoDate(prev.getFullYear(), prev.getMonth(), prev.getDate());
+      }
+      syncSotdExportControls();
+      renderSotdExportPreview();
+    });
+  }
+  if (sotdExportNextBtn) {
+    sotdExportNextBtn.addEventListener("click", () => {
+      if (sotdExportState.scope === "week") {
+        sotdExportState.weekStart = addDays(sotdExportState.weekStart, 7);
+      } else {
+        const dObj = parseIsoDate(sotdExportState.dateIso) || todayObj;
+        const next = addDays(dObj, 1);
+        sotdExportState.dateIso = toIsoDate(next.getFullYear(), next.getMonth(), next.getDate());
+      }
+      syncSotdExportControls();
+      renderSotdExportPreview();
+    });
+  }
+  if (sotdExportThemeGroup) {
+    sotdExportThemeGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sotd-theme]");
+      if (!btn) return;
+      const next = btn.getAttribute("data-sotd-theme");
+      if (next && next !== sotdExportState.theme) {
+        sotdExportState.theme = next;
+        syncSotdExportControls();
+        renderSotdExportPreview();
+      }
+    });
+  }
+  if (sotdExportFormatGroup) {
+    sotdExportFormatGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sotd-format]");
+      if (!btn) return;
+      const next = btn.getAttribute("data-sotd-format");
+      if (!next) return;
+      if (sotdExportState.scope === "week") {
+        if (next === sotdExportState.weekFormat) return;
+        sotdExportState.weekFormat = next;
+      } else {
+        if (next === sotdExportState.dayFormat) return;
+        sotdExportState.dayFormat = next;
+      }
+      syncSotdExportControls();
+      renderSotdExportPreview();
+    });
+  }
+  if (sotdExportNotesToggle) {
+    sotdExportNotesToggle.addEventListener("click", () => {
+      sotdExportState.showNotes = !sotdExportState.showNotes;
+      syncSotdExportControls();
+      renderSotdExportPreview();
     });
   }
 

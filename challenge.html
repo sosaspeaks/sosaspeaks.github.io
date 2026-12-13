@@ -29,6 +29,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
   <link rel="stylesheet" href="assets/css/challenge.css?v=20261213b">
+  <link rel="stylesheet" href="assets/css/export-studio.css?v=20261213d">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
@@ -704,17 +705,32 @@
           </div>
         </div>
 
-        <div class="export-preview-stage" id="exportPreviewStage">
-          <div class="export-preview-loading" id="exportPreviewLoading" style="display: none;">
-            <span class="w7-spinner"></span>
-            <span id="exportPreviewLoadingText">Rendering covers &amp; typography...</span>
+        <div class="export-stage-shell">
+          <div class="export-preview-stage" id="exportPreviewStage">
+            <div class="export-preview-loading" id="exportPreviewLoading" style="display: none;">
+              <span class="w7-spinner"></span>
+              <span id="exportPreviewLoadingText">Rendering covers &amp; typography...</span>
+            </div>
+            <div class="export-canvas-frame">
+              <canvas id="exportPreviewCanvas" class="export-preview-canvas" aria-label="Live export image preview"></canvas>
+            </div>
           </div>
-          <canvas id="exportPreviewCanvas" class="export-preview-canvas" aria-label="Live export image preview"></canvas>
+          <div class="export-zoom-hud" aria-label="Preview zoom controls">
+            <button type="button" id="exportZoomOutBtn" class="export-zoom-btn" title="Zoom out" aria-label="Zoom out"><i class='bx bx-minus'></i></button>
+            <span id="exportZoomReadout" class="export-zoom-readout">Fit</span>
+            <button type="button" id="exportZoomInBtn" class="export-zoom-btn" title="Zoom in" aria-label="Zoom in"><i class='bx bx-plus'></i></button>
+            <span class="export-zoom-sep" aria-hidden="true"></span>
+            <button type="button" id="exportZoomFitBtn" class="export-zoom-btn is-active" title="Fit to viewport">Fit</button>
+            <button type="button" id="exportZoom100Btn" class="export-zoom-btn" title="Actual size (100%)">100%</button>
+          </div>
         </div>
 
         <div class="export-studio-footer">
           <div class="export-dim-readout" id="exportDimReadout">Preparing poster...</div>
           <div class="export-studio-actions">
+            <button type="button" id="exportOpenTabBtn" class="aero-command-btn export-secondary-btn" title="Open full-resolution PNG in a new tab">
+              <i class='bx bx-link-external'></i> Open in Tab
+            </button>
             <button type="button" id="exportCopyBtn" class="aero-command-btn export-secondary-btn">
               <i class='bx bx-copy'></i> Copy Image
             </button>
@@ -796,7 +812,8 @@
   <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
-  <script src="assets/js/challenge.js?v=20261213b"></script>
+  <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
+  <script src="assets/js/challenge.js?v=20261213c"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>
