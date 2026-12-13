@@ -9556,68 +9556,315 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
   }
 
-  async function exportTop100Image() {
-    if (!top100ExportWrapper || !top100ExportImageBtn) return;
+  // ============================================================
+  // TOP 100 ALBUMS & TOP 50 ARTISTS EXPORT STUDIO CONTROLLER
+  // ============================================================
+  const top100ExportStudioModal = document.getElementById("top100ExportStudioModal");
+  const closeTop100ExportStudioBtn = document.getElementById("closeTop100ExportStudioBtn");
+  const top100ExportPreviewCanvas = document.getElementById("top100ExportPreviewCanvas");
+  const top100ExportPreviewLoading = document.getElementById("top100ExportPreviewLoading");
+  const top100ExportDimReadout = document.getElementById("top100ExportDimReadout");
+  const top100ExportLegendToggle = document.getElementById("top100ExportLegendToggle");
+  const top100ExportRanksToggle = document.getElementById("top100ExportRanksToggle");
+  const top100ExportArtistMetaToggle = document.getElementById("top100ExportArtistMetaToggle");
+  const top100ExportCountSlider = document.getElementById("top100ExportCountSlider");
+  const top100ExportCountValue = document.getElementById("top100ExportCountValue");
 
-    const origBtnHtml = top100ExportImageBtn.innerHTML;
-    top100ExportImageBtn.disabled = true;
-    top100ExportImageBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Loading...`;
+  let top100ExportDataset = "albums"; // "albums" | "artists"
+  let top100ExportCount = 100;
+  let top100ExportCountTimer = null;
+  let top100ExportTheme = (() => {
+    try { return localStorage.getItem("sosa_top100_export_theme") || "aero"; } catch (_) { return "aero"; }
+  })();
+  let top100ExportFormat = (() => {
+    try { return localStorage.getItem("sosa_top100_export_format") || "poster"; } catch (_) { return "poster"; }
+  })();
+  let top100ExportShowLegend = true;
+  let top100ExportShowRanks = true;
+  let top100ExportShowArtistMeta = true;
+  let top100ExportRenderSeq = 0;
+  let top100ExportViewer = null;
+  let top100ExportWired = false;
 
-    if (!window.htmlToImage && typeof SOSA_SHARED.loadScriptOnce === "function") {
-      try {
-        await SOSA_SHARED.loadScriptOnce("https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js");
-      } catch (loadErr) {
-        console.error("Failed to lazy-load html-to-image:", loadErr);
+  function getAvailableExportCount(dataset) {
+    let n = 0;
+    const cap = dataset === "artists" ? 50 : 100;
+    for (let r = 1; r <= cap; r++) {
+      if (dataset === "artists") {
+        if (topArtistsCuratedState[r] && topArtistsCuratedState[r].artist) n++;
+      } else {
+        const album = resolveTopAlbumData(topAlbumsState[r]);
+        if (album && album.artist && album.title) n++;
       }
     }
-    if (!window.htmlToImage) {
-      top100ExportImageBtn.disabled = false;
-      top100ExportImageBtn.innerHTML = origBtnHtml;
-      alert("Export library failed to load. Please check your connection and try again.");
+    return Math.max(3, Math.min(cap, n || cap));
+  }
+
+  function buildTop100ExportPayload(dataset, countOverride = null) {
+    const items = [];
+    const maxAllowed = dataset === "artists" ? 50 : 100;
+    const targetCount = Math.max(3, Math.min(maxAllowed, Number(countOverride) || top100ExportCount || maxAllowed));
+    if (dataset === "artists") {
+      for (let r = 1; r <= maxAllowed && items.length < targetCount; r++) {
+        const entry = topArtistsCuratedState[r];
+        if (!entry || !entry.artist) continue;
+        const canonical = getCanonicalArtist(entry.artist);
+        const stats = getArtistStats(canonical);
+        const displayImg = getSyncedArtistPortrait(canonical, entry) || stats.cover || entry.top_album_cover || "";
+        const topAlbum = (stats.topProject && stats.topProject.title) || entry.top_album_title || "";
+        const spinsCount = stats.count > 0 ? stats.count : (Number.isFinite(Number(entry.spins_count)) ? Number(entry.spins_count) : 0);
+        const fallbackAvg =
+          entry.avg_rating !== null && entry.avg_rating !== undefined && entry.avg_rating !== "" && !isNaN(Number(entry.avg_rating))
+            ? Number(entry.avg_rating).toFixed(2)
+            : "";
+        const avgRating = stats.count > 0 ? stats.avg : fallbackAvg;
+        items.push({
+          rank: r,
+          artist: canonical,
+          title: canonical,
+          coverUrl: displayImg,
+          topAlbum,
+          spinsCount,
+          avgRating
+        });
+      }
+      return {
+        dataset: "artists",
+        title: `Sosa's Top ${items.length || targetCount} Artists`,
+        items
+      };
+    }
+
+    for (let r = 1; r <= maxAllowed && items.length < targetCount; r++) {
+      const album = resolveTopAlbumData(topAlbumsState[r]);
+      if (!album || !album.artist || !album.title) continue;
+      items.push({
+        rank: r,
+        artist: album.artist,
+        title: album.title,
+        year: album.release_year || album.year || "",
+        rating: album.rating,
+        coverUrl: album.cover_url || ""
+      });
+    }
+    return {
+      dataset: "albums",
+      title: `Sosa's Top ${items.length || targetCount} Albums`,
+      items
+    };
+  }
+
+  function syncTop100ExportButtons() {
+    if (!top100ExportStudioModal) return;
+    top100ExportStudioModal.querySelectorAll("[data-top-export-dataset]").forEach((btn) => {
+      const act = btn.getAttribute("data-top-export-dataset") === top100ExportDataset;
+      btn.classList.toggle("is-active", act);
+      btn.setAttribute("aria-pressed", String(act));
+    });
+    top100ExportStudioModal.querySelectorAll("[data-top-export-theme]").forEach((btn) => {
+      const act = btn.getAttribute("data-top-export-theme") === top100ExportTheme;
+      btn.classList.toggle("is-active", act);
+      btn.setAttribute("aria-pressed", String(act));
+    });
+    top100ExportStudioModal.querySelectorAll("[data-top-export-format]").forEach((btn) => {
+      const act = btn.getAttribute("data-top-export-format") === top100ExportFormat;
+      btn.classList.toggle("is-active", act);
+      btn.setAttribute("aria-pressed", String(act));
+    });
+    if (top100ExportLegendToggle) {
+      top100ExportLegendToggle.classList.toggle("is-active", top100ExportShowLegend);
+      top100ExportLegendToggle.setAttribute("aria-pressed", String(top100ExportShowLegend));
+    }
+    if (top100ExportRanksToggle) {
+      top100ExportRanksToggle.classList.toggle("is-active", top100ExportShowRanks);
+      top100ExportRanksToggle.setAttribute("aria-pressed", String(top100ExportShowRanks));
+    }
+    if (top100ExportArtistMetaToggle) {
+      top100ExportArtistMetaToggle.style.display = top100ExportDataset === "artists" ? "" : "none";
+      top100ExportArtistMetaToggle.classList.toggle("is-active", top100ExportShowArtistMeta);
+      top100ExportArtistMetaToggle.setAttribute("aria-pressed", String(top100ExportShowArtistMeta));
+    }
+    if (top100ExportCountSlider) {
+      const availMax = getAvailableExportCount(top100ExportDataset);
+      top100ExportCountSlider.min = "3";
+      top100ExportCountSlider.max = String(availMax);
+      top100ExportCount = Math.max(3, Math.min(availMax, top100ExportCount));
+      top100ExportCountSlider.value = String(top100ExportCount);
+      if (top100ExportCountValue) top100ExportCountValue.textContent = String(top100ExportCount);
+    }
+  }
+
+  async function renderTop100ExportPreview() {
+    if (!top100ExportPreviewCanvas || !window.SosaTop100Export) return;
+    const seq = ++top100ExportRenderSeq;
+    const payload = buildTop100ExportPayload(top100ExportDataset);
+    if (!payload.items.length) {
+      if (top100ExportDimReadout) top100ExportDimReadout.textContent = "No ranked entries available for this list yet.";
       return;
     }
-
-    top100ExportImageBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Rendering...`;
-
-    const wasEditing = isTop100Editing;
-    if (wasEditing) {
-      setTop100EditMode(false);
-    }
+    if (top100ExportPreviewLoading) top100ExportPreviewLoading.style.display = "flex";
+    if (top100ExportDimReadout) top100ExportDimReadout.textContent = "Rendering high-DPI canvas...";
 
     try {
-      document.body.classList.remove("is-admin");
-      hideTop100FloatingTooltip();
-      await hydrateAllTop100Images(top100ExportWrapper);
+      const dims = await window.SosaTop100Export.renderPoster(top100ExportPreviewCanvas, payload, {
+        theme: top100ExportTheme,
+        format: top100ExportFormat,
+        showLegend: top100ExportShowLegend,
+        showRanks: top100ExportShowRanks,
+        showArtistMeta: top100ExportShowArtistMeta,
+        scale: 2
+      });
+      if (seq !== top100ExportRenderSeq) return;
+      if (top100ExportViewer) top100ExportViewer.refresh();
+      if (top100ExportDimReadout) {
+        const listLabel = top100ExportDataset === "artists" ? "artists" : "albums";
+        top100ExportDimReadout.textContent = `${dims.width} × ${dims.height} px · @${dims.scale}x PNG · ${payload.items.length} ${listLabel}`;
+      }
+    } catch (err) {
+      if (seq !== top100ExportRenderSeq) return;
+      console.error("Top 100 Export Studio error:", err);
+      if (top100ExportDimReadout) top100ExportDimReadout.textContent = "Render failed: " + (err && err.message ? err.message : "Canvas error");
+    } finally {
+      if (seq === top100ExportRenderSeq && top100ExportPreviewLoading) {
+        top100ExportPreviewLoading.style.display = "none";
+      }
+    }
+  }
 
-      const dataUrl = await htmlToImage.toPng(top100ExportWrapper, {
-        quality: 0.95,
-        pixelRatio: 2,
-        backgroundColor: document.body.classList.contains("dark-mode") ? "#0d1117" : "#f8fafc",
-        style: {
-          margin: "0 auto",
-          padding: "20px"
+  function closeTop100ExportStudioModal() {
+    if (!top100ExportStudioModal) return;
+    if (top100ExportViewer) top100ExportViewer.cleanup();
+    closeAeroModal(top100ExportStudioModal);
+  }
+
+  function wireTop100ExportStudioOnce() {
+    if (top100ExportWired || !top100ExportStudioModal) return;
+    top100ExportWired = true;
+
+    if (window.SosaExportStudioUI) {
+      top100ExportViewer = window.SosaExportStudioUI.attachViewer({
+        stageEl: document.getElementById("top100ExportPreviewStage"),
+        canvasEl: top100ExportPreviewCanvas,
+        zoomOutBtn: document.getElementById("top100ZoomOutBtn"),
+        zoomInBtn: document.getElementById("top100ZoomInBtn"),
+        zoomFitBtn: document.getElementById("top100ZoomFitBtn"),
+        zoom100Btn: document.getElementById("top100Zoom100Btn"),
+        zoomReadoutEl: document.getElementById("top100ZoomReadout"),
+        openTabBtn: document.getElementById("top100ExportOpenTabBtn"),
+        copyBtn: document.getElementById("top100ExportCopyBtn"),
+        downloadBtn: document.getElementById("top100ExportDownloadBtn"),
+        getFilename: () => {
+          const listTag = top100ExportDataset === "artists" ? "top50-artists" : "top100-albums";
+          return `sosaspins-${listTag}-${top100ExportTheme}-${top100ExportFormat}.png`;
         }
       });
-
-      const link = document.createElement("a");
-      const countLabel = activeTop100Tab === "artists" ? topArtistsCount : topAlbumsCount;
-      const tabName = activeTop100Tab === "artists" ? "Artists" : "Albums";
-      link.download = `SosaSpins-Top${countLabel}-${tabName}.png`;
-      link.href = dataUrl;
-      link.click();
-    } catch (err) {
-      console.error("Export image error:", err);
-      alert("Failed to generate export image: " + err.message);
-    } finally {
-      if (isAdmin) {
-        document.body.classList.add("is-admin");
-      }
-      if (wasEditing) {
-        setTop100EditMode(true);
-      }
-      top100ExportImageBtn.disabled = false;
-      top100ExportImageBtn.innerHTML = origBtnHtml;
     }
+
+    if (closeTop100ExportStudioBtn) {
+      closeTop100ExportStudioBtn.addEventListener("click", closeTop100ExportStudioModal);
+    }
+    top100ExportStudioModal.addEventListener("click", (e) => {
+      if (e.target === top100ExportStudioModal) closeTop100ExportStudioModal();
+    });
+
+    top100ExportStudioModal.querySelectorAll("[data-top-export-dataset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-top-export-dataset");
+        if (!next || next === top100ExportDataset) return;
+        top100ExportDataset = next;
+        top100ExportCount = getAvailableExportCount(top100ExportDataset);
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    });
+
+    if (top100ExportCountSlider) {
+      top100ExportCountSlider.addEventListener("input", () => {
+        const nextVal = parseInt(top100ExportCountSlider.value, 10);
+        if (!Number.isFinite(nextVal)) return;
+        top100ExportCount = nextVal;
+        if (top100ExportCountValue) top100ExportCountValue.textContent = String(nextVal);
+        clearTimeout(top100ExportCountTimer);
+        top100ExportCountTimer = setTimeout(() => {
+          renderTop100ExportPreview();
+        }, 120);
+      });
+    }
+
+    top100ExportStudioModal.querySelectorAll("[data-top-export-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-top-export-theme");
+        if (!next || next === top100ExportTheme) return;
+        top100ExportTheme = next;
+        try { localStorage.setItem("sosa_top100_export_theme", next); } catch (_) {}
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    });
+
+    top100ExportStudioModal.querySelectorAll("[data-top-export-format]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-top-export-format");
+        if (!next || next === top100ExportFormat) return;
+        top100ExportFormat = next;
+        try { localStorage.setItem("sosa_top100_export_format", next); } catch (_) {}
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    });
+
+    if (top100ExportLegendToggle) {
+      top100ExportLegendToggle.addEventListener("click", () => {
+        top100ExportShowLegend = !top100ExportShowLegend;
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    }
+
+    if (top100ExportRanksToggle) {
+      top100ExportRanksToggle.addEventListener("click", () => {
+        top100ExportShowRanks = !top100ExportShowRanks;
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    }
+
+    if (top100ExportArtistMetaToggle) {
+      top100ExportArtistMetaToggle.addEventListener("click", () => {
+        top100ExportShowArtistMeta = !top100ExportShowArtistMeta;
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && top100ExportStudioModal && top100ExportStudioModal.style.display !== "none") {
+        closeTop100ExportStudioModal();
+      }
+    });
+  }
+
+  async function exportTop100Image() {
+    if (!top100ExportStudioModal) return;
+    hideTop100FloatingTooltip();
+    if (!window.SosaTop100Export && typeof SOSA_SHARED.loadScriptOnce === "function") {
+      try {
+        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261213f");
+      } catch (err) {
+        console.error("Failed to lazy-load top100-export.js:", err);
+      }
+    }
+    if (!window.SosaTop100Export) {
+      alert("Export Studio renderer failed to load. Please check your connection and try again.");
+      return;
+    }
+    top100ExportDataset = activeTop100Tab === "artists" ? "artists" : "albums";
+    top100ExportCount = getAvailableExportCount(top100ExportDataset);
+    wireTop100ExportStudioOnce();
+    if (top100ExportViewer) top100ExportViewer.setFit();
+    syncTop100ExportButtons();
+    openAeroModal(top100ExportStudioModal);
+    renderTop100ExportPreview();
   }
 
   function initTop100Controller() {

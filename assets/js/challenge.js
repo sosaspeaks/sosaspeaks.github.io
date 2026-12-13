@@ -5041,6 +5041,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         scale: 2
       });
       if (seq !== exportRenderSeq) return;
+      if (exportPreviewCanvas) {
+        exportPreviewCanvas.dataset.logicalWidth = String(dims.logicalWidth || Math.round((dims.pixelWidth || 0) / 2));
+        exportPreviewCanvas.dataset.logicalHeight = String(dims.logicalHeight || Math.round((dims.pixelHeight || 0) / 2));
+      }
+      if (challengeExportViewer) challengeExportViewer.refresh();
       if (exportDimReadout) {
         const modeLabel = exportFormat === "story" ? "IG Story 9:16" : "Archive Sheet";
         exportDimReadout.textContent = `${dims.pixelWidth} × ${dims.pixelHeight} px · ${modeLabel} · ${exportPayloadCache.totalCount} records`;
@@ -5056,6 +5061,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  let challengeExportViewer = null;
+  function ensureChallengeExportViewer() {
+    if (challengeExportViewer || !window.SosaExportStudioUI) return challengeExportViewer;
+    challengeExportViewer = window.SosaExportStudioUI.attachViewer({
+      stageEl: document.getElementById("exportPreviewStage"),
+      canvasEl: exportPreviewCanvas,
+      zoomOutBtn: document.getElementById("exportZoomOutBtn"),
+      zoomInBtn: document.getElementById("exportZoomInBtn"),
+      zoomFitBtn: document.getElementById("exportZoomFitBtn"),
+      zoom100Btn: document.getElementById("exportZoom100Btn"),
+      zoomReadoutEl: document.getElementById("exportZoomReadout"),
+      openTabBtn: document.getElementById("exportOpenTabBtn"),
+      copyBtn: exportCopyBtn,
+      downloadBtn: exportDownloadBtn,
+      getFilename: () => {
+        const themeTag = exportTheme === "terminal" ? "CRT" : "Aero";
+        const fmtTag = exportFormat === "story" ? "Story" : "Sheet";
+        return `${(exportPayloadCache && exportPayloadCache.fileBase) || "sosaspins-challenge"}-${themeTag}-${fmtTag}.png`;
+      }
+    });
+    return challengeExportViewer;
+  }
+
   async function openExportStudioModal() {
     if (!exportStudioModal) return;
     if (!window.SosaChallengeExport && typeof SOSA_SHARED.loadScriptOnce === "function") {
@@ -5069,6 +5097,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       alert("Export renderer failed to load. Please check your connection and try again.");
       return;
     }
+    ensureChallengeExportViewer();
+    if (challengeExportViewer) challengeExportViewer.setFit();
     exportPayloadCache = buildChallengeExportPayload();
     syncExportStudioButtons();
     openAeroModal(exportStudioModal);
@@ -5077,6 +5107,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function closeExportStudioModal() {
     if (!exportStudioModal) return;
+    if (challengeExportViewer) challengeExportViewer.cleanup();
     closeAeroModal(exportStudioModal);
   }
 
@@ -5116,50 +5147,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  if (exportDownloadBtn) {
+  // Copy / Download / Open-in-Tab are handled by SosaExportStudioUI when loaded; keep safe fallback if missing
+  if (!window.SosaExportStudioUI && exportDownloadBtn) {
     exportDownloadBtn.addEventListener("click", () => {
-      if (!exportPreviewCanvas || !exportPayloadCache) return;
+      if (challengeExportViewer || !exportPreviewCanvas || !exportPayloadCache) return;
       const themeTag = exportTheme === "terminal" ? "CRT" : "Aero";
       const fmtTag = exportFormat === "story" ? "Story" : "Sheet";
-      const filename = `${exportPayloadCache.fileBase}-${themeTag}-${fmtTag}.png`;
-      try {
-        const dataUrl = exportPreviewCanvas.toDataURL("image/png");
-        const link = document.createElement("a");
-        link.download = filename;
-        link.href = dataUrl;
-        link.click();
-      } catch (err) {
-        console.error("Download export failed:", err);
-        alert("Could not save PNG: " + (err && err.message ? err.message : "Canvas error"));
-      }
-    });
-  }
-
-  if (exportCopyBtn) {
-    exportCopyBtn.addEventListener("click", async () => {
-      if (!exportPreviewCanvas) return;
-      const origHtml = exportCopyBtn.innerHTML;
-      if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
-        alert("Your browser does not support copying images directly to the clipboard. Use Download PNG instead.");
-        return;
-      }
-      exportCopyBtn.disabled = true;
-      try {
-        const blob = await new Promise((resolve, reject) => {
-          exportPreviewCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode PNG"))), "image/png");
-        });
-        await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
-        exportCopyBtn.innerHTML = `<i class='bx bx-check'></i> Copied!`;
-        setTimeout(() => {
-          exportCopyBtn.innerHTML = origHtml;
-          exportCopyBtn.disabled = false;
-        }, 1800);
-      } catch (err) {
-        console.error("Copy image failed:", err);
-        exportCopyBtn.innerHTML = origHtml;
-        exportCopyBtn.disabled = false;
-        alert("Clipboard copy failed. Use Download PNG instead.");
-      }
+      const link = document.createElement("a");
+      link.download = `${exportPayloadCache.fileBase}-${themeTag}-${fmtTag}.png`;
+      link.href = exportPreviewCanvas.toDataURL("image/png");
+      link.click();
     });
   }
 
