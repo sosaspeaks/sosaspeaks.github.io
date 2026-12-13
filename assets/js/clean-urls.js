@@ -26,6 +26,7 @@
     "about",
     "article",
     "challenge",
+    "crates",
     "sosaspins",
     "sotd",
     "stats",

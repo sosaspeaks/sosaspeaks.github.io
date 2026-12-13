@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         RYM to SosaSpins & Challenge Exporter
 // @namespace    https://sosaspeaks.org/
-// @version      2.0
-// @description  Extracts release data, user rating, genres (deduped from scenes/movements), descriptors, tracklists, Bandcamp track links, and expanded-only track ratings from Rate Your Music (RYM) — plus standalone Tracks & Ratings or Descriptors copy modes.
+// @version      2.1
+// @description  Extracts release data, 7" A/B sides & per-side media links, user rating, genres (deduped from scenes/movements), descriptors, tracklists, Bandcamp track links, and expanded-only track ratings from Rate Your Music (RYM) — plus standalone 7" Single, Tracks & Ratings, and Descriptors copy modes.
 // @author       SosaSpins
 // @match        *://rateyourmusic.com/*
 // @match        *://*.rateyourmusic.com/*
@@ -886,7 +886,11 @@
   function extractReleaseMediaSeeds() {
     const mediaUrls = [];
     const seen = new Set();
+    const youtubeLinks = [];
+    const soundcloudLinks = [];
+    const bandcampLinks = [];
     let bandcampAlbumId = "";
+    let bandcampTrackId = "";
     let bandcampUrl = "";
     let youtubeUrl = "";
     let soundcloudUrl = "";
@@ -898,6 +902,13 @@
       if (u.startsWith("//")) u = "https:" + u;
       else if (!/^https?:\/\//i.test(u) && /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(u)) u = "https://" + u;
       return /^https?:\/\//i.test(u) ? u.split("#")[0] : "";
+    };
+
+    const pushTypedLink = (list, url, label = "") => {
+      if (!url) return;
+      if (!list.some((item) => item.url === url)) {
+        list.push({ url, label: String(label || "").trim() });
+      }
     };
 
     const pushUrl = (raw, { allowCustomBandcamp = false } = {}) => {
@@ -913,7 +924,7 @@
       return clean;
     };
 
-    // 1. Parse RYM structured data-links JSON (handles Bandcamp IDs, custom Bandcamp domains, SoundCloud, YouTube)
+    // 1. Parse RYM structured data-links JSON (handles Bandcamp album/track IDs, custom Bandcamp domains, SoundCloud, YouTube)
     document.querySelectorAll("[data-links]").forEach((el) => {
       const rawJson = el.getAttribute("data-links");
       if (!rawJson) return;
@@ -921,12 +932,20 @@
         const parsed = JSON.parse(rawJson);
         if (parsed?.bandcamp && typeof parsed.bandcamp === "object") {
           for (const [bcId, info] of Object.entries(parsed.bandcamp)) {
-            if (/^\d+$/.test(bcId) && (!bandcampAlbumId || info?.default)) {
-              bandcampAlbumId = bcId;
+            const bcType = String(info?.type || "").toLowerCase();
+            if (/^\d+$/.test(bcId)) {
+              if (bcType === "track") {
+                if (!bandcampTrackId || info?.default) bandcampTrackId = bcId;
+              } else if (!bandcampAlbumId || info?.default) {
+                bandcampAlbumId = bcId;
+              }
             }
             if (info?.url) {
               const fullBc = pushUrl(info.url, { allowCustomBandcamp: true });
-              if (fullBc && (!bandcampUrl || info?.default)) bandcampUrl = fullBc;
+              if (fullBc) {
+                pushTypedLink(bandcampLinks, fullBc, info?.title || info?.name || "");
+                if (!bandcampUrl || info?.default) bandcampUrl = fullBc;
+              }
             }
           }
         }
@@ -934,7 +953,10 @@
           for (const info of Object.values(parsed.soundcloud)) {
             if (info?.url) {
               const fullSc = pushUrl(info.url);
-              if (fullSc && (!soundcloudUrl || info?.default)) soundcloudUrl = fullSc;
+              if (fullSc) {
+                pushTypedLink(soundcloudLinks, fullSc, info?.title || info?.name || "");
+                if (!soundcloudUrl || info?.default) soundcloudUrl = fullSc;
+              }
             }
           }
         }
@@ -947,7 +969,10 @@
                 : `https://www.youtube.com/watch?v=${ytKey}`;
               fullYt = pushUrl(guess);
             }
-            if (fullYt && (!youtubeUrl || info?.default)) youtubeUrl = fullYt;
+            if (fullYt) {
+              pushTypedLink(youtubeLinks, fullYt, info?.title || info?.name || "");
+              if (!youtubeUrl || info?.default) youtubeUrl = fullYt;
+            }
           }
         }
       } catch (_) {}
@@ -955,33 +980,60 @@
 
     // 2. Scan RYM UI media buttons (including custom-domain Bandcamp buttons) & links
     document.querySelectorAll(".ui_media_links a.ui_media_link_btn[href], .ui_media_links a[href]").forEach((a) => {
-      const isBcBtn = a.classList.contains("ui_media_link_btn_bandcamp") || /bandcamp/i.test(a.title || a.getAttribute("aria-label") || "");
+      const lbl = a.title || a.getAttribute("aria-label") || a.textContent || "";
+      const isBcBtn = a.classList.contains("ui_media_link_btn_bandcamp") || /bandcamp/i.test(lbl);
       const u = pushUrl(a.href || a.getAttribute("href"), { allowCustomBandcamp: isBcBtn });
-      if (isBcBtn && u && !bandcampUrl) bandcampUrl = u;
-      if (a.classList.contains("ui_media_link_btn_soundcloud") && u && !soundcloudUrl) soundcloudUrl = u;
-      if (a.classList.contains("ui_media_link_btn_youtube") && u && !youtubeUrl) youtubeUrl = u;
+      if (isBcBtn && u) {
+        pushTypedLink(bandcampLinks, u, lbl);
+        if (!bandcampUrl) bandcampUrl = u;
+      }
+      if ((a.classList.contains("ui_media_link_btn_soundcloud") || /soundcloud\.com/i.test(u)) && u) {
+        pushTypedLink(soundcloudLinks, u, lbl);
+        if (!soundcloudUrl) soundcloudUrl = u;
+      }
+      if ((a.classList.contains("ui_media_link_btn_youtube") || /(?:youtube\.com|youtu\.be)/i.test(u)) && u) {
+        pushTypedLink(youtubeLinks, u, lbl);
+        if (!youtubeUrl) youtubeUrl = u;
+      }
     });
 
-    // 3. Scan embedded Bandcamp / YouTube / SoundCloud iframes & fallback page anchors
+    // 3. Scan embedded Bandcamp (album OR single track) / YouTube / SoundCloud iframes & fallback page anchors
     document
       .querySelectorAll("iframe[src*='bandcamp.com/EmbeddedPlayer'], iframe[data-src*='bandcamp.com/EmbeddedPlayer'], .section_listen iframe[src], iframe[src*='youtube.com'], iframe[src*='soundcloud.com']")
       .forEach((f) => {
         const src = f.src || f.getAttribute("src") || f.getAttribute("data-src") || "";
-        const m = src.match(/album=(\d+)/i);
-        if (m && !bandcampAlbumId) bandcampAlbumId = m[1];
-        pushUrl(src);
+        const albumM = src.match(/album=(\d+)/i);
+        const trackM = src.match(/track=(\d+)/i);
+        if (albumM && !bandcampAlbumId) bandcampAlbumId = albumM[1];
+        if (trackM && !bandcampTrackId) bandcampTrackId = trackM[1];
+        const cleanSrc = pushUrl(src);
+        if (cleanSrc && /bandcamp\.com/i.test(cleanSrc)) pushTypedLink(bandcampLinks, cleanSrc, "");
+        if (cleanSrc && /(?:youtube\.com|youtu\.be)/i.test(cleanSrc)) pushTypedLink(youtubeLinks, cleanSrc, "");
+        if (cleanSrc && /soundcloud\.com/i.test(cleanSrc)) pushTypedLink(soundcloudLinks, cleanSrc, "");
       });
 
     document
-      .querySelectorAll(".section_listen a[href], #media_link_container a[href], .release_media a[href], table.album_info a[href], a[href*='bandcamp.com'], a[href*='youtube.com/playlist'], a[href*='soundcloud.com']")
+      .querySelectorAll(".section_listen a[href], #media_link_container a[href], .release_media a[href], table.album_info a[href], a[href*='bandcamp.com'], a[href*='youtube.com/watch'], a[href*='youtube.com/playlist'], a[href*='youtu.be/'], a[href*='soundcloud.com']")
       .forEach((a) => {
         const u = pushUrl(a.href || a.getAttribute("href"));
-        if (u && /bandcamp\.com/i.test(u) && !bandcampUrl) bandcampUrl = u;
+        const lbl = a.title || a.textContent || "";
+        if (u && /bandcamp\.com/i.test(u)) {
+          pushTypedLink(bandcampLinks, u, lbl);
+          if (!bandcampUrl) bandcampUrl = u;
+        }
+        if (u && /(?:youtube\.com|youtu\.be)/i.test(u)) {
+          pushTypedLink(youtubeLinks, u, lbl);
+          if (!youtubeUrl) youtubeUrl = u;
+        }
+        if (u && /soundcloud\.com/i.test(u)) {
+          pushTypedLink(soundcloudLinks, u, lbl);
+          if (!soundcloudUrl) soundcloudUrl = u;
+        }
       });
 
     const embedUrl = bandcampAlbumId
-      ? `https://bandcamp.com/EmbeddedPlayer/album=${bandcampAlbumId}/size=large/bgcol=ffffff/linkcol=0687f5/tracklist=false/artwork=small/transparent=true/`
-      : "";
+      ? buildBandcampEmbeddedPlayerUrl(bandcampAlbumId, bandcampTrackId)
+      : (bandcampTrackId ? buildBandcampEmbeddedPlayerUrl("", bandcampTrackId) : "");
 
     const seedUrl =
       bandcampUrl ||
@@ -992,7 +1044,18 @@
       mediaUrls[0] ||
       "";
 
-    return { seedUrl, mediaUrls, bandcampAlbumId, bandcampUrl };
+    return {
+      seedUrl,
+      mediaUrls,
+      bandcampAlbumId,
+      bandcampTrackId,
+      bandcampUrl,
+      bandcampLinks,
+      soundcloudUrl,
+      soundcloudLinks,
+      youtubeUrl,
+      youtubeLinks
+    };
   }
 
   function parseBandcampHtmlForTracks(html, fallbackAlbumId = "") {
@@ -1139,6 +1202,127 @@
     return attached;
   }
 
+  function extractParentAlbumTitle(infoRows) {
+    // Look for "From the album ..." or album cross-links inside release info / notes
+    for (const tr of infoRows || []) {
+      const th = tr.querySelector("th")?.textContent?.trim().toLowerCase() || "";
+      const td = tr.querySelector("td");
+      if (!td) continue;
+      if (th.includes("from the album") || th.includes("appears on") || th.includes("parent") || th === "album") {
+        const albumLink = td.querySelector("a[href*='/release/album/'], a.album");
+        if (albumLink && albumLink.textContent.trim()) {
+          return albumLink.textContent.trim();
+        }
+      }
+    }
+    const fromTextNodes = document.querySelectorAll(".release_info a[href*='/release/album/'], .album_info a[href*='/release/album/']");
+    for (const a of fromTextNodes) {
+      const parentText = (a.parentElement?.textContent || "").toLowerCase();
+      if (parentText.includes("from the album") || parentText.includes("from ") || parentText.includes("appears on")) {
+        const t = a.textContent.trim();
+        if (t) return t;
+      }
+    }
+    return "";
+  }
+
+  function resolveSevenInchSides(tracklist, headerTitle, mediaSeeds) {
+    const list = Array.isArray(tracklist) ? tracklist : [];
+    const isSideNum = (t, letter) => {
+      const n = String(t && t.num ? t.num : "").trim().toUpperCase();
+      return n === letter || new RegExp(`^${letter}[0-9]+$`).test(n) || (letter === "A" && n === "AA");
+    };
+
+    let sideATrack = list.find((t) => isSideNum(t, "A")) || list[0] || null;
+    let sideBTrack = list.find((t) => t !== sideATrack && isSideNum(t, "B")) || (list.length >= 2 ? list[1] : null);
+
+    let aTitle = sideATrack && sideATrack.title ? String(sideATrack.title).trim() : "";
+    let bTitle = sideBTrack && sideBTrack.title ? String(sideBTrack.title).trim() : "";
+
+    // Fallback: RYM single title formatted as "Side A / Side B" when tracklist is absent
+    if (!aTitle && !bTitle && headerTitle) {
+      const slashParts = String(headerTitle).split(/\s+\/\s+/).map((s) => s.trim()).filter(Boolean);
+      if (slashParts.length === 2) {
+        aTitle = slashParts[0];
+        bTitle = slashParts[1];
+      } else {
+        aTitle = String(headerTitle).trim();
+      }
+    } else if (!aTitle && headerTitle) {
+      aTitle = String(headerTitle).trim();
+    }
+
+    // Resolve playable links per side:
+    // 1. Track-level URLs already matched (e.g. Bandcamp EmbeddedPlayer per track)
+    let aUrl = (sideATrack && sideATrack.url) || "";
+    let bUrl = (sideBTrack && sideBTrack.url) || "";
+
+    // 2. Single-track Bandcamp embed fallback for Side A
+    if (!aUrl && mediaSeeds?.bandcampTrackId) {
+      aUrl = buildBandcampEmbeddedPlayerUrl(mediaSeeds.bandcampAlbumId || "", mediaSeeds.bandcampTrackId);
+    }
+
+    // 3. Match individual YouTube / SoundCloud track links from RYM [data-links]
+    const nonPlaylistLinks = [
+      ...(mediaSeeds?.soundcloudLinks || []),
+      ...(mediaSeeds?.youtubeLinks || []).filter((item) => !/[?&]list=/i.test(item.url))
+    ];
+
+    const pickBestLinkForTitle = (targetTitle, excludeUrl = "") => {
+      if (!targetTitle || !nonPlaylistLinks.length) return "";
+      let best = null;
+      let bestScore = 0;
+      for (const item of nonPlaylistLinks) {
+        if (!item?.url || item.url === excludeUrl) continue;
+        const score = item.label ? bandcampTitleSimilarity(targetTitle, item.label) : 0;
+        if (score > bestScore) {
+          bestScore = score;
+          best = item;
+        }
+      }
+      return best && bestScore >= 0.45 ? best.url : "";
+    };
+
+    if (!aUrl) {
+      aUrl = pickBestLinkForTitle(aTitle) || (nonPlaylistLinks[0] && nonPlaylistLinks[0].url) || mediaSeeds?.soundcloudUrl || mediaSeeds?.youtubeUrl || mediaSeeds?.seedUrl || "";
+    }
+    if (!bUrl && bTitle) {
+      bUrl = pickBestLinkForTitle(bTitle, aUrl);
+      // If RYM listed two distinct individual track links (e.g. two YouTube or SoundCloud links) on a 2-side single, assign the second cleanly to Side B
+      if (!bUrl) {
+        const secondDistinct = nonPlaylistLinks.find((item) => item.url && item.url !== aUrl);
+        if (secondDistinct && nonPlaylistLinks.length >= 2) {
+          bUrl = secondDistinct.url;
+        }
+      }
+    }
+
+    const aRuntime =
+      sideATrack && sideATrack.duration_sec > 0
+        ? formatSecondsToRuntime(sideATrack.duration_sec)
+        : (sideATrack && sideATrack.duration ? formatSecondsToRuntime(parseTimeToSeconds(sideATrack.duration)) : "");
+
+    return {
+      a_side_title: aTitle,
+      b_side_title: bTitle,
+      audio_url: aUrl,
+      b_side_audio_url: bUrl,
+      a_side_runtime: aRuntime
+    };
+  }
+
+  function syncSevenInchFieldsOnPayload(payload, mediaSeeds) {
+    if (!payload) return payload;
+    const sides = resolveSevenInchSides(payload.tracklist, payload.title, mediaSeeds);
+    payload.a_side_title = sides.a_side_title;
+    payload.b_side_title = sides.b_side_title;
+    payload.audio_url = sides.audio_url;
+    payload.b_side_audio_url = sides.b_side_audio_url;
+    if (sides.a_side_runtime) payload.a_side_runtime = sides.a_side_runtime;
+    if (payload.url && !payload.source_url) payload.source_url = payload.url;
+    return payload;
+  }
+
   async function enrichPayloadWithBandcampTracks(payload, mediaSeeds) {
     if (!payload) return payload;
     const albumId = mediaSeeds?.bandcampAlbumId || "";
@@ -1153,6 +1337,7 @@
       const count = applyBandcampCollectionToPayload(payload, bcData);
       if (count > 0) payload.bandcamp_tracks_matched = count;
     }
+    syncSevenInchFieldsOnPayload(payload, mediaSeeds);
     return payload;
   }
 
@@ -1232,7 +1417,7 @@
     }
 
     // Release Type
-    let type = "Album";
+    let type = "";
     infoRows.forEach(tr => {
       const th = tr.querySelector("th")?.textContent?.trim().toLowerCase() || "";
       const td = tr.querySelector("td");
@@ -1243,7 +1428,7 @@
         else if (/mixtape/i.test(val)) type = "Mixtape";
         else if (/music video/i.test(val)) type = "Music Video";
         else if (/album/i.test(val)) type = "Album";
-        else type = val;
+        else if (val) type = val;
       }
     });
 
@@ -1252,6 +1437,7 @@
       else if (location.pathname.includes("/release/ep/")) type = "EP";
       else if (location.pathname.includes("/release/mixtape/")) type = "Mixtape";
     }
+    if (!type) type = "Album";
 
     // Primary Genres (strictly excluding /scene/ and /movement/ links)
     let rawPrimaryGenres = Array.from(
@@ -1348,8 +1534,9 @@
       coverUrl = coverUrl.replace(/\/i\/[0-9]+\//, "/i/600/");
     }
 
-    // Optional Media / Listen Seeds (Bandcamp album, YouTube playlist/video, SoundCloud)
+    // Optional Media / Listen Seeds (Bandcamp album/track, YouTube playlist/video, SoundCloud)
     const mediaSeeds = extractReleaseMediaSeeds();
+    const parentAlbum = extractParentAlbumTitle(infoRows);
     const payload = {
       source: "RateYourMusic",
       export_type: "release",
@@ -1361,6 +1548,7 @@
       rym_rating: rymRating,
       runtime,
       release_date: releaseDate,
+      parent_album: parentAlbum,
       genres: primaryGenres,
       secondary_genres: secondaryGenres,
       scenes,
@@ -1371,6 +1559,7 @@
       cover_url: coverUrl,
       seed_url: mediaSeeds.seedUrl,
       media_urls: mediaSeeds.mediaUrls,
+      source_url: header.url,
       url: header.url
     };
     const bcCached = mediaSeeds.bandcampAlbumId ? cachedBandcampEmbedByAlbumId.get(mediaSeeds.bandcampAlbumId) : null;
@@ -1378,7 +1567,39 @@
       const count = applyBandcampCollectionToPayload(payload, bcCached);
       if (count > 0) payload.bandcamp_tracks_matched = count;
     }
+    syncSevenInchFieldsOnPayload(payload, mediaSeeds);
     return payload;
+  }
+
+  function extractSevenInchPayload() {
+    const mediaSeeds = extractReleaseMediaSeeds();
+    const base = extractReleasePageData();
+    const payload = {
+      source: "RateYourMusic",
+      export_type: "seven_inch",
+      artist: base.artist,
+      title: base.a_side_title || base.title,
+      a_side_title: base.a_side_title || base.title,
+      b_side_title: base.b_side_title || "",
+      audio_url: base.audio_url || "",
+      b_side_audio_url: base.b_side_audio_url || "",
+      album_title: base.parent_album || "",
+      year: base.year,
+      runtime: base.a_side_runtime || base.runtime || "",
+      total_runtime: base.runtime || "",
+      genres: base.genres || [],
+      secondary_genres: base.secondary_genres || [],
+      cover_url: base.cover_url || "",
+      source_url: base.url || "",
+      url: base.url || "",
+      seed_url: base.seed_url || "",
+      media_urls: base.media_urls || [],
+      tracklist: base.tracklist || []
+    };
+    if (base.bandcamp_tracks_matched) {
+      payload.bandcamp_tracks_matched = base.bandcamp_tracks_matched;
+    }
+    return { payload, mediaSeeds };
   }
 
   // ============================================================
@@ -1516,7 +1737,16 @@
     let headline = "✔ Copied for SosaSpins & Challenge!";
     let summaryLine = "";
 
-    if (mode === "tracks") {
+    if (mode === "seven_inch") {
+      headline = '✔ Copied 7" Single for Crates!';
+      const linkCount = (data.audio_url ? 1 : 0) + (data.b_side_audio_url ? 1 : 0);
+      const sideTotal = data.b_side_title ? 2 : 1;
+      summaryLine = [
+        data.b_side_title ? `A/B: ${data.a_side_title || data.title} / ${data.b_side_title}` : `Side A: ${data.a_side_title || data.title}`,
+        linkCount > 0 ? `🎧 ${linkCount}/${sideTotal} audio link${linkCount === 1 ? "" : "s"}` : "No audio links on page",
+        (data.genres || []).slice(0, 2).join(", ")
+      ].filter(Boolean).join(" • ");
+    } else if (mode === "tracks") {
       headline = "✔ Copied Tracks & Ratings!";
       summaryLine = [
         tracksMeta,
@@ -1614,6 +1844,12 @@
         border: "1px solid rgba(255, 255, 255, 0.3)",
         shadow: "0 4px 12px rgba(139, 92, 246, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35)",
         hoverShadow: "0 6px 16px rgba(139, 92, 246, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45)"
+      },
+      sevenInch: {
+        bg: "linear-gradient(180deg, #fb923c 0%, #ea580c 100%)",
+        border: "1px solid rgba(255, 255, 255, 0.35)",
+        shadow: "0 4px 12px rgba(249, 115, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4)",
+        hoverShadow: "0 6px 16px rgba(249, 115, 22, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5)"
       }
     };
     const p = palettes[variant] || palettes.primary;
@@ -1691,6 +1927,18 @@
       return payload;
     }
 
+    async function copySevenInchWithMedia() {
+      const { payload, mediaSeeds } = extractSevenInchPayload();
+      if (!payload.bandcamp_tracks_matched && (mediaSeeds.bandcampAlbumId || mediaSeeds.bandcampUrl)) {
+        await enrichPayloadWithBandcampTracks(payload, mediaSeeds);
+      } else {
+        syncSevenInchFieldsOnPayload(payload, mediaSeeds);
+      }
+      payload.title = payload.a_side_title || payload.title;
+      await copyToClipboard(payload);
+      return payload;
+    }
+
     tracksBtn.onclick = () => copyTracksWithMedia();
 
     const descBtn = document.createElement("button");
@@ -1700,6 +1948,14 @@
     descBtn.title = "Copy ONLY Descriptors JSON (Shortcut: Alt+D)";
     styleDockButton(descBtn, "descriptors");
     descBtn.onclick = () => copyToClipboard(extractDescriptorsOnlyData());
+
+    const sevenInchBtn = document.createElement("button");
+    sevenInchBtn.id = "sosa-floating-7inch-btn";
+    sevenInchBtn.type = "button";
+    sevenInchBtn.innerHTML = `<span style="font-size: 0.95rem; line-height: 1;">💿</span><span>Copy 7&quot;</span>`;
+    sevenInchBtn.title = 'Copy 7" Single (Side A, Side B & links) for SosaSpins Crates (Shortcut: Alt+7)';
+    styleDockButton(sevenInchBtn, "sevenInch");
+    sevenInchBtn.onclick = () => copySevenInchWithMedia();
 
     const mainBtn = document.createElement("button");
     mainBtn.id = "sosa-floating-btn";
@@ -1711,6 +1967,7 @@
 
     dock.appendChild(tracksBtn);
     dock.appendChild(descBtn);
+    dock.appendChild(sevenInchBtn);
     dock.appendChild(mainBtn);
     document.body.appendChild(dock);
   }
@@ -1790,6 +2047,18 @@
     } else if (e.code === "KeyD") {
       e.preventDefault();
       copyToClipboard(extractDescriptorsOnlyData());
+    } else if (e.code === "Digit7") {
+      e.preventDefault();
+      (async () => {
+        const { payload, mediaSeeds } = extractSevenInchPayload();
+        if (!payload.bandcamp_tracks_matched && (mediaSeeds.bandcampAlbumId || mediaSeeds.bandcampUrl)) {
+          await enrichPayloadWithBandcampTracks(payload, mediaSeeds);
+        } else {
+          syncSevenInchFieldsOnPayload(payload, mediaSeeds);
+        }
+        payload.title = payload.a_side_title || payload.title;
+        await copyToClipboard(payload);
+      })();
     }
   });
 
@@ -1801,9 +2070,22 @@
     const data = extractReleasePageData();
     if (!data.bandcamp_tracks_matched && (mediaSeeds.bandcampAlbumId || mediaSeeds.bandcampUrl)) {
       await enrichPayloadWithBandcampTracks(data, mediaSeeds);
+    } else {
+      syncSevenInchFieldsOnPayload(data, mediaSeeds);
     }
     await copyToClipboard(data);
     return data;
+  };
+  const exportSevenInchFn = async function () {
+    const { payload, mediaSeeds } = extractSevenInchPayload();
+    if (!payload.bandcamp_tracks_matched && (mediaSeeds.bandcampAlbumId || mediaSeeds.bandcampUrl)) {
+      await enrichPayloadWithBandcampTracks(payload, mediaSeeds);
+    } else {
+      syncSevenInchFieldsOnPayload(payload, mediaSeeds);
+    }
+    payload.title = payload.a_side_title || payload.title;
+    await copyToClipboard(payload);
+    return payload;
   };
   const exportTracksFn = async function () {
     const { payload, mediaSeeds } = extractTracksOnlyData();
@@ -1820,11 +2102,13 @@
   };
 
   window.sosaExportRym = exportFn;
+  window.sosaExportRymSingle = exportSevenInchFn;
   window.sosaExportRymTracks = exportTracksFn;
   window.sosaExportRymDescriptors = exportDescriptorsFn;
   if (typeof unsafeWindow !== "undefined") {
     try {
       unsafeWindow.sosaExportRym = exportFn;
+      unsafeWindow.sosaExportRymSingle = exportSevenInchFn;
       unsafeWindow.sosaExportRymTracks = exportTracksFn;
       unsafeWindow.sosaExportRymDescriptors = exportDescriptorsFn;
     } catch (_) {}
@@ -1860,5 +2144,5 @@
     init();
   }
 
-  console.log("%c[SosaSpins] RYM Exporter v2.0 Ready! Shortcuts: Alt+S (Full), Alt+T (Tracks), Alt+D (Descriptors)", "color: #10b981; font-weight: bold;");
+  console.log('%c[SosaSpins] RYM Exporter v2.1 Ready! Shortcuts: Alt+S (Full), Alt+7 (7" Single), Alt+T (Tracks), Alt+D (Descriptors)', "color: #10b981; font-weight: bold;");
 })();

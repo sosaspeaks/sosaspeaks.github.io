@@ -18,7 +18,9 @@
     const currentPath = window.location.pathname.toLowerCase();
     let activePortal = "feed";
 
-    if (currentPath.includes("sotd")) {
+    if (currentPath.includes("crates")) {
+      activePortal = "crates";
+    } else if (currentPath.includes("sotd")) {
       activePortal = "sotd";
     } else if (currentPath.includes("stats")) {
       activePortal = "stats";

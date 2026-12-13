@@ -1,0 +1,2571 @@
+/* ============================================================================
+   SosaSpins — 7" Crates (crates.html) Stylesheet
+   Windows Vista / 7 Aero Glass Record Crates + 45 RPM 7-Inch Vinyl Sleeves
+   ============================================================================ */
+
+.crates-main-container {
+  padding-top: 1.5rem;
+  padding-bottom: 2.5rem;
+}
+
+/* ============================================================================
+   COMMAND BAR & TRIAGE STRIP
+   ============================================================================ */
+.crates-command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.crates-command-bar .command-group-left,
+.crates-command-bar .command-group-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.crates-jukebox-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 247, 237, 0.96) 0%,
+    rgba(254, 215, 170, 0.84) 48%,
+    rgba(253, 186, 116, 0.80) 52%,
+    rgba(255, 237, 213, 0.92) 100%
+  ) !important;
+  border-color: rgba(234, 88, 12, 0.55) !important;
+  color: #9a3412 !important;
+  font-weight: 700 !important;
+}
+
+.crates-jukebox-btn:hover {
+  border-color: rgba(234, 88, 12, 0.85) !important;
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+body.dark-mode .crates-jukebox-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(194, 65, 12, 0.48) 0%,
+    rgba(154, 52, 18, 0.54) 48%,
+    rgba(124, 45, 18, 0.66) 52%,
+    rgba(154, 52, 18, 0.58) 100%
+  ) !important;
+  border-color: rgba(251, 146, 60, 0.55) !important;
+  color: #ffedd5 !important;
+}
+
+.crates-jukebox-btn.is-shuffling i {
+  animation: cratesJukeboxSpin 0.45s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes cratesJukeboxSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.18); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.crates-empty-toggle-btn[aria-pressed="true"],
+.crates-ab-filter-btn[aria-pressed="true"] {
+  background: linear-gradient(
+    180deg,
+    rgba(236, 253, 245, 0.96) 0%,
+    rgba(167, 243, 208, 0.78) 50%,
+    rgba(110, 231, 183, 0.72) 52%,
+    rgba(209, 250, 229, 0.92) 100%
+  ) !important;
+  border-color: rgba(5, 150, 105, 0.6) !important;
+  color: #065f46 !important;
+}
+
+body.dark-mode .crates-empty-toggle-btn[aria-pressed="true"],
+body.dark-mode .crates-ab-filter-btn[aria-pressed="true"] {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.34) 0%,
+    rgba(5, 150, 105, 0.38) 50%,
+    rgba(4, 120, 87, 0.48) 100%
+  ) !important;
+  border-color: rgba(52, 211, 153, 0.62) !important;
+  color: #a7f3d0 !important;
+}
+
+.crates-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 220px;
+}
+
+.crates-search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 0.95rem;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.crates-search-input {
+  width: 100%;
+  padding: 6px 26px 6px 30px !important;
+  font-size: 0.8rem !important;
+  height: 32px;
+}
+
+.crates-search-clear {
+  position: absolute;
+  right: 6px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.crates-search-clear:hover {
+  color: #0f172a;
+}
+
+body.dark-mode .crates-search-clear:hover {
+  color: #f8fafc;
+}
+
+.crates-unmapped-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  box-shadow: 0 1px 4px rgba(217, 119, 6, 0.45);
+}
+
+.crates-window-body {
+  padding: 16px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 480px;
+}
+
+/* Setup / Demo Fallback Notice */
+.crates-setup-notice {
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(254, 249, 195, 0.92) 0%, rgba(254, 240, 138, 0.78) 100%);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(15, 23, 42, 0.08);
+  color: #451a03;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.dark-mode .crates-setup-notice {
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.45) 0%, rgba(69, 26, 3, 0.58) 100%);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fef3c7;
+}
+
+.crates-setup-notice code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+body.dark-mode .crates-setup-notice code {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Global Triage Strip */
+.crates-triage-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(140, 175, 210, 0.32);
+}
+
+body.dark-mode .crates-triage-strip {
+  border-bottom-color: rgba(148, 195, 255, 0.16);
+}
+
+.crates-status-capsule .status-count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  opacity: 0.78;
+  margin-left: 3px;
+}
+
+.crates-triage-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crates-sort-wrap,
+.crates-parent-picker-wrap {
+  position: relative;
+}
+
+.crates-sort-btn,
+.crates-parent-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 145px;
+}
+
+.crates-sort-menu,
+.crates-parent-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 195px;
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 1200;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--aero-popover-bg);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22), var(--aero-specular-top);
+  backdrop-filter: var(--aero-blur-popover);
+  -webkit-backdrop-filter: var(--aero-blur-popover);
+}
+
+.crates-parent-dropdown {
+  left: 0;
+  right: auto;
+  min-width: 210px;
+}
+
+.crates-sort-menu .aero-menu-item,
+.crates-parent-dropdown .aero-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crates-sort-menu .aero-menu-item:hover,
+.crates-parent-dropdown .aero-menu-item:hover {
+  background: linear-gradient(180deg, rgba(224, 242, 254, 0.85) 0%, rgba(186, 230, 253, 0.72) 100%);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.crates-sort-menu .aero-menu-item.is-selected,
+.crates-parent-dropdown .aero-menu-item.is-selected {
+  background: linear-gradient(180deg, rgba(209, 250, 229, 0.85) 0%, rgba(167, 243, 208, 0.72) 100%);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #065f46;
+}
+
+body.dark-mode .crates-sort-menu .aero-menu-item:hover,
+body.dark-mode .crates-parent-dropdown .aero-menu-item:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+body.dark-mode .crates-sort-menu .aero-menu-item.is-selected,
+body.dark-mode .crates-parent-dropdown .aero-menu-item.is-selected {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+}
+
+.crate-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* ============================================================================
+   VIEW 1: WINDOWS VISTA / 7 AERO GLASS RECORD CRATES SHELF
+   ============================================================================ */
+.crate-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 22px 18px;
+  padding-top: 12px;
+}
+
+.aero-record-crate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  outline: none;
+  --crate-accent: #10b981;
+  --crate-tint: rgba(16, 185, 129, 0.22);
+}
+
+.aero-record-crate:focus-visible .crate-glass-box {
+  box-shadow: 0 0 0 2.5px var(--crate-accent), 0 10px 24px rgba(15, 23, 42, 0.22);
+}
+
+.aero-record-crate.is-empty {
+  opacity: 0.66;
+}
+
+/* Record Store Genre Divider Tab sticking above back of crate */
+.crate-divider-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-left: 12px;
+  margin-bottom: -10px;
+  padding: 4px 11px 12px;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(235, 244, 252, 0.88) 100%
+  );
+  border: 1px solid rgba(140, 175, 210, 0.62);
+  border-bottom: none;
+  box-shadow: inset 0 1px 0 #ffffff, 0 -1px 4px rgba(15, 23, 42, 0.06);
+  max-width: calc(100% - 24px);
+}
+
+body.dark-mode .crate-divider-tab {
+  background: linear-gradient(
+    180deg,
+    rgba(51, 65, 85, 0.92) 0%,
+    rgba(30, 41, 59, 0.94) 100%
+  );
+  border-color: rgba(148, 195, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.crate-tab-code {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #fff;
+  background: var(--crate-accent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.crate-tab-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crate-tab-count {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #475569;
+  flex-shrink: 0;
+}
+
+body.dark-mode .crate-tab-count {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+body.dark-mode .crate-tab-name {
+  color: #f1f5f9;
+}
+
+/* Peeking 7" Record Sleeves Stage inside the open top of the crate */
+.crate-sleeves-well {
+  position: relative;
+  height: 98px;
+  margin: 0 10px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.crate-peek-sleeve {
+  position: absolute;
+  bottom: -24px;
+  width: 96px;
+  height: 96px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.30);
+  transition: transform 0.26s var(--ease-out-quart);
+}
+
+.crate-peek-sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Layered fanned stack of up to 4 sleeves peeking out */
+.crate-peek-sleeve.slot-0 { z-index: 5; transform: translateX(0) translateY(0) rotate(0deg); width: 104px; height: 104px; }
+.crate-peek-sleeve.slot-1 { z-index: 4; transform: translateX(-28px) translateY(5px) rotate(-5deg); }
+.crate-peek-sleeve.slot-2 { z-index: 3; transform: translateX(28px) translateY(6px) rotate(5deg); }
+.crate-peek-sleeve.slot-3 { z-index: 2; transform: translateX(-46px) translateY(12px) rotate(-8deg); opacity: 0.88; }
+
+.crate-peek-empty {
+  position: absolute;
+  bottom: -14px;
+  width: 94px;
+  height: 82px;
+  border-radius: 4px;
+  border: 1.5px dashed rgba(100, 116, 139, 0.45);
+  background: rgba(255, 255, 255, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+body.dark-mode .crate-peek-empty {
+  background: rgba(15, 23, 42, 0.32);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+/* Open-Slatted Aero-Glazed Wooden Record Crate Box (Light Birch / Maple) */
+.crate-glass-box {
+  position: relative;
+  z-index: 6;
+  border-radius: 6px 6px 8px 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  /* Warm recessed crate interior visible through the open gaps between planks */
+  background: linear-gradient(
+    180deg,
+    rgba(92, 60, 28, 0.54) 0%,
+    rgba(116, 78, 38, 0.44) 50%,
+    rgba(74, 46, 20, 0.62) 100%
+  );
+  box-shadow:
+    0 10px 20px rgba(72, 48, 20, 0.16),
+    0 2px 6px rgba(72, 48, 20, 0.10);
+  transition:
+    transform 0.22s var(--ease-out-quart),
+    box-shadow 0.22s var(--ease-out-quart);
+}
+
+body.dark-mode .crate-glass-box {
+  background: linear-gradient(
+    180deg,
+    rgba(28, 18, 10, 0.78) 0%,
+    rgba(42, 27, 15, 0.70) 50%,
+    rgba(20, 12, 6, 0.84) 100%
+  );
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.50),
+    0 3px 8px rgba(0, 0, 0, 0.36);
+}
+
+/* Vertical Wooden Corner Posts (left & right crate stiles behind the horizontal planks) */
+.crate-corner-post {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 11px;
+  z-index: 1;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    #69421d 0%,
+    #86582c 48%,
+    #573515 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.75),
+    inset 0 -1px 2px rgba(100, 64, 24, 0.35);
+}
+
+.crate-corner-post.is-left {
+  left: 2px;
+}
+
+.crate-corner-post.is-right {
+  right: 2px;
+}
+
+body.dark-mode .crate-corner-post {
+  background: linear-gradient(
+    90deg,
+    #523720 0%,
+    #745032 48%,
+    #442d1a 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 210, 0.28),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* Real Open Air Gaps between Wooden Crate Planks */
+.crate-plank-gap {
+  position: relative;
+  height: 8px;
+  margin: 0 12px;
+  z-index: 2;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 34, 14, 0.44) 0%,
+    rgba(88, 56, 26, 0.20) 58%,
+    rgba(255, 246, 228, 0.12) 100%
+  );
+  box-shadow: inset 0 2px 3px rgba(48, 28, 10, 0.32);
+}
+
+/* Individual Horizontal Aero-Lacquered Light Birch / Maple Wooden Plank */
+.crate-plank {
+  position: relative;
+  z-index: 3;
+  border-radius: 4px;
+  /* Light warm birch/maple wood grain + delicate genre-tinted Aero lacquer glaze */
+  background:
+    linear-gradient(180deg, var(--crate-tint) 0%, transparent 62%),
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.0) 2px,
+      rgba(154, 102, 46, 0.07) 4px,
+      rgba(255, 250, 238, 0.06) 7px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(154, 102, 46, 0.0) 0px,
+      rgba(154, 102, 46, 0.04) 16px,
+      rgba(255, 252, 244, 0.09) 28px,
+      rgba(136, 88, 36, 0.03) 46px
+    ),
+    linear-gradient(
+      180deg,
+      #9c6c3b 0%,
+      #845529 44%,
+      #6f431d 54%,
+      #7c4e24 84%,
+      #603816 100%
+    );
+  border: 1px solid rgba(255, 232, 200, 0.48);
+  box-shadow:
+    0 3px 6px rgba(34, 18, 4, 0.36),
+    inset 0 1.5px 0 rgba(255, 240, 218, 0.52),
+    inset 0 -2px 3px rgba(52, 28, 8, 0.48),
+    0 0 0 0.75px rgba(78, 44, 14, 0.62);
+}
+
+body.dark-mode .crate-plank {
+  background:
+    linear-gradient(180deg, var(--crate-tint) 0%, transparent 68%),
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 236, 208, 0.05) 0px,
+      rgba(0, 0, 0, 0.10) 3px,
+      rgba(255, 236, 208, 0.03) 6px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 184, 0.0) 0px,
+      rgba(0, 0, 0, 0.08) 16px,
+      rgba(255, 232, 200, 0.04) 34px
+    ),
+    linear-gradient(
+      180deg,
+      #724d2e 0%,
+      #5d3d23 46%,
+      #4a2f19 54%,
+      #56381f 85%,
+      #3e2613 100%
+    );
+  border-color: rgba(255, 236, 208, 0.30);
+  box-shadow:
+    0 3px 7px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 244, 224, 0.30),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.42),
+    0 0 0 0.75px rgba(204, 158, 112, 0.28);
+}
+
+/* Vista / 7 Aero Gloss Varnish Split Reflection on EVERY Plank */
+.crate-plank::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+body.dark-mode .crate-plank::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.01) 100%
+  );
+}
+
+/* Paired Brass Nail Heads pinning each plank into the left & right corner posts */
+.crate-plank::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(circle 2.3px at 7px 50%, #fef08a 0%, #b45309 68%, rgba(72, 34, 8, 0.55) 92%, transparent 100%),
+    radial-gradient(circle 2.3px at calc(100% - 7px) 50%, #fef08a 0%, #b45309 68%, rgba(72, 34, 8, 0.55) 92%, transparent 100%);
+}
+
+.crate-plank-top {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-radius: 6px 6px 3px 3px;
+}
+
+.crate-plank-mid {
+  height: 28px;
+  padding: 0 16px;
+}
+
+.crate-plank-bot {
+  height: 28px;
+  padding: 0 16px;
+  border-radius: 3px 3px 6px 6px;
+}
+
+/* Recessed Wooden Carry-Handle Cutout in Top Plank */
+.crate-handle-slot {
+  position: relative;
+  z-index: 3;
+  width: 58px;
+  height: 11px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(84, 52, 22, 0.56) 0%, rgba(128, 84, 40, 0.34) 100%);
+  border: 1px solid rgba(114, 72, 30, 0.42);
+  box-shadow:
+    inset 0 2px 4px rgba(52, 30, 10, 0.42),
+    0 1px 0 rgba(255, 252, 244, 0.78);
+}
+
+body.dark-mode .crate-handle-slot {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(30, 16, 8, 0.55) 100%);
+  border-color: rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.82), 0 1px 0 rgba(255, 224, 188, 0.18);
+}
+
+/* Hover-Only Frosted Aero Glass Crate Stats Card */
+.crate-hover-stats {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  z-index: 9;
+  padding: 8px 10px 8px;
+  border-radius: 8px;
+  background: var(--aero-popover-bg);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition:
+    opacity 0.18s var(--ease-out-quart),
+    transform 0.2s var(--ease-out-quart);
+}
+
+body.dark-mode .crate-hover-stats {
+  border-color: rgba(148, 195, 255, 0.28);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aero-record-crate:hover .crate-hover-stats {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aero-record-crate:focus-visible .crate-hover-stats {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.crate-box-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.crate-count-readout {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+body.dark-mode .crate-count-readout {
+  color: #e2e8f0;
+}
+
+.crate-unplayed-badge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.16);
+  border: 1px solid rgba(234, 88, 12, 0.38);
+  color: #c2410c;
+}
+
+body.dark-mode .crate-unplayed-badge {
+  background: rgba(249, 115, 22, 0.22);
+  border-color: rgba(251, 146, 60, 0.42);
+  color: #fdba74;
+}
+
+.crate-subgenre-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 22px;
+  margin-bottom: 8px;
+}
+
+.crate-mini-chip {
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(140, 175, 210, 0.42);
+  color: #334155;
+  max-width: 112px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .crate-mini-chip {
+  background: rgba(15, 23, 42, 0.56);
+  border-color: rgba(148, 195, 255, 0.22);
+  color: #cbd5e1;
+}
+
+/* Triage mini progress bar along crate bottom */
+.crate-triage-bar {
+  display: flex;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.10);
+  gap: 1px;
+}
+
+body.dark-mode .crate-triage-bar {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.crate-triage-seg.seg-keep { background: #10b981; }
+.crate-triage-seg.seg-promote { background: #0ea5e9; }
+.crate-triage-seg.seg-unplayed { background: #f59e0b; }
+.crate-triage-seg.seg-pass { background: #94a3b8; }
+
+@media (hover: hover) and (pointer: fine) {
+  .aero-record-crate:hover .crate-glass-box {
+    transform: translateY(-2px);
+    border-color: var(--crate-accent);
+    box-shadow:
+      0 14px 28px rgba(15, 23, 42, 0.18),
+      0 0 0 1px var(--crate-accent),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  .aero-record-crate:hover .crate-peek-sleeve.slot-0 {
+    transform: translateX(0) translateY(-12px) rotate(0deg) scale(1.03);
+  }
+  .aero-record-crate:hover .crate-peek-sleeve.slot-1 {
+    transform: translateX(-34px) translateY(-6px) rotate(-7deg);
+  }
+  .aero-record-crate:hover .crate-peek-sleeve.slot-2 {
+    transform: translateX(34px) translateY(-5px) rotate(7deg);
+  }
+  .aero-record-crate:hover .crate-peek-sleeve.slot-3 {
+    transform: translateX(-52px) translateY(2px) rotate(-10deg);
+  }
+}
+
+.aero-record-crate:active .crate-glass-box {
+  transform: scale(0.985);
+}
+
+/* ============================================================================
+   VIEW 2: INSIDE A CRATE + 7" 45 RPM VINYL RECORD SLEEVES
+   ============================================================================ */
+.crate-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.crate-detail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.crate-detail-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.dark-mode .crate-detail-title {
+  color: #f8fafc;
+}
+
+.crate-detail-count-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #334155;
+}
+
+body.dark-mode .crate-detail-count-pill {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+/* Subgenre Filter Ribbon */
+.crate-subgenre-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.crate-subgenre-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(140, 175, 210, 0.52);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(235, 245, 254, 0.78) 100%);
+  color: #1e293b;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.crate-subgenre-chip:hover {
+  border-color: rgba(16, 185, 129, 0.6);
+  transform: translateY(-1px);
+}
+
+.crate-subgenre-chip.is-active {
+  background: var(--aero-emerald-gloss);
+  border-color: var(--aero-emerald-border);
+  color: #fff;
+  box-shadow: var(--aero-emerald-shadow);
+}
+
+.crate-subgenre-chip .sub-cnt {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  opacity: 0.78;
+}
+
+body.dark-mode .crate-subgenre-chip {
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.8) 0%, rgba(30, 41, 59, 0.85) 100%);
+  border-color: rgba(148, 195, 255, 0.25);
+  color: #e2e8f0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body.dark-mode .crate-subgenre-chip.is-active {
+  background: var(--aero-emerald-gloss);
+  border-color: var(--aero-emerald-border);
+  color: #fff;
+}
+
+/* ============================================================================
+   7" 45 RPM RECORD SLEEVE CARDS + SLIDING SPINNING VINYL DISC
+   ============================================================================ */
+.records-45-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 20px 18px;
+}
+
+.record-45-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  background: var(--aero-glass-surface);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.09), var(--aero-specular-top);
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease-out-quart),
+    border-color 0.2s ease,
+    box-shadow 0.2s var(--ease-out-quart);
+  --vinyl-label: #f97316;
+}
+
+.record-45-card.is-selected {
+  border-color: #10b981;
+  box-shadow:
+    0 10px 24px rgba(16, 185, 129, 0.22),
+    0 0 0 2px rgba(16, 185, 129, 0.45),
+    var(--aero-specular-top);
+}
+
+.record-45-card.is-pass {
+  opacity: 0.72;
+}
+
+/* Stage reserving room on the right for the sliding 7" vinyl disc */
+.record-45-stage {
+  position: relative;
+  width: 100%;
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 4px;
+}
+
+/* Square 7" Cardboard Record Sleeve */
+.record-45-sleeve {
+  position: relative;
+  z-index: 3;
+  width: 152px;
+  height: 152px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.34),
+    2px 0 6px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  flex-shrink: 0;
+}
+
+.record-45-sleeve::after {
+  /* Subtle vintage 7" cardboard sleeve ring-wear & paper sheen */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 56%, rgba(255, 255, 255, 0.08) 65%, transparent 72%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, transparent 42%, rgba(0, 0, 0, 0.14) 100%);
+  pointer-events: none;
+}
+
+.record-45-sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 7-Inch 45 RPM Vinyl Disc */
+.vinyl-disc-45 {
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  width: 142px;
+  height: 142px;
+  margin-top: -71px;
+  border-radius: 50%;
+  z-index: 1;
+  transform: translateX(24px);
+  transition: transform 0.36s var(--ease-out-quart);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Inner rotating disc body so translateX & 45 RPM spin compose cleanly without conflict */
+.vinyl-disc-rotor {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  /* Authentic deep PVC micro-grooves + diagonal anisotropic specular light wedge */
+  background:
+    conic-gradient(
+      from 32deg,
+      rgba(255, 255, 255, 0.0) 0deg,
+      rgba(255, 255, 255, 0.22) 22deg,
+      rgba(255, 255, 255, 0.03) 48deg,
+      rgba(255, 255, 255, 0.0) 156deg,
+      rgba(255, 255, 255, 0.18) 194deg,
+      rgba(255, 255, 255, 0.02) 222deg,
+      rgba(255, 255, 255, 0.0) 360deg
+    ),
+    radial-gradient(
+      circle at center,
+      transparent 40%,
+      rgba(255, 255, 255, 0.06) 44%,
+      transparent 46%,
+      transparent 66%,
+      rgba(0, 0, 0, 0.42) 68%,
+      transparent 70%,
+      transparent 94%,
+      rgba(255, 255, 255, 0.12) 98%,
+      rgba(0, 0, 0, 0.85) 100%
+    ),
+    repeating-radial-gradient(
+      circle at center,
+      #101216 0px,
+      #101216 1.5px,
+      #1f242c 2.0px,
+      #0a0c0f 2.8px
+    );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Smooth glossy dead-wax runout ring just outside the paper label */
+.vinyl-deadwax-ring {
+  position: absolute;
+  width: 48%;
+  height: 48%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at center,
+    transparent 76%,
+    rgba(255, 255, 255, 0.07) 84%,
+    rgba(10, 12, 16, 0.88) 92%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  pointer-events: none;
+}
+
+/* Authentic Classic LP-Proportioned Center Paper Label (38% diameter) */
+.vinyl-center-label {
+  position: relative;
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.34) 0%, transparent 56%),
+    var(--vinyl-label, #f97316);
+  border: 1.5px solid rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 3px;
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 2;
+}
+
+/* Soft Blurred Cover-Art Center Label Background */
+.vinyl-label-cover-bg {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  object-fit: cover;
+  filter: blur(4px) saturate(1.3) brightness(0.86);
+  transform: scale(1.14);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vinyl-center-label.has-cover-label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(15, 23, 42, 0.14) 58%,
+    rgba(0, 0, 0, 0.36) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Thin classic printed paper label border ring */
+.vinyl-label-ring {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.26);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.vinyl-center-label.has-cover-label .vinyl-label-ring {
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.vinyl-label-top,
+.vinyl-label-bot {
+  font-family: var(--font-mono);
+  font-size: 0.34rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(15, 23, 42, 0.86);
+  text-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.45);
+  line-height: 1;
+  user-select: none;
+  z-index: 3;
+}
+
+.vinyl-center-label.has-cover-label .vinyl-label-top,
+.vinyl-center-label.has-cover-label .vinyl-label-bot {
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.78);
+}
+
+/* Small Classic LP/Turntable Brushed-Steel Spindle Hole */
+.vinyl-spindle-hole {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16%;
+  height: 16%;
+  min-width: 7px;
+  min-height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #334155 0%, #090b10 72%);
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 0 0 1.5px rgba(15, 23, 42, 0.45),
+    inset 0 1px 2px rgba(0, 0, 0, 0.85);
+  z-index: 3;
+}
+
+/* Slide out smoothly on hover (fine pointer) */
+@media (hover: hover) and (pointer: fine) {
+  .record-45-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(16, 185, 129, 0.55);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.14), var(--aero-specular-top);
+  }
+
+  .record-45-card:hover .vinyl-disc-45 {
+    transform: translateX(62px);
+  }
+}
+
+/* When selected: slide further out and spin smoothly */
+.record-45-card.is-selected .vinyl-disc-45 {
+  transform: translateX(70px);
+}
+
+.record-45-card.is-selected .vinyl-disc-rotor,
+.turntable-plinth.is-spinning .vinyl-disc-rotor {
+  animation: vinylSpin45 1.8s linear infinite;
+}
+
+.turntable-plinth.is-paused .vinyl-disc-rotor {
+  animation-play-state: paused;
+}
+
+@keyframes vinylSpin45 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Sleeve Corner Badges */
+.sleeve-status-pill {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 4;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.sleeve-status-pill.status-unplayed {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.94) 0%, rgba(217, 119, 6, 0.94) 100%);
+  color: #fff;
+}
+.sleeve-status-pill.status-keep {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.95) 0%, rgba(5, 150, 105, 0.95) 100%);
+  color: #fff;
+}
+.sleeve-status-pill.status-promote_lp {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.95) 0%, rgba(2, 132, 199, 0.95) 100%);
+  color: #fff;
+}
+.sleeve-status-pill.status-pass {
+  background: linear-gradient(180deg, rgba(100, 116, 139, 0.92) 0%, rgba(71, 85, 105, 0.92) 100%);
+  color: #f1f5f9;
+}
+
+.sleeve-ab-pill {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  z-index: 4;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fde68a;
+  border: 1px solid rgba(253, 230, 138, 0.45);
+}
+
+/* Record Card Text Metadata */
+.record-45-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.record-45-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .record-45-title {
+  color: #f8fafc;
+}
+
+.record-45-artist {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .record-45-artist {
+  color: #94a3b8;
+}
+
+.record-45-bside {
+  font-size: 0.71rem;
+  font-style: italic;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .record-45-bside {
+  color: #94a3b8;
+}
+
+.record-45-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.record-45-genre-chip {
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(140, 175, 210, 0.42);
+  color: #334155;
+}
+
+body.dark-mode .record-45-genre-chip {
+  background: rgba(15, 23, 42, 0.6);
+  border-color: rgba(148, 195, 255, 0.24);
+  color: #cbd5e1;
+}
+
+/* ============================================================================
+   SELECTED 45 RPM TURNTABLE & TRIAGE DECK
+   ============================================================================ */
+.crate-turntable-deck {
+  position: relative;
+  border-radius: 12px;
+  padding: 16px 18px;
+  background:
+    radial-gradient(circle at 12% 20%, rgba(16, 185, 129, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 88% 80%, rgba(249, 115, 22, 0.12) 0%, transparent 45%),
+    var(--aero-glass-surface);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  box-shadow:
+    0 12px 28px rgba(15, 23, 42, 0.14),
+    var(--aero-specular-top);
+  display: grid;
+  grid-template-columns: 288px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  animation: turntableReveal 0.22s var(--ease-out-quart);
+}
+
+@keyframes turntableReveal {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.turntable-close-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(140, 175, 210, 0.5);
+  background: rgba(255, 255, 255, 0.72);
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.turntable-close-btn:hover {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #b91c1c;
+}
+
+body.dark-mode .turntable-close-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 195, 255, 0.24);
+  color: #cbd5e1;
+}
+
+/* Lightweight Windows 7 Aero Record Player Unit (Sleeve + Turntable Platter + Pivoting Tonearm) */
+.turntable-player-unit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 288px;
+}
+
+.turntable-sleeve-thumb {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0f172a;
+  flex-shrink: 0;
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.30),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+}
+
+.turntable-sleeve-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.turntable-plinth {
+  position: relative;
+  width: 178px;
+  height: 158px;
+  border-radius: 10px;
+  padding: 9px 10px 26px 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(226, 238, 250, 0.72) 50%,
+    rgba(203, 222, 240, 0.78) 100%
+  );
+  border: 1px solid rgba(140, 175, 210, 0.65);
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 5px rgba(15, 23, 42, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+body.dark-mode .turntable-plinth {
+  background: linear-gradient(
+    180deg,
+    rgba(51, 65, 85, 0.84) 0%,
+    rgba(30, 41, 59, 0.9) 52%,
+    rgba(15, 23, 42, 0.95) 100%
+  );
+  border-color: rgba(148, 195, 255, 0.26);
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Brushed-Aluminum Strobe Platter Rim */
+.turntable-platter-rim {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  padding: 5px;
+  background:
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(255, 255, 255, 0.68) 0deg 2deg,
+      rgba(71, 85, 105, 0.55) 2deg 5deg
+    );
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.36s var(--ease-out-quart);
+}
+
+.turntable-plinth.is-flipping .turntable-platter-rim {
+  animation: vinylFlip 0.44s var(--ease-out-quart);
+}
+
+@keyframes vinylFlip {
+  0% { transform: scaleX(1); }
+  45% { transform: scaleX(0.08) scaleY(1.03); }
+  100% { transform: scaleX(1); }
+}
+
+.turntable-platter-rim .vinyl-disc-45 {
+  position: relative;
+  left: auto;
+  top: auto;
+  margin-top: 0;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Pivoting Chrome Tonearm Overlay */
+.turntable-tonearm-wrap {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  width: 64px;
+  height: 118px;
+  transform-origin: 41px 25px;
+  pointer-events: none;
+  z-index: 6;
+  transition: transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
+  transform: rotate(-22deg);
+}
+
+.turntable-plinth.is-spinning .turntable-tonearm-wrap {
+  transform: rotate(2deg);
+  animation: tonearmDrop 0.55s cubic-bezier(0.23, 1, 0.32, 1) forwards, tonearmTrack 5s ease-in-out 0.6s infinite alternate;
+}
+
+.turntable-plinth.is-paused .turntable-tonearm-wrap {
+  transform: rotate(-22deg);
+  animation: none;
+}
+
+@keyframes tonearmDrop {
+  0% { transform: rotate(-22deg); }
+  75% { transform: rotate(3.2deg); }
+  100% { transform: rotate(2deg); }
+}
+
+@keyframes tonearmTrack {
+  0% { transform: rotate(1.6deg); }
+  100% { transform: rotate(3.4deg); }
+}
+
+.turntable-tonearm-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.35));
+}
+
+/* Plinth Bottom Control Strip (Strobe LED + RPM + Play/Pause Platter) */
+.turntable-plinth-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.turntable-strobe-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 7px rgba(16, 185, 129, 0.9), inset 0 1px 1px rgba(255, 255, 255, 0.8);
+  animation: strobePulse 1.8s ease-in-out infinite;
+}
+
+.turntable-plinth.is-paused .turntable-strobe-led {
+  background: #f59e0b;
+  box-shadow: 0 0 5px rgba(245, 158, 11, 0.65);
+  animation: none;
+}
+
+@keyframes strobePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.turntable-rpm-readout {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #334155;
+  margin-right: auto;
+}
+
+body.dark-mode .turntable-rpm-readout {
+  color: #cbd5e1;
+}
+
+.turntable-spin-toggle {
+  width: 22px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid rgba(140, 175, 210, 0.65);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 238, 249, 0.84) 100%);
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.turntable-spin-toggle:hover {
+  border-color: #10b981;
+  color: #059669;
+}
+
+body.dark-mode .turntable-spin-toggle {
+  background: rgba(30, 41, 59, 0.88);
+  border-color: rgba(148, 195, 255, 0.28);
+  color: #e2e8f0;
+}
+
+.turntable-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-right: 14px;
+}
+
+.turntable-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #059669;
+}
+
+body.dark-mode .turntable-eyebrow {
+  color: #34d399;
+}
+
+.turntable-jukebox-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #fff;
+  font-size: 0.66rem;
+}
+
+.turntable-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.22;
+  color: #0f172a;
+}
+
+body.dark-mode .turntable-title {
+  color: #f8fafc;
+}
+
+.turntable-artist-line {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+body.dark-mode .turntable-artist-line {
+  color: #cbd5e1;
+}
+
+.turntable-ab-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.turntable-flip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(234, 88, 12, 0.48);
+  background: linear-gradient(180deg, rgba(255, 247, 237, 0.94) 0%, rgba(254, 215, 170, 0.78) 100%);
+  color: #9a3412;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body.dark-mode .turntable-flip-btn {
+  background: rgba(194, 65, 12, 0.34);
+  border-color: rgba(251, 146, 60, 0.5);
+  color: #fed7aa;
+}
+
+.turntable-notes {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #334155;
+}
+
+body.dark-mode .turntable-notes {
+  color: #cbd5e1;
+}
+
+.turntable-play-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.turntable-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(2, 132, 199, 0.65);
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 48%, #0284c7 52%, #0369a1 100%);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.turntable-play-btn img {
+  width: 15px;
+  height: 15px;
+}
+
+.turntable-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #0369a1;
+  text-decoration: none;
+}
+
+body.dark-mode .turntable-source-link {
+  color: #7dd3fc;
+}
+
+.turntable-source-link:hover {
+  text-decoration: underline;
+}
+
+/* Right Column: Triage Action Buttons */
+.turntable-triage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 168px;
+  padding-top: 14px;
+}
+
+.triage-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(140, 175, 210, 0.55);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(235, 245, 254, 0.82) 100%);
+  color: #0f172a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 5px rgba(15, 23, 42, 0.08);
+  transition: transform 0.12s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.triage-action-btn:active {
+  transform: scale(0.97);
+}
+
+.triage-action-btn.is-keep:hover,
+.triage-action-btn.is-keep.is-current {
+  background: var(--aero-emerald-gloss);
+  border-color: var(--aero-emerald-border);
+  color: #fff;
+  box-shadow: var(--aero-emerald-shadow);
+}
+
+.triage-action-btn.is-promote:hover,
+.triage-action-btn.is-promote.is-current {
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 48%, #0284c7 52%, #0369a1 100%);
+  border-color: #0369a1;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.triage-action-btn.is-pass:hover,
+.triage-action-btn.is-pass.is-current {
+  background: linear-gradient(180deg, #f87171 0%, #ef4444 48%, #dc2626 52%, #b91c1c 100%);
+  border-color: #991b1b;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+body.dark-mode .triage-action-btn {
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.85) 0%, rgba(30, 41, 59, 0.9) 100%);
+  border-color: rgba(148, 195, 255, 0.25);
+  color: #f1f5f9;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.turntable-sub-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.turntable-sub-actions .aero-command-btn {
+  flex: 1;
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 0.74rem;
+}
+
+/* Empty State */
+.crates-empty-state {
+  grid-column: 1 / -1;
+  padding: 46px 20px;
+  text-align: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px dashed rgba(140, 175, 210, 0.65);
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+body.dark-mode .crates-empty-state {
+  background: rgba(15, 23, 42, 0.35);
+  border-color: rgba(148, 195, 255, 0.22);
+  color: #94a3b8;
+}
+
+.crates-empty-state i {
+  font-size: 2.3rem;
+  opacity: 0.65;
+}
+
+/* ============================================================================
+   ADMIN MODALS (ADD/EDIT 7" SINGLE + PROMOTE TO LP)
+   ============================================================================ */
+.crates-form-modal-window {
+  width: min(760px, 95vw) !important;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.crates-promote-modal-window {
+  width: min(620px, 94vw) !important;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.crates-modal-form {
+  padding: 14px 18px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Cover Preview + Side-by-Side Inputs & Compact Aero Icon Buttons */
+.crates-modal-form .add-album-top-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 14px !important;
+  width: 100% !important;
+}
+
+.crates-modal-form .modal-cover-preview {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 114px !important;
+  min-width: 114px !important;
+  flex: 0 0 114px !important;
+}
+
+.crates-modal-form .w7-preview-box {
+  width: 114px !important;
+  height: 114px !important;
+  min-width: 114px !important;
+  flex: 0 0 114px !important;
+  border-radius: 4px !important;
+  border: 1px solid #9aa7b2 !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(15, 23, 42, 0.16) !important;
+  background: #0f172a !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.crates-modal-form .w7-preview-box img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+.crates-modal-form .modal-cover-btns {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 5px !important;
+  width: 100% !important;
+}
+
+.crates-modal-form .modal-cover-icon-btn {
+  position: relative !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  height: 28px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+  overflow: visible !important;
+}
+
+.crates-modal-form .aero-icon-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-2px);
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #0f172a;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(235, 245, 255, 0.96) 100%);
+  border: 1px solid rgba(140, 175, 210, 0.65);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18), inset 0 1px 0 #ffffff;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1600;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.crates-modal-form .aero-icon-tooltip::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.96);
+}
+
+.crates-modal-form .modal-cover-icon-btn:hover .aero-icon-tooltip,
+.crates-modal-form .modal-cover-icon-btn:focus-visible .aero-icon-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+body.dark-mode .crates-modal-form .aero-icon-tooltip {
+  color: #e2e8f0;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body.dark-mode .crates-modal-form .aero-icon-tooltip::after {
+  border-bottom-color: rgba(30, 41, 59, 0.98);
+}
+
+.crates-modal-form .add-album-inputs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.crates-field-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+
+body.dark-mode .crates-field-label {
+  color: #e2e8f0;
+}
+
+.crates-label-hint {
+  font-weight: 500;
+  opacity: 0.72;
+  font-size: 0.71rem;
+}
+
+.crates-quickpick-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.crates-quickpick-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.crates-quickpick-wrap {
+  position: relative;
+}
+
+.crates-quickpick-dropdown,
+.crates-genre-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 1500;
+  border-radius: 8px;
+  background: var(--aero-popover-bg);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.24), var(--aero-specular-top);
+}
+
+.crates-ac-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.crates-ac-item:hover,
+.crates-ac-item.is-active {
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.crates-ac-parent {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #475569;
+  flex-shrink: 0;
+}
+
+body.dark-mode .crates-ac-parent {
+  background: rgba(255, 255, 255, 0.10);
+  color: #cbd5e1;
+}
+
+.crates-rym-paste-btn {
+  height: 36px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.crates-split-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.crates-split-3 {
+  display: grid;
+  grid-template-columns: 92px 96px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.crates-bside-panel {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px dashed rgba(140, 175, 210, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.dark-mode .crates-bside-panel {
+  background: rgba(15, 23, 42, 0.42);
+  border-color: rgba(148, 195, 255, 0.25);
+}
+
+.crates-bside-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.crates-mini-btn {
+  padding: 3px 9px !important;
+  font-size: 0.72rem !important;
+  height: auto !important;
+}
+
+/* Tag Input Boxes (Overflow Safe per CONTEXT.md Rule #5) */
+.crates-genres-section .tag-field-row {
+  position: relative;
+}
+
+.crates-genres-section .tag-input-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  height: auto !important;
+  flex-shrink: 0 !important;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(140, 175, 210, 0.65);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+body.dark-mode .crates-genres-section .tag-input-box {
+  background: rgba(15, 23, 42, 0.75);
+  border-color: rgba(148, 195, 255, 0.26);
+}
+
+.crates-genres-section .tag-inline-input {
+  flex: 1;
+  min-width: 140px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  padding: 3px 2px;
+}
+
+.crates-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.96) 0%, rgba(209, 250, 229, 0.88) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #065f46;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.crates-tag-chip.is-secondary {
+  background: #f1f5f9;
+  border: 1px dashed #94a3b8;
+  color: #334155;
+  font-style: italic;
+}
+
+.crates-tag-chip.is-unmapped {
+  background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+  border-color: #d97706;
+  color: #92400e;
+}
+
+body.dark-mode .crates-tag-chip {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+body.dark-mode .crates-tag-chip.is-secondary {
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px dashed rgba(148, 163, 184, 0.5);
+  color: #cbd5e1;
+}
+
+body.dark-mode .crates-tag-chip.is-unmapped {
+  background: rgba(217, 119, 6, 0.26);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+
+.crates-tag-chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 1px;
+  opacity: 0.75;
+}
+
+.crates-tag-chip button:hover {
+  opacity: 1;
+}
+
+.crates-inline-unmapped {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(254, 249, 195, 0.9) 0%, rgba(254, 240, 138, 0.72) 100%);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: #78350f;
+}
+
+body.dark-mode .crates-inline-unmapped {
+  background: rgba(120, 53, 15, 0.36);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fef3c7;
+}
+
+.crates-inline-unmapped-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crates-meta-footer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.crates-status-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.crates-status-opt {
+  padding: 6px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(140, 175, 210, 0.52);
+  background: rgba(255, 255, 255, 0.8);
+  color: #334155;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crates-status-opt.is-active {
+  background: var(--aero-emerald-gloss);
+  border-color: var(--aero-emerald-border);
+  color: #fff;
+}
+
+body.dark-mode .crates-status-opt {
+  background: rgba(30, 41, 59, 0.82);
+  border-color: rgba(148, 195, 255, 0.25);
+  color: #cbd5e1;
+}
+
+.crates-label-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.crates-swatch-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px solid rgba(15, 23, 42, 0.2);
+  background: var(--sw, rgba(255, 255, 255, 0.85));
+  color: #0f172a;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crates-swatch-btn.is-active {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45);
+}
+
+.crates-color-input {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(140, 175, 210, 0.6);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.crates-form-status {
+  padding: 8px 11px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #b91c1c;
+}
+
+.crates-form-status.is-info {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(14, 165, 233, 0.4);
+  color: #0369a1;
+}
+
+body.dark-mode .crates-form-status {
+  color: #fca5a5;
+}
+
+body.dark-mode .crates-form-status.is-info {
+  color: #7dd3fc;
+}
+
+.crates-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(140, 175, 210, 0.35);
+}
+
+.crates-delete-btn {
+  color: #b91c1c !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+
+.crates-promote-intro {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #334155;
+}
+
+body.dark-mode .crates-promote-intro {
+  color: #cbd5e1;
+}
+
+/* Floating Aero Toast */
+.crates-aero-toast {
+  position: fixed;
+  bottom: 88px;
+  right: 22px;
+  z-index: 100020;
+  padding: 10px 15px;
+  border-radius: 9px;
+  background: var(--aero-popover-bg);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24), var(--aero-specular-top);
+  color: #064e3b;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 90vw);
+}
+
+body.dark-mode .crates-aero-toast {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+/* ============================================================================
+   RESPONSIVE REFINEMENTS & REDUCED MOTION
+   ============================================================================ */
+@media (max-width: 900px) {
+  .crate-turntable-deck {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .turntable-info-col {
+    align-items: center;
+    padding-right: 0;
+  }
+
+  .turntable-eyebrow,
+  .turntable-artist-line,
+  .turntable-play-row {
+    justify-content: center;
+  }
+
+  .turntable-triage-col {
+    width: 100%;
+    max-width: 340px;
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .crates-search-wrap {
+    width: 100%;
+    order: 10;
+  }
+
+  .crates-split-2,
+  .crates-split-3,
+  .crates-meta-footer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .crates-quickpick-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .crates-modal-form .add-album-top-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .crates-modal-form .modal-cover-preview {
+    flex-direction: row !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: none !important;
+    gap: 10px !important;
+  }
+
+  .crates-modal-form .w7-preview-box {
+    width: 78px !important;
+    height: 78px !important;
+    min-width: 78px !important;
+    flex: 0 0 78px !important;
+  }
+
+  .crates-modal-form .modal-cover-btns {
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .crates-modal-form .modal-cover-icon-btn {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 32px !important;
+  }
+
+  .crate-shelf-grid {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 16px 12px;
+  }
+
+  .records-45-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-45-card.is-selected .vinyl-disc-rotor,
+  .turntable-plinth.is-spinning .vinyl-disc-rotor,
+  .turntable-plinth.is-spinning .turntable-tonearm-wrap,
+  .turntable-plinth.is-flipping .turntable-platter-rim,
+  .turntable-strobe-led,
+  .crates-jukebox-btn.is-shuffling i {
+    animation: none !important;
+  }
+
+  .vinyl-disc-45,
+  .crate-peek-sleeve,
+  .crate-glass-box,
+  .record-45-card,
+  .turntable-tonearm-wrap {
+    transition: none !important;
+  }
+}
