@@ -209,6 +209,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let knownDbGenres = [];
   let knownDbDescriptors = [];
   let genreUsageCounts = new Map();
+  let spinTypeById = new Map();
   let adminSpinsPool = null; // Lazy-loaded on admin modal open
   let backlogMonthsCache = null;
 
@@ -325,6 +326,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         </g>
       </svg>
     `;
+  }
+
+  function isSingleLogged(single) {
+    if (!single || !single.spin_id) return false;
+    const hasBSide = !!String(single.b_side_title || "").trim();
+    if (!hasBSide) return true; // A-side-only single (album single) counts as logged even when linked to parent album
+    const linkedType = String(spinTypeById.get(String(single.spin_id)) || "").trim().toLowerCase();
+    if (linkedType && linkedType !== "single") return false;
+    return true;
+  }
+
+  function syncModalBodyClass() {
+    const anyOpen =
+      (singleFormModal && singleFormModal.style.display === "flex") ||
+      (promoteLpModal && promoteLpModal.style.display === "flex") ||
+      (adminAuthModal && adminAuthModal.style.display === "flex");
+    document.body.classList.toggle("crates-modal-open", !!anyOpen);
   }
 
   function getStatusLabel(status) {
@@ -662,9 +680,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const descCounts = new Map();
     const seenDescCanon = new Map();
 
-    const ingestRows = (rows) => {
+    const ingestRows = (rows, isSpins = false) => {
       if (!Array.isArray(rows)) return;
       for (const r of rows) {
+        if (isSpins && r && r.id !== undefined && r.id !== null) {
+          spinTypeById.set(String(r.id), String(r.type || ""));
+        }
         const gs = [...Core.toStringArray(r && r.genres), ...Core.toStringArray(r && r.secondary_genres)];
         for (const g of gs) {
           const key = Core.normalizeGenreKey(g);
@@ -691,11 +712,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           window.SosaDataCache.getTable("challenge_backlog", { minTier: "lite" })
         ]);
         if (Array.isArray(cachedSpins) && cachedSpins.length) {
-          ingestRows(cachedSpins);
+          ingestRows(cachedSpins, true);
           gotSpins = true;
         }
         if (Array.isArray(cachedBacklog) && cachedBacklog.length) {
-          ingestRows(cachedBacklog);
+          ingestRows(cachedBacklog, false);
           gotBacklog = true;
         }
       } catch (_) {}
@@ -706,12 +727,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tasks = [];
       if (!gotSpins) {
         tasks.push(
-          sb.from("spins").select("genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data))
+          sb.from("spins").select("id,type,genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data, true))
         );
       }
       if (!gotBacklog) {
         tasks.push(
-          sb.from("challenge_backlog").select("genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data))
+          sb.from("challenge_backlog").select("genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data, false))
         );
       }
       await Promise.allSettled(tasks);
@@ -858,7 +879,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     let queued = 0, logged = 0;
     for (const s of scopeList) {
-      if (s.spin_id) logged++;
+      if (isSingleLogged(s)) logged++;
       else queued++;
     }
 
@@ -1066,13 +1087,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? descriptors.slice(0, 3).join(" · ")
         : genres.slice(0, 2).join(" · ");
 
+      const loggedSelf = isSingleLogged(single);
+
       return `
         <article class="record-45-card is-wall-ledge${isSel ? " is-selected" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
           <div class="record-45-stage">
             <div class="record-45-sleeve">
               <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(full)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" loading="lazy" decoding="async"${r2CrossOriginAttr(thumb)} onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
               ${avgRatingNum ? `<span class="ledge-sticker-rating" title="RYM Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}
-              ${single.spin_id ? `<span class="ledge-sticker-logged" title="Logged in SosaSpins"><i class='bx bx-check'></i></span>` : ""}
+              ${loggedSelf ? `<span class="ledge-sticker-logged" title="Logged in SosaSpins"><i class='bx bx-check'></i></span>` : ""}
             </div>
             ${buildVinylDiscHtml(labelColor, sideLabel, single.release_year ? String(single.release_year) : "45 RPM", full)}
           </div>
@@ -1083,7 +1106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span class="record-45-artist-name">${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}</span>
               <span class="record-45-artist-tags">
                 ${hasBSide ? `<span class="ledge-ab-tag" title="B-Side: ${escapeHtml(single.b_side_title)}">A/B</span>` : ""}
-                ${single.spin_id ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="View linked spin in SosaSpins" onclick="event.stopPropagation();">Spin ↗</a>` : ""}
+                ${single.spin_id ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="${loggedSelf ? "View linked spin in SosaSpins" : "View parent release in SosaSpins"}" onclick="event.stopPropagation();">${loggedSelf ? "Spin ↗" : "LP ↗"}</a>` : ""}
               </span>
             </div>
             ${subMetaLine ? `<div class="record-45-descriptors" title="${escapeHtml(subMetaLine)}">${escapeHtml(subMetaLine)}</div>` : ""}
@@ -1134,6 +1157,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       ? Number(single.rym_rating)
       : null;
 
+    const loggedSelf = isSingleLogged(single);
+
     crateTurntableDeck.style.display = "grid";
     crateTurntableDeck.innerHTML = `
       <button type="button" class="turntable-close-btn" id="closeTurntableBtn" title="Put 45 back in crate" aria-label="Close turntable">&times;</button>
@@ -1141,7 +1166,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div class="turntable-player-unit">
         <div class="turntable-sleeve-thumb">
           <img src="${escapeHtml(fullCover)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
-          ${single.spin_id ? `<span class="sleeve-status-pill status-keep"><i class='bx bx-check'></i> Logged</span>` : ""}
+          ${loggedSelf ? `<span class="sleeve-status-pill status-keep"><i class='bx bx-check'></i> Logged</span>` : ""}
           ${hasBSide ? `<span class="sleeve-ab-pill">${showingB ? "SIDE B" : "SIDE A"}</span>` : ""}
         </div>
 
@@ -1225,7 +1250,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           ${
             single.spin_id
-              ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="turntable-source-link turntable-logged-link"><i class='bx bx-disc'></i> View Linked Spin ↗</a>`
+              ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="turntable-source-link turntable-logged-link"><i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}</a>`
               : ""
           }
         </div>
@@ -1234,8 +1259,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div class="turntable-triage-col">
         ${
           single.spin_id
-            ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="triage-action-btn is-keep" style="text-decoration:none;">
-                <i class='bx bx-disc'></i> View Linked Spin ↗
+            ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="triage-action-btn ${loggedSelf ? "is-keep" : "is-promote"}" style="text-decoration:none;">
+                <i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}
               </a>`
             : ""
         }
@@ -1243,13 +1268,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           isAdmin
             ? `
               ${
-                !single.spin_id
+                !loggedSelf
                   ? `<button type="button" class="triage-action-btn is-log-spin" id="deckLogSpinBtn">
                       <i class='bx bx-check-double'></i> Log Spin
                     </button>
-                    <button type="button" class="triage-action-btn is-promote" id="deckLinkSpinBtn">
-                      <i class='bx bx-link'></i> Link to Record
-                    </button>`
+                    ${
+                      !single.spin_id
+                        ? `<button type="button" class="triage-action-btn is-promote" id="deckLinkSpinBtn">
+                            <i class='bx bx-link'></i> Link to Record
+                          </button>`
+                        : ""
+                    }`
                   : ""
               }
               <div class="turntable-sub-actions">
@@ -1416,7 +1445,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       showEmpty: false,
       primaryCrateOnly
     });
-    const loggedTotal = allSingles.filter((s) => !!s.spin_id).length;
+    const loggedTotal = allSingles.filter((s) => isSingleLogged(s)).length;
     const queuedTotal = allSingles.length - loggedTotal;
 
     if (cratesStatusLeft) {
@@ -1998,6 +2027,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         .order("id", { ascending: false })
         .limit(800);
       adminSpinsPool = Array.isArray(data) ? data : [];
+      adminSpinsPool.forEach((sp) => {
+        if (sp && sp.id !== undefined && sp.id !== null) {
+          spinTypeById.set(String(sp.id), String(sp.type || ""));
+        }
+      });
     } catch (_) {
       adminSpinsPool = [];
     }
@@ -2466,6 +2500,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (deleteSingleBtn) deleteSingleBtn.style.display = isEdit ? "inline-flex" : "none";
     if (saveAndSpinSingleBtn) saveAndSpinSingleBtn.style.display = isEdit ? "none" : "inline-flex";
     singleFormModal.style.display = "flex";
+    syncModalBodyClass();
     setTimeout(() => {
       if (opts && opts.focusLinkSpin && singleLinkSpinInput) {
         singleLinkSpinInput.focus();
@@ -2486,6 +2521,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function closeSingleFormModal() {
     if (singleFormModal) singleFormModal.style.display = "none";
+    syncModalBodyClass();
   }
 
   closeSingleFormModalBtn?.addEventListener("click", closeSingleFormModal);

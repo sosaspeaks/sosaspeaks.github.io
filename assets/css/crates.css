@@ -3202,3 +3202,28 @@ body.dark-mode .ledge-ab-tag {
     margin-top: 22px;
   }
 }
+
+/* Eliminate fullscreen backdrop-filter GPU flicker over spinning vinyl when modals are open */
+#singleFormModal.sosa-modal-backdrop,
+#promoteLpModal.sosa-modal-backdrop,
+#adminAuthModal.sosa-modal-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(15, 23, 42, 0.54) !important;
+}
+
+body.dark-mode #singleFormModal.sosa-modal-backdrop,
+body.dark-mode #promoteLpModal.sosa-modal-backdrop,
+body.dark-mode #adminAuthModal.sosa-modal-backdrop {
+  background: rgba(2, 6, 23, 0.72) !important;
+}
+
+body.crates-modal-open .vinyl-disc-45,
+body.crates-modal-open .turntable-plinth.is-spinning .vinyl-disc-45 {
+  animation-play-state: paused !important;
+}
+
+body.crates-modal-open .crates-main-container .window.glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
