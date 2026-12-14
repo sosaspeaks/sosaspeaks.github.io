@@ -241,6 +241,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   let promoteTargetMonth = { month: "recalibrate", year: new Date().getFullYear(), label: "Recalibrate Queue", count: 0 };
 
   let toastTimer = null;
+  let lastShelfCols = 5;
+
+  function getListeningWallCols() {
+    const w = window.innerWidth || 1280;
+    if (w >= 1120) return 5;
+    if (w >= 840) return 4;
+    if (w >= 560) return 3;
+    return 2;
+  }
+
+  window.addEventListener("resize", () => {
+    if (viewMode === "shelf") return;
+    const nextCols = getListeningWallCols();
+    if (nextCols !== lastShelfCols) {
+      renderCrateDetailView();
+    }
+  }, { passive: true });
 
   // ============================================================
   // UI UTILITIES (Toast, Theme, Scroll, 45 RPM Spider SVG)
@@ -1018,7 +1035,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       crateSubgenreBar.innerHTML = "";
     }
 
-    // 7" 45 RPM Record Sleeve Grid
+    // 7" 45 RPM Listening Wall — Oak Rail Ledges (Concept 2)
     if (!list.length) {
       records45Grid.innerHTML = `
         <div class="crates-empty-state">
@@ -1030,50 +1047,65 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    records45Grid.innerHTML = list
-      .map((single) => {
-        const isSel = String(single.id) === String(selectedSingleId);
-        const status = Core.normalizeTriageStatus(single.status);
-        const labelColor = Core.getSingleLabelColor(single, genreParentMap);
-        const full = normalizeCoverUrl(single.cover_url) || FALLBACK_PLACEHOLDER;
-        const thumb = getCoverThumbUrl(full) || FALLBACK_PLACEHOLDER;
-        const hasBSide = !!String(single.b_side_title || "").trim();
-        const genres = Core.toStringArray(single.genres);
-        const descriptors = Core.toStringArray(single.descriptors);
-        const avgRatingNum = single.rym_rating !== null && single.rym_rating !== undefined && Number(single.rym_rating) > 0
-          ? Number(single.rym_rating)
-          : null;
-        const sideLabel = isSel && selectedSide === "B" && hasBSide ? "SIDE B" : "SIDE A";
+    const shelfCols = getListeningWallCols();
+    lastShelfCols = shelfCols;
 
-        return `
-          <article class="record-45-card${isSel ? " is-selected" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
-            <div class="record-45-stage">
-              <div class="record-45-sleeve">
-                <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(full)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" loading="lazy" decoding="async"${r2CrossOriginAttr(thumb)} onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
-                ${single.spin_id ? `<span class="sleeve-status-pill status-keep"><i class='bx bx-check'></i> Logged</span>` : ""}
-                ${hasBSide ? `<span class="sleeve-ab-pill" title="Double-sided 7&quot; with B-Side: ${escapeHtml(single.b_side_title)}">A / B</span>` : ""}
-              </div>
-              ${buildVinylDiscHtml(labelColor, sideLabel, single.release_year ? String(single.release_year) : "45 RPM", full)}
-            </div>
+    const buildCardHtml = (single) => {
+      const isSel = String(single.id) === String(selectedSingleId);
+      const labelColor = Core.getSingleLabelColor(single, genreParentMap);
+      const full = normalizeCoverUrl(single.cover_url) || FALLBACK_PLACEHOLDER;
+      const thumb = getCoverThumbUrl(full) || FALLBACK_PLACEHOLDER;
+      const hasBSide = !!String(single.b_side_title || "").trim();
+      const genres = Core.toStringArray(single.genres);
+      const descriptors = Core.toStringArray(single.descriptors);
+      const avgRatingNum = single.rym_rating !== null && single.rym_rating !== undefined && Number(single.rym_rating) > 0
+        ? Number(single.rym_rating)
+        : null;
+      const sideLabel = isSel && selectedSide === "B" && hasBSide ? "SIDE B" : "SIDE A";
+      const subMetaLine = descriptors.length
+        ? descriptors.slice(0, 3).join(" · ")
+        : genres.slice(0, 2).join(" · ");
 
-            <div class="record-45-meta">
-              <div class="record-45-title" title="${escapeHtml(single.title)}">${escapeHtml(single.title)}</div>
-              <div class="record-45-artist" title="${escapeHtml(single.artist)}">
-                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}${avgRatingNum ? ` <span class="record-45-rating" title="RYM Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}${single.spin_id ? ` <a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="View linked spin in SosaSpins" onclick="event.stopPropagation();"><i class='bx bx-disc'></i> Spin ↗</a>` : ""}
-              </div>
-              ${hasBSide ? `<div class="record-45-bside" title="B-Side: ${escapeHtml(single.b_side_title)}">B-Side: ${escapeHtml(single.b_side_title)}</div>` : ""}
-              <div class="record-45-genres">
-                ${genres
-                  .slice(0, 3)
-                  .map((g) => `<span class="record-45-genre-chip">${escapeHtml(g)}</span>`)
-                  .join("")}
-              </div>
-              ${descriptors.length ? `<div class="record-45-descriptors" title="${escapeHtml(descriptors.join(", "))}">${escapeHtml(descriptors.slice(0, 4).join(" · "))}</div>` : ""}
+      return `
+        <article class="record-45-card is-wall-ledge${isSel ? " is-selected" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
+          <div class="record-45-stage">
+            <div class="record-45-sleeve">
+              <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(full)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" loading="lazy" decoding="async"${r2CrossOriginAttr(thumb)} onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
+              ${avgRatingNum ? `<span class="ledge-sticker-rating" title="RYM Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}
+              ${single.spin_id ? `<span class="ledge-sticker-logged" title="Logged in SosaSpins"><i class='bx bx-check'></i></span>` : ""}
             </div>
-          </article>
-        `;
-      })
-      .join("");
+            ${buildVinylDiscHtml(labelColor, sideLabel, single.release_year ? String(single.release_year) : "45 RPM", full)}
+          </div>
+
+          <div class="record-45-meta">
+            <div class="record-45-title" title="${escapeHtml(single.title)}">${escapeHtml(single.title)}</div>
+            <div class="record-45-artist" title="${escapeHtml(single.artist)}">
+              <span class="record-45-artist-name">${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}</span>
+              <span class="record-45-artist-tags">
+                ${hasBSide ? `<span class="ledge-ab-tag" title="B-Side: ${escapeHtml(single.b_side_title)}">A/B</span>` : ""}
+                ${single.spin_id ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="View linked spin in SosaSpins" onclick="event.stopPropagation();">Spin ↗</a>` : ""}
+              </span>
+            </div>
+            ${subMetaLine ? `<div class="record-45-descriptors" title="${escapeHtml(subMetaLine)}">${escapeHtml(subMetaLine)}</div>` : ""}
+          </div>
+        </article>
+      `;
+    };
+
+    const rowHtml = [];
+    for (let i = 0; i < list.length; i += shelfCols) {
+      const slice = list.slice(i, i + shelfCols);
+      rowHtml.push(`
+        <div class="records-wall-row" style="--wall-cols: ${shelfCols};">
+          <div class="records-wall-items">
+            ${slice.map(buildCardHtml).join("")}
+          </div>
+          <div class="records-oak-ledge" aria-hidden="true"></div>
+        </div>
+      `);
+    }
+
+    records45Grid.innerHTML = rowHtml.join("");
   }
 
   function renderTurntableDeck() {

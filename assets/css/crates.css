@@ -1984,24 +1984,49 @@ body.dark-mode .crates-empty-state {
    ============================================================================ */
 .crates-form-modal-window {
   width: min(760px, 95vw) !important;
+  max-width: 760px !important;
   max-height: 92dvh;
-  display: flex;
-  flex-direction: column;
+  display: flex !important;
+  flex-direction: column !important;
+  isolation: isolate;
+  contain: layout paint;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: linear-gradient(160deg, #ffffff 0%, #f1f8fe 58%, #edf9f4 100%) !important;
+}
+
+body.dark-mode .crates-form-modal-window {
+  background: linear-gradient(160deg, #1b2535 0%, #111927 60%, #0d1f1b 100%) !important;
 }
 
 .crates-promote-modal-window {
   width: min(620px, 94vw) !important;
+  max-width: 620px !important;
   max-height: 90dvh;
-  display: flex;
-  flex-direction: column;
+  display: flex !important;
+  flex-direction: column !important;
+  isolation: isolate;
+  contain: layout paint;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: linear-gradient(160deg, #ffffff 0%, #f1f8fe 58%, #edf9f4 100%) !important;
+}
+
+body.dark-mode .crates-promote-modal-window {
+  background: linear-gradient(160deg, #1b2535 0%, #111927 60%, #0d1f1b 100%) !important;
 }
 
 .crates-modal-form {
-  padding: 14px 18px 16px;
+  padding: 14px 18px 16px !important;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f9fe 100%) !important;
+}
+
+body.dark-mode .crates-modal-form {
+  background: linear-gradient(180deg, #131c2b 0%, #0e1623 100%) !important;
 }
 
 /* Cover Preview + Side-by-Side Inputs & Compact Aero Icon Buttons */
@@ -2938,5 +2963,242 @@ body.dark-mode .crate-liner-meta {
   .crate-liner-strip {
     opacity: 0.92;
     transform: none;
+  }
+}
+
+/* ============================================================================
+   CONCEPT 2: LISTENING WALL — DARK OAK RAIL LEDGES + LEANING 45s
+   ============================================================================ */
+.records-45-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 28px !important;
+  padding-top: 8px;
+}
+
+.records-wall-row {
+  position: relative;
+  width: 100%;
+  padding: 0 10px;
+}
+
+.records-wall-items {
+  display: grid;
+  grid-template-columns: repeat(var(--wall-cols, 5), minmax(0, 1fr));
+  gap: 24px 22px;
+  align-items: start;
+}
+
+/* Continuous dark oak wall ledge tucked directly beneath the 7" sleeves */
+.records-oak-ledge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 158px;
+  height: 16px;
+  z-index: 6;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      transparent 2px,
+      rgba(40, 20, 6, 0.12) 4px
+    ),
+    linear-gradient(180deg, #9a6939 0%, #7a4e24 46%, #593514 100%);
+  border: 1px solid rgba(255, 226, 190, 0.32);
+  box-shadow:
+    0 9px 18px rgba(48, 28, 10, 0.26),
+    inset 0 1.5px 0 rgba(255, 238, 210, 0.48),
+    inset 0 -2px 3px rgba(38, 18, 4, 0.5);
+  pointer-events: none;
+}
+
+body.dark-mode .records-oak-ledge {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 235, 210, 0.05) 0px,
+      transparent 2px,
+      rgba(0, 0, 0, 0.22) 4px
+    ),
+    linear-gradient(180deg, #6d4724 0%, #523318 48%, #38210d 100%);
+  border-color: rgba(255, 224, 184, 0.16);
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 230, 196, 0.2);
+}
+
+/* Frameless leaning 45 card sitting on the oak ledge */
+.record-45-card.is-wall-ledge {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  gap: 0 !important;
+  align-items: flex-start;
+  position: relative;
+  z-index: 4;
+}
+
+.record-45-card.is-wall-ledge:hover,
+.record-45-card.is-wall-ledge.is-selected {
+  transform: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  z-index: 7;
+}
+
+.record-45-card.is-wall-ledge .record-45-stage {
+  position: relative;
+  width: 162px;
+  height: 162px;
+  padding: 0;
+  margin: 0 auto;
+  justify-content: center;
+}
+
+.record-45-card.is-wall-ledge .record-45-sleeve {
+  width: 162px;
+  height: 162px;
+  transition: transform 0.24s var(--ease-out-quart), box-shadow 0.24s ease;
+}
+
+.record-45-card.is-wall-ledge:hover .record-45-sleeve,
+.record-45-card.is-wall-ledge.is-selected .record-45-sleeve {
+  transform: translateY(-9px);
+  box-shadow: 0 16px 28px rgba(15, 23, 42, 0.38) !important;
+}
+
+.record-45-card.is-wall-ledge.is-selected .record-45-sleeve {
+  box-shadow:
+    0 16px 28px rgba(15, 23, 42, 0.42),
+    0 0 0 2px #10b981 !important;
+}
+
+.record-45-card.is-wall-ledge .vinyl-disc-45 {
+  left: 10px;
+  top: 50%;
+  width: 146px;
+  height: 146px;
+  margin-top: -73px;
+  transform: translateX(0);
+}
+
+.record-45-card.is-wall-ledge:hover .vinyl-disc-45 {
+  transform: translateX(46px) translateY(-9px);
+}
+
+.record-45-card.is-wall-ledge.is-selected .vinyl-disc-45 {
+  transform: translateX(52px) translateY(-9px);
+}
+
+/* Minimal shop stickers on sharp covers */
+.ledge-sticker-rating {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 5;
+  padding: 2px 6px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #fcd34d;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+
+.ledge-sticker-logged {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 5;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #059669;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+/* Caption neatly below the oak ledge */
+.record-45-card.is-wall-ledge .record-45-meta {
+  width: 162px;
+  margin: 26px auto 0;
+  padding: 0 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.record-45-card.is-wall-ledge .record-45-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.record-45-card.is-wall-ledge .record-45-artist {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+
+.record-45-artist-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-45-artist-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.ledge-ab-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.03em;
+}
+
+body.dark-mode .ledge-ab-tag {
+  color: #94a3b8;
+}
+
+@media (max-width: 680px) {
+  .records-wall-row {
+    padding: 0 2px;
+  }
+  .records-wall-items {
+    gap: 18px 14px;
+  }
+  .records-oak-ledge {
+    top: 132px;
+    height: 13px;
+  }
+  .record-45-card.is-wall-ledge .record-45-stage,
+  .record-45-card.is-wall-ledge .record-45-sleeve {
+    width: 136px;
+    height: 136px;
+  }
+  .record-45-card.is-wall-ledge .vinyl-disc-45 {
+    width: 122px;
+    height: 122px;
+    margin-top: -61px;
+  }
+  .record-45-card.is-wall-ledge .record-45-meta {
+    width: 136px;
+    margin-top: 22px;
   }
 }
