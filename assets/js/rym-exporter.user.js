@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RYM to SosaSpins & Challenge Exporter
 // @namespace    https://sosaspeaks.org/
-// @version      2.1
+// @version      2.2
 // @description  Extracts release data, 7" A/B sides & per-side media links, user rating, genres (deduped from scenes/movements), descriptors, tracklists, Bandcamp track links, and expanded-only track ratings from Rate Your Music (RYM) — plus standalone 7" Single, Tracks & Ratings, and Descriptors copy modes.
 // @author       SosaSpins
 // @match        *://rateyourmusic.com/*
@@ -1589,6 +1589,8 @@
       total_runtime: base.runtime || "",
       genres: base.genres || [],
       secondary_genres: base.secondary_genres || [],
+      descriptors: base.descriptors || [],
+      rym_rating: base.rym_rating ?? null,
       cover_url: base.cover_url || "",
       source_url: base.url || "",
       url: base.url || "",

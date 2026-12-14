@@ -166,11 +166,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const singleSecondaryGenresBox = document.getElementById("singleSecondaryGenresBox");
   const singleSecondaryGenreText = document.getElementById("singleSecondaryGenreText");
   const singleSecondaryGenresDropdown = document.getElementById("singleSecondaryGenresDropdown");
+  const singleDescriptorsBox = document.getElementById("singleDescriptorsBox");
+  const singleDescriptorText = document.getElementById("singleDescriptorText");
+  const singleDescriptorsDropdown = document.getElementById("singleDescriptorsDropdown");
   const inlineUnmappedAssignBox = document.getElementById("inlineUnmappedAssignBox");
   const singleStatusPicker = document.getElementById("singleStatusPicker");
   const singleLabelSwatches = document.getElementById("singleLabelSwatches");
   const singleCustomLabelColor = document.getElementById("singleCustomLabelColor");
-  const singleDescriptorsInput = document.getElementById("singleDescriptorsInput");
   const singleRymRatingInput = document.getElementById("singleRymRatingInput");
   const singleNotesInput = document.getElementById("singleNotesInput");
   const singleFormStatusMsg = document.getElementById("singleFormStatusMsg");
@@ -205,6 +207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let allSingles = [];
   let genreParentMap = Core.buildGenreParentMap([], { includeDefaults: true });
   let knownDbGenres = [];
+  let knownDbDescriptors = [];
   let genreUsageCounts = new Map();
   let adminSpinsPool = null; // Lazy-loaded on admin modal open
   let backlogMonthsCache = null;
@@ -228,6 +231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Form state
   let formPrimaryGenres = [];
   let formSecondaryGenres = [];
+  let formDescriptors = [];
   let formStatusValue = "unplayed";
   let formLabelColor = "";
   let isSavingSingle = false;
@@ -638,6 +642,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadExistingDbGenres() {
     const counts = new Map();
     const seenCanon = new Map();
+    const descCounts = new Map();
+    const seenDescCanon = new Map();
 
     const ingestRows = (rows) => {
       if (!Array.isArray(rows)) return;
@@ -648,6 +654,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (!key) continue;
           if (!seenCanon.has(key)) seenCanon.set(key, g);
           counts.set(key, (counts.get(key) || 0) + 1);
+        }
+        for (const d of Core.toStringArray(r && r.descriptors)) {
+          const dk = Core.normalizeGenreKey(d);
+          if (!dk) continue;
+          if (!seenDescCanon.has(dk)) seenDescCanon.set(dk, d);
+          descCounts.set(dk, (descCounts.get(dk) || 0) + 1);
         }
       }
     };
@@ -677,12 +689,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tasks = [];
       if (!gotSpins) {
         tasks.push(
-          sb.from("spins").select("genres,secondary_genres").limit(1000).then((r) => ingestRows(r.data))
+          sb.from("spins").select("genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data))
         );
       }
       if (!gotBacklog) {
         tasks.push(
-          sb.from("challenge_backlog").select("genres,secondary_genres").limit(1000).then((r) => ingestRows(r.data))
+          sb.from("challenge_backlog").select("genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data))
         );
       }
       await Promise.allSettled(tasks);
@@ -699,6 +711,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     knownDbGenres = Array.from(seenCanon.values()).sort((a, b) => {
       const ca = counts.get(Core.normalizeGenreKey(a)) || 0;
       const cb = counts.get(Core.normalizeGenreKey(b)) || 0;
+      if (cb !== ca) return cb - ca;
+      return a.localeCompare(b);
+    });
+    knownDbDescriptors = Array.from(seenDescCanon.values()).sort((a, b) => {
+      const ca = descCounts.get(Core.normalizeGenreKey(a)) || 0;
+      const cb = descCounts.get(Core.normalizeGenreKey(b)) || 0;
       if (cb !== ca) return cb - ca;
       return a.localeCompare(b);
     });
@@ -1041,7 +1059,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="record-45-meta">
               <div class="record-45-title" title="${escapeHtml(single.title)}">${escapeHtml(single.title)}</div>
               <div class="record-45-artist" title="${escapeHtml(single.artist)}">
-                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}${avgRatingNum ? ` <span class="record-45-rating" title="Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}${single.spin_id ? ` <a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="View linked spin in SosaSpins" onclick="event.stopPropagation();"><i class='bx bx-disc'></i> Spin ↗</a>` : ""}
+                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}${avgRatingNum ? ` <span class="record-45-rating" title="RYM Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}${single.spin_id ? ` <a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="View linked spin in SosaSpins" onclick="event.stopPropagation();"><i class='bx bx-disc'></i> Spin ↗</a>` : ""}
               </div>
               ${hasBSide ? `<div class="record-45-bside" title="B-Side: ${escapeHtml(single.b_side_title)}">B-Side: ${escapeHtml(single.b_side_title)}</div>` : ""}
               <div class="record-45-genres">
@@ -1123,7 +1141,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <span>${escapeHtml(single.artist)}</span>
           ${single.release_year ? `<span>· ${escapeHtml(single.release_year)}</span>` : ""}
           ${single.runtime ? `<span>· ${escapeHtml(single.runtime)}</span>` : ""}
-          ${avgRatingNum ? `<span class="turntable-rating-pill" title="Average Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}
+          ${avgRatingNum ? `<span class="turntable-rating-pill" title="RYM Average Rating">RYM ★ ${avgRatingNum.toFixed(2)}</span>` : ""}
           ${single.album_title ? `<span style="opacity:0.78;">· from <em>${escapeHtml(single.album_title)}</em></span>` : ""}
         </div>
 
@@ -1532,6 +1550,26 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderBox(singlePrimaryGenresBox, singlePrimaryGenreText, formPrimaryGenres, false);
     renderBox(singleSecondaryGenresBox, singleSecondaryGenreText, formSecondaryGenres, true);
+
+    if (singleDescriptorsBox && singleDescriptorText) {
+      singleDescriptorsBox.querySelectorAll(".crates-tag-chip").forEach((n) => n.remove());
+      formDescriptors.forEach((desc, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "crates-tag-chip is-secondary";
+        chip.innerHTML = `
+          <span>${escapeHtml(desc)}</span>
+          <button type="button" aria-label="Remove ${escapeHtml(desc)}">&times;</button>
+        `;
+        chip.querySelector("button").addEventListener("click", () => {
+          formDescriptors.splice(idx, 1);
+          renderFormGenreChips();
+        });
+        singleDescriptorsBox.insertBefore(chip, singleDescriptorText);
+      });
+      singleDescriptorText.placeholder = formDescriptors.length
+        ? ""
+        : "Add descriptor and press Enter (e.g. atmospheric, nocturnal)...";
+    }
     renderInlineUnmappedAssigner();
   }
 
@@ -1821,6 +1859,92 @@ document.addEventListener("DOMContentLoaded", async () => {
   wireGenreTagInput(singlePrimaryGenreText, singlePrimaryGenresDropdown, formPrimaryGenres);
   wireGenreTagInput(singleSecondaryGenreText, singleSecondaryGenresDropdown, formSecondaryGenres);
 
+  // Wire Descriptor Tag Box (matching SosaSpins modal)
+  if (singleDescriptorText && singleDescriptorsDropdown) {
+    let descAcIndex = -1;
+    const commitDescriptors = (raw) => {
+      const parts = String(raw || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const p of parts) {
+        const k = Core.normalizeGenreKey(p);
+        if (!formDescriptors.some((x) => Core.normalizeGenreKey(x) === k)) {
+          formDescriptors.push(p);
+        }
+      }
+      singleDescriptorText.value = "";
+      singleDescriptorsDropdown.style.display = "none";
+      descAcIndex = -1;
+      renderFormGenreChips();
+    };
+
+    const renderDescSuggestions = () => {
+      const q = String(singleDescriptorText.value || "").trim().toLowerCase();
+      if (!q) {
+        singleDescriptorsDropdown.style.display = "none";
+        return;
+      }
+      const matches = knownDbDescriptors
+        .filter((d) => d.toLowerCase().includes(q) && !formDescriptors.some((x) => Core.normalizeGenreKey(x) === Core.normalizeGenreKey(d)))
+        .slice(0, 14);
+      if (!matches.length) {
+        singleDescriptorsDropdown.style.display = "none";
+        return;
+      }
+      descAcIndex = -1;
+      singleDescriptorsDropdown.innerHTML = matches
+        .map(
+          (d) => `
+            <button type="button" class="crates-ac-item" data-desc-ac-val="${escapeHtml(d)}">
+              <span>${escapeHtml(d)}</span>
+              <span class="crates-ac-parent">Descriptor</span>
+            </button>
+          `
+        )
+        .join("");
+      singleDescriptorsDropdown.style.display = "block";
+    };
+
+    singleDescriptorText.addEventListener("input", renderDescSuggestions);
+    singleDescriptorText.addEventListener("focus", renderDescSuggestions);
+    singleDescriptorText.addEventListener("keydown", (e) => {
+      const items = singleDescriptorsDropdown.querySelectorAll(".crates-ac-item");
+      if (e.key === "ArrowDown" && items.length) {
+        e.preventDefault();
+        descAcIndex = (descAcIndex + 1) % items.length;
+        items.forEach((it, idx) => it.classList.toggle("is-highlighted", idx === descAcIndex));
+      } else if (e.key === "ArrowUp" && items.length) {
+        e.preventDefault();
+        descAcIndex = (descAcIndex - 1 + items.length) % items.length;
+        items.forEach((it, idx) => it.classList.toggle("is-highlighted", idx === descAcIndex));
+      } else if (e.key === "Enter" || e.key === ",") {
+        e.preventDefault();
+        if (descAcIndex >= 0 && items[descAcIndex]) {
+          commitDescriptors(items[descAcIndex].getAttribute("data-desc-ac-val"));
+        } else if (singleDescriptorText.value.trim()) {
+          commitDescriptors(singleDescriptorText.value);
+        }
+      } else if (e.key === "Backspace" && !singleDescriptorText.value && formDescriptors.length) {
+        formDescriptors.pop();
+        renderFormGenreChips();
+      } else if (e.key === "Escape") {
+        singleDescriptorsDropdown.style.display = "none";
+      }
+    });
+    singleDescriptorsDropdown.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest("[data-desc-ac-val]");
+      if (!btn) return;
+      e.preventDefault();
+      commitDescriptors(btn.getAttribute("data-desc-ac-val"));
+    });
+    singleDescriptorText.addEventListener("blur", () => {
+      setTimeout(() => {
+        singleDescriptorsDropdown.style.display = "none";
+      }, 150);
+    });
+  }
+
   // Lazy-load logged spins for Quick-Pick (prefers type === "Single")
   async function ensureAdminSpinsPool() {
     if (Array.isArray(adminSpinsPool)) return adminSpinsPool;
@@ -2041,8 +2165,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (mapped.audio_url) singleAudioUrlInput.value = mapped.audio_url;
       if (mapped.b_side_audio_url) singleBSideAudioUrlInput.value = mapped.b_side_audio_url;
-      if (mapped.descriptors && mapped.descriptors.length && singleDescriptorsInput) {
-        singleDescriptorsInput.value = mapped.descriptors.join(", ");
+      if (mapped.descriptors && mapped.descriptors.length) {
+        formDescriptors.length = 0;
+        formDescriptors.push(...mapped.descriptors);
       }
       if (mapped.rym_rating !== null && mapped.rym_rating !== undefined && singleRymRatingInput) {
         singleRymRatingInput.value = String(mapped.rym_rating);
@@ -2261,9 +2386,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     singleAudioUrlInput.value = isEdit ? existing.audio_url || "" : "";
     singleBSideTitleInput.value = isEdit ? existing.b_side_title || "" : "";
     singleBSideAudioUrlInput.value = isEdit ? existing.b_side_audio_url || "" : "";
-    if (singleDescriptorsInput) {
-      singleDescriptorsInput.value = isEdit ? Core.toStringArray(existing.descriptors).join(", ") : "";
-    }
+    if (singleDescriptorText) singleDescriptorText.value = "";
     if (singleRymRatingInput) {
       singleRymRatingInput.value =
         isEdit && existing.rym_rating !== null && existing.rym_rating !== undefined && Number(existing.rym_rating) > 0
@@ -2281,6 +2404,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     formSecondaryGenres.length = 0;
     if (isEdit) formSecondaryGenres.push(...Core.toStringArray(existing.secondary_genres));
+
+    formDescriptors.length = 0;
+    if (isEdit) formDescriptors.push(...Core.toStringArray(existing.descriptors));
     renderFormGenreChips();
 
     formStatusValue = isEdit ? Core.normalizeTriageStatus(existing.status) : "unplayed";
@@ -2356,6 +2482,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       singleSecondaryGenreText.value = "";
     }
+    if (singleDescriptorText && singleDescriptorText.value.trim()) {
+      const extras = singleDescriptorText.value.split(",").map((s) => s.trim()).filter(Boolean);
+      for (const extra of extras) {
+        if (!formDescriptors.some((d) => Core.normalizeGenreKey(d) === Core.normalizeGenreKey(extra))) {
+          formDescriptors.push(extra);
+        }
+      }
+      singleDescriptorText.value = "";
+    }
 
     const artist = String(singleArtistInput.value || "").trim();
     const title = String(singleTitleInput.value || "").trim();
@@ -2397,12 +2532,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const releaseYear = yearRaw && Number.isFinite(Number(yearRaw)) ? parseInt(yearRaw, 10) : null;
       const editId = String(singleEditId.value || "").trim();
 
-      const descriptorsArr = singleDescriptorsInput
-        ? String(singleDescriptorsInput.value || "")
-            .split(",")
-            .map((d) => d.trim())
-            .filter(Boolean)
-        : [];
+      const descriptorsArr = formDescriptors.slice();
       const ratingRaw = singleRymRatingInput ? String(singleRymRatingInput.value || "").trim() : "";
       const rymRating =
         ratingRaw && Number.isFinite(Number(ratingRaw))
