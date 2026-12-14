@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
   <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261213a">
-  <link rel="stylesheet" href="assets/css/crates.css?v=20261213a">
+  <link rel="stylesheet" href="assets/css/crates.css?v=20261213f">
   <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261212h">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -156,23 +156,17 @@
         <!-- Setup Notice (shown only if Supabase tables haven't been provisioned yet) -->
         <div id="cratesSetupNotice" class="crates-setup-notice" style="display: none;"></div>
 
-        <!-- Global Triage Filter Strip -->
+        <!-- Global Queue / Logged Filter Strip -->
         <div class="crates-triage-strip" id="cratesTriageStrip">
-          <div class="aero-filter-capsule is-compact crates-status-capsule" id="cratesStatusCapsule" role="group" aria-label="Filter by triage status">
+          <div class="aero-filter-capsule is-compact crates-status-capsule" id="cratesStatusCapsule" role="group" aria-label="Filter by status">
             <button type="button" class="filter-item active" data-status="all" aria-pressed="true">
               All <span class="status-count" id="countStatusAll">0</span>
             </button>
-            <button type="button" class="filter-item" data-status="unplayed" aria-pressed="false">
-              Unplayed <span class="status-count" id="countStatusUnplayed">0</span>
+            <button type="button" class="filter-item" data-status="queued" aria-pressed="false">
+              Queued <span class="status-count" id="countStatusQueued">0</span>
             </button>
-            <button type="button" class="filter-item" data-status="keep" aria-pressed="false">
-              Keep 45 <span class="status-count" id="countStatusKeep">0</span>
-            </button>
-            <button type="button" class="filter-item" data-status="promote_lp" aria-pressed="false">
-              Promote LP <span class="status-count" id="countStatusPromote">0</span>
-            </button>
-            <button type="button" class="filter-item" data-status="pass" aria-pressed="false">
-              Pass <span class="status-count" id="countStatusPass">0</span>
+            <button type="button" class="filter-item" data-status="logged" aria-pressed="false">
+              Logged <span class="status-count" id="countStatusLogged">0</span>
             </button>
           </div>
 
@@ -189,7 +183,7 @@
               </button>
               <div id="cratesSortMenu" class="aero-menu-dropdown crates-sort-menu" role="listbox" style="display: none;">
                 <button type="button" class="aero-menu-item is-selected" data-sort="newest" role="option">Newest Queued</button>
-                <button type="button" class="aero-menu-item" data-sort="unplayed_first" role="option">Unplayed First</button>
+                <button type="button" class="aero-menu-item" data-sort="queued_first" role="option">Queued First</button>
                 <button type="button" class="aero-menu-item" data-sort="artist_asc" role="option">Artist A–Z</button>
                 <button type="button" class="aero-menu-item" data-sort="year_desc" role="option">Release Year (Newest)</button>
                 <button type="button" class="aero-menu-item" data-sort="year_asc" role="option">Release Year (Oldest)</button>
@@ -247,9 +241,9 @@
         <input type="hidden" id="singleSpinId" value="">
         <input type="hidden" id="singlePromotedBacklogId" value="">
 
-        <!-- Quick-Pick from Logged Spins + Paste RYM -->
+        <!-- Quick-Pick from Logged Spins -->
         <div class="crates-quickpick-row">
-          <div class="crates-quickpick-box">
+          <div class="crates-quickpick-box" style="flex: 1 1 auto;">
             <label for="singleQuickPickInput" class="crates-field-label">
               <i class='bx bx-search-alt'></i> Quick-Pick from SosaSpins <span class="crates-label-hint">(surfaces logged Singles first)</span>
             </label>
@@ -264,10 +258,6 @@
               <div id="singleQuickPickDropdown" class="aero-autocomplete-menu crates-quickpick-dropdown" style="display: none;"></div>
             </div>
           </div>
-
-          <button type="button" id="singlePasteRymBtn" class="aero-btn-action crates-rym-paste-btn" title="Paste JSON exported by the SosaSpins RYM userscript">
-            <i class='bx bx-paste'></i> Paste RYM
-          </button>
         </div>
 
         <!-- Cover Preview + Core Single Metadata -->
@@ -287,13 +277,9 @@
                 <i class='bx bx-upload'></i>
                 <span class="aero-icon-tooltip">Upload to R2</span>
               </button>
-              <button type="button" id="singleFetchCoverBtn" class="aero-btn-action modal-cover-icon-btn" aria-label="Fetch Cover Art">
-                <i class='bx bx-image-alt'></i>
-                <span class="aero-icon-tooltip">Fetch Cover</span>
-              </button>
-              <button type="button" id="singleFetchAudioBtn" class="aero-btn-action rym-import-btn modal-cover-icon-btn" aria-label="Fetch Side A Audio URL">
-                <i class='bx bx-link-alt'></i>
-                <span class="aero-icon-tooltip">Fetch Audio</span>
+              <button type="button" id="singlePasteRymBtn" class="aero-btn-action rym-import-btn modal-cover-icon-btn" aria-label="Paste RYM JSON">
+                <i class='bx bx-paste'></i>
+                <span class="aero-icon-tooltip">Paste RYM</span>
               </button>
             </div>
           </div>
@@ -321,7 +307,7 @@
               </div>
               <div>
                 <label for="singleAlbumInput" class="crates-field-label">Parent LP <span class="crates-label-hint">(optional)</span></label>
-                <input type="text" id="singleAlbumInput" class="sosa-search-input" placeholder="Album title for Promote to LP">
+                <input type="text" id="singleAlbumInput" class="sosa-search-input" placeholder="Optional parent album">
               </div>
             </div>
 
@@ -343,9 +329,6 @@
             <span class="crates-field-label" style="margin: 0;">
               <i class='bx bx-transfer-alt'></i> Optional B-Side Pairing <span class="crates-label-hint">(flip the 45 to Side B)</span>
             </span>
-            <button type="button" id="singleFetchBSideAudioBtn" class="aero-command-btn crates-mini-btn" title="Auto-resolve playable stream URL for Side B">
-              <i class='bx bx-link-alt'></i> Fetch B-Side Audio
-            </button>
           </div>
           <div class="crates-split-2">
             <input type="text" id="singleBSideTitleInput" class="sosa-search-input" placeholder="B-Side Track Title (optional)">
@@ -379,15 +362,24 @@
           </div>
         </div>
 
-        <!-- Status + Center Label Color + Source Link -->
+        <!-- Linked SosaSpins Record + Center Label Color -->
         <div class="crates-meta-footer-grid">
           <div>
-            <span class="crates-field-label">Triage Status</span>
-            <div id="singleStatusPicker" class="crates-status-picker" role="radiogroup" aria-label="Triage Status">
-              <button type="button" class="crates-status-opt is-active" data-value="unplayed">Unplayed</button>
-              <button type="button" class="crates-status-opt" data-value="keep">Keep 45</button>
-              <button type="button" class="crates-status-opt" data-value="promote_lp">Promote LP</button>
-              <button type="button" class="crates-status-opt" data-value="pass">Pass</button>
+            <label for="singleLinkSpinInput" class="crates-field-label">Linked SosaSpins Record <span class="crates-label-hint">(optional)</span></label>
+            <div id="singleLinkedSpinBadge" class="crates-linked-spin-badge" style="display: none;">
+              <span id="singleLinkedSpinText" class="crates-linked-spin-text"></span>
+              <a id="singleLinkedSpinViewLink" href="/sosaspins" class="crates-linked-spin-view" target="_blank" rel="noopener" title="Open linked spin">View ↗</a>
+              <button type="button" id="unlinkSpinBtn" class="crates-linked-spin-unlink" title="Unlink record" aria-label="Unlink record">&times;</button>
+            </div>
+            <div class="crates-quickpick-wrap">
+              <input
+                type="text"
+                id="singleLinkSpinInput"
+                class="sosa-search-input"
+                placeholder="Search logged spins to link this 7&quot;..."
+                autocomplete="off"
+              >
+              <div id="singleLinkSpinDropdown" class="aero-autocomplete-menu crates-quickpick-dropdown" style="display: none;"></div>
             </div>
           </div>
 
@@ -409,13 +401,18 @@
 
         <div class="crates-split-2">
           <div>
-            <label for="singleSourceUrlInput" class="crates-field-label">Source Link <span class="crates-label-hint">(RYM / Bandcamp / Discogs — optional)</span></label>
-            <input type="url" id="singleSourceUrlInput" class="sosa-search-input" placeholder="https://rateyourmusic.com/release/single/...">
+            <label for="singleDescriptorsInput" class="crates-field-label">Descriptors <span class="crates-label-hint">(comma-separated — auto-filled from RYM)</span></label>
+            <input type="text" id="singleDescriptorsInput" class="sosa-search-input" placeholder="e.g. atmospheric, nocturnal, melancholic, lush">
           </div>
           <div>
-            <label for="singleNotesInput" class="crates-field-label">Crate Digger Note <span class="crates-label-hint">(optional)</span></label>
-            <input type="text" id="singleNotesInput" class="sosa-search-input" placeholder="First impression, sample flip, why you queued it...">
+            <label for="singleRymRatingInput" class="crates-field-label">Avg Rating <span class="crates-label-hint">(0.00 – 5.00)</span></label>
+            <input type="number" id="singleRymRatingInput" class="sosa-search-input" placeholder="e.g. 3.84" min="0" max="5" step="0.01">
           </div>
+        </div>
+
+        <div>
+          <label for="singleNotesInput" class="crates-field-label">Crate Digger Note <span class="crates-label-hint">(optional)</span></label>
+          <input type="text" id="singleNotesInput" class="sosa-search-input" placeholder="First impression, sample flip, why you queued it...">
         </div>
 
         <div id="singleFormStatusMsg" class="crates-form-status" style="display: none;"></div>
@@ -663,9 +660,9 @@
   <script src="assets/js/sosa-auth.js?v=20261208e"></script>
   <script src="assets/js/sosa-shared.js?v=20261212a"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
-  <script src="assets/js/crates-core.js?v=20261212i"></script>
+  <script src="assets/js/crates-core.js?v=20261213c"></script>
   <script src="assets/js/genre-hierarchy-modal.js?v=20261212m"></script>
-  <script src="assets/js/crates.js?v=20261213c"></script>
+  <script src="assets/js/crates.js?v=20261213h"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

@@ -912,6 +912,9 @@
           keepCount: 0,
           promoteCount: 0,
           passCount: 0,
+          loggedCount: 0,
+          ratingSum: 0,
+          ratingCount: 0,
           previewSingles: [],
           subgenreCounts: new Map(),
           singles: []
@@ -925,12 +928,15 @@
     }
 
     const q = String(searchQuery || "").trim().toLowerCase();
-    const normStatus = statusFilter && statusFilter !== "all" ? normalizeTriageStatus(statusFilter) : "all";
+    const isLinkMode = statusFilter === "queued" || statusFilter === "logged";
+    const normStatus = !isLinkMode && statusFilter && statusFilter !== "all" ? normalizeTriageStatus(statusFilter) : "all";
 
     for (const single of Array.isArray(singles) ? singles : []) {
       if (!single) continue;
       const status = normalizeTriageStatus(single.status);
-      if (normStatus !== "all" && status !== normStatus) continue;
+      if (statusFilter === "queued" && single.spin_id) continue;
+      if (statusFilter === "logged" && !single.spin_id) continue;
+      if (!isLinkMode && normStatus !== "all" && status !== normStatus) continue;
       if (q && !matchesSingleSearch(single, q)) continue;
 
       const resolved = resolveSingleParentCrates(single, genreParentMap);
@@ -940,6 +946,12 @@
       for (const crateId of targetCrates) {
         const bucket = ensureBucket(crateId);
         bucket.totalCount += 1;
+        if (single.spin_id) bucket.loggedCount += 1;
+        const rNum = Number(single.rym_rating);
+        if (Number.isFinite(rNum) && rNum > 0) {
+          bucket.ratingSum += rNum;
+          bucket.ratingCount += 1;
+        }
         if (status === "unplayed") bucket.unplayedCount += 1;
         else if (status === "keep") bucket.keepCount += 1;
         else if (status === "promote_lp") bucket.promoteCount += 1;
@@ -978,6 +990,8 @@
         keepCount: bucket.keepCount,
         promoteCount: bucket.promoteCount,
         passCount: bucket.passCount,
+        loggedCount: bucket.loggedCount,
+        avgRating: bucket.ratingCount > 0 ? Math.round((bucket.ratingSum / bucket.ratingCount) * 100) / 100 : null,
         previewSingles: bucket.previewSingles,
         topSubgenres
       });
@@ -1006,7 +1020,8 @@
       single.release_year,
       single.notes,
       ...toStringArray(single.genres),
-      ...toStringArray(single.secondary_genres)
+      ...toStringArray(single.secondary_genres),
+      ...toStringArray(single.descriptors)
     ]
       .filter((v) => v !== null && v !== undefined && v !== "")
       .join(" ")
@@ -1029,12 +1044,15 @@
     } = filters;
 
     const q = String(search || "").trim().toLowerCase();
-    const normStatus = status && status !== "all" ? normalizeTriageStatus(status) : "all";
+    const isLinkMode = status === "queued" || status === "logged";
+    const normStatus = !isLinkMode && status && status !== "all" ? normalizeTriageStatus(status) : "all";
     const normSub = subgenre ? normalizeGenreKey(subgenre) : "";
 
     const filtered = (Array.isArray(singles) ? singles : []).filter((s) => {
       if (!s) return false;
-      if (normStatus !== "all" && normalizeTriageStatus(s.status) !== normStatus) {
+      if (status === "queued" && s.spin_id) return false;
+      if (status === "logged" && !s.spin_id) return false;
+      if (!isLinkMode && normStatus !== "all" && normalizeTriageStatus(s.status) !== normStatus) {
         return false;
       }
       if (onlyDoubleSided && !String(s.b_side_title || "").trim()) {
@@ -1057,7 +1075,14 @@
     });
 
     const sorted = filtered.slice();
-    if (sortBy === "unplayed_first") {
+    if (sortBy === "queued_first") {
+      sorted.sort((a, b) => {
+        const ra = a.spin_id ? 1 : 0;
+        const rb = b.spin_id ? 1 : 0;
+        if (ra !== rb) return ra - rb;
+        return getSingleTimestamp(b) - getSingleTimestamp(a);
+      });
+    } else if (sortBy === "unplayed_first") {
       const rank = { unplayed: 0, keep: 1, promote_lp: 2, pass: 3 };
       sorted.sort((a, b) => {
         const ra = rank[normalizeTriageStatus(a.status)] ?? 4;
@@ -1252,7 +1277,7 @@
   /**
    * Normalizes a JSON payload pasted from the SosaSpins RYM Exporter userscript
    * (supports both v2.1 "Copy 7\"" `seven_inch` exports and standard `release` exports)
-   * into clean 7" Crate form fields (Side A, Side B, audio URLs, RYM source link, genres).
+   * into clean 7" Crate form fields (Side A, Side B, audio URLs, descriptors, rating, genres).
    */
   function parseRymSinglePayload(parsed) {
     if (!parsed || typeof parsed !== "object") return null;
@@ -1323,6 +1348,10 @@
 
     const yearRaw = parsed.year ?? parsed.release_year;
     const year = Number.isFinite(Number(yearRaw)) && Number(yearRaw) > 0 ? Number(yearRaw) : null;
+    const ratingRaw = parsed.rym_rating ?? parsed.avg_rating ?? parsed.rating;
+    const rymRating = ratingRaw !== undefined && ratingRaw !== null && ratingRaw !== "" && Number.isFinite(Number(ratingRaw))
+      ? Math.max(0, Math.min(5, Number(ratingRaw)))
+      : null;
 
     return {
       artist: String(parsed.artist || "").trim(),
@@ -1334,9 +1363,10 @@
       release_year: year,
       runtime,
       cover_url: String(parsed.cover_url || parsed.coverUrl || "").trim(),
-      source_url: String(parsed.source_url || parsed.url || "").trim(),
       genres: toStringArray(parsed.genres),
-      secondary_genres: toStringArray(parsed.secondary_genres || parsed.secondaryGenres)
+      secondary_genres: toStringArray(parsed.secondary_genres || parsed.secondaryGenres),
+      descriptors: toStringArray(parsed.descriptors),
+      rym_rating: rymRating
     };
   }
 

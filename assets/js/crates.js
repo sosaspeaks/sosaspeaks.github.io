@@ -138,6 +138,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const singlePromotedBacklogId = document.getElementById("singlePromotedBacklogId");
   const singleQuickPickInput = document.getElementById("singleQuickPickInput");
   const singleQuickPickDropdown = document.getElementById("singleQuickPickDropdown");
+  const singleLinkSpinInput = document.getElementById("singleLinkSpinInput");
+  const singleLinkSpinDropdown = document.getElementById("singleLinkSpinDropdown");
+  const singleLinkedSpinBadge = document.getElementById("singleLinkedSpinBadge");
+  const singleLinkedSpinText = document.getElementById("singleLinkedSpinText");
+  const singleLinkedSpinViewLink = document.getElementById("singleLinkedSpinViewLink");
+  const unlinkSpinBtn = document.getElementById("unlinkSpinBtn");
   const singlePasteRymBtn = document.getElementById("singlePasteRymBtn");
   const singlePreviewImg = document.getElementById("singlePreviewImg");
   const singleCoverFileInput = document.getElementById("singleCoverFileInput");
@@ -164,7 +170,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const singleStatusPicker = document.getElementById("singleStatusPicker");
   const singleLabelSwatches = document.getElementById("singleLabelSwatches");
   const singleCustomLabelColor = document.getElementById("singleCustomLabelColor");
-  const singleSourceUrlInput = document.getElementById("singleSourceUrlInput");
+  const singleDescriptorsInput = document.getElementById("singleDescriptorsInput");
+  const singleRymRatingInput = document.getElementById("singleRymRatingInput");
   const singleNotesInput = document.getElementById("singleNotesInput");
   const singleFormStatusMsg = document.getElementById("singleFormStatusMsg");
   const deleteSingleBtn = document.getElementById("deleteSingleBtn");
@@ -814,13 +821,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? Core.filterCrateSingles(allSingles, { crateId: activeCrateId, search: searchQuery, onlyDoubleSided, primaryCrateOnly }, genreParentMap)
         : Core.filterCrateSingles(allSingles, { search: searchQuery, onlyDoubleSided }, genreParentMap);
 
-    let unplayed = 0, keep = 0, promote = 0, pass = 0;
+    let queued = 0, logged = 0;
     for (const s of scopeList) {
-      const st = Core.normalizeTriageStatus(s.status);
-      if (st === "unplayed") unplayed++;
-      else if (st === "keep") keep++;
-      else if (st === "promote_lp") promote++;
-      else if (st === "pass") pass++;
+      if (s.spin_id) logged++;
+      else queued++;
     }
 
     const setTxt = (id, val) => {
@@ -828,10 +832,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (el) el.textContent = String(val);
     };
     setTxt("countStatusAll", scopeList.length);
-    setTxt("countStatusUnplayed", unplayed);
-    setTxt("countStatusKeep", keep);
-    setTxt("countStatusPromote", promote);
-    setTxt("countStatusPass", pass);
+    setTxt("countStatusQueued", queued);
+    setTxt("countStatusLogged", logged);
   }
 
   function renderCrateShelf() {
@@ -878,34 +880,25 @@ document.addEventListener("DOMContentLoaded", async () => {
               .join("")
           : `<div class="crate-peek-empty"><i class='bx bx-disc' style="font-size:1.4rem;"></i><span>Empty</span></div>`;
 
-        const subChipsHtml = crate.topSubgenres.length
-          ? crate.topSubgenres
-              .slice(0, 3)
-              .map((sg) => `<span class="crate-mini-chip">${escapeHtml(sg.name)}</span>`)
-              .join("")
-          : `<span class="crate-mini-chip" style="opacity:0.65;">${isEmpty ? "No 45s yet" : "Direct genre"}</span>`;
+        const subText = crate.topSubgenres.length
+          ? crate.topSubgenres.slice(0, 3).map((sg) => sg.name).join(" · ")
+          : (isEmpty ? "No 45s yet" : crate.id);
 
-        const tot = Math.max(1, crate.totalCount);
-        const triageBarHtml = !isEmpty
-          ? `
-            <div class="crate-triage-bar" title="Keep: ${crate.keepCount} · Promote LP: ${crate.promoteCount} · Unplayed: ${crate.unplayedCount} · Pass: ${crate.passCount}">
-              ${crate.keepCount ? `<span class="crate-triage-seg seg-keep" style="width:${(crate.keepCount / tot) * 100}%"></span>` : ""}
-              ${crate.promoteCount ? `<span class="crate-triage-seg seg-promote" style="width:${(crate.promoteCount / tot) * 100}%"></span>` : ""}
-              ${crate.unplayedCount ? `<span class="crate-triage-seg seg-unplayed" style="width:${(crate.unplayedCount / tot) * 100}%"></span>` : ""}
-              ${crate.passCount ? `<span class="crate-triage-seg seg-pass" style="width:${(crate.passCount / tot) * 100}%"></span>` : ""}
-            </div>
-          `
-          : `<div class="crate-triage-bar"></div>`;
+        const metaParts = [];
+        if (crate.avgRating) metaParts.push(`★ ${Number(crate.avgRating).toFixed(2)}`);
+        if (!isEmpty) metaParts.push(`${crate.loggedCount || 0}/${crate.totalCount}`);
+        const linerMeta = metaParts.join(" · ");
 
         return `
           <button type="button" class="aero-record-crate${isEmpty ? " is-empty" : ""}" data-open-crate="${escapeHtml(crate.id)}" style="--crate-accent:${escapeHtml(crate.accent)}; --crate-tint:${escapeHtml(crate.tint)};">
-            <div class="crate-divider-tab">
-              <span class="crate-tab-code">${escapeHtml(crate.code)}</span>
-              <span class="crate-tab-name">${escapeHtml(crate.id)}</span>
-              <span class="crate-tab-count">${crate.totalCount}</span>
-            </div>
             <div class="crate-sleeves-well">${sleevesHtml}</div>
             <div class="crate-glass-box crate-slatted-box">
+              <div class="crate-shop-tag">
+                <span class="crate-shop-tag-dot" aria-hidden="true"></span>
+                <span class="crate-shop-tag-name">${escapeHtml(crate.id)}</span>
+                <span class="crate-shop-tag-count">${crate.totalCount}</span>
+              </div>
+
               <span class="crate-corner-post is-left" aria-hidden="true"></span>
               <span class="crate-corner-post is-right" aria-hidden="true"></span>
 
@@ -920,15 +913,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               <div class="crate-plank-gap" aria-hidden="true"></div>
 
               <div class="crate-plank crate-plank-bot"></div>
-
-              <div class="crate-hover-stats" aria-hidden="true">
-                <div class="crate-box-head">
-                  <span class="crate-count-readout">${crate.totalCount} ${crate.totalCount === 1 ? "single" : "singles"}</span>
-                  ${crate.unplayedCount > 0 ? `<span class="crate-unplayed-badge">${crate.unplayedCount} new</span>` : ""}
-                </div>
-                <div class="crate-subgenre-preview">${subChipsHtml}</div>
-                ${triageBarHtml}
-              </div>
+            </div>
+            <div class="crate-liner-strip" aria-hidden="true">
+              <span class="crate-liner-subs">${escapeHtml(subText)}</span>
+              ${linerMeta ? `<span class="crate-liner-meta">${escapeHtml(linerMeta)}</span>` : ""}
             </div>
           </button>
         `;
@@ -1033,14 +1021,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         const thumb = getCoverThumbUrl(full) || FALLBACK_PLACEHOLDER;
         const hasBSide = !!String(single.b_side_title || "").trim();
         const genres = Core.toStringArray(single.genres);
+        const descriptors = Core.toStringArray(single.descriptors);
+        const avgRatingNum = single.rym_rating !== null && single.rym_rating !== undefined && Number(single.rym_rating) > 0
+          ? Number(single.rym_rating)
+          : null;
         const sideLabel = isSel && selectedSide === "B" && hasBSide ? "SIDE B" : "SIDE A";
 
         return `
-          <article class="record-45-card${isSel ? " is-selected" : ""}${status === "pass" ? " is-pass" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
+          <article class="record-45-card${isSel ? " is-selected" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
             <div class="record-45-stage">
               <div class="record-45-sleeve">
                 <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(full)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" loading="lazy" decoding="async"${r2CrossOriginAttr(thumb)} onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
-                <span class="sleeve-status-pill status-${escapeHtml(status)}">${escapeHtml(getStatusLabel(status))}</span>
+                ${single.spin_id ? `<span class="sleeve-status-pill status-keep"><i class='bx bx-check'></i> Logged</span>` : ""}
                 ${hasBSide ? `<span class="sleeve-ab-pill" title="Double-sided 7&quot; with B-Side: ${escapeHtml(single.b_side_title)}">A / B</span>` : ""}
               </div>
               ${buildVinylDiscHtml(labelColor, sideLabel, single.release_year ? String(single.release_year) : "45 RPM", full)}
@@ -1049,7 +1041,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="record-45-meta">
               <div class="record-45-title" title="${escapeHtml(single.title)}">${escapeHtml(single.title)}</div>
               <div class="record-45-artist" title="${escapeHtml(single.artist)}">
-                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}${single.spin_id ? ` <span class="record-45-logged-badge" title="Logged to SosaSpins"><i class='bx bx-check'></i> Logged</span>` : ""}
+                ${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}${avgRatingNum ? ` <span class="record-45-rating" title="Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}${single.spin_id ? ` <a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="View linked spin in SosaSpins" onclick="event.stopPropagation();"><i class='bx bx-disc'></i> Spin ↗</a>` : ""}
               </div>
               ${hasBSide ? `<div class="record-45-bside" title="B-Side: ${escapeHtml(single.b_side_title)}">B-Side: ${escapeHtml(single.b_side_title)}</div>` : ""}
               <div class="record-45-genres">
@@ -1058,6 +1050,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                   .map((g) => `<span class="record-45-genre-chip">${escapeHtml(g)}</span>`)
                   .join("")}
               </div>
+              ${descriptors.length ? `<div class="record-45-descriptors" title="${escapeHtml(descriptors.join(", "))}">${escapeHtml(descriptors.slice(0, 4).join(" · "))}</div>` : ""}
             </div>
           </article>
         `;
@@ -1086,7 +1079,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const resolved = Core.resolveSingleParentCrates(single, genreParentMap);
     const primaryGenres = Core.toStringArray(single.genres);
     const secondaryGenres = Core.toStringArray(single.secondary_genres);
-    const safeSource = sanitizeHttpUrl(single.source_url);
+    const descriptors = Core.toStringArray(single.descriptors);
+    const avgRatingNum = single.rym_rating !== null && single.rym_rating !== undefined && Number(single.rym_rating) > 0
+      ? Number(single.rym_rating)
+      : null;
 
     crateTurntableDeck.style.display = "grid";
     crateTurntableDeck.innerHTML = `
@@ -1095,7 +1091,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div class="turntable-player-unit">
         <div class="turntable-sleeve-thumb">
           <img src="${escapeHtml(fullCover)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
-          <span class="sleeve-status-pill status-${escapeHtml(status)}">${escapeHtml(getStatusLabel(status))}</span>
+          ${single.spin_id ? `<span class="sleeve-status-pill status-keep"><i class='bx bx-check'></i> Logged</span>` : ""}
           ${hasBSide ? `<span class="sleeve-ab-pill">${showingB ? "SIDE B" : "SIDE A"}</span>` : ""}
         </div>
 
@@ -1127,6 +1123,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <span>${escapeHtml(single.artist)}</span>
           ${single.release_year ? `<span>· ${escapeHtml(single.release_year)}</span>` : ""}
           ${single.runtime ? `<span>· ${escapeHtml(single.runtime)}</span>` : ""}
+          ${avgRatingNum ? `<span class="turntable-rating-pill" title="Average Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}
           ${single.album_title ? `<span style="opacity:0.78;">· from <em>${escapeHtml(single.album_title)}</em></span>` : ""}
         </div>
 
@@ -1143,14 +1140,25 @@ document.addEventListener("DOMContentLoaded", async () => {
             : ""
         }
 
-        <div class="record-45-genres" style="margin-top:4px;">
+        <div class="record-45-genres turntable-genre-row">
           ${primaryGenres
             .map((g) => `<button type="button" class="crate-subgenre-chip" data-deck-genre="${escapeHtml(g)}">${escapeHtml(g)}</button>`)
             .join("")}
           ${secondaryGenres
-            .map((g) => `<span class="record-45-genre-chip" style="font-style:italic;opacity:0.85;">${escapeHtml(g)}</span>`)
+            .map((g) => `<span class="crate-subgenre-chip is-secondary">${escapeHtml(g)}</span>`)
             .join("")}
         </div>
+
+        ${
+          descriptors.length
+            ? `<div class="turntable-descriptors-row" aria-label="Descriptors">
+                ${descriptors
+                  .slice(0, 8)
+                  .map((d) => `<span class="turntable-descriptor-chip">${escapeHtml(d)}</span>`)
+                  .join("")}
+              </div>`
+            : ""
+        }
 
         ${single.notes ? `<p class="turntable-notes">${escapeHtml(single.notes)}</p>` : ""}
 
@@ -1161,18 +1169,13 @@ document.addEventListener("DOMContentLoaded", async () => {
               : `<span style="font-size:0.74rem;opacity:0.72;"><i class='bx bx-volume-mute'></i> No audio URL attached yet</span>`
           }
           ${
-            safeSource
-              ? `<a href="${escapeHtml(safeSource)}" target="_blank" rel="noopener noreferrer" class="turntable-source-link"><i class='bx bx-link-external'></i> Release Link</a>`
-              : ""
-          }
-          ${
             single.promoted_backlog_id
               ? `<a href="/challenge" class="turntable-source-link" style="color:#059669;"><i class='bx bx-check-circle'></i> Queued in Challenge Backlog →</a>`
               : ""
           }
           ${
             single.spin_id
-              ? `<a href="/sosaspins" class="turntable-source-link turntable-logged-link"><i class='bx bx-check-double'></i> Logged to SosaSpins →</a>`
+              ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="turntable-source-link turntable-logged-link"><i class='bx bx-disc'></i> View Linked Spin ↗</a>`
               : ""
           }
         </div>
@@ -1180,38 +1183,31 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <div class="turntable-triage-col">
         ${
+          single.spin_id
+            ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="triage-action-btn is-keep" style="text-decoration:none;">
+                <i class='bx bx-disc'></i> View Linked Spin ↗
+              </a>`
+            : ""
+        }
+        ${
           isAdmin
             ? `
               ${
                 !single.spin_id
                   ? `<button type="button" class="triage-action-btn is-log-spin" id="deckLogSpinBtn">
                       <i class='bx bx-check-double'></i> Log Spin
+                    </button>
+                    <button type="button" class="triage-action-btn is-promote" id="deckLinkSpinBtn">
+                      <i class='bx bx-link'></i> Link to Record
                     </button>`
-                  : `<div class="turntable-logged-pill"><i class='bx bx-check-double'></i> Logged to Spins</div>`
-              }
-              <button type="button" class="triage-action-btn is-keep${status === "keep" ? " is-current" : ""}" data-triage-action="keep">
-                <i class='bx bx-check-circle'></i> Keep 45
-              </button>
-              <button type="button" class="triage-action-btn is-promote${status === "promote_lp" ? " is-current" : ""}" data-triage-action="promote_lp">
-                <i class='bx bx-up-arrow-circle'></i> Promote to LP
-              </button>
-              <button type="button" class="triage-action-btn is-pass${status === "pass" ? " is-current" : ""}" data-triage-action="pass">
-                <i class='bx bx-x-circle'></i> Pass
-              </button>
-              <div class="turntable-sub-actions">
-                <button type="button" class="aero-command-btn" id="deckEditSingleBtn" title="Edit single"><i class='bx bx-edit-alt'></i> Edit</button>
-                <button type="button" class="aero-command-btn" id="deckNextJukeboxBtn" title="Pull next unplayed 45"><i class='bx bx-shuffle'></i> Next</button>
-              </div>
-              ${
-                status !== "unplayed"
-                  ? `<button type="button" class="aero-command-btn" data-triage-action="unplayed" style="justify-content:center;font-size:0.72rem;">Reset to Unplayed</button>`
                   : ""
               }
+              <div class="turntable-sub-actions">
+                <button type="button" class="aero-command-btn" id="deckEditSingleBtn" title="Edit single"><i class='bx bx-edit-alt'></i> Edit</button>
+                <button type="button" class="aero-command-btn" id="deckNextJukeboxBtn" title="Pull next 45"><i class='bx bx-shuffle'></i> Next</button>
+              </div>
             `
             : `
-              <div style="text-align:center;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.06);font-size:0.76rem;font-weight:700;">
-                Verdict: <span class="sleeve-status-pill status-${escapeHtml(status)}" style="position:static;margin-left:4px;">${escapeHtml(getStatusLabel(status))}</span>
-              </div>
               <button type="button" class="aero-command-btn" id="deckNextJukeboxBtn" style="justify-content:center;">
                 <i class='bx bx-shuffle'></i> Spin Another 45
               </button>
@@ -1271,6 +1267,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         activeSubgenre = g;
         renderAll();
       });
+    });
+
+    document.getElementById("deckLinkSpinBtn")?.addEventListener("click", () => {
+      openSingleFormModal(single, { focusLinkSpin: true });
     });
 
     crateTurntableDeck.querySelectorAll("[data-triage-action]").forEach((btn) => {
@@ -1366,15 +1366,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       showEmpty: false,
       primaryCrateOnly
     });
-    const unplayedTotal = allSingles.filter((s) => Core.normalizeTriageStatus(s.status) === "unplayed").length;
-    const keepTotal = allSingles.filter((s) => Core.normalizeTriageStatus(s.status) === "keep").length;
-    const promoteTotal = allSingles.filter((s) => Core.normalizeTriageStatus(s.status) === "promote_lp").length;
+    const loggedTotal = allSingles.filter((s) => !!s.spin_id).length;
+    const queuedTotal = allSingles.length - loggedTotal;
 
     if (cratesStatusLeft) {
-      cratesStatusLeft.textContent = `${allSingles.length} ${allSingles.length === 1 ? "single" : "singles"} across ${populatedCrates.length} active ${populatedCrates.length === 1 ? "crate" : "crates"} · ${unplayedTotal} unplayed`;
+      cratesStatusLeft.textContent = `${allSingles.length} ${allSingles.length === 1 ? "single" : "singles"} across ${populatedCrates.length} active ${populatedCrates.length === 1 ? "crate" : "crates"}`;
     }
     if (cratesStatusRight) {
-      cratesStatusRight.textContent = `Keep 45: ${keepTotal} · Promote LP: ${promoteTotal}`;
+      cratesStatusRight.textContent = `Queued: ${queuedTotal} · Logged: ${loggedTotal}`;
     }
   }
 
@@ -1925,7 +1924,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       singleQuickPickInput.value = "";
       singleQuickPickDropdown.style.display = "none";
-      setSingleFormStatus(`Prefilled from SosaSpins (${hit.type || "Spin"}).`, true);
+      syncLinkedSpinBadge();
+      setSingleFormStatus(`Prefilled & linked to SosaSpins (${hit.type || "Spin"}).`, true);
     });
     singleQuickPickInput.addEventListener("blur", () => {
       setTimeout(() => {
@@ -1933,6 +1933,93 @@ document.addEventListener("DOMContentLoaded", async () => {
       }, 150);
     });
   }
+
+  function syncLinkedSpinBadge() {
+    if (!singleLinkedSpinBadge || !singleSpinId) return;
+    const rawId = String(singleSpinId.value || "").trim();
+    if (!rawId) {
+      singleLinkedSpinBadge.style.display = "none";
+      return;
+    }
+    const hit = Array.isArray(adminSpinsPool)
+      ? adminSpinsPool.find((s) => String(s.id) === rawId)
+      : null;
+    if (singleLinkedSpinText) {
+      singleLinkedSpinText.textContent = hit
+        ? `${hit.artist} — ${hit.title}${hit.year ? ` (${hit.year})` : ""}`
+        : `Linked Spin #${rawId}`;
+    }
+    if (singleLinkedSpinViewLink) {
+      singleLinkedSpinViewLink.href = `/sosaspins?highlight=${encodeURIComponent(rawId)}`;
+    }
+    singleLinkedSpinBadge.style.display = "flex";
+  }
+
+  function renderLinkSpinResults(query) {
+    if (!singleLinkSpinDropdown) return;
+    const pool = Array.isArray(adminSpinsPool) ? adminSpinsPool : [];
+    const q = String(query || "").trim().toLowerCase();
+    const matches = pool
+      .filter((sp) => {
+        if (!q) return true;
+        return `${sp.artist || ""} ${sp.title || ""} ${sp.year || ""}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        const aIsS = String(a.type || "").toLowerCase() === "single" ? 0 : 1;
+        const bIsS = String(b.type || "").toLowerCase() === "single" ? 0 : 1;
+        return aIsS - bIsS;
+      })
+      .slice(0, 12);
+
+    if (!matches.length) {
+      singleLinkSpinDropdown.style.display = "none";
+      return;
+    }
+
+    singleLinkSpinDropdown.innerHTML = matches
+      .map(
+        (sp) => `
+          <button type="button" class="crates-ac-item" data-link-spin-id="${escapeHtml(sp.id)}">
+            <span><strong>${escapeHtml(sp.artist)}</strong> — ${escapeHtml(sp.title)} ${sp.year ? `(${escapeHtml(sp.year)})` : ""}</span>
+            <span class="crates-ac-parent">${escapeHtml(sp.type || "Spin")}</span>
+          </button>
+        `
+      )
+      .join("");
+    singleLinkSpinDropdown.style.display = "block";
+  }
+
+  if (singleLinkSpinInput && singleLinkSpinDropdown) {
+    singleLinkSpinInput.addEventListener("focus", async () => {
+      await ensureAdminSpinsPool();
+      renderLinkSpinResults(singleLinkSpinInput.value);
+    });
+    singleLinkSpinInput.addEventListener("input", async () => {
+      await ensureAdminSpinsPool();
+      renderLinkSpinResults(singleLinkSpinInput.value);
+    });
+    singleLinkSpinDropdown.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest("[data-link-spin-id]");
+      if (!btn) return;
+      e.preventDefault();
+      const id = btn.getAttribute("data-link-spin-id") || "";
+      singleSpinId.value = id;
+      singleLinkSpinInput.value = "";
+      singleLinkSpinDropdown.style.display = "none";
+      syncLinkedSpinBadge();
+      setSingleFormStatus("Linked to SosaSpins record — click Save to Crate to apply.", true);
+    });
+    singleLinkSpinInput.addEventListener("blur", () => {
+      setTimeout(() => {
+        singleLinkSpinDropdown.style.display = "none";
+      }, 150);
+    });
+  }
+
+  unlinkSpinBtn?.addEventListener("click", () => {
+    if (singleSpinId) singleSpinId.value = "";
+    syncLinkedSpinBadge();
+  });
 
   // Paste RYM Userscript JSON (supports both v2.1 Copy 7" and standard Copy Release)
   singlePasteRymBtn?.addEventListener("click", async () => {
@@ -1954,7 +2041,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (mapped.audio_url) singleAudioUrlInput.value = mapped.audio_url;
       if (mapped.b_side_audio_url) singleBSideAudioUrlInput.value = mapped.b_side_audio_url;
-      if (mapped.source_url) singleSourceUrlInput.value = mapped.source_url;
+      if (mapped.descriptors && mapped.descriptors.length && singleDescriptorsInput) {
+        singleDescriptorsInput.value = mapped.descriptors.join(", ");
+      }
+      if (mapped.rym_rating !== null && mapped.rym_rating !== undefined && singleRymRatingInput) {
+        singleRymRatingInput.value = String(mapped.rym_rating);
+      }
 
       if (mapped.genres.length) {
         formPrimaryGenres.length = 0;
@@ -1970,7 +2062,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const summary = [
         mapped.b_side_title ? `A/B sides imported` : `Side A imported`,
         linksGot > 0 ? `${linksGot} audio link${linksGot === 1 ? "" : "s"}` : "no audio links on RYM page",
-        mapped.source_url ? "RYM link attached" : ""
+        mapped.rym_rating ? `★ ${Number(mapped.rym_rating).toFixed(2)}` : ""
       ].filter(Boolean).join(" · ");
       setSingleFormStatus(`Imported from RYM (${summary}).`, true);
     } catch (err) {
@@ -2143,7 +2235,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     singleLabelSwatches?.querySelectorAll(".crates-swatch-btn").forEach((b) => b.classList.remove("is-active"));
   });
 
-  function openSingleFormModal(existing = null) {
+  function openSingleFormModal(existing = null, opts = {}) {
     if (!singleFormModal || !isAdmin) return;
     setSingleFormStatus("");
     spinOnSave = false;
@@ -2169,7 +2261,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     singleAudioUrlInput.value = isEdit ? existing.audio_url || "" : "";
     singleBSideTitleInput.value = isEdit ? existing.b_side_title || "" : "";
     singleBSideAudioUrlInput.value = isEdit ? existing.b_side_audio_url || "" : "";
-    singleSourceUrlInput.value = isEdit ? existing.source_url || "" : "";
+    if (singleDescriptorsInput) {
+      singleDescriptorsInput.value = isEdit ? Core.toStringArray(existing.descriptors).join(", ") : "";
+    }
+    if (singleRymRatingInput) {
+      singleRymRatingInput.value =
+        isEdit && existing.rym_rating !== null && existing.rym_rating !== undefined && Number(existing.rym_rating) > 0
+          ? String(existing.rym_rating)
+          : "";
+    }
     singleNotesInput.value = isEdit ? existing.notes || "" : "";
 
     formPrimaryGenres.length = 0;
@@ -2199,10 +2299,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       singleCustomLabelColor.value = formLabelColor;
     }
 
+    if (singleLinkSpinInput) singleLinkSpinInput.value = "";
+    syncLinkedSpinBadge();
+    if (isEdit && existing.spin_id && !Array.isArray(adminSpinsPool)) {
+      ensureAdminSpinsPool().then(() => syncLinkedSpinBadge());
+    }
+
     if (deleteSingleBtn) deleteSingleBtn.style.display = isEdit ? "inline-flex" : "none";
     if (saveAndSpinSingleBtn) saveAndSpinSingleBtn.style.display = isEdit ? "none" : "inline-flex";
     singleFormModal.style.display = "flex";
-    setTimeout(() => singleArtistInput && singleArtistInput.focus(), 50);
+    setTimeout(() => {
+      if (opts && opts.focusLinkSpin && singleLinkSpinInput) {
+        singleLinkSpinInput.focus();
+      } else if (singleArtistInput) {
+        singleArtistInput.focus();
+      }
+    }, 50);
   }
 
   saveAndSpinSingleBtn?.addEventListener("click", () => {
@@ -2285,6 +2397,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       const releaseYear = yearRaw && Number.isFinite(Number(yearRaw)) ? parseInt(yearRaw, 10) : null;
       const editId = String(singleEditId.value || "").trim();
 
+      const descriptorsArr = singleDescriptorsInput
+        ? String(singleDescriptorsInput.value || "")
+            .split(",")
+            .map((d) => d.trim())
+            .filter(Boolean)
+        : [];
+      const ratingRaw = singleRymRatingInput ? String(singleRymRatingInput.value || "").trim() : "";
+      const rymRating =
+        ratingRaw && Number.isFinite(Number(ratingRaw))
+          ? Math.max(0, Math.min(5, Math.round(Number(ratingRaw) * 100) / 100))
+          : null;
+
       const payload = {
         artist,
         title,
@@ -2297,10 +2421,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         audio_url: sanitizeHttpUrl(singleAudioUrlInput.value) || null,
         genres: formPrimaryGenres.slice(),
         secondary_genres: formSecondaryGenres.slice(),
+        descriptors: descriptorsArr,
+        rym_rating: rymRating,
         status: Core.normalizeTriageStatus(formStatusValue),
         label_color: formLabelColor || null,
         notes: String(singleNotesInput.value || "").trim() || null,
-        source_url: sanitizeHttpUrl(singleSourceUrlInput.value) || null,
         spin_id: singleSpinId.value ? Number(singleSpinId.value) : null,
         promoted_backlog_id: singlePromotedBacklogId.value ? Number(singlePromotedBacklogId.value) : null
       };
@@ -2311,15 +2436,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       let savedRow = null;
       if (remoteTablesReady && sb && !editId.startsWith("demo-")) {
-        if (editId) {
-          const { data, error } = await sb.from("crate_singles").update(payload).eq("id", editId).select().single();
-          if (error) throw error;
-          savedRow = data;
-        } else {
-          const { data, error } = await sb.from("crate_singles").insert([payload]).select().single();
-          if (error) throw error;
-          savedRow = data;
+        const writeRemote = async (body) =>
+          editId
+            ? sb.from("crate_singles").update(body).eq("id", editId).select().single()
+            : sb.from("crate_singles").insert([body]).select().single();
+
+        let res = await writeRemote(payload);
+        if (res.error && /descriptors|rym_rating|column/i.test(String(res.error.message || ""))) {
+          const fallbackPayload = { ...payload };
+          delete fallbackPayload.descriptors;
+          delete fallbackPayload.rym_rating;
+          res = await writeRemote(fallbackPayload);
+          if (!res.error) {
+            showToast("Saved! Run sql/024_crates_descriptors_rating.sql to persist descriptors & avg rating.");
+          }
         }
+        if (res.error) throw res.error;
+        savedRow = res.data;
       } else {
         // Local pre-migration fallback
         if (editId) {

@@ -2628,3 +2628,315 @@ body.dark-mode .crates-aero-toast {
     transition: none !important;
   }
 }
+
+/* Linked SosaSpins Record pill inside 7" Single Modal */
+.crates-linked-spin-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #065f46;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+body.dark-mode .crates-linked-spin-badge {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.crates-linked-spin-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crates-linked-spin-view {
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+  font-size: 0.72rem;
+}
+
+.crates-linked-spin-unlink {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: 0.75;
+}
+
+.crates-linked-spin-unlink:hover {
+  opacity: 1;
+}
+
+a.record-45-logged-badge {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.record-45-logged-badge:hover {
+  text-decoration: underline;
+}
+
+/* Align primary & secondary genre pills cleanly on turntable deck */
+.turntable-genre-row {
+  margin-top: 4px;
+  align-items: center;
+  gap: 6px;
+}
+
+.crate-subgenre-chip.is-secondary {
+  font-style: italic;
+  font-weight: 600;
+  opacity: 0.82;
+  cursor: default;
+  border-style: dashed;
+}
+
+.crate-subgenre-chip.is-secondary:hover {
+  transform: none;
+}
+
+/* Sharp 90-degree edges with clean borderless finish on all 7" single covers */
+.record-45-sleeve,
+.record-45-sleeve img,
+.turntable-sleeve-thumb,
+.turntable-sleeve-thumb img,
+.crate-peek-sleeve,
+.crate-peek-sleeve img,
+.crates-preview-sleeve,
+.crates-preview-sleeve img {
+  border-radius: 0 !important;
+  border: none !important;
+  outline: none !important;
+}
+
+.record-45-sleeve,
+.turntable-sleeve-thumb {
+  box-shadow:
+    0 8px 18px rgba(15, 23, 42, 0.30),
+    2px 0 6px rgba(0, 0, 0, 0.22) !important;
+}
+
+.crate-peek-sleeve {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32) !important;
+}
+
+/* Avg Rating & Descriptors on 7" Cards + Turntable Deck */
+.record-45-rating {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+body.dark-mode .record-45-rating {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+
+.record-45-descriptors {
+  margin-top: 3px;
+  font-size: 0.68rem;
+  font-style: italic;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .record-45-descriptors {
+  color: #94a3b8;
+}
+
+.turntable-rating-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  color: #b45309;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+body.dark-mode .turntable-rating-pill {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fcd34d;
+}
+
+.turntable-descriptors-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.turntable-descriptor-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(100, 116, 139, 0.22);
+  color: #475569;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.67rem;
+  font-weight: 500;
+}
+
+body.dark-mode .turntable-descriptor-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}
+
+/* Concept C: Clipped Shop Tag + Hover Liner-Note Strip */
+.crate-shop-tag {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 32px);
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff;
+  transition: transform 0.2s var(--ease-out-quart), box-shadow 0.2s ease;
+}
+
+body.dark-mode .crate-shop-tag {
+  background: rgba(24, 32, 44, 0.94);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.crate-shop-tag-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--crate-accent, #10b981);
+  flex-shrink: 0;
+}
+
+.crate-shop-tag-name {
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .crate-shop-tag-name {
+  color: #f1f5f9;
+}
+
+.crate-shop-tag-count {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+body.dark-mode .crate-shop-tag-count {
+  color: #94a3b8;
+}
+
+.aero-record-crate:hover .crate-shop-tag,
+.aero-record-crate:focus-visible .crate-shop-tag {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22), inset 0 1px 0 #ffffff;
+}
+
+.crate-liner-strip {
+  margin-top: 9px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.2s var(--ease-out-quart);
+  pointer-events: none;
+}
+
+body.dark-mode .crate-liner-strip {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.aero-record-crate:hover .crate-liner-strip,
+.aero-record-crate:focus-visible .crate-liner-strip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.crate-liner-subs {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+body.dark-mode .crate-liner-subs {
+  color: #cbd5e1;
+}
+
+.crate-liner-meta {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #059669;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+body.dark-mode .crate-liner-meta {
+  color: #34d399;
+}
+
+@media (hover: none) {
+  .crate-liner-strip {
+    opacity: 0.92;
+    transform: none;
+  }
+}
