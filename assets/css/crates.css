@@ -2081,10 +2081,10 @@ body.dark-mode .crates-modal-form {
   position: relative !important;
   flex: 1 1 0 !important;
   width: auto !important;
-  height: 28px !important;
+  height: 25px !important;
   min-width: 0 !important;
   padding: 0 !important;
-  border-radius: 6px !important;
+  border-radius: 999px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;

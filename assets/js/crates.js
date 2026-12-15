@@ -148,9 +148,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const singlePreviewImg = document.getElementById("singlePreviewImg");
   const singleCoverFileInput = document.getElementById("singleCoverFileInput");
   const singleUploadCoverBtn = document.getElementById("singleUploadCoverBtn");
-  const singleFetchCoverBtn = document.getElementById("singleFetchCoverBtn");
-  const singleFetchAudioBtn = document.getElementById("singleFetchAudioBtn");
-  const singleFetchBSideAudioBtn = document.getElementById("singleFetchBSideAudioBtn");
   const singleArtistInput = document.getElementById("singleArtistInput");
   const singleTitleInput = document.getElementById("singleTitleInput");
   const singleYearInput = document.getElementById("singleYearInput");
@@ -2298,108 +2295,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       setSingleFormStatus("R2 upload failed: " + (err.message || "Unknown error"));
     }
-  });
-
-  // Fetch Cover via iTunes Search API (with MusicBrainz fallback)
-  async function fetchItunesMetadata(artist, title, entity = "song") {
-    const q = encodeURIComponent(`${artist} ${title}`.trim());
-    const res = await fetch(`https://itunes.apple.com/search?term=${q}&entity=${entity}&limit=6`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const results = Array.isArray(data.results) ? data.results : [];
-    if (!results.length) return null;
-    const normTitle = String(title || "").toLowerCase();
-    const hit =
-      results.find((r) => String(r.trackName || r.collectionName || "").toLowerCase().includes(normTitle)) ||
-      results[0];
-    const art = hit.artworkUrl100 ? hit.artworkUrl100.replace(/100x100bb/i, "600x600bb") : "";
-    let runtime = "";
-    if (Number.isFinite(Number(hit.trackTimeMillis))) {
-      const totalSec = Math.round(Number(hit.trackTimeMillis) / 1000);
-      runtime = `${Math.floor(totalSec / 60)}m ${totalSec % 60}s`;
-    }
-    const year = hit.releaseDate ? String(hit.releaseDate).slice(0, 4) : "";
-    return { coverUrl: art, runtime, year, previewUrl: hit.previewUrl || "", albumTitle: hit.collectionName || "" };
-  }
-
-  singleFetchCoverBtn?.addEventListener("click", async () => {
-    const artist = String(singleArtistInput.value || "").trim();
-    const title = String(singleTitleInput.value || "").trim();
-    if (!artist && !title) {
-      setSingleFormStatus("Enter an Artist and Title first to fetch cover art.");
-      return;
-    }
-    setSingleFormStatus("Searching Apple iTunes for 7\" cover art...", true);
-    try {
-      const hit = (await fetchItunesMetadata(artist, title, "song")) || (await fetchItunesMetadata(artist, title, "album"));
-      if (!hit || !hit.coverUrl) {
-        setSingleFormStatus("No cover art found on iTunes — paste a URL or upload directly to R2.");
-        return;
-      }
-      singleCoverUrlInput.value = hit.coverUrl;
-      if (singlePreviewImg) singlePreviewImg.src = hit.coverUrl;
-      if (!singleRuntimeInput.value && hit.runtime) singleRuntimeInput.value = hit.runtime;
-      if (!singleYearInput.value && hit.year) singleYearInput.value = hit.year;
-      setSingleFormStatus("Fetched cover art (will auto-mirror to R2 CDN on save).", true);
-    } catch (err) {
-      setSingleFormStatus("Cover fetch failed: " + (err.message || "Network error"));
-    }
-  });
-
-  // Resolve Audio via Worker /resolve-tracks (with iTunes preview fallback)
-  async function resolveTrackAudioUrl(artist, trackTitle, targetInputEl) {
-    if (!artist || !trackTitle) {
-      setSingleFormStatus("Enter Artist and Track Title first to fetch audio.");
-      return;
-    }
-    setSingleFormStatus(`Resolving playable stream for "${trackTitle}"...`, true);
-    try {
-      const token = await getAdminAccessToken();
-      if (token) {
-        const res = await fetch(RESOLVE_TRACKS_ENDPOINT, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            artist,
-            album: String(singleAlbumInput.value || trackTitle).trim(),
-            tracks: [{ title: trackTitle }],
-            allowYoutube: true
-          })
-        });
-        if (res.ok) {
-          const payload = await res.json();
-          const firstMatch =
-            (payload.matches && payload.matches[0] && payload.matches[0].match) ||
-            (payload.results && payload.results[0]);
-          if (firstMatch && firstMatch.url) {
-            targetInputEl.value = firstMatch.url;
-            setSingleFormStatus(`Resolved audio URL (${firstMatch.provider || "stream"})!`, true);
-            return;
-          }
-        }
-      }
-      // Fallback: iTunes 30s preview
-      const itunes = await fetchItunesMetadata(artist, trackTitle, "song");
-      if (itunes && itunes.previewUrl) {
-        targetInputEl.value = itunes.previewUrl;
-        setSingleFormStatus("Resolved 30s iTunes preview URL.", true);
-      } else {
-        setSingleFormStatus("No stream found automatically — paste a SoundCloud/YouTube/Bandcamp URL.");
-      }
-    } catch (err) {
-      setSingleFormStatus("Audio lookup failed: " + (err.message || "Network error"));
-    }
-  }
-
-  singleFetchAudioBtn?.addEventListener("click", () => {
-    resolveTrackAudioUrl(singleArtistInput.value.trim(), singleTitleInput.value.trim(), singleAudioUrlInput);
-  });
-
-  singleFetchBSideAudioBtn?.addEventListener("click", () => {
-    resolveTrackAudioUrl(singleArtistInput.value.trim(), singleBSideTitleInput.value.trim(), singleBSideAudioUrlInput);
   });
 
   // Status Picker + Label Swatches in Form

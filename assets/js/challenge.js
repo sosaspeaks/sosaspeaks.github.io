@@ -2369,6 +2369,47 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  const uploadChallengeCoverBtn = document.getElementById("uploadChallengeCoverBtn");
+  const challengeCoverFileInput = document.getElementById("challengeCoverFileInput");
+  if (uploadChallengeCoverBtn && challengeCoverFileInput) {
+    uploadChallengeCoverBtn.addEventListener("click", () => {
+      if (!isAdmin) return alert("Admin authentication required.");
+      challengeCoverFileInput.click();
+    });
+    challengeCoverFileInput.addEventListener("change", async () => {
+      const file = challengeCoverFileInput.files && challengeCoverFileInput.files[0];
+      challengeCoverFileInput.value = "";
+      if (!file) return;
+      uploadChallengeCoverBtn.disabled = true;
+      try {
+        const { data: sessionData } = await sb.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (!token) throw new Error("Admin session required to upload cover to R2.");
+        const aEl = document.getElementById("addArtist");
+        const tEl = document.getElementById("addTitle");
+        const cleanArtist = (aEl?.value || "challenge").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 28);
+        const cleanTitle = (tEl?.value || "cover").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 28);
+        const ext = SOSA_SHARED.getImageExtFromMime(file.type, file.name);
+        const url = await SOSA_SHARED.r2UploadFile({
+          endpoint: R2_UPLOAD_ENDPOINT,
+          token,
+          file,
+          folder: "covers",
+          filename: `${cleanArtist}_${cleanTitle}_${Date.now()}.${ext}`
+        });
+        const covInput = document.getElementById("addCoverUrl");
+        const covImg = document.getElementById("addPreviewImg");
+        if (covInput) covInput.value = url;
+        if (covImg) covImg.src = url;
+      } catch (err) {
+        console.error("Challenge R2 cover upload failed:", err);
+        alert("Cover upload failed: " + (err.message || err));
+      } finally {
+        uploadChallengeCoverBtn.disabled = false;
+      }
+    });
+  }
+
   const syncBacklogCoversBtn = document.getElementById("syncBacklogCoversBtn");
   if (syncBacklogCoversBtn) {
     syncBacklogCoversBtn.addEventListener("click", async () => {

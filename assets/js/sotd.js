@@ -135,8 +135,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sotdQuickPickInput = document.getElementById("sotdQuickPickInput");
   const sotdQuickPickDropdown = document.getElementById("sotdQuickPickDropdown");
   const sotdPreviewImg = document.getElementById("sotdPreviewImg");
-  const sotdFetchCoverBtn = document.getElementById("sotdFetchCoverBtn");
-  const sotdFetchAudioBtn = document.getElementById("sotdFetchAudioBtn");
   const sotdDateInput = document.getElementById("sotdDateInput");
   const sotdYearInput = document.getElementById("sotdYearInput");
   const sotdTitleInput = document.getElementById("sotdTitleInput");
@@ -2004,100 +2002,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Fetch Cover via Apple iTunes Search API
-  if (sotdFetchCoverBtn) {
-    sotdFetchCoverBtn.addEventListener("click", async () => {
-      const artist = (sotdArtistInput?.value || "").trim();
-      const title = (sotdTitleInput?.value || "").trim();
-      const album = (sotdAlbumInput?.value || "").trim();
-      const term = [artist, album || title].filter(Boolean).join(" ").trim();
-      if (!term) return alert("Enter an Artist and Song/Album title first.");
-
-      sotdFetchCoverBtn.disabled = true;
-      try {
-        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=5`);
-        const json = await res.json();
-        const hit = (json.results || [])[0];
-        if (!hit || !hit.artworkUrl100) {
-          alert("No cover art found on iTunes for that query.");
-          return;
-        }
-        const hiRes = hit.artworkUrl100.replace(/100x100bb/i, "600x600bb");
-        if (sotdCoverUrlInput) sotdCoverUrlInput.value = hiRes;
-        if (sotdPreviewImg) sotdPreviewImg.src = hiRes;
-        if (sotdAlbumInput && !sotdAlbumInput.value.trim() && hit.collectionName) {
-          sotdAlbumInput.value = hit.collectionName;
-        }
-        if (sotdYearInput && !sotdYearInput.value.trim() && hit.releaseDate) {
-          sotdYearInput.value = hit.releaseDate.slice(0, 4);
-        }
-        if (sotdAudioUrlInput && !sotdAudioUrlInput.value.trim() && hit.previewUrl) {
-          sotdAudioUrlInput.value = hit.previewUrl;
-        }
-      } catch (err) {
-        alert("Cover fetch failed: " + err.message);
-      } finally {
-        sotdFetchCoverBtn.disabled = false;
-      }
-    });
-  }
-
-  // Fetch Playable Audio URL via Cloudflare Worker /resolve-tracks (SoundCloud / Bandcamp / iTunes)
-  if (sotdFetchAudioBtn) {
-    sotdFetchAudioBtn.addEventListener("click", async () => {
-      const artist = (sotdArtistInput?.value || "").trim();
-      const title = (sotdTitleInput?.value || "").trim();
-      const album = (sotdAlbumInput?.value || "").trim();
-      if (!artist || !title) return alert("Enter both Song Title and Artist first.");
-
-      sotdFetchAudioBtn.disabled = true;
-      try {
-        const { data: sess } = await sb.auth.getSession();
-        const token = sess?.session?.access_token;
-        let foundUrl = "";
-
-        if (token) {
-          const res = await fetch(RESOLVE_TRACKS_ENDPOINT, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`
-            },
-            body: JSON.stringify({
-              artist,
-              album: album || title,
-              tracks: [{ title }]
-            })
-          });
-          if (res.ok) {
-            const payload = await res.json().catch(() => ({}));
-            const firstMatch = Array.isArray(payload.matches) ? payload.matches[0]?.match : null;
-            const firstLegacy = Array.isArray(payload.results) ? payload.results[0] : null;
-            const first = firstMatch || firstLegacy;
-            if (first && first.url) foundUrl = first.url;
-          }
-        }
-
-        if (!foundUrl) {
-          const itRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(`${artist} ${title}`)}&media=music&entity=song&limit=3`);
-          const itJson = await itRes.json();
-          const hit = (itJson.results || []).find(r => r.previewUrl);
-          if (hit) foundUrl = hit.previewUrl;
-        }
-
-        if (foundUrl) {
-          if (sotdAudioUrlInput) sotdAudioUrlInput.value = foundUrl;
-        } else {
-          alert("Could not auto-resolve a playable URL for this song. You can paste a SoundCloud or YouTube link manually.");
-        }
-      } catch (err) {
-        alert("Audio URL lookup failed: " + err.message);
-      } finally {
-        sotdFetchAudioBtn.disabled = false;
-      }
-    });
-  }
-
   async function mirrorCoverToR2(imageUrl, artist, title) {
     if (!imageUrl || !imageUrl.startsWith("http") || isHostedAssetUrl(imageUrl)) return imageUrl;
     try {
@@ -2249,6 +2153,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sotdExportThemeGroup = document.getElementById("sotdExportThemeGroup");
   const sotdExportFormatGroup = document.getElementById("sotdExportFormatGroup");
   const sotdExportNotesToggle = document.getElementById("sotdExportNotesToggle");
+  const sotdExportAlbumInfoToggle = document.getElementById("sotdExportAlbumInfoToggle");
   const sotdExportCanvas = document.getElementById("sotdExportCanvas");
   const sotdExportLoading = document.getElementById("sotdExportLoading");
   const sotdExportDimReadout = document.getElementById("sotdExportDimReadout");
@@ -2259,7 +2164,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sotdExportScriptPromise) return sotdExportScriptPromise;
     sotdExportScriptPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/sotd-export.js?v=20261213a";
+      s.src = "assets/js/sotd-export.js?v=20261214a";
       s.onload = () => (window.SosaSotdExport ? resolve(window.SosaSotdExport) : reject(new Error("SosaSotdExport unavailable")));
       s.onerror = () => reject(new Error("Failed to load sotd-export.js"));
       document.head.appendChild(s);
@@ -2275,9 +2180,89 @@ document.addEventListener("DOMContentLoaded", async () => {
     dayFormat: "square",
     weekFormat: "poster",
     showNotes: true,
+    showAlbumInfo: true,
     renderSeq: 0,
     viewer: null
   };
+
+  let exportSpinsMetaList = null;
+  let exportSpinsMetaPromise = null;
+
+  async function ensureExportSpinsMetaLoaded() {
+    if (Array.isArray(exportSpinsMetaList)) return exportSpinsMetaList;
+    if (exportSpinsMetaPromise) return exportSpinsMetaPromise;
+    exportSpinsMetaPromise = (async () => {
+      try {
+        if (window.SosaDataCache && typeof window.SosaDataCache.getTable === "function") {
+          const cached = await window.SosaDataCache.getTable("spins", { minTier: "lite" });
+          if (Array.isArray(cached) && cached.length) {
+            exportSpinsMetaList = cached;
+            return exportSpinsMetaList;
+          }
+        }
+        if (sb) {
+          const { data, error } = await sb
+            .from("spins")
+            .select("id, artist, title, year, type, rating, runtime, genres, secondary_genres, descriptors")
+            .order("id", { ascending: false })
+            .limit(1000);
+          if (!error && Array.isArray(data)) {
+            exportSpinsMetaList = data;
+            return exportSpinsMetaList;
+          }
+        }
+      } catch (err) {
+        console.warn("Could not load spin metadata for SOTD export:", err);
+      } finally {
+        exportSpinsMetaPromise = null;
+      }
+      exportSpinsMetaList = [];
+      return exportSpinsMetaList;
+    })();
+    return exportSpinsMetaPromise;
+  }
+
+  function findSpinMetaForEntry(entry) {
+    if (!entry || !Array.isArray(exportSpinsMetaList) || !exportSpinsMetaList.length) return null;
+    let match = null;
+    if (entry.spin_id) {
+      match = exportSpinsMetaList.find((s) => String(s.id) === String(entry.spin_id)) || null;
+    }
+    if (!match) {
+      const a = String(entry.artist || "").trim().toLowerCase();
+      const alb = String(entry.album || "").trim().toLowerCase();
+      const ttl = String(entry.title || "").trim().toLowerCase();
+      if (a && alb) {
+        match = exportSpinsMetaList.find(
+          (s) =>
+            String(s.artist || "").trim().toLowerCase() === a &&
+            String(s.title || "").trim().toLowerCase() === alb
+        ) || null;
+      }
+      if (!match && a && ttl) {
+        match = exportSpinsMetaList.find(
+          (s) =>
+            String(s.artist || "").trim().toLowerCase() === a &&
+            String(s.title || "").trim().toLowerCase() === ttl
+        ) || null;
+      }
+    }
+    if (!match) return null;
+    const toArr = (v) =>
+      Array.isArray(v)
+        ? v.map((x) => String(x || "").trim()).filter(Boolean)
+        : typeof v === "string" && v.trim()
+        ? v.split(",").map((x) => x.trim()).filter(Boolean)
+        : [];
+    return {
+      rating: match.rating !== null && match.rating !== undefined && Number(match.rating) > 0 ? Number(match.rating) : null,
+      runtime: String(match.runtime || "").trim(),
+      type: String(match.type || "").trim(),
+      genres: toArr(match.genres),
+      secondary_genres: toArr(match.secondary_genres),
+      descriptors: toArr(match.descriptors)
+    };
+  }
 
   function getSotdExportFilename() {
     if (sotdExportState.scope === "week") {
@@ -2348,6 +2333,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       sotdExportNotesToggle.classList.toggle("is-active", sotdExportState.showNotes);
       sotdExportNotesToggle.setAttribute("aria-pressed", sotdExportState.showNotes ? "true" : "false");
     }
+    if (sotdExportAlbumInfoToggle) {
+      sotdExportAlbumInfoToggle.classList.toggle("is-active", sotdExportState.showAlbumInfo);
+      sotdExportAlbumInfoToggle.setAttribute("aria-pressed", sotdExportState.showAlbumInfo ? "true" : "false");
+    }
   }
 
   async function renderSotdExportPreview() {
@@ -2357,8 +2346,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sotdExportDimReadout) sotdExportDimReadout.textContent = "Rendering...";
 
     try {
-      const exporter = await ensureSotdExportLoaded();
+      const [exporter] = await Promise.all([
+        ensureSotdExportLoaded(),
+        sotdExportState.showAlbumInfo ? ensureExportSpinsMetaLoaded() : Promise.resolve()
+      ]);
       if (seq !== sotdExportState.renderSeq) return;
+
+      const enrichEntry = (e) => {
+        if (!e) return null;
+        if (!sotdExportState.showAlbumInfo) return e;
+        const spinMeta = findSpinMetaForEntry(e);
+        return spinMeta ? { ...e, spinMeta } : e;
+      };
 
       const isWeek = sotdExportState.scope === "week";
       let payload;
@@ -2369,14 +2368,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           days: rawDays.map((d) => ({
             iso: d.iso,
             dayOfWeek: d.date.getDay(),
-            entry: entriesByDate.get(d.iso) || null
+            entry: enrichEntry(entriesByDate.get(d.iso) || null)
           }))
         };
       } else {
         payload = {
           scope: "day",
           dateIso: sotdExportState.dateIso,
-          entry: entriesByDate.get(sotdExportState.dateIso) || null
+          entry: enrichEntry(entriesByDate.get(sotdExportState.dateIso) || null)
         };
       }
 
@@ -2384,6 +2383,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         theme: sotdExportState.theme,
         format: isWeek ? sotdExportState.weekFormat : sotdExportState.dayFormat,
         showNotes: sotdExportState.showNotes,
+        showAlbumInfo: sotdExportState.showAlbumInfo,
         scale: 2
       });
       if (seq !== sotdExportState.renderSeq) return;
@@ -2513,6 +2513,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (sotdExportNotesToggle) {
     sotdExportNotesToggle.addEventListener("click", () => {
       sotdExportState.showNotes = !sotdExportState.showNotes;
+      syncSotdExportControls();
+      renderSotdExportPreview();
+    });
+  }
+  if (sotdExportAlbumInfoToggle) {
+    sotdExportAlbumInfoToggle.addEventListener("click", () => {
+      sotdExportState.showAlbumInfo = !sotdExportState.showAlbumInfo;
       syncSotdExportControls();
       renderSotdExportPreview();
     });

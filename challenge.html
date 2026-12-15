@@ -389,7 +389,12 @@
                 alt="Artwork Preview"
                 onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
             </div>
+            <input type="file" id="challengeCoverFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display: none;">
             <div class="modal-cover-btns">
+              <button type="button" id="uploadChallengeCoverBtn" class="aero-btn-action modal-cover-icon-btn" aria-label="Upload Cover to R2">
+                <i class='bx bx-upload'></i>
+                <span class="aero-icon-tooltip">Upload to R2</span>
+              </button>
               <button type="button" id="fetchSpinCoverBtn" class="aero-btn-action modal-cover-icon-btn" aria-label="Get Spin Cover">
                 <i class='bx bx-disc'></i>
                 <span class="aero-icon-tooltip">Get Spin Cover</span>
@@ -813,7 +818,7 @@
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-  <script src="assets/js/challenge.js?v=20261213c"></script>
+  <script src="assets/js/challenge.js?v=20261214a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

@@ -684,6 +684,185 @@
     };
   }
 
+  function hasRichSpinMeta(entry, options) {
+    if (!options || options.showAlbumInfo === false || !entry || !entry.spinMeta) return false;
+    const m = entry.spinMeta;
+    return !!(
+      (Array.isArray(m.genres) && m.genres.length) ||
+      (Array.isArray(m.descriptors) && m.descriptors.length) ||
+      (m.rating && Number(m.rating) > 0) ||
+      m.runtime
+    );
+  }
+
+  function drawStarPath(ctx, cx, cy, outerR, innerR) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = (Math.PI / 5) * i - Math.PI / 2;
+      const px = cx + Math.cos(angle) * r;
+      const py = cy + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function drawStarsRow(ctx, x, y, rating, starSize, theme, align = "left") {
+    const val = Math.max(0, Math.min(5, Number(rating) || 0));
+    if (!val) return 0;
+    const gap = Math.max(2, Math.round(starSize * 0.2));
+    const totalW = 5 * starSize + 4 * gap;
+    const startX = align === "right" ? x - totalW : align === "center" ? x - totalW / 2 : x;
+    const fillCol = theme.id === "terminal" ? theme.accent : (theme.id === "obsidian" ? "#fbbf24" : "#d97706");
+    const emptyCol = theme.id === "terminal" ? "rgba(51, 255, 153, 0.24)" : (theme.id === "obsidian" ? "rgba(255, 255, 255, 0.18)" : "rgba(15, 23, 42, 0.16)");
+
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const cx = startX + i * (starSize + gap) + starSize / 2;
+      const cy = y + starSize / 2;
+      const outerR = starSize / 2;
+      const innerR = outerR * 0.44;
+      const diff = val - i;
+
+      // Empty base star
+      drawStarPath(ctx, cx, cy, outerR, innerR);
+      ctx.fillStyle = emptyCol;
+      ctx.fill();
+
+      if (diff >= 0.75) {
+        drawStarPath(ctx, cx, cy, outerR, innerR);
+        ctx.fillStyle = fillCol;
+        ctx.fill();
+      } else if (diff >= 0.25) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(startX + i * (starSize + gap), y - 1, starSize / 2, starSize + 2);
+        ctx.clip();
+        drawStarPath(ctx, cx, cy, outerR, innerR);
+        ctx.fillStyle = fillCol;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+    return totalW;
+  }
+
+  function drawAlbumDossierBox(ctx, x, y, w, h, entry, theme) {
+    const m = entry && entry.spinMeta;
+    if (!m) return;
+    const genres = Array.isArray(m.genres) ? m.genres.slice(0, 4) : [];
+    const secGenres = Array.isArray(m.secondary_genres) ? m.secondary_genres.slice(0, 2) : [];
+    const descriptors = Array.isArray(m.descriptors) ? m.descriptors.slice(0, 6) : [];
+    const rating = m.rating && Number(m.rating) > 0 ? Number(m.rating) : null;
+    const runtime = m.runtime ? String(m.runtime).trim() : "";
+
+    ctx.save();
+    if (theme.chrome === "dos") {
+      ctx.fillStyle = "rgba(51, 255, 153, 0.06)";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "rgba(51, 255, 153, 0.36)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.setLineDash([]);
+
+      let ty = y + 14;
+      ctx.textBaseline = "top";
+      ctx.fillStyle = theme.accent;
+      ctx.font = `700 11px ${theme.monoFont}`;
+      const hdrLeft = [m.type ? m.type.toUpperCase() : "ALBUM", runtime ? `RUNTIME ${runtime.toUpperCase()}` : ""].filter(Boolean).join(" // ");
+      ctx.fillText(truncate(ctx, `> ${hdrLeft}`, w - 150), x + 14, ty);
+      if (rating) {
+        drawStarsRow(ctx, x + w - 14, ty - 1, rating, 13, theme, "right");
+      }
+      ty += 24;
+
+      if (genres.length || secGenres.length) {
+        ctx.fillStyle = theme.ink;
+        ctx.font = `600 11.5px ${theme.monoFont}`;
+        const gLine = `GENRES: ${[...genres, ...secGenres].join(" / ").toUpperCase()}`;
+        ctx.fillText(truncate(ctx, gLine, w - 28), x + 14, ty);
+        ty += 21;
+      }
+      if (descriptors.length && ty + 16 < y + h) {
+        ctx.fillStyle = theme.inkMuted;
+        ctx.font = `500 11px ${theme.monoFont}`;
+        ctx.fillText(truncate(ctx, `DESC:   ${descriptors.join(" · ").toUpperCase()}`, w - 28), x + 14, ty);
+      }
+      ctx.restore();
+      return;
+    }
+
+    roundRect(ctx, x, y, w, h, 8);
+    ctx.fillStyle = theme.id === "obsidian"
+      ? "rgba(255, 255, 255, 0.04)"
+      : theme.id === "editorial"
+      ? "rgba(20, 20, 19, 0.035)"
+      : "rgba(226, 242, 254, 0.65)";
+    ctx.fill();
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    let ty = y + 14;
+    ctx.textBaseline = "top";
+    ctx.fillStyle = theme.accent;
+    ctx.font = `700 10.5px ${theme.monoFont}`;
+    const kicker = [
+      entry.album ? `FROM ${entry.album.toUpperCase()}` : "ALBUM METADATA",
+      runtime ? runtime.toUpperCase() : ""
+    ].filter(Boolean).join("  ·  ");
+    ctx.fillText(truncate(ctx, kicker, w - 140), x + 16, ty);
+
+    if (rating) {
+      drawStarsRow(ctx, x + w - 16, ty - 2, rating, 14, theme, "right");
+    }
+    ty += 26;
+
+    // Genre pills
+    const allTags = [
+      ...genres.map((g) => ({ text: g, sec: false })),
+      ...secGenres.map((g) => ({ text: g, sec: true }))
+    ];
+    if (allTags.length) {
+      let px = x + 16;
+      const maxX = x + w - 16;
+      const pillH = 24;
+      for (const tag of allTags) {
+        ctx.font = `${tag.sec ? "italic 600" : "700"} 11.5px ${theme.bodyFont}`;
+        const tw = Math.ceil(ctx.measureText(tag.text).width);
+        const pw = tw + 18;
+        if (px + pw > maxX) break;
+        roundRect(ctx, px, ty, pw, pillH, 999);
+        ctx.fillStyle = theme.id === "obsidian"
+          ? "rgba(255, 255, 255, 0.08)"
+          : "#ffffff";
+        ctx.fill();
+        ctx.strokeStyle = theme.cardBorder;
+        ctx.lineWidth = 1;
+        if (tag.sec) ctx.setLineDash([3, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = tag.sec ? theme.inkMuted : theme.ink;
+        ctx.textBaseline = "middle";
+        ctx.fillText(tag.text, px + 9, ty + pillH / 2 + 0.5);
+        px += pw + 7;
+      }
+      ty += pillH + 10;
+    }
+
+    if (descriptors.length && ty + 14 < y + h) {
+      ctx.fillStyle = theme.inkMuted;
+      ctx.font = `500 11.5px ${theme.monoFont}`;
+      ctx.textBaseline = "top";
+      ctx.fillText(truncate(ctx, descriptors.join(" · "), w - 32), x + 16, ty);
+    }
+
+    ctx.restore();
+  }
+
   // ==========================================================================
   // DAY FORMAT 1: SQUARE 1:1 (1080 x 1080 @2x)
   // ==========================================================================
@@ -715,11 +894,80 @@
         ctx.stroke();
 
         const hasNote = options.showNotes && entry && entry.note && entry.note.trim();
-        const coverSize = hasNote ? 486 : 540;
-        const coverX = pad + Math.floor((innerW - coverSize) / 2);
-        const coverY = cy + 32;
+        const richMeta = hasRichSpinMeta(entry, options);
 
-        if (entry) {
+        if (entry && richMeta) {
+          // Top Split (Cover Left + Typography Right) + Full-Width Album Dossier Below
+          const innerPad = 34;
+          const dossierH = 128;
+          const topAvailH = cardH - innerPad * 2 - dossierH - 26;
+          const coverSize = Math.min(460, topAvailH);
+          const coverX = pad + innerPad;
+          const coverY = cy + innerPad + Math.max(0, Math.floor((topAvailH - coverSize) / 2));
+
+          drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
+
+          const rx = coverX + coverSize + 34;
+          const rw = pad + innerW - rx - innerPad;
+          let ty = coverY + 12;
+
+          ctx.save();
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.accent;
+          ctx.font = `700 12px ${theme.monoFont}`;
+          ctx.fillText(formatFullDate(iso).toUpperCase(), rx, ty);
+          ty += 28;
+
+          ctx.fillStyle = theme.ink;
+          const songPx = theme.id === "terminal" ? 30 : 48;
+          ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songPx}px ${theme.displayFont}`;
+          const titleLines = wrapLines(ctx, entry.title || "Untitled", rw, 2);
+          titleLines.forEach((ln) => {
+            ctx.fillText(ln, rx, ty);
+            ty += songPx + 4;
+          });
+          ty += 8;
+
+          ctx.fillStyle = theme.inkMuted;
+          ctx.font = `700 20px ${theme.bodyFont}`;
+          ctx.fillText(truncate(ctx, entry.artist || "", rw), rx, ty);
+          ty += 30;
+
+          const albumLine = entry.album
+            ? `${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`
+            : (entry.release_year ? String(entry.release_year) : "");
+          if (albumLine) {
+            ctx.fillStyle = theme.inkFaint;
+            ctx.font = `600 13.5px ${theme.monoFont}`;
+            ctx.fillText(truncate(ctx, albumLine, rw), rx, ty);
+            ty += 28;
+          }
+
+          if (hasNote) {
+            ty += 8;
+            ctx.fillStyle = theme.inkMuted;
+            ctx.font = `italic 500 16px ${theme.bodyFont}`;
+            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, rw, 4);
+            noteLines.forEach((ln) => {
+              ctx.fillText(ln, rx, ty);
+              ty += 23;
+            });
+          }
+          ctx.restore();
+
+          drawAlbumDossierBox(
+            ctx,
+            pad + innerPad,
+            cy + cardH - innerPad - dossierH,
+            innerW - innerPad * 2,
+            dossierH,
+            entry,
+            theme
+          );
+        } else if (entry) {
+          const coverSize = hasNote ? 486 : 540;
+          const coverX = pad + Math.floor((innerW - coverSize) / 2);
+          const coverY = cy + 32;
           drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
 
           const textY = coverY + coverSize + 24;
@@ -758,7 +1006,9 @@
           }
           ctx.restore();
         } else {
-          drawEmptySlot(ctx, coverX, coverY, coverSize, formatShortDate(iso).toUpperCase(), theme);
+          const coverSize = 520;
+          const coverX = pad + Math.floor((innerW - coverSize) / 2);
+          drawEmptySlot(ctx, coverX, cy + 32, coverSize, formatShortDate(iso).toUpperCase(), theme);
         }
 
         drawFooter(ctx, pad, H - pad - footerH + 4, innerW, meta, theme);
@@ -800,14 +1050,16 @@
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        const coverSize = Math.min(760, innerW - 88);
+        const richMeta = hasRichSpinMeta(entry, options);
+        const dossierH = richMeta ? 132 : 0;
+        const coverSize = Math.min(richMeta ? 640 : 760, innerW - 88);
         const coverX = sidePad + Math.floor((innerW - coverSize) / 2);
-        const coverY = cy + 44;
+        const coverY = cy + 38;
 
         if (entry) {
           drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
 
-          const infoY = coverY + coverSize + 36;
+          const infoY = coverY + coverSize + 30;
           const textW = innerW - 88;
           const centerX = sidePad + innerW / 2;
 
@@ -820,14 +1072,14 @@
           ctx.fillText(formatFullDate(iso).toUpperCase(), centerX, infoY);
 
           ctx.fillStyle = theme.ink;
-          const songPx = theme.id === "terminal" ? 36 : 56;
+          const songPx = theme.id === "terminal" ? 36 : 54;
           ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songPx}px ${theme.displayFont}`;
           const titleLines = wrapLines(ctx, entry.title || "Untitled", textW, 2);
           titleLines.forEach((ln, i) => {
-            ctx.fillText(ln, centerX, infoY + 26 + i * (songPx + 4));
+            ctx.fillText(ln, centerX, infoY + 24 + i * (songPx + 4));
           });
 
-          const afterTitleY = infoY + 26 + titleLines.length * (songPx + 4) + 12;
+          const afterTitleY = infoY + 24 + titleLines.length * (songPx + 4) + 10;
           ctx.fillStyle = theme.inkMuted;
           ctx.font = `700 22px ${theme.bodyFont}`;
           ctx.fillText(truncate(ctx, entry.artist || "", textW), centerX, afterTitleY);
@@ -838,22 +1090,34 @@
           if (albumLine) {
             ctx.fillStyle = theme.inkFaint;
             ctx.font = `600 15px ${theme.monoFont}`;
-            ctx.fillText(truncate(ctx, albumLine, textW), centerX, afterTitleY + 34);
+            ctx.fillText(truncate(ctx, albumLine, textW), centerX, afterTitleY + 32);
           }
 
           if (options.showNotes && entry.note && entry.note.trim()) {
-            const noteY = afterTitleY + (albumLine ? 76 : 48);
+            const noteY = afterTitleY + (albumLine ? 68 : 44);
             ctx.fillStyle = theme.rule;
-            ctx.fillRect(centerX - 60, noteY - 14, 120, 1);
+            ctx.fillRect(centerX - 60, noteY - 12, 120, 1);
 
             ctx.fillStyle = theme.inkMuted;
-            ctx.font = `italic 500 18px ${theme.bodyFont}`;
-            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, textW - 20, 4);
+            ctx.font = `italic 500 17.5px ${theme.bodyFont}`;
+            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, textW - 20, richMeta ? 3 : 4);
             noteLines.forEach((ln, idx) => {
-              ctx.fillText(ln, centerX, noteY + idx * 27);
+              ctx.fillText(ln, centerX, noteY + idx * 25);
             });
           }
           ctx.restore();
+
+          if (richMeta) {
+            drawAlbumDossierBox(
+              ctx,
+              sidePad + 36,
+              cy + cardH - 30 - dossierH,
+              innerW - 72,
+              dossierH,
+              entry,
+              theme
+            );
+          }
         } else {
           drawEmptySlot(ctx, coverX, coverY, coverSize, formatShortDate(iso).toUpperCase(), theme);
         }
@@ -937,21 +1201,30 @@
             ty += 36;
           }
 
+          const richMeta = hasRichSpinMeta(entry, options);
           if (options.showNotes && entry.note && entry.note.trim()) {
-            ty += 10;
+            ty += 8;
             ctx.fillStyle = theme.rule;
             ctx.fillRect(rx, ty, Math.min(220, rw), 1);
-            ty += 22;
+            ty += 18;
 
             ctx.fillStyle = theme.inkMuted;
-            ctx.font = `italic 500 19px ${theme.bodyFont}`;
-            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, rw, 5);
+            ctx.font = `italic 500 18px ${theme.bodyFont}`;
+            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, rw, richMeta ? 3 : 5);
             noteLines.forEach((ln) => {
               ctx.fillText(ln, rx, ty);
-              ty += 28;
+              ty += 26;
             });
           }
           ctx.restore();
+
+          if (richMeta) {
+            const dossierH = 122;
+            const dossierY = Math.max(ty + 14, coverY + coverSize - dossierH);
+            if (dossierY + dossierH <= cy + cardH - 18) {
+              drawAlbumDossierBox(ctx, rx, dossierY, rw, dossierH, entry, theme);
+            }
+          }
         } else {
           drawEmptySlot(ctx, coverX, coverY, coverSize, formatShortDate(iso).toUpperCase(), theme);
         }
@@ -1061,18 +1334,30 @@
             const rightMeta = entry.album
               ? `${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`
               : (entry.release_year ? String(entry.release_year) : "");
+            const spinMeta = options.showAlbumInfo ? entry.spinMeta : null;
+            const starW = spinMeta && spinMeta.rating
+              ? drawStarsRow(ctx, pad + innerW - 20, midY, spinMeta.rating, 12, theme, "right") + 10
+              : 0;
             if (rightMeta) {
               ctx.textAlign = "right";
               ctx.fillStyle = theme.inkMuted;
               ctx.font = `600 11.5px ${theme.monoFont}`;
-              ctx.fillText(truncate(ctx, rightMeta, 260), pad + innerW - 20, midY);
+              ctx.fillText(truncate(ctx, rightMeta, 260), pad + innerW - 20 - starW, midY);
               ctx.textAlign = "left";
             }
 
+            const genreStr = spinMeta && Array.isArray(spinMeta.genres) && spinMeta.genres.length
+              ? spinMeta.genres.slice(0, 2).join(" · ")
+              : "";
             if (options.showNotes && entry.note && entry.note.trim()) {
               ctx.fillStyle = theme.inkMuted;
               ctx.font = `italic 500 12.5px ${theme.bodyFont}`;
-              ctx.fillText(truncate(ctx, `“${entry.note.trim()}”`, textW), textX, midY + 22);
+              const noteLine = genreStr ? `${genreStr}  —  “${entry.note.trim()}”` : `“${entry.note.trim()}”`;
+              ctx.fillText(truncate(ctx, noteLine, textW), textX, midY + 22);
+            } else if (genreStr) {
+              ctx.fillStyle = theme.inkFaint;
+              ctx.font = `600 10.5px ${theme.monoFont}`;
+              ctx.fillText(truncate(ctx, genreStr, textW), textX, midY + 20);
             }
           } else {
             ctx.fillStyle = theme.inkFaint;
@@ -1148,15 +1433,21 @@
           ctx.fillText(`${SHORT_DAYS[d.dayOfWeek]}  ·  ${formatMonthDay(d.iso).toUpperCase()}`, tx, imgY + 4);
 
           if (d.entry) {
+            const sm = options.showAlbumInfo ? d.entry.spinMeta : null;
+            if (sm && sm.rating) {
+              drawStarsRow(ctx, pad + innerW - 20, imgY + 3, sm.rating, 11, theme, "right");
+            }
             ctx.fillStyle = theme.ink;
             ctx.font = `700 19px ${theme.bodyFont}`;
             ctx.fillText(truncate(ctx, d.entry.title || "Untitled", tw), tx, imgY + 22);
 
             ctx.fillStyle = theme.inkMuted;
             ctx.font = `600 13px ${theme.bodyFont}`;
+            const gStr = sm && Array.isArray(sm.genres) && sm.genres.length ? sm.genres.slice(0, 2).join(" / ") : "";
             const sub = [
               d.entry.artist || "",
-              d.entry.album ? `${d.entry.album}${d.entry.release_year ? ` (${d.entry.release_year})` : ""}` : (d.entry.release_year ? String(d.entry.release_year) : "")
+              d.entry.album ? `${d.entry.album}${d.entry.release_year ? ` (${d.entry.release_year})` : ""}` : (d.entry.release_year ? String(d.entry.release_year) : ""),
+              gStr
             ].filter(Boolean).join("  ·  ");
             ctx.fillText(truncate(ctx, sub, tw), tx, imgY + 48);
 
@@ -1240,6 +1531,10 @@
           ctx.fillText(`${FULL_DAYS[d.dayOfWeek].toUpperCase()}  ·  ${formatMonthDay(d.iso).toUpperCase()}`, tx, imgY + 6);
 
           if (d.entry) {
+            const sm = options.showAlbumInfo ? d.entry.spinMeta : null;
+            if (sm && sm.rating) {
+              drawStarsRow(ctx, sidePad + innerW - 22, imgY + 5, sm.rating, 13, theme, "right");
+            }
             ctx.fillStyle = theme.ink;
             ctx.font = `700 24px ${theme.bodyFont}`;
             ctx.fillText(truncate(ctx, d.entry.title || "Untitled", tw), tx, imgY + 28);
@@ -1248,9 +1543,13 @@
             ctx.font = `600 16px ${theme.bodyFont}`;
             ctx.fillText(truncate(ctx, d.entry.artist || "", tw), tx, imgY + 60);
 
-            const albumStr = d.entry.album
-              ? `${d.entry.album}${d.entry.release_year ? ` (${d.entry.release_year})` : ""}`
-              : (d.entry.release_year ? String(d.entry.release_year) : "");
+            const gStr = sm && Array.isArray(sm.genres) && sm.genres.length ? sm.genres.slice(0, 2).join(" / ") : "";
+            const albumStr = [
+              d.entry.album
+                ? `${d.entry.album}${d.entry.release_year ? ` (${d.entry.release_year})` : ""}`
+                : (d.entry.release_year ? String(d.entry.release_year) : ""),
+              gStr
+            ].filter(Boolean).join("  ·  ");
             if (albumStr) {
               ctx.fillStyle = theme.inkFaint;
               ctx.font = `600 12.5px ${theme.monoFont}`;
@@ -1285,9 +1584,10 @@
     const format = options.format || (scope === "week" ? "poster" : "square");
     const scale = Number(options.scale) || 2;
     const showNotes = options.showNotes !== false;
+    const showAlbumInfo = options.showAlbumInfo !== false;
 
     await ensureExportFonts();
-    const opts = { showNotes };
+    const opts = { showNotes, showAlbumInfo };
 
     let layout;
     const urls = [];

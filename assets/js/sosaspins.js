@@ -571,7 +571,8 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
   const queueModalBody = document.getElementById("queueModalBody");
 
   // Form inputs
-  const fetchCoverBtn = document.getElementById("fetchCoverBtn");
+  const uploadSpinCoverBtn = document.getElementById("uploadSpinCoverBtn");
+  const spinCoverFileInput = document.getElementById("spinCoverFileInput");
   const previewImg = document.getElementById("previewImg");
   const logCoverUrl = document.getElementById("logCoverUrl");
   const logSecondaryGenres = document.getElementById("logSecondaryGenres");
@@ -12134,121 +12135,41 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     return covers;
   }
 
-  let coverFetchSeq = 0;
-
-  if (fetchCoverBtn) {
-    fetchCoverBtn.addEventListener("click", async () => {
-      const rawArtist = logArtist.value.trim();
-      const rawTitle = logTitle.value.trim();
-      if (!rawArtist || !rawTitle) {
-        alert("Please provide an Artist and Release Title first.");
-        return;
-      }
-
-      const mySeq = ++coverFetchSeq;
-      const modalSessionAtStart = spinModalSessionId;
-      const artist = cleanSearchQuery(rawArtist);
-      const title = cleanSearchQuery(rawTitle);
-
-      fetchCoverBtn.disabled = true;
-      fetchCoverBtn.textContent = "Fetching...";
-      if (artThumbnailsRow) artThumbnailsRow.innerHTML = "";
-      if (artCandidatesContainer) artCandidatesContainer.style.display = "none";
-
-      const candidateCovers = [];
-
+  // Direct R2 Cover Upload from Log Spin Modal
+  if (uploadSpinCoverBtn && spinCoverFileInput) {
+    uploadSpinCoverBtn.addEventListener("click", () => {
+      if (!isAdmin) return alert("Admin authentication required.");
+      spinCoverFileInput.click();
+    });
+    spinCoverFileInput.addEventListener("change", async () => {
+      const file = spinCoverFileInput.files && spinCoverFileInput.files[0];
+      spinCoverFileInput.value = "";
+      if (!file) return;
+      uploadSpinCoverBtn.disabled = true;
       try {
-        const itunesPromise = (async () => {
-          try {
-            const query = encodeURIComponent(`${artist} ${title}`);
-            const itunesRes = await fetch(`https://itunes.apple.com/search?term=${query}&entity=album&limit=6`);
-            const itunesData = await itunesRes.json();
-
-            if (itunesData.results && itunesData.results.length > 0) {
-              itunesData.results.forEach((match) => {
-                if (match.artworkUrl100) {
-                  const highRes = match.artworkUrl100.replace("100x100bb.jpg", "600x600bb.jpg");
-                  const year = match.releaseDate ? new Date(match.releaseDate).getFullYear() : null;
-                  if (!candidateCovers.some(c => c.url === highRes)) {
-                    candidateCovers.push({ url: highRes, source: "Apple", year: year });
-                  }
-                }
-              });
-            }
-          } catch (err) {
-            console.warn("iTunes error:", err);
-          }
-        })();
-
-        const lastFmPromise = (async () => {
-          try {
-            const lfmCovers = await fetchLastFmCovers(artist, title);
-            lfmCovers.forEach(item => {
-              if (!candidateCovers.some(c => c.url === item.url)) {
-                candidateCovers.push(item);
-              }
-            });
-          } catch (err) {
-            console.warn("Last.fm error:", err);
-          }
-        })();
-
-        const mbPromise = (async () => {
-          let timeoutId = null;
-          try {
-            const controller = new AbortController();
-            timeoutId = setTimeout(() => controller.abort(), 3500);
-            const mbQuery = encodeURIComponent(`release:"${title}" AND artist:"${artist}"`);
-            const mbRes = await fetch(`https://musicbrainz.org/ws/2/release/?query=${mbQuery}&fmt=json&limit=4`, {
-              headers: { "User-Agent": "SosaSpins/1.0 ( personal-listening-log )" },
-              signal: controller.signal
-            });
-            const mbData = await mbRes.json();
-
-            if (mbData.releases && mbData.releases.length > 0) {
-              for (const rel of mbData.releases) {
-                const caaUrl = `https://coverartarchive.org/release/${rel.id}/front-500`;
-                const year = rel.date ? parseInt(rel.date.slice(0, 4), 10) : null;
-                if (!candidateCovers.some(c => c.url === caaUrl)) {
-                  candidateCovers.push({ url: caaUrl, source: "MusicBrainz", year: year });
-                }
-              }
-            }
-          } catch (err) {
-            console.warn("MB error:", err);
-          } finally {
-            if (timeoutId) clearTimeout(timeoutId);
-          }
-        })();
-
-        await Promise.allSettled([itunesPromise, lastFmPromise, mbPromise]);
-      } catch (fatalErr) {
-        console.error("Cover fetcher error:", fatalErr);
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (!token) throw new Error("Admin session required to upload cover to R2.");
+        const artistSlug = (logArtist?.value || "spin").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 28);
+        const titleSlug = (logTitle?.value || "cover").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 28);
+        const ext = (window.SosaShared && typeof window.SosaShared.getImageExtFromMime === "function")
+          ? window.SosaShared.getImageExtFromMime(file.type, file.name)
+          : "jpg";
+        const url = await window.SosaShared.r2UploadFile({
+          endpoint: R2_UPLOAD_ENDPOINT,
+          token,
+          file,
+          folder: "covers",
+          filename: `${artistSlug}_${titleSlug}_${Date.now()}.${ext}`
+        });
+        if (previewImg) previewImg.src = url;
+        if (logCoverUrl) logCoverUrl.value = url;
+      } catch (err) {
+        console.error("R2 cover upload failed:", err);
+        alert("Cover upload failed: " + (err.message || err));
       } finally {
-        if (mySeq === coverFetchSeq) {
-          fetchCoverBtn.disabled = false;
-          fetchCoverBtn.textContent = "Fetch Art";
-        }
+        uploadSpinCoverBtn.disabled = false;
       }
-
-      if (mySeq !== coverFetchSeq || spinModalSessionId !== modalSessionAtStart) return;
-
-      if (candidateCovers.length === 0) {
-        alert(`No cover art found for "${rawArtist} — ${rawTitle}".`);
-        return;
-      }
-
-      if (artCandidatesContainer) artCandidatesContainer.style.display = "flex";
-      if (artThumbnailsRow) {
-        artThumbnailsRow.innerHTML = candidateCovers.map((item, idx) => `
-          <div class="art-choice-item ${idx === 0 ? 'selected' : ''}" data-art-url="${escapeHtml(item.url)}" data-art-year="${item.year || ''}" onclick="selectCandidateArt(this.dataset.artUrl, this.dataset.artYear ? Number(this.dataset.artYear) : null, this)">
-            <img src="${escapeHtml(item.url)}" alt="Option ${idx + 1}" loading="lazy" onerror="this.parentElement.remove()">
-            <span>${item.source}</span>
-          </div>
-        `).join("");
-      }
-
-      selectCandidateArt(candidateCovers[0].url, candidateCovers[0].year, null);
     });
   }
 
@@ -12809,40 +12730,9 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     return `${minutes}m ${seconds}s`;
   }
 
-  // Lookup release duration from iTunes API
-  async function fetchAlbumRuntime(artist, title) {
-    try {
-      const cleanA = (artist || "").replace(/[^\w\s]/gi, " ").replace(/\s+/g, " ").trim();
-      const cleanT = (title || "").replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^\w\s]/gi, " ").replace(/\s+/g, " ").trim();
-      const term = encodeURIComponent(`${cleanA} ${cleanT}`);
-
-      const res = await fetch(`https://itunes.apple.com/search?term=${term}&entity=album&limit=5`);
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!data.results || data.results.length === 0) return null;
-
-      // Match the most relevant collection
-      const match = data.results.find(a =>
-        (a.collectionName || "").toLowerCase().includes(cleanT.toLowerCase()) ||
-        (a.artistName || "").toLowerCase().includes(cleanA.toLowerCase())
-      ) || data.results[0];
-
-      if (!match || !match.collectionId) return null;
-
-      // Lookup tracks to sum duration
-      const tracksRes = await fetch(`https://itunes.apple.com/lookup?id=${match.collectionId}&entity=song`);
-      if (!tracksRes.ok) return null;
-      const tracksData = await tracksRes.json();
-
-      const songs = (tracksData.results || []).filter(item => item.wrapperType === "track");
-      if (songs.length === 0) return null;
-
-      const totalMs = songs.reduce((sum, song) => sum + (song.trackTimeMillis || 0), 0);
-      return formatMillisecondsToRuntime(totalMs);
-    } catch (err) {
-      console.warn(`Could not fetch runtime for "${artist} - ${title}":`, err);
-      return null;
-    }
+  // Legacy iTunes runtime fetcher removed (runtimes are imported directly via RYM)
+  async function fetchAlbumRuntime() {
+    return null;
   }
 
   // Batch Backfill Runner

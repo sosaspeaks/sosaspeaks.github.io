@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261207h">
   <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261213a">
-  <link rel="stylesheet" href="assets/css/crates.css?v=20261213i">
+  <link rel="stylesheet" href="assets/css/crates.css?v=20261214a">
   <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261212h">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -440,94 +440,6 @@
 
   <!-- Genre Hierarchy Modal is self-mounted by assets/js/genre-hierarchy-modal.js -->
 
-  <!-- ====================================================================== -->
-  <!-- ADMIN MODAL 3: PROMOTE 7" SINGLE -> LP IN CHALLENGE BACKLOG            -->
-  <!-- ====================================================================== -->
-  <div id="promoteLpModal" class="sosa-modal-backdrop" style="display: none;">
-    <div class="window glass w7-modal-window crates-promote-modal-window" role="dialog" aria-modal="true" aria-labelledby="promoteLpTitle">
-      <div class="title-bar">
-        <div class="title-bar-text" id="promoteLpTitle">
-          <i class='bx bx-up-arrow-circle' style="color: #0284c7; vertical-align: middle; margin-right: 5px;"></i>
-          <span>Promote 7&quot; Single to LP Backlog</span>
-        </div>
-        <div class="title-bar-controls">
-          <button type="button" id="closePromoteLpBtn" aria-label="Close" class="is-close"></button>
-        </div>
-      </div>
-
-      <form id="promoteLpForm" class="window-body crates-modal-form">
-        <input type="hidden" id="promoteSingleId" value="">
-        <p class="crates-promote-intro">
-          Queue the full LP into your <strong>Challenge Backlog</strong> (<code>challenge_backlog</code>) and link this 7&quot; single as <strong>Promote to LP</strong>.
-        </p>
-
-        <div class="add-album-top-row crates-form-top-row">
-          <div class="modal-cover-preview">
-            <div class="w7-preview-box">
-              <img
-                id="promotePreviewImg"
-                src="assets/images/spins/placeholder.png"
-                alt="LP Cover Preview"
-                onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';"
-              >
-            </div>
-            <div class="modal-cover-btns">
-              <button type="button" id="promoteFetchCoverBtn" class="aero-btn-action modal-cover-icon-btn" aria-label="Fetch LP Cover Art">
-                <i class='bx bx-image-alt'></i>
-                <span class="aero-icon-tooltip">Fetch LP Cover</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="add-album-inputs-group">
-            <div>
-              <label for="promoteArtistInput" class="crates-field-label">Artist *</label>
-              <input type="text" id="promoteArtistInput" class="sosa-search-input" required>
-            </div>
-            <div>
-              <label for="promoteAlbumTitleInput" class="crates-field-label">Full LP / Album Title *</label>
-              <input type="text" id="promoteAlbumTitleInput" class="sosa-search-input" placeholder="Enter the parent LP title" required>
-            </div>
-            <div class="crates-split-2">
-              <div>
-                <label for="promoteYearInput" class="crates-field-label">Release Year</label>
-                <input type="number" id="promoteYearInput" class="sosa-search-input" min="1900" max="2100">
-              </div>
-              <div>
-                <span class="crates-field-label">Target Challenge Month *</span>
-                <div class="crates-parent-picker-wrap">
-                  <button type="button" id="promoteMonthPickerBtn" class="aero-command-btn crates-parent-picker-btn" style="width: 100%;" aria-haspopup="listbox" aria-expanded="false">
-                    <span id="promoteMonthPickerLabel">Loading months...</span>
-                    <i class='bx bx-chevron-down'></i>
-                  </button>
-                  <div id="promoteMonthPickerMenu" class="aero-menu-dropdown crates-parent-dropdown" role="listbox" style="display: none;"></div>
-                </div>
-              </div>
-            </div>
-            <div>
-              <label for="promoteCoverUrlInput" class="crates-field-label">LP Cover URL</label>
-              <input type="text" id="promoteCoverUrlInput" class="sosa-search-input">
-            </div>
-          </div>
-        </div>
-
-        <div id="promoteStatusMsg" class="crates-form-status" style="display: none;"></div>
-
-        <div class="crates-modal-footer">
-          <button type="button" id="promoteMarkOnlyBtn" class="aero-btn-action" title="Mark status as Promote LP without inserting into challenge_backlog yet">
-            Just Mark Status
-          </button>
-          <div style="display: flex; gap: 8px; margin-left: auto;">
-            <button type="button" id="cancelPromoteLpBtn" class="aero-btn-action">Cancel</button>
-            <button type="submit" id="confirmPromoteLpBtn" class="aero-btn-action primary-save-btn">
-              Send LP to Backlog
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- ADMIN SECURITY / AUTH MODAL -->
   <div id="adminAuthModal" class="sosa-modal-backdrop" style="display: none;">
     <div class="modal-dialog w7-window window glass w7-modal-window w7-auth-window">
@@ -667,7 +579,7 @@
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/crates-core.js?v=20261213c"></script>
   <script src="assets/js/genre-hierarchy-modal.js?v=20261212m"></script>
-  <script src="assets/js/crates.js?v=20261213k"></script>
+  <script src="assets/js/crates.js?v=20261214a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

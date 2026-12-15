@@ -107,116 +107,7 @@
     });
   }
 
-  async function queryItunesSongs(term, limit = 50) {
-    const cleanTerm = String(term || "").trim();
-    if (!cleanTerm) return [];
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTerm)}&media=music&entity=song&limit=${limit}`;
-    try {
-      const data = await fetchJsonp(url);
-      return Array.isArray(data?.results) ? data.results : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function scoreItunesResult(item, trackTitle, targetDurationSec, artist, album) {
-    if (!item?.previewUrl || !item?.trackName) return 0;
-    let score = titleSimilarityScore(trackTitle, item.trackName);
-    if (score <= 0) return 0;
-
-    if (artist) {
-      const artistSim = titleSimilarityScore(artist, item.artistName || "");
-      if (artistSim >= 0.7) score += 0.14;
-      else if (artistSim < 0.35) score -= 0.25;
-    }
-    if (album && item.collectionName) {
-      const albumSim = titleSimilarityScore(album, item.collectionName);
-      if (albumSim >= 0.65) score += 0.1;
-    }
-
-    const candSec = Number.isFinite(item.trackTimeMillis) ? Math.round(item.trackTimeMillis / 1000) : null;
-    if (targetDurationSec && candSec) {
-      const diff = Math.abs(targetDurationSec - candSec);
-      if (diff <= 4) score += 0.18;
-      else if (diff <= 10) score += 0.1;
-      else if (diff > 60) score -= 0.25;
-    }
-
-    return Number(Math.max(0, Math.min(1.4, score)).toFixed(4));
-  }
-
-  function mapItunesCandidate(item, score) {
-    const sec = Number.isFinite(item.trackTimeMillis) ? Math.round(item.trackTimeMillis / 1000) : null;
-    return {
-      source: "itunes",
-      isPreview30s: true,
-      title: String(item.trackName || ""),
-      channel: [item.artistName, item.collectionName].filter(Boolean).join(" — "),
-      durationSec: sec,
-      durationText: formatSecondsText(sec),
-      thumbnail: item.artworkUrl60 || "",
-      url: String(item.previewUrl || ""),
-      score,
-    };
-  }
-
-  async function fetchItunesTrackCandidates({ artist, album, trackTitle, targetDurationSec, limit = 3 }) {
-    const term = [artist, trackTitle].filter(Boolean).join(" ").trim();
-    const results = await queryItunesSongs(term, 15);
-    const scored = results
-      .map((item) => {
-        const score = scoreItunesResult(item, trackTitle, targetDurationSec, artist, album);
-        return score >= 0.5 ? mapItunesCandidate(item, score) : null;
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.score - a.score);
-    return scored.slice(0, limit);
-  }
-
-  async function fetchItunesBatchMatches({ artist, album, tracks }) {
-    const albumTerm = [artist, album].filter(Boolean).join(" ").trim();
-    let pool = albumTerm ? await queryItunesSongs(albumTerm, 50) : [];
-
-    const out = new Array(tracks.length).fill(null);
-    const missingForPerTrack = [];
-    for (let i = 0; i < tracks.length; i++) {
-      const t = tracks[i];
-      if (!t?.title) continue;
-      const targetSec = parseDurationToSeconds(t.duration_sec ?? t.duration);
-      let best = null;
-      for (const item of pool) {
-        const score = scoreItunesResult(item, t.title, targetSec, artist, album);
-        if (score >= 0.55 && (!best || score > best.score)) {
-          best = mapItunesCandidate(item, score);
-        }
-      }
-      if (best) {
-        out[i] = best;
-      } else if (artist) {
-        missingForPerTrack.push({ i, t, targetSec });
-      }
-    }
-
-    const chunkSize = 5;
-    for (let offset = 0; offset < missingForPerTrack.length; offset += chunkSize) {
-      const chunk = missingForPerTrack.slice(offset, offset + chunkSize);
-      await Promise.all(
-        chunk.map(async ({ i, t, targetSec }) => {
-          const perTrack = await fetchItunesTrackCandidates({
-            artist,
-            album,
-            trackTitle: t.title,
-            targetDurationSec: targetSec,
-            limit: 1,
-          });
-          if (perTrack.length && perTrack[0].score >= 0.55) {
-            out[i] = perTrack[0];
-          }
-        })
-      );
-    }
-    return out;
-  }
+  // Legacy iTunes 30s JSONP fallback removed — tracks resolve via Cloudflare Worker (/resolve-tracks) only.
 
   async function callWorkerResolve(payload, getAccessToken) {
     const token = typeof getAccessToken === "function" ? await getAccessToken() : "";
@@ -351,7 +242,6 @@
 
     if (!modalEl || !tracksListEl) return;
 
-    let includeItunesFallback = false;
     let allowYoutubeFallback = false;
 
     const closeOnModalHide = () => closeActivePopover();
@@ -421,16 +311,6 @@
         }
 
         let candidates = Array.isArray(workerData?.candidates) ? [...workerData.candidates] : [];
-        if (includeItunesFallback && (candidates.length < 3 || !workerData?.hasYoutubeKey || workerErr)) {
-          const itunesHits = await fetchItunesTrackCandidates({
-            artist,
-            album,
-            trackTitle,
-            targetDurationSec: durationSec,
-            limit: 3,
-          });
-          candidates.push(...itunesHits);
-        }
 
         const warnings = [...(workerData?.warnings || [])];
         if (workerErr) warnings.unshift(workerErr);
@@ -457,7 +337,7 @@
                 `;
               })
               .join("")
-          : `<div class="tr-url-popover-empty">No playable matches found.${!includeItunesFallback ? " Try enabling iTunes 30s fallback below." : ""}</div>`;
+          : `<div class="tr-url-popover-empty">No playable matches found.${!allowYoutubeFallback ? " Try enabling YouTube search below." : ""}</div>`;
 
         const warningHtml = warnings.length
           ? `<div class="tr-url-popover-warn">${escapeHtml(warnings[0])}</div>`
@@ -465,10 +345,6 @@
 
         bodyEl.innerHTML = `
           <div class="tr-url-popover-controls" style="flex-direction:column;align-items:flex-start;gap:4px;">
-            <label class="tr-url-check">
-              <input type="checkbox" class="tr-itunes-toggle" ${includeItunesFallback ? "checked" : ""}>
-              <span>Include iTunes 30s preview fallback</span>
-            </label>
             <label class="tr-url-check">
               <input type="checkbox" class="tr-youtube-toggle" ${allowYoutubeFallback ? "checked" : ""}>
               <span>Include YouTube search (uses API quota)</span>
@@ -479,10 +355,6 @@
         `;
         reposition();
 
-        bodyEl.querySelector(".tr-itunes-toggle")?.addEventListener("change", (ev) => {
-          includeItunesFallback = Boolean(ev.target.checked);
-          executeLookup();
-        });
         bodyEl.querySelector(".tr-youtube-toggle")?.addEventListener("change", (ev) => {
           allowYoutubeFallback = Boolean(ev.target.checked);
           executeLookup();
@@ -523,10 +395,6 @@
             <input type="text" id="trBatchSeedInput" class="tr-batch-seed-input" placeholder="https://artist.bandcamp.com/album/..." value="${escapeHtml(draftSeed)}">
           </div>
           <label class="tr-url-check">
-            <input type="checkbox" id="trBatchItunesCheck" ${includeItunesFallback ? "checked" : ""}>
-            <span>Fallback to iTunes 30s previews (.m4a) for missing tracks</span>
-          </label>
-          <label class="tr-url-check">
             <input type="checkbox" id="trBatchYoutubeCheck" ${allowYoutubeFallback ? "checked" : ""}>
             <span>Also search YouTube for missing tracks (uses API quota)</span>
           </label>
@@ -538,7 +406,6 @@
         reposition();
 
         const seedInput = bodyEl.querySelector("#trBatchSeedInput");
-        const itunesCheck = bodyEl.querySelector("#trBatchItunesCheck");
         const youtubeCheck = bodyEl.querySelector("#trBatchYoutubeCheck");
         const runBtn = bodyEl.querySelector("#trBatchRunBtn");
         const statusBox = bodyEl.querySelector("#trBatchStatusBox");
@@ -553,10 +420,6 @@
         seedInput?.addEventListener("input", () => {
           draftSeed = seedInput.value.trim();
           if (typeof setSeedUrl === "function") setSeedUrl(draftSeed);
-        });
-
-        itunesCheck?.addEventListener("change", () => {
-          includeItunesFallback = Boolean(itunesCheck.checked);
         });
 
         youtubeCheck?.addEventListener("change", () => {
@@ -648,26 +511,6 @@
             remainingAfterWorker.push(...emptyTargets);
           }
 
-          if (includeItunesFallback && remainingAfterWorker.length) {
-            runBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Checking iTunes 30s (${remainingAfterWorker.length})...`;
-            setLiveStatus(`<i class='bx bx-loader-alt bx-spin'></i> Checking iTunes 30s fallback for <strong>${remainingAfterWorker.length}</strong> remaining track${remainingAfterWorker.length === 1 ? "" : "s"}...`);
-            const itunesMatches = await fetchItunesBatchMatches({
-              artist: String(latestCtx?.artist || "").trim(),
-              album: String(latestCtx?.album || "").trim(),
-              tracks: remainingAfterWorker,
-            });
-            remainingAfterWorker.forEach((target, pos) => {
-              const hit = itunesMatches[pos];
-              const urlInput = target.row.querySelector(".tr-url-input");
-              if (hit?.url && urlInput && !urlInput.value.trim()) {
-                urlInput.value = hit.url;
-                urlInput.dispatchEvent(new Event("input", { bubbles: true }));
-                usedSources.add("iTunes 30s");
-                filledCount++;
-              }
-            });
-          }
-
           if (filledCount > 0 && typeof onUrlsUpdated === "function") {
             onUrlsUpdated();
           }
@@ -709,7 +552,5 @@
     attachModal,
     closeActivePopover,
     parseDurationToSeconds,
-    fetchItunesTrackCandidates,
-    fetchItunesBatchMatches,
   };
 })(window);
