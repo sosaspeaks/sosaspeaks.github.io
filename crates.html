@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
-  <link rel="stylesheet" href="assets/css/crates.css?v=20261216b">
+  <link rel="stylesheet" href="assets/css/crates.css?v=20261216c">
   <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261216a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -526,6 +526,21 @@
     </p>
   </footer>
 
+  <!-- Linked Spin Detail Aero Modal (in-place viewer — no scroll-limit redirect) -->
+  <div id="linkedSpinModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window crates-spin-detail-window" role="dialog" aria-modal="true" aria-labelledby="linkedSpinModalTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="linkedSpinModalTitle">
+          <i class='bx bx-disc' style="color:#10b981; margin-right:4px;"></i> Linked Spin Details
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeLinkedSpinModalBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body crates-spin-detail-body" id="linkedSpinModalBody"></div>
+    </div>
+  </div>
+
   <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
@@ -579,7 +594,7 @@
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/crates-core.js?v=20261216a"></script>
   <script src="assets/js/genre-hierarchy-modal.js?v=20261212m"></script>
-  <script src="assets/js/crates.js?v=20261216d"></script>
+  <script src="assets/js/crates.js?v=20261216e"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

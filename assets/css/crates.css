@@ -3284,7 +3284,8 @@ body.dark-mode .ledge-ab-tag {
 /* Eliminate fullscreen backdrop-filter GPU flicker over spinning vinyl when modals are open */
 #singleFormModal.sosa-modal-backdrop,
 #promoteLpModal.sosa-modal-backdrop,
-#adminAuthModal.sosa-modal-backdrop {
+#adminAuthModal.sosa-modal-backdrop,
+#linkedSpinModal.sosa-modal-backdrop {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: rgba(15, 23, 42, 0.54) !important;
@@ -3292,8 +3293,193 @@ body.dark-mode .ledge-ab-tag {
 
 body.dark-mode #singleFormModal.sosa-modal-backdrop,
 body.dark-mode #promoteLpModal.sosa-modal-backdrop,
-body.dark-mode #adminAuthModal.sosa-modal-backdrop {
+body.dark-mode #adminAuthModal.sosa-modal-backdrop,
+body.dark-mode #linkedSpinModal.sosa-modal-backdrop {
   background: rgba(2, 6, 23, 0.72) !important;
+}
+
+.crates-spin-detail-window {
+  width: 92%;
+  max-width: 560px;
+  isolation: isolate;
+  contain: layout paint;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.crates-spin-detail-body {
+  padding: 16px !important;
+  max-height: 76vh;
+  overflow-y: auto;
+}
+
+.linked-spin-header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.linked-spin-cover {
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 0;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+}
+
+.linked-spin-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.linked-spin-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+body.dark-mode .linked-spin-title {
+  color: #f8fafc;
+}
+
+.linked-spin-artist {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #047857;
+  margin-top: 2px;
+}
+
+body.dark-mode .linked-spin-artist {
+  color: #34d399;
+}
+
+.linked-spin-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 6px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+body.dark-mode .linked-spin-sub {
+  color: #94a3b8;
+}
+
+.linked-spin-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.linked-spin-stars {
+  color: #d97706;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+body.dark-mode .linked-spin-stars {
+  color: #fbbf24;
+}
+
+.linked-spin-rym {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(14, 165, 233, 0.3);
+  color: #0369a1;
+}
+
+body.dark-mode .linked-spin-rym {
+  color: #7dd3fc;
+}
+
+.linked-spin-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.linked-spin-pill {
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #065f46;
+}
+
+.linked-spin-pill.is-desc {
+  background: rgba(100, 116, 139, 0.1);
+  border-color: rgba(100, 116, 139, 0.28);
+  color: #475569;
+}
+
+body.dark-mode .linked-spin-pill {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.34);
+  color: #6ee7b7;
+}
+
+body.dark-mode .linked-spin-pill.is-desc {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+
+.linked-spin-memo {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 4px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  font-family: "Newsreader", serif;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: #1e293b;
+  white-space: pre-wrap;
+}
+
+body.dark-mode .linked-spin-memo {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+
+.linked-spin-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.record-45-logged-badge {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .linked-spin-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .linked-spin-sub,
+  .linked-spin-rating-row,
+  .linked-spin-pills {
+    justify-content: center;
+  }
 }
 
 body.crates-modal-open .vinyl-disc-45,

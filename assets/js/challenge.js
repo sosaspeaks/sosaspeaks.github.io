@@ -5591,6 +5591,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       updateAdminVisibility();
       renderGrid();
+      if (typeof loadChallengeCrateData === "function") {
+        loadChallengeCrateData(forceRefresh).catch(() => {});
+      }
 
       if (isAdmin) {
         migrateLegacyReasonsInDatabase();
@@ -6422,6 +6425,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (progressFill) progressFill.style.width = `${pct}%`;
 
     updateCurrentMonthMetrics({ isCurrentCalendarMonth, list, completedCount, total, now });
+    if (typeof challengeCratesReady !== "undefined" && challengeCratesReady && typeof renderChallengeCratesCompanion === "function") {
+      renderChallengeCratesCompanion({ isMonthlyView, activeMonth, activeYearNum, displayMonth });
+    }
 
     if (statusBarSelection) {
       const sortSuffix = currentSort !== "default" ? ` • Sorted: ${SORT_LABELS[currentSort] || currentSort}` : "";
@@ -9840,6 +9846,455 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.addEventListener("dragstart", hideTip, true);
     document.addEventListener("mousedown", hideTip, true);
   })();
+
+  // ============================================================
+  // APPROACH A: MONTHLY 7" CRATES QUOTA & RECESSED SLEEVE STRIP
+  // ============================================================
+  const crateQuotaProgressRow = document.getElementById("crateQuotaProgressRow");
+  const crateSpunCounter = document.getElementById("crateSpunCounter");
+  const crateSpunPercent = document.getElementById("crateSpunPercent");
+  const crateProgressFill = document.getElementById("crateProgressFill");
+  const crateQuotaStepper = document.getElementById("crateQuotaStepper");
+  const crateQuotaValueEl = document.getElementById("crateQuotaValue");
+  const crateQuotaDecBtn = document.getElementById("crateQuotaDecBtn");
+  const crateQuotaIncBtn = document.getElementById("crateQuotaIncBtn");
+  const challengeCratesStrip = document.getElementById("challengeCratesStrip");
+  const challengeCratesStripTitle = document.getElementById("challengeCratesStripTitle");
+  const challengeCratesStripQuota = document.getElementById("challengeCratesStripQuota");
+  const challengeCratesSleevesRow = document.getElementById("challengeCratesSleevesRow");
+  const challengeSpinRandomCrateBtn = document.getElementById("challengeSpinRandomCrateBtn");
+  const challengeCrateSpinModal = document.getElementById("challengeCrateSpinModal");
+  const challengeCrateSpinTitle = document.getElementById("challengeCrateSpinTitle");
+  const challengeCrateSpinBody = document.getElementById("challengeCrateSpinBody");
+  const closeChallengeCrateSpinModalBtn = document.getElementById("closeChallengeCrateSpinModalBtn");
+
+  const CRATE_QUOTA_LOCAL_KEY = "sosa_challenge_crate_quotas_v1";
+  const DEFAULT_CRATE_QUOTA = 10;
+  let challengeCrateSingles = [];
+  let challengeCrateQuotasMap = {};
+  let challengeCratesLoaded = false;
+  let crateQuotaSaveTimer = null;
+  let lastCratesRenderCtx = null;
+  const challengeCrateSpinCache = new Map();
+  var challengeCratesReady = true;
+
+  function readLocalCrateQuotas() {
+    try {
+      const raw = localStorage.getItem(CRATE_QUOTA_LOCAL_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeLocalCrateQuotas(map) {
+    try {
+      localStorage.setItem(CRATE_QUOTA_LOCAL_KEY, JSON.stringify(map || {}));
+    } catch (_) {}
+  }
+
+  function getCrateQuotaKey(monthLower, yearNum) {
+    return `${String(monthLower || "").toLowerCase()}-${Number(yearNum) || new Date().getFullYear()}`;
+  }
+
+  function getCrateQuotaForMonth(monthLower, yearNum) {
+    const key = getCrateQuotaKey(monthLower, yearNum);
+    const val = Number(challengeCrateQuotasMap[key]);
+    return Number.isFinite(val) && val >= 1 ? Math.min(100, Math.round(val)) : DEFAULT_CRATE_QUOTA;
+  }
+
+  function normCrateKey(artist, title) {
+    const norm = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    const a = norm(artist);
+    const t = norm(title);
+    return a && t ? `${a}::${t}` : "";
+  }
+
+  function getDateMonthYear(dateInput) {
+    if (!dateInput) return null;
+    const str = String(dateInput).trim();
+    // Support ISO timestamps ("2026-12-13T...")
+    const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      const y = parseInt(iso[1], 10);
+      const m = parseInt(iso[2], 10) - 1;
+      if (m >= 0 && m < 12) return { month: MONTH_NAMES[m].toLowerCase(), year: y };
+    }
+    // Support SosaSpins log_date ("MM/DD/YY" or "MM/DD/YYYY")
+    const slash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (slash) {
+      const m = parseInt(slash[1], 10) - 1;
+      let y = parseInt(slash[3], 10);
+      if (y < 100) y += 2000;
+      if (m >= 0 && m < 12) return { month: MONTH_NAMES[m].toLowerCase(), year: y };
+    }
+    const ts = Date.parse(str);
+    if (!Number.isNaN(ts)) {
+      const d = new Date(ts);
+      return { month: MONTH_NAMES[d.getMonth()].toLowerCase(), year: d.getFullYear() };
+    }
+    return null;
+  }
+
+  function buildLoggedSpinsLookupForCrates() {
+    const byId = new Map();
+    const byKey = new Map();
+    (loggedSpins || []).forEach((sp) => {
+      if (!sp) return;
+      if (sp.id !== undefined && sp.id !== null) byId.set(String(sp.id), sp);
+      const k = normCrateKey(sp.artist, sp.title);
+      if (k) {
+        const prev = byKey.get(k);
+        const isSingle = String(sp.type || "").trim().toLowerCase() === "single";
+        const prevSingle = prev && String(prev.type || "").trim().toLowerCase() === "single";
+        if (!prev || (isSingle && !prevSingle)) byKey.set(k, sp);
+      }
+    });
+    return { byId, byKey };
+  }
+
+  function resolveCrateSpin(single, lookup) {
+    if (!single) return null;
+    if (single.spin_id !== null && single.spin_id !== undefined && single.spin_id !== "") {
+      const direct = lookup.byId.get(String(single.spin_id));
+      if (direct) return direct;
+    }
+    const k = normCrateKey(single.artist, single.title);
+    return k ? (lookup.byKey.get(k) || null) : null;
+  }
+
+  function getCratesSpunForMonth(monthLower, yearNum) {
+    const targetMonth = String(monthLower || "").toLowerCase();
+    const targetYear = Number(yearNum) || new Date().getFullYear();
+    const lookup = buildLoggedSpinsLookupForCrates();
+    const spun = [];
+
+    for (const single of challengeCrateSingles) {
+      if (!single) continue;
+      const linkedSpin = resolveCrateSpin(single, lookup);
+      let matched = false;
+      let sortTs = 0;
+
+      // Any non-unplayed single triaged in this month counts as Spun
+      if (single.status && single.status !== "unplayed" && single.triaged_at) {
+        const my = getDateMonthYear(single.triaged_at);
+        if (my && my.month === targetMonth && my.year === targetYear) {
+          matched = true;
+          sortTs = Date.parse(single.triaged_at) || 0;
+        }
+      }
+      // Or any single whose matched spin log_date falls in this month
+      if (!matched && linkedSpin && linkedSpin.log_date) {
+        const my = getDateMonthYear(linkedSpin.log_date);
+        if (my && my.month === targetMonth && my.year === targetYear) {
+          matched = true;
+          sortTs = parseLogDate(linkedSpin.log_date) || 0;
+        }
+      }
+
+      if (matched) {
+        spun.push({ single, linkedSpin, sortTs });
+      }
+    }
+
+    spun.sort((a, b) => (b.sortTs - a.sortTs) || (Number(b.single.id) - Number(a.single.id)));
+    return spun;
+  }
+
+  function getUnspunCrateSingles() {
+    const lookup = buildLoggedSpinsLookupForCrates();
+    return challengeCrateSingles.filter((single) => {
+      if (!single) return false;
+      if (single.status && single.status !== "unplayed") return false;
+      return !resolveCrateSpin(single, lookup);
+    });
+  }
+
+  async function loadChallengeCrateData(forceRefresh = false) {
+    if (!sb) return;
+    challengeCrateQuotasMap = { ...readLocalCrateQuotas(), ...challengeCrateQuotasMap };
+
+    const fetchCrates = async () => {
+      const { data, error } = await sb
+        .from("crate_singles")
+        .select("id,artist,title,b_side_title,release_year,cover_url,audio_url,label_color,status,spin_id,triaged_at,notes,genres,descriptors")
+        .order("queued_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    };
+
+    const fetchQuotas = async () => {
+      const { data, error } = await sb
+        .from("challenge_crate_quotas")
+        .select("month,year,quota");
+      if (error) throw error;
+      return data || [];
+    };
+
+    const cacheApi = window.SosaDataCache;
+    const [cratesRes, quotasRes] = await Promise.allSettled([
+      cacheApi
+        ? cacheApi.getOrFetch("crate_singles", fetchCrates, { minTier: "lite", tier: "lite", force: forceRefresh, allowEmpty: true }).then((r) => r.data)
+        : fetchCrates(),
+      fetchQuotas()
+    ]);
+
+    if (cratesRes.status === "fulfilled" && Array.isArray(cratesRes.value)) {
+      challengeCrateSingles = cratesRes.value.map((row) => ({
+        ...row,
+        cover_url: (row.cover_url && typeof normalizeLegacyStorageUrl === "function")
+          ? normalizeLegacyStorageUrl(row.cover_url)
+          : (row.cover_url || "")
+      }));
+      challengeCratesLoaded = true;
+    }
+
+    if (quotasRes.status === "fulfilled" && Array.isArray(quotasRes.value)) {
+      quotasRes.value.forEach((row) => {
+        if (row && row.month && row.year && row.quota) {
+          challengeCrateQuotasMap[getCrateQuotaKey(row.month, row.year)] = Number(row.quota);
+        }
+      });
+      writeLocalCrateQuotas(challengeCrateQuotasMap);
+    }
+
+    if (lastCratesRenderCtx) {
+      renderChallengeCratesCompanion(lastCratesRenderCtx);
+    }
+  }
+
+  function renderChallengeCratesCompanion(ctx) {
+    if (!ctx) return;
+    lastCratesRenderCtx = ctx;
+    const { isMonthlyView, activeMonth: mLower, activeYearNum, displayMonth } = ctx;
+
+    if (!isMonthlyView) {
+      if (crateQuotaProgressRow) crateQuotaProgressRow.style.display = "none";
+      if (challengeCratesStrip) challengeCratesStrip.style.display = "none";
+      return;
+    }
+
+    const quota = getCrateQuotaForMonth(mLower, activeYearNum);
+    const spunEntries = getCratesSpunForMonth(mLower, activeYearNum);
+    const unspunPool = getUnspunCrateSingles();
+    const spunCount = spunEntries.length;
+    const pct = quota > 0 ? Math.min(100, Math.round((spunCount / quota) * 100)) : 0;
+
+    if (crateQuotaProgressRow) {
+      crateQuotaProgressRow.style.display = (challengeCratesLoaded || isAdmin) ? "block" : "none";
+    }
+    if (crateSpunCounter) crateSpunCounter.textContent = `${spunCount} / ${quota}`;
+    if (crateSpunPercent) crateSpunPercent.textContent = `${pct}%`;
+    if (crateProgressFill) crateProgressFill.style.width = `${pct}%`;
+    if (crateQuotaValueEl) crateQuotaValueEl.textContent = String(quota);
+    if (crateQuotaStepper) {
+      crateQuotaStepper.style.display = isAdmin ? "inline-flex" : "none";
+    }
+
+    if (!challengeCratesStrip || !challengeCratesSleevesRow) return;
+    const shouldShowStrip = challengeCratesLoaded && (spunCount > 0 || unspunPool.length > 0 || isAdmin);
+    challengeCratesStrip.style.display = shouldShowStrip ? "block" : "none";
+    if (!shouldShowStrip) return;
+
+    const cleanMonthName = String(displayMonth || mLower || "").replace(/\s+\d{4}$/, "");
+    if (challengeCratesStripTitle) {
+      challengeCratesStripTitle.textContent = `${cleanMonthName} 7" Singles Spun`;
+    }
+    if (challengeCratesStripQuota) {
+      challengeCratesStripQuota.textContent = `(${spunCount} / ${quota} quota)`;
+    }
+    if (challengeSpinRandomCrateBtn) {
+      challengeSpinRandomCrateBtn.disabled = unspunPool.length === 0;
+      challengeSpinRandomCrateBtn.title = unspunPool.length > 0
+        ? `Pull & spin 1 of ${unspunPool.length} unplayed 7" singles`
+        : "All 7\" singles in Crates have been spun!";
+    }
+
+    let html = spunEntries.map(({ single, linkedSpin }, idx) => {
+      const fullCover = single.cover_url || "assets/images/spins/placeholder.png";
+      const thumbCover = typeof getCoverThumbUrl === "function" ? getCoverThumbUrl(fullCover) : fullCover;
+      const lblColor = single.label_color || "#f59e0b";
+      const hasAudio = !!(single.audio_url && /^https?:\/\//i.test(single.audio_url));
+      const ratingBadge = linkedSpin && linkedSpin.rating ? ` (${Number(linkedSpin.rating).toFixed(1)}★)` : "";
+      return `
+        <button type="button" class="crate-strip-sleeve-item" data-crate-spun-idx="${idx}" title="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}${escapeHtml(ratingBadge)}">
+          <div class="crate-strip-art-wrap">
+            <span class="crate-strip-vinyl-peek" style="--vinyl-lbl:${escapeHtml(lblColor)};" aria-hidden="true"></span>
+            <img src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="${escapeHtml(single.title)}" class="crate-strip-cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+            ${hasAudio ? `<span class="crate-strip-play-chip" aria-hidden="true"><i class='bx bx-play'></i></span>` : ""}
+          </div>
+          <span class="crate-strip-title">${escapeHtml(single.title)}</span>
+          <span class="crate-strip-artist">${escapeHtml(single.artist)}</span>
+        </button>
+      `;
+    }).join("");
+
+    const remainingSlots = Math.max(0, quota - spunCount);
+    const maxGhostRender = Math.min(remainingSlots, 12);
+    for (let i = 0; i < maxGhostRender; i++) {
+      const slotNum = spunCount + i + 1;
+      html += `
+        <div class="crate-strip-ghost-slot" aria-hidden="true">
+          <div class="crate-strip-ghost-box">
+            <i class='bx bx-disc' style="font-size:1.1rem; opacity:0.65;"></i>
+            <span>#${slotNum}</span>
+          </div>
+          <span class="crate-strip-ghost-label">Open slot</span>
+        </div>
+      `;
+    }
+    if (remainingSlots > maxGhostRender) {
+      html += `
+        <div class="crate-strip-ghost-slot" aria-hidden="true">
+          <div class="crate-strip-ghost-box">
+            <span>+${remainingSlots - maxGhostRender}</span>
+            <span>more</span>
+          </div>
+          <span class="crate-strip-ghost-label">Quota</span>
+        </div>
+      `;
+    }
+
+    challengeCratesSleevesRow.innerHTML = html;
+    challengeCratesSleevesRow._spunEntries = spunEntries;
+  }
+
+  function adjustChallengeCrateQuota(delta) {
+    if (!isAdmin || !lastCratesRenderCtx) return;
+    const { activeMonth: mLower, activeYearNum } = lastCratesRenderCtx;
+    const key = getCrateQuotaKey(mLower, activeYearNum);
+    const current = getCrateQuotaForMonth(mLower, activeYearNum);
+    const next = Math.max(1, Math.min(100, current + delta));
+    if (next === current) return;
+
+    challengeCrateQuotasMap[key] = next;
+    writeLocalCrateQuotas(challengeCrateQuotasMap);
+    renderChallengeCratesCompanion(lastCratesRenderCtx);
+
+    clearTimeout(crateQuotaSaveTimer);
+    crateQuotaSaveTimer = setTimeout(async () => {
+      if (!sb || !isAdmin) return;
+      try {
+        await sb.from("challenge_crate_quotas").upsert(
+          { month: String(mLower).toLowerCase(), year: Number(activeYearNum), quota: next, updated_at: new Date().toISOString() },
+          { onConflict: "month,year" }
+        );
+      } catch (err) {
+        console.warn("challenge_crate_quotas upsert skipped:", err && err.message ? err.message : err);
+      }
+    }, 320);
+  }
+
+  function closeChallengeCrateSpinModal() {
+    if (challengeCrateSpinModal) challengeCrateSpinModal.style.display = "none";
+  }
+
+  async function openChallengeCrateSpinModal(single, linkedSpin) {
+    if (!single || !challengeCrateSpinModal || !challengeCrateSpinBody) return;
+    challengeCrateSpinModal.style.display = "flex";
+    if (challengeCrateSpinTitle) {
+      challengeCrateSpinTitle.innerHTML = `<i class='bx bx-disc' style="color:#f59e0b; margin-right:4px;"></i> ${escapeHtml(single.artist)} &mdash; ${escapeHtml(single.title)}`;
+    }
+
+    let fullSpin = linkedSpin || null;
+    const spinIdToFetch = (linkedSpin && linkedSpin.id) || single.spin_id || null;
+    if (spinIdToFetch && sb) {
+      const k = String(spinIdToFetch);
+      if (challengeCrateSpinCache.has(k)) {
+        fullSpin = challengeCrateSpinCache.get(k);
+      } else {
+        challengeCrateSpinBody.innerHTML = `<div style="padding: 18px; text-align: center; font-size: 0.84rem; color: #64748b;"><i class='bx bx-loader-alt bx-spin'></i> Loading spin details...</div>`;
+        try {
+          const { data } = await sb
+            .from("spins")
+            .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,memo,relisten")
+            .eq("id", Number(spinIdToFetch))
+            .single();
+          if (data) {
+            fullSpin = data;
+            challengeCrateSpinCache.set(k, data);
+          }
+        } catch (_) {}
+      }
+    }
+
+    const cover = single.cover_url || (fullSpin && fullSpin.cover_url) || "assets/images/spins/placeholder.png";
+    const year = single.release_year || (fullSpin && fullSpin.year) || "";
+    const ratingVal = fullSpin && fullSpin.rating ? Number(fullSpin.rating).toFixed(1) : "";
+    const rymVal = fullSpin && fullSpin.rym_rating ? Number(fullSpin.rym_rating).toFixed(2) : "";
+    const rawMemo = (fullSpin && fullSpin.memo) ? String(fullSpin.memo).replace(/<[^>]+>/g, "").trim() : String(single.notes || "").trim();
+    const hasAudio = !!(single.audio_url && /^https?:\/\//i.test(single.audio_url));
+
+    challengeCrateSpinBody.innerHTML = `
+      <div class="chal-crate-modal-head">
+        <img src="${escapeHtml(cover)}" alt="${escapeHtml(single.title)}" class="chal-crate-modal-cover" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+        <div class="chal-crate-modal-meta">
+          <div class="chal-crate-modal-title">${escapeHtml(single.title)}</div>
+          <div class="chal-crate-modal-artist">${escapeHtml(single.artist)}</div>
+          <div class="chal-crate-modal-sub">
+            ${year ? `<span>${escapeHtml(year)}</span>` : ""}
+            <span>7&quot; Single</span>
+            ${single.b_side_title ? `<span>B-Side: ${escapeHtml(single.b_side_title)}</span>` : ""}
+            ${fullSpin && fullSpin.log_date ? `<span>Logged ${escapeHtml(fullSpin.log_date)}</span>` : ""}
+            ${ratingVal ? `<span style="color:#d97706;font-weight:800;">★ ${escapeHtml(ratingVal)}</span>` : ""}
+            ${rymVal ? `<span>RYM ${escapeHtml(rymVal)}</span>` : ""}
+          </div>
+        </div>
+      </div>
+      ${rawMemo ? `<div class="chal-crate-modal-memo">${escapeHtml(rawMemo)}</div>` : ""}
+      <div class="chal-crate-modal-footer">
+        ${hasAudio ? `<button type="button" class="aero-command-btn crates-strip-amber-btn" id="chalCrateModalPlayBtn"><i class='bx bx-play'></i> Play 7&quot;</button>` : ""}
+        <a href="/crates" class="aero-command-btn"><i class='bx bx-link-external'></i> Open in Crates</a>
+        <button type="button" class="aero-command-btn" id="chalCrateModalCloseBtn">Close</button>
+      </div>
+    `;
+
+    document.getElementById("chalCrateModalCloseBtn")?.addEventListener("click", closeChallengeCrateSpinModal);
+    document.getElementById("chalCrateModalPlayBtn")?.addEventListener("click", () => {
+      if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playTrack === "function") {
+        window.SosaMiniPlayer.playTrack(single.audio_url, single.title, single.artist, "7\" Crates", cover);
+      }
+    });
+  }
+
+  crateQuotaDecBtn?.addEventListener("click", () => adjustChallengeCrateQuota(-1));
+  crateQuotaIncBtn?.addEventListener("click", () => adjustChallengeCrateQuota(1));
+
+  challengeCratesSleevesRow?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-crate-spun-idx]");
+    if (!btn) return;
+    const idx = parseInt(btn.getAttribute("data-crate-spun-idx"), 10);
+    const list = challengeCratesSleevesRow._spunEntries || [];
+    const entry = list[idx];
+    if (!entry) return;
+    openChallengeCrateSpinModal(entry.single, entry.linkedSpin);
+  });
+
+  challengeSpinRandomCrateBtn?.addEventListener("click", () => {
+    const pool = getUnspunCrateSingles();
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick.audio_url && /^https?:\/\//i.test(pick.audio_url) && window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playTrack === "function") {
+      window.SosaMiniPlayer.playTrack(pick.audio_url, pick.title, pick.artist, "7\" Crates", pick.cover_url || "assets/images/spins/placeholder.png");
+    }
+    openChallengeCrateSpinModal(pick, null);
+  });
+
+  closeChallengeCrateSpinModalBtn?.addEventListener("click", closeChallengeCrateSpinModal);
+  challengeCrateSpinModal?.addEventListener("click", (e) => {
+    if (e.target === challengeCrateSpinModal) closeChallengeCrateSpinModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && challengeCrateSpinModal && challengeCrateSpinModal.style.display === "flex") {
+      closeChallengeCrateSpinModal();
+    }
+  });
 
   updateAdminVisibility();
   loadData();

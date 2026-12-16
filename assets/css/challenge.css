@@ -899,7 +899,7 @@ body.dark-mode .aero-month-popover .pop-month-pill {
 }
 
 .challenge-progress-box.is-expanded {
-  max-height: 290px;
+  max-height: 360px;
 }
 
 .challenge-progress-box.is-collapsed {
@@ -11929,5 +11929,472 @@ body.dark-mode .rym-star-picker.is-prior-picker .rym-star-readout:not(.is-empty)
     min-width: 0;
     left: 0;
     right: 0;
+  }
+}
+
+/* ==========================================================================
+   APPROACH A: MONTHLY 7" CRATES QUOTA SUB-BAR & RECESSED SLEEVE STRIP
+   ========================================================================== */
+.challenge-crate-subbar {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(6, 78, 59, 0.14);
+}
+
+body.dark-mode .challenge-crate-subbar {
+  border-top-color: rgba(110, 231, 183, 0.16);
+}
+
+.progress-labels.is-crate-row {
+  margin-bottom: 4px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crate-subbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.crate-subbar-left i {
+  color: #d97706;
+  font-size: 0.96rem;
+}
+
+body.dark-mode .crate-subbar-left {
+  color: #fde68a;
+}
+
+body.dark-mode .crate-subbar-left i {
+  color: #fbbf24;
+}
+
+.crate-subbar-pct {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #b45309;
+}
+
+body.dark-mode .crate-subbar-pct {
+  color: #fbbf24;
+}
+
+.crate-quota-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.7rem;
+  color: #78350f;
+}
+
+body.dark-mode .crate-quota-stepper {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+}
+
+.crate-quota-label {
+  opacity: 0.8;
+}
+
+.crate-stepper-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  border: 1px solid rgba(148, 163, 184, 0.65);
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.78rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.crate-stepper-btn:hover {
+  border-color: #d97706;
+  color: #b45309;
+}
+
+body.dark-mode .crate-stepper-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+body.dark-mode .crate-stepper-btn:hover {
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+
+.progress-bar-fill.is-crate-amber {
+  --w7-pg-bg: #d97706;
+  box-shadow: inset 0 0 0 1px #ffffff35, 0 0 8px rgba(217, 119, 6, 0.45) !important;
+}
+
+/* Recessed 7" Singles Companion Strip inside Challenge Window */
+.challenge-crates-strip {
+  margin: 14px 16px 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+body.dark-mode .challenge-crates-strip {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(11, 17, 29, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.challenge-crates-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 238, 248, 0.86) 100%);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+body.dark-mode .challenge-crates-strip-header {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.92) 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.challenge-crates-strip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.challenge-crates-strip-title i {
+  color: #d97706;
+  font-size: 1.05rem;
+}
+
+body.dark-mode .challenge-crates-strip-title {
+  color: #f1f5f9;
+}
+
+body.dark-mode .challenge-crates-strip-title i {
+  color: #fbbf24;
+}
+
+.crates-strip-quota-readout {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+body.dark-mode .crates-strip-quota-readout {
+  color: #94a3b8;
+}
+
+.challenge-crates-strip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.aero-command-btn.crates-strip-amber-btn {
+  border-color: rgba(217, 119, 6, 0.6);
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 48%, #fde68a 52%, #fef3c7 100%);
+  color: #78350f;
+}
+
+.aero-command-btn.crates-strip-amber-btn:hover {
+  border-color: #d97706;
+  color: #451a03;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.35), inset 0 1px 0 #ffffff;
+}
+
+body.dark-mode .aero-command-btn.crates-strip-amber-btn {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.24) 0%, rgba(180, 83, 9, 0.28) 100%);
+  color: #fef3c7;
+}
+
+.challenge-crates-sleeves-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 13px 14px 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.crate-strip-sleeve-item {
+  width: 78px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.crate-strip-sleeve-item:hover .crate-strip-vinyl-peek {
+  transform: translateX(4px);
+}
+
+.crate-strip-art-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+}
+
+.crate-strip-vinyl-peek {
+  position: absolute;
+  top: 4px;
+  right: -10px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, var(--vinyl-lbl, #f59e0b) 0 10px, #111827 11px 25px, #27272a 26px 27px, #09090b 28px 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  z-index: 1;
+  transition: transform 0.18s ease;
+}
+
+.crate-strip-cover {
+  position: relative;
+  z-index: 2;
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  display: block;
+  border-radius: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.crate-strip-play-chip {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.8);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+}
+
+.crate-strip-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .crate-strip-title {
+  color: #f1f5f9;
+}
+
+.crate-strip-artist {
+  font-size: 0.64rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .crate-strip-artist {
+  color: #94a3b8;
+}
+
+.crate-strip-ghost-slot {
+  width: 78px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.crate-strip-ghost-box {
+  width: 68px;
+  height: 68px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.6);
+  background: rgba(148, 163, 184, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  gap: 2px;
+}
+
+body.dark-mode .crate-strip-ghost-box {
+  border-color: rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.05);
+  color: #94a3b8;
+}
+
+.crate-strip-ghost-label {
+  font-size: 0.65rem;
+  color: #94a3b8;
+  opacity: 0.75;
+}
+
+/* Challenge 7" Linked Spin Modal (Zero nested backdrop-filter) */
+#challengeCrateSpinModal.sosa-modal-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(15, 23, 42, 0.56) !important;
+}
+
+body.dark-mode #challengeCrateSpinModal.sosa-modal-backdrop {
+  background: rgba(2, 6, 23, 0.74) !important;
+}
+
+.challenge-crate-spin-window {
+  width: 92%;
+  max-width: 520px;
+  isolation: isolate;
+  contain: layout paint;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.challenge-crate-spin-body {
+  padding: 16px !important;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.chal-crate-modal-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.chal-crate-modal-cover {
+  width: 104px;
+  height: 104px;
+  object-fit: cover;
+  border-radius: 0;
+  flex-shrink: 0;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.25);
+}
+
+.chal-crate-modal-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.chal-crate-modal-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+body.dark-mode .chal-crate-modal-title {
+  color: #f8fafc;
+}
+
+.chal-crate-modal-artist {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #047857;
+  margin-top: 2px;
+}
+
+body.dark-mode .chal-crate-modal-artist {
+  color: #34d399;
+}
+
+.chal-crate-modal-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 5px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+body.dark-mode .chal-crate-modal-sub {
+  color: #94a3b8;
+}
+
+.chal-crate-modal-memo {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  font-family: "Newsreader", serif;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #1e293b;
+  white-space: pre-wrap;
+}
+
+body.dark-mode .chal-crate-modal-memo {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+
+.chal-crate-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+@media (max-width: 768px) {
+  .challenge-crates-strip {
+    margin: 12px 10px 14px;
+  }
+  .challenge-crates-strip-header {
+    padding: 8px 10px;
+  }
+  .challenge-crates-sleeves-row {
+    padding: 10px 10px 12px;
+    gap: 12px;
+  }
+  .chal-crate-modal-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
   }
 }

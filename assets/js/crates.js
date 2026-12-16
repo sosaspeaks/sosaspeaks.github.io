@@ -209,6 +209,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   let spinTypeById = new Map();
   let spinRatingById = new Map();
   let spinByArtistTitle = new Map();
+  const linkedSpinDetailCache = new Map();
+  const linkedSpinModal = document.getElementById("linkedSpinModal");
+  const linkedSpinModalTitle = document.getElementById("linkedSpinModalTitle");
+  const linkedSpinModalBody = document.getElementById("linkedSpinModalBody");
+  const closeLinkedSpinModalBtn = document.getElementById("closeLinkedSpinModalBtn");
   let adminSpinsPool = null; // Lazy-loaded on admin modal open
   let backlogMonthsCache = null;
 
@@ -365,9 +370,121 @@ document.addEventListener("DOMContentLoaded", async () => {
     const anyOpen =
       (singleFormModal && singleFormModal.style.display === "flex") ||
       (promoteLpModal && promoteLpModal.style.display === "flex") ||
-      (adminAuthModal && adminAuthModal.style.display === "flex");
+      (adminAuthModal && adminAuthModal.style.display === "flex") ||
+      (linkedSpinModal && linkedSpinModal.style.display === "flex");
     document.body.classList.toggle("crates-modal-open", !!anyOpen);
   }
+
+  function closeLinkedSpinModal() {
+    if (!linkedSpinModal) return;
+    linkedSpinModal.style.display = "none";
+    syncModalBodyClass();
+  }
+
+  function renderSpinStarsPlain(rating) {
+    const num = Number(rating);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    const full = Math.floor(num);
+    const half = num - full >= 0.5 ? 1 : 0;
+    const empty = Math.max(0, 5 - full - half);
+    return `${"★".repeat(full)}${half ? "½" : ""}${"☆".repeat(empty)} ${num.toFixed(1)}`;
+  }
+
+  async function openLinkedSpinModal(spinId) {
+    if (!spinId || !linkedSpinModal || !linkedSpinModalBody) return;
+    const key = String(spinId);
+    linkedSpinModal.style.display = "flex";
+    syncModalBodyClass();
+    linkedSpinModalBody.innerHTML = `<div style="padding: 20px; text-align: center; font-size: 0.84rem; color: #64748b;"><i class='bx bx-loader-alt bx-spin'></i> Loading spin details...</div>`;
+
+    let spin = linkedSpinDetailCache.get(key) || null;
+    if (!spin && sb) {
+      try {
+        const { data, error } = await sb
+          .from("spins")
+          .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,fav_tracks,memo,relisten")
+          .eq("id", Number(spinId))
+          .single();
+        if (error) throw error;
+        if (data) {
+          spin = { ...data, cover_url: normalizeCoverUrl(data.cover_url) };
+          linkedSpinDetailCache.set(key, spin);
+        }
+      } catch (err) {
+        console.error("Failed to fetch linked spin:", err);
+        linkedSpinModalBody.innerHTML = `<div style="padding: 18px; color: #e11d48; font-size: 0.84rem;">Could not load spin #${escapeHtml(key)}.</div>`;
+        return;
+      }
+    }
+
+    if (!spin) {
+      linkedSpinModalBody.innerHTML = `<div style="padding: 18px; color: #64748b; font-size: 0.84rem;">Spin #${escapeHtml(key)} not found.</div>`;
+      return;
+    }
+
+    if (linkedSpinModalTitle) {
+      linkedSpinModalTitle.innerHTML = `<i class='bx bx-disc' style="color:#10b981; margin-right:4px;"></i> ${escapeHtml(spin.artist || "Spin")} &mdash; ${escapeHtml(spin.title || "")}`;
+    }
+
+    const cover = spin.cover_url || FALLBACK_PLACEHOLDER;
+    const genres = [...Core.toStringArray(spin.genres), ...Core.toStringArray(spin.secondary_genres)];
+    const descs = Core.toStringArray(spin.descriptors);
+    const starsStr = renderSpinStarsPlain(spin.rating);
+    const rymNum = Number(spin.rym_rating);
+    const hasRym = Number.isFinite(rymNum) && rymNum > 0;
+    const cleanMemo = String(spin.memo || "").replace(/<[^>]+>/g, "").trim();
+
+    linkedSpinModalBody.innerHTML = `
+      <div class="linked-spin-header">
+        <img src="${escapeHtml(cover)}" alt="${escapeHtml(spin.title || "")}" class="linked-spin-cover" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+        <div class="linked-spin-meta">
+          <div class="linked-spin-title">${escapeHtml(spin.title || "")}</div>
+          <div class="linked-spin-artist">${escapeHtml(spin.artist || "")}</div>
+          <div class="linked-spin-sub">
+            ${spin.year ? `<span>${escapeHtml(spin.year)}</span>` : ""}
+            ${spin.type ? `<span>${escapeHtml(spin.type)}</span>` : ""}
+            ${spin.runtime ? `<span>${escapeHtml(spin.runtime)}</span>` : ""}
+            ${spin.log_date ? `<span>Logged ${escapeHtml(spin.log_date)}</span>` : ""}
+            ${spin.relisten ? `<span>Relisten</span>` : ""}
+          </div>
+          <div class="linked-spin-rating-row">
+            ${starsStr ? `<span class="linked-spin-stars">${escapeHtml(starsStr)}</span>` : ""}
+            ${hasRym ? `<span class="linked-spin-rym">RYM ★ ${rymNum.toFixed(2)}</span>` : ""}
+          </div>
+          ${(genres.length || descs.length) ? `
+            <div class="linked-spin-pills">
+              ${genres.slice(0, 6).map(g => `<span class="linked-spin-pill">${escapeHtml(g)}</span>`).join("")}
+              ${descs.slice(0, 6).map(d => `<span class="linked-spin-pill is-desc">${escapeHtml(d)}</span>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      </div>
+      ${cleanMemo ? `<div class="linked-spin-memo">${escapeHtml(cleanMemo)}</div>` : ""}
+      <div class="linked-spin-footer">
+        <button type="button" class="aero-command-btn" id="linkedSpinModalDoneBtn">Close</button>
+      </div>
+    `;
+
+    document.getElementById("linkedSpinModalDoneBtn")?.addEventListener("click", closeLinkedSpinModal);
+  }
+
+  closeLinkedSpinModalBtn?.addEventListener("click", closeLinkedSpinModal);
+  linkedSpinModal?.addEventListener("click", (e) => {
+    if (e.target === linkedSpinModal) closeLinkedSpinModal();
+  });
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-open-spin-id]");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sid = btn.getAttribute("data-open-spin-id");
+    if (sid) openLinkedSpinModal(sid);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && linkedSpinModal && linkedSpinModal.style.display === "flex") {
+      closeLinkedSpinModal();
+    }
+  });
 
   function getStatusLabel(status) {
     const hit = Core.TRIAGE_STATUSES.find((s) => s.id === status);
@@ -1151,7 +1268,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span class="record-45-artist-name">${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}</span>
               <span class="record-45-artist-tags">
                 ${hasBSide ? `<span class="ledge-ab-tag" title="B-Side: ${escapeHtml(single.b_side_title)}">A/B</span>` : ""}
-                ${effectiveSpinId ? `<a href="/sosaspins?highlight=${encodeURIComponent(effectiveSpinId)}" class="record-45-logged-badge" title="${loggedSelf ? "View linked spin in SosaSpins" : "View parent release in SosaSpins"}" onclick="event.stopPropagation();">${loggedSelf ? "Spin ↗" : "LP ↗"}</a>` : ""}
+                ${effectiveSpinId ? `<button type="button" data-open-spin-id="${escapeHtml(effectiveSpinId)}" class="record-45-logged-badge" title="${loggedSelf ? "View linked spin" : "View parent release spin"}">${loggedSelf ? "Spin" : "LP"}</button>` : ""}
               </span>
             </div>
             ${subMetaLine ? `<div class="record-45-descriptors" title="${escapeHtml(subMetaLine)}">${escapeHtml(subMetaLine)}</div>` : ""}
@@ -1297,7 +1414,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             (() => {
               const effId = resolveLinkedSpinId(single);
               return effId
-                ? `<a href="/sosaspins?highlight=${encodeURIComponent(effId)}" class="turntable-source-link turntable-logged-link"><i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}</a>`
+                ? `<button type="button" data-open-spin-id="${escapeHtml(effId)}" class="turntable-source-link turntable-logged-link" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;"><i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin" : "View Parent LP"}</button>`
                 : "";
             })()
           }
@@ -1309,9 +1426,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           (() => {
             const effId = resolveLinkedSpinId(single);
             return effId
-              ? `<a href="/sosaspins?highlight=${encodeURIComponent(effId)}" class="triage-action-btn ${loggedSelf ? "is-keep" : "is-promote"}" style="text-decoration:none;">
-                <i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}
-              </a>`
+              ? `<button type="button" data-open-spin-id="${escapeHtml(effId)}" class="triage-action-btn ${loggedSelf ? "is-keep" : "is-promote"}">
+                <i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin" : "View Parent LP"}
+              </button>`
               : "";
           })()
         }
