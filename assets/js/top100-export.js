@@ -540,7 +540,12 @@
       ? `Sosa's Top ${payload.items.length} Albums`
       : `Sosa's Top ${payload.items.length} Artists`;
     const titleText = payload.title || defaultTitle;
-    const dateStr = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const rawDateStr = payload.editionDate
+      ? String(payload.editionDate)
+      : new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const dateStr = payload.editionLabel
+      ? `${String(payload.editionLabel)} · ${rawDateStr}`
+      : rawDateStr;
     const stats = computeMiniStats(payload);
 
     ctx.save();

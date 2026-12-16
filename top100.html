@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261216i">
+    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261216j">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
 
     <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -91,6 +91,7 @@
             <div class="title-bar-text" id="top100WindowTitleText">
               <i class='bx bxs-trophy' style="color: #f59e0b; margin-right: 4px; vertical-align: middle;"></i>
               <span id="top100WindowTitleSpan">Sosa's Top 100 Albums Showcase</span>
+              <span class="top100-version-pill" id="top100TitleRevisionPill" style="display: none;"></span>
             </div>
             <div class="title-bar-controls"></div>
           </div>
@@ -156,10 +157,61 @@
             </div>
           </div>
 
+          <!-- Named Snapshots & Rank Diff Revision Bar -->
+          <div class="top100-revision-bar" id="top100RevisionBar">
+            <div class="revision-bar-left">
+              <span class="revision-label"><i class='bx bx-history'></i> Revision:</span>
+
+              <div class="top100-rev-dropdown-wrap" id="top100RevisionDropdownWrap">
+                <button type="button" id="top100RevisionTrigger" class="aero-rev-select-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="rev-status-dot is-live" id="top100RevisionDot" aria-hidden="true"></span>
+                  <span id="top100RevisionLabelText">Live (Current)</span>
+                  <span class="rev-date-mono" id="top100RevisionDateText"></span>
+                  <i class='bx bx-chevron-down rev-chevron'></i>
+                </button>
+                <div class="top100-rev-menu" id="top100RevisionMenu" role="listbox" aria-label="Select List Revision" style="display: none;"></div>
+              </div>
+
+              <span class="top100-archive-readonly-pill" id="top100ArchiveBadge" style="display: none;">
+                <i class='bx bx-archive'></i> Read-Only Edition
+              </span>
+
+              <div class="top100-rev-dropdown-wrap" id="top100CompareDropdownWrap" style="display: none;">
+                <button type="button" id="top100CompareTrigger" class="aero-compare-pill" aria-haspopup="listbox" aria-expanded="false" title="Compare ranks against another revision">
+                  <i class='bx bx-git-compare'></i>
+                  <span id="top100CompareLabelText">Compare...</span>
+                  <i class='bx bx-chevron-down rev-chevron'></i>
+                </button>
+                <button type="button" id="top100CompareClearBtn" class="aero-compare-clear-btn" title="Exit Compare Mode" aria-label="Exit Compare Mode" style="display: none;">&times;</button>
+                <div class="top100-rev-menu" id="top100CompareMenu" role="listbox" aria-label="Compare Against Revision" style="display: none;"></div>
+              </div>
+
+              <div class="top100-diff-telemetry" id="top100DiffTelemetry" style="display: none;" aria-live="polite"></div>
+            </div>
+
+            <div class="revision-bar-right">
+              <button type="button" id="top100BackToLiveBtn" class="aero-command-btn" style="display: none;" title="Return to Live list">
+                <i class='bx bx-undo'></i> Back to Live
+              </button>
+              <button type="button" id="top100SaveSnapshotBtn" class="aero-command-btn export-emerald-btn admin-only" style="display: none;" title="Freeze current live list as a named snapshot">
+                <i class='bx bx-bookmark-plus'></i> Save Snapshot
+              </button>
+              <button type="button" id="top100RestoreSnapshotBtn" class="aero-command-btn save-emerald-btn admin-only" style="display: none;" title="Restore this archived snapshot to the Live list">
+                <i class='bx bx-revision'></i> Restore to Live
+              </button>
+              <button type="button" id="top100DeleteSnapshotBtn" class="aero-command-btn top100-danger-btn admin-only" style="display: none;" title="Delete this saved snapshot">
+                <i class='bx bx-trash'></i> Delete
+              </button>
+            </div>
+          </div>
+
           <!-- Main Window Body -->
           <div class="window-body top100-window-body">
             <!-- Image Export Wrapper (Clean capture zone) -->
             <div id="top100ExportWrapper" class="top100-export-wrapper">
+
+              <!-- Archived Snapshot Contextual Note Banner -->
+              <div id="top100ArchiveNoteBanner" class="top100-archive-note-banner" style="display: none;"></div>
 
               <!-- Header Banner Inside Export Zone -->
               <div class="top100-showcase-header">
@@ -225,6 +277,19 @@
                     <!-- Injected dynamically: Ranks 16-20+ -->
                   </div>
                 </div>
+              </div>
+
+              <!-- Collapsible "Dropped since [Snapshot]" Summary Strip (Compare Mode) -->
+              <div id="top100DroppedStrip" class="top100-dropped-strip" style="display: none;">
+                <button type="button" id="top100DroppedToggleBtn" class="top100-dropped-toggle" aria-expanded="false">
+                  <span class="dropped-toggle-left">
+                    <i class='bx bx-trending-down'></i>
+                    <span id="top100DroppedHeadingText">Dropped since Snapshot</span>
+                    <span class="dropped-count-pill" id="top100DroppedCountPill">0</span>
+                  </span>
+                  <i class='bx bx-chevron-down dropped-chevron' id="top100DroppedChevron"></i>
+                </button>
+                <div id="top100DroppedList" class="top100-dropped-list" style="display: none;"></div>
               </div>
 
               <!-- Showcase Footer in Export Zone -->
@@ -355,6 +420,52 @@
         </div>
         <div class="modal-content-glass artist-quick-content" id="artistQuickModalBody">
           <!-- Injected dynamically via openArtistQuickModal(artistName) -->
+        </div>
+      </div>
+    </div>
+
+    <!-- SAVE NAMED SNAPSHOT MODAL (Admin) -->
+    <div id="top100SaveSnapshotModal" class="sosa-modal-backdrop" style="display: none;">
+      <div class="window glass w7-modal-window top100-snapshot-modal-window" role="dialog" aria-modal="true" aria-labelledby="top100SaveSnapshotTitle">
+        <div class="title-bar">
+          <div class="title-bar-text" id="top100SaveSnapshotTitle">
+            <i class='bx bx-bookmark-plus' style="color: #10b981; margin-right: 4px;"></i>
+            <span id="top100SaveSnapshotTitleSpan">Save Named Snapshot</span>
+          </div>
+          <div class="title-bar-controls">
+            <button type="button" id="closeTop100SaveSnapshotModalBtn" aria-label="Close" class="is-close"></button>
+          </div>
+        </div>
+        <div class="window-body top100-snapshot-modal-body">
+          <form id="top100SaveSnapshotForm" autocomplete="off">
+            <div class="top100-snap-summary-strip" id="top100SnapSummaryStrip">
+              <i class='bx bx-info-circle'></i>
+              <span id="top100SnapSummaryText">Freezing current Live list without modifying live rankings.</span>
+            </div>
+
+            <div class="top100-snap-field-row">
+              <div class="top100-snap-field">
+                <label for="top100SnapLabelInput">Edition Label</label>
+                <input type="text" id="top100SnapLabelInput" class="w7-input-field top100-snap-input" placeholder="e.g. Spring 2026" maxlength="80" required>
+              </div>
+              <div class="top100-snap-field">
+                <label for="top100SnapDateInput">Snapshot Date</label>
+                <input type="date" id="top100SnapDateInput" class="w7-input-field top100-snap-input top100-snap-date-input" required>
+              </div>
+            </div>
+
+            <div class="top100-snap-field">
+              <label for="top100SnapNoteInput">Edition Note <span class="top100-snap-optional">(optional)</span></label>
+              <textarea id="top100SnapNoteInput" class="w7-input-field top100-snap-input" rows="2" maxlength="320" placeholder="Optional context for this frozen edition..."></textarea>
+            </div>
+
+            <div class="top100-snap-modal-footer">
+              <button type="button" id="cancelTop100SaveSnapshotBtn" class="aero-command-btn">Cancel</button>
+              <button type="submit" id="submitTop100SaveSnapshotBtn" class="aero-command-btn save-emerald-btn">
+                <i class='bx bx-check'></i> Save Snapshot
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
@@ -709,7 +820,7 @@
     <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/sosaspins.js?v=20261216g"></script>
+    <script src="assets/js/sosaspins.js?v=20261216i"></script>
 
     <script src="assets/js/dock.js?v=20261212a"></script>
     <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

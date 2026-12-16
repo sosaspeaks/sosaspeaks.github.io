@@ -1158,8 +1158,9 @@ function getDominantColorFromImg(imgUrl) {
     const top100EditBtn = document.getElementById("top100EditModeBtn");
     const top100SaveBtn = document.getElementById("top100SaveOrderBtn");
     const top100CancelBtn = document.getElementById("top100CancelEditBtn");
+    const isArchivedTopList = (typeof top100SnapshotsReady !== "undefined" && top100SnapshotsReady && typeof isViewingArchivedTopList === "function") && isViewingArchivedTopList();
     if (top100EditBtn) {
-      top100EditBtn.style.display = (isAdmin && !isTop100Editing) ? "inline-flex" : "none";
+      top100EditBtn.style.display = (isAdmin && !isTop100Editing && !isArchivedTopList) ? "inline-flex" : "none";
     }
     if (top100SaveBtn) {
       top100SaveBtn.style.display = (isAdmin && isTop100Editing) ? "inline-flex" : "none";
@@ -1169,6 +1170,9 @@ function getDominantColorFromImg(imgUrl) {
     }
     if (!isAdmin && typeof exitTop100EditMode === "function") {
       exitTop100EditMode();
+    }
+    if (typeof top100SnapshotsReady !== "undefined" && top100SnapshotsReady && typeof syncTop100RevisionBarUI === "function") {
+      syncTop100RevisionBarUI();
     }
 
     if (!isAdmin && commentQueueModal) {
@@ -6296,6 +6300,996 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   let isBankOpen = false;
   let draggedPayload = null; // { type: 'bank'|'grid'|'artist-bank'|'artist-grid', ... }
   let albumBankSpins = [];
+
+  // ============================================================
+  // NAMED SNAPSHOTS & RANK DIFF MODE STATE & ENGINE
+  // ============================================================
+  const top100RevisionBar = document.getElementById("top100RevisionBar");
+  const top100TitleRevisionPill = document.getElementById("top100TitleRevisionPill");
+  const top100RevisionDropdownWrap = document.getElementById("top100RevisionDropdownWrap");
+  const top100RevisionTrigger = document.getElementById("top100RevisionTrigger");
+  const top100RevisionDot = document.getElementById("top100RevisionDot");
+  const top100RevisionLabelText = document.getElementById("top100RevisionLabelText");
+  const top100RevisionDateText = document.getElementById("top100RevisionDateText");
+  const top100RevisionMenu = document.getElementById("top100RevisionMenu");
+  const top100ArchiveBadge = document.getElementById("top100ArchiveBadge");
+  const top100CompareDropdownWrap = document.getElementById("top100CompareDropdownWrap");
+  const top100CompareTrigger = document.getElementById("top100CompareTrigger");
+  const top100CompareLabelText = document.getElementById("top100CompareLabelText");
+  const top100CompareClearBtn = document.getElementById("top100CompareClearBtn");
+  const top100CompareMenu = document.getElementById("top100CompareMenu");
+  const top100DiffTelemetry = document.getElementById("top100DiffTelemetry");
+  const top100BackToLiveBtn = document.getElementById("top100BackToLiveBtn");
+  const top100SaveSnapshotBtn = document.getElementById("top100SaveSnapshotBtn");
+  const top100RestoreSnapshotBtn = document.getElementById("top100RestoreSnapshotBtn");
+  const top100DeleteSnapshotBtn = document.getElementById("top100DeleteSnapshotBtn");
+  const top100ArchiveNoteBanner = document.getElementById("top100ArchiveNoteBanner");
+  const top100DroppedStrip = document.getElementById("top100DroppedStrip");
+  const top100DroppedToggleBtn = document.getElementById("top100DroppedToggleBtn");
+  const top100DroppedHeadingText = document.getElementById("top100DroppedHeadingText");
+  const top100DroppedCountPill = document.getElementById("top100DroppedCountPill");
+  const top100DroppedList = document.getElementById("top100DroppedList");
+
+  const top100SaveSnapshotModal = document.getElementById("top100SaveSnapshotModal");
+  const top100SaveSnapshotTitleSpan = document.getElementById("top100SaveSnapshotTitleSpan");
+  const closeTop100SaveSnapshotModalBtn = document.getElementById("closeTop100SaveSnapshotModalBtn");
+  const cancelTop100SaveSnapshotBtn = document.getElementById("cancelTop100SaveSnapshotBtn");
+  const top100SaveSnapshotForm = document.getElementById("top100SaveSnapshotForm");
+  const top100SnapSummaryText = document.getElementById("top100SnapSummaryText");
+  const top100SnapLabelInput = document.getElementById("top100SnapLabelInput");
+  const top100SnapDateInput = document.getElementById("top100SnapDateInput");
+  const top100SnapNoteInput = document.getElementById("top100SnapNoteInput");
+  const submitTop100SaveSnapshotBtn = document.getElementById("submitTop100SaveSnapshotBtn");
+
+  const topSnapshotsByType = { albums: [], artists: [] };
+  const snapshotItemsCache = new Map(); // id (number) -> { [rank]: item }
+  const activeSnapshotIdByType = { albums: "live", artists: "live" };
+  const compareSnapshotIdByType = { albums: null, artists: null };
+  var top100SnapshotsReady = true;
+  let topSnapshotsLoaded = false;
+  let topSnapshotsFetchPromise = null;
+  let top100DroppedExpanded = false;
+  let top100SnapshotsWired = false;
+  let lastDroppedItemsForClick = [];
+
+  function formatSnapshotShortDate(isoDate) {
+    if (!isoDate) return "";
+    const parts = String(isoDate).slice(0, 10).split("-");
+    if (parts.length !== 3) return String(isoDate);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (!m || m < 1 || m > 12) return String(isoDate);
+    return `${months[m - 1]} ${d}, ${parts[0]}`;
+  }
+
+  function normalizeSnapshotItemsToRankMap(rawItems, listType) {
+    const map = {};
+    const maxCap = listType === "artists" ? 50 : 100;
+    const arr = Array.isArray(rawItems) ? rawItems : [];
+    arr.forEach((entry, idx) => {
+      if (!entry || typeof entry !== "object") return;
+      const r = parseInt(entry.rank, 10) || (idx + 1);
+      if (r < 1 || r > maxCap) return;
+      const copy = { ...entry, rank: r };
+      if (copy.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+        copy.cover_url = normalizeLegacyStorageUrl(copy.cover_url);
+      }
+      if (copy.custom_image && typeof normalizeLegacyStorageUrl === "function") {
+        copy.custom_image = normalizeLegacyStorageUrl(copy.custom_image);
+      }
+      if (copy.top_album_cover && typeof normalizeLegacyStorageUrl === "function") {
+        copy.top_album_cover = normalizeLegacyStorageUrl(copy.top_album_cover);
+      }
+      map[r] = copy;
+    });
+    return map;
+  }
+
+  function isViewingArchivedTopList(listType = activeTop100Tab) {
+    const type = listType === "artists" ? "artists" : "albums";
+    return activeSnapshotIdByType[type] !== "live";
+  }
+
+  function getSnapshotMetaById(id, listType = activeTop100Tab) {
+    if (!id || id === "live") return null;
+    const type = listType === "artists" ? "artists" : "albums";
+    return (topSnapshotsByType[type] || []).find(s => String(s.id) === String(id)) || null;
+  }
+
+  function getActiveSnapshotMeta(listType = activeTop100Tab) {
+    const type = listType === "artists" ? "artists" : "albums";
+    return getSnapshotMetaById(activeSnapshotIdByType[type], type);
+  }
+
+  function getCompareSnapshotMeta(listType = activeTop100Tab) {
+    const type = listType === "artists" ? "artists" : "albums";
+    const cmpId = compareSnapshotIdByType[type];
+    if (!cmpId) return null;
+    if (cmpId === "live") return { id: "live", label: "Live (Current)", snapshot_date: "" };
+    return getSnapshotMetaById(cmpId, type);
+  }
+
+  function getActiveTopAlbumsState() {
+    const activeId = activeSnapshotIdByType.albums;
+    if (activeId === "live") return topAlbumsState;
+    return snapshotItemsCache.get(Number(activeId)) || {};
+  }
+
+  function getActiveTopArtistsState() {
+    const activeId = activeSnapshotIdByType.artists;
+    if (activeId === "live") return topArtistsCuratedState;
+    return snapshotItemsCache.get(Number(activeId)) || {};
+  }
+
+  function getStateForRevisionId(revId, listType) {
+    const type = listType === "artists" ? "artists" : "albums";
+    if (!revId) return null;
+    if (revId === "live") return type === "artists" ? topArtistsCuratedState : topAlbumsState;
+    return snapshotItemsCache.get(Number(revId)) || null;
+  }
+
+  async function fetchTopListSnapshotsMetadata(force = false) {
+    if (!supabaseClient || !top100RevisionBar) return;
+    if (topSnapshotsLoaded && !force) return;
+    if (topSnapshotsFetchPromise && !force) return topSnapshotsFetchPromise;
+
+    topSnapshotsFetchPromise = (async () => {
+      try {
+        const { data, error } = await supabaseClient
+          .from("top_list_snapshots")
+          .select("id, list_type, label, snapshot_date, note, created_at")
+          .order("snapshot_date", { ascending: false })
+          .order("id", { ascending: false });
+
+        if (error) {
+          // Table may not be migrated yet — fail gracefully without breaking Top 100
+          console.warn("top_list_snapshots metadata fetch skipped:", error.message || error);
+          topSnapshotsLoaded = true;
+          syncTop100RevisionBarUI();
+          return;
+        }
+
+        topSnapshotsByType.albums = [];
+        topSnapshotsByType.artists = [];
+        (data || []).forEach((row) => {
+          if (row.list_type === "artists") topSnapshotsByType.artists.push(row);
+          else if (row.list_type === "albums") topSnapshotsByType.albums.push(row);
+        });
+        topSnapshotsLoaded = true;
+        syncTop100RevisionBarUI();
+      } catch (err) {
+        console.warn("fetchTopListSnapshotsMetadata exception:", err);
+      } finally {
+        topSnapshotsFetchPromise = null;
+      }
+    })();
+
+    return topSnapshotsFetchPromise;
+  }
+
+  async function ensureSnapshotItemsLoaded(snapshotId, listType) {
+    if (!snapshotId || snapshotId === "live") return true;
+    const numericId = Number(snapshotId);
+    if (snapshotItemsCache.has(numericId)) return true;
+    if (!supabaseClient) return false;
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("top_list_snapshots")
+        .select("id, list_type, items")
+        .eq("id", numericId)
+        .single();
+
+      if (error || !data) {
+        console.error("Failed to load snapshot items:", error);
+        return false;
+      }
+      const resolvedType = data.list_type || listType || activeTop100Tab;
+      snapshotItemsCache.set(numericId, normalizeSnapshotItemsToRankMap(data.items, resolvedType));
+      return true;
+    } catch (err) {
+      console.error("ensureSnapshotItemsLoaded exception:", err);
+      return false;
+    }
+  }
+
+  function makeAlbumDiffKey(item) {
+    if (!item) return "";
+    const artist = String(item.artist || "").trim().toLowerCase();
+    const title = String(item.title || "").trim().toLowerCase();
+    return artist && title ? `${artist}::${title}` : "";
+  }
+
+  function makeArtistDiffKey(item) {
+    if (!item || !item.artist) return "";
+    const canonical = typeof getCanonicalArtist === "function" ? getCanonicalArtist(item.artist) : item.artist;
+    return String(canonical || "").trim().toLowerCase();
+  }
+
+  function computeRankDiff(currentState, baselineState, listType, maxRank) {
+    const deltaByRank = {};
+    const counts = { up: 0, down: 0, newCount: 0, same: 0 };
+    const droppedItems = [];
+    if (!currentState || !baselineState) {
+      return { deltaByRank, counts, droppedItems };
+    }
+
+    const isAlbums = listType !== "artists";
+    const cap = Number(maxRank) || (isAlbums ? 100 : 50);
+
+    // Build lookup maps for baseline
+    const baselineBySpinId = new Map();
+    const baselineByKey = new Map();
+    const matchedBaselineRanks = new Set();
+
+    for (let r = 1; r <= cap; r++) {
+      const bItem = baselineState[r];
+      if (!bItem) continue;
+      if (isAlbums) {
+        if (!bItem.artist || !bItem.title) continue;
+        if (bItem.spin_id !== null && bItem.spin_id !== undefined && bItem.spin_id !== "") {
+          baselineBySpinId.set(String(bItem.spin_id), r);
+        }
+        const k = makeAlbumDiffKey(bItem);
+        if (k && !baselineByKey.has(k)) baselineByKey.set(k, r);
+      } else {
+        const k = makeArtistDiffKey(bItem);
+        if (k && !baselineByKey.has(k)) baselineByKey.set(k, r);
+      }
+    }
+
+    for (let r = 1; r <= cap; r++) {
+      const cItem = currentState[r];
+      if (!cItem) continue;
+      if (isAlbums && (!cItem.artist || !cItem.title)) continue;
+      if (!isAlbums && !cItem.artist) continue;
+
+      let prevRank = null;
+      if (isAlbums && cItem.spin_id !== null && cItem.spin_id !== undefined && cItem.spin_id !== "") {
+        const sid = String(cItem.spin_id);
+        if (baselineBySpinId.has(sid)) prevRank = baselineBySpinId.get(sid);
+      }
+      if (prevRank === null) {
+        const k = isAlbums ? makeAlbumDiffKey(cItem) : makeArtistDiffKey(cItem);
+        if (k && baselineByKey.has(k)) prevRank = baselineByKey.get(k);
+      }
+
+      if (prevRank === null) {
+        deltaByRank[r] = { delta: null, prevRank: null, type: "new" };
+        counts.newCount++;
+      } else {
+        matchedBaselineRanks.add(prevRank);
+        const delta = prevRank - r;
+        if (delta > 0) {
+          deltaByRank[r] = { delta, prevRank, type: "up" };
+          counts.up++;
+        } else if (delta < 0) {
+          deltaByRank[r] = { delta, prevRank, type: "down" };
+          counts.down++;
+        } else {
+          deltaByRank[r] = { delta: 0, prevRank, type: "same" };
+          counts.same++;
+        }
+      }
+    }
+
+    for (let r = 1; r <= cap; r++) {
+      if (matchedBaselineRanks.has(r)) continue;
+      const bItem = baselineState[r];
+      if (!bItem) continue;
+      if (isAlbums && (!bItem.artist || !bItem.title)) continue;
+      if (!isAlbums && !bItem.artist) continue;
+      droppedItems.push({ prevRank: r, item: bItem });
+    }
+
+    return { deltaByRank, counts, droppedItems };
+  }
+
+  function renderDiffBadgeHtml(diffEntry) {
+    // User preference: hide badge for unchanged items (no minus sign)
+    if (!diffEntry || diffEntry.type === "same") return "";
+    if (diffEntry.type === "new") {
+      return `<span class="top100-diff-badge is-new" title="New entry compared to baseline">NEW</span>`;
+    }
+    if (diffEntry.type === "up") {
+      return `<span class="top100-diff-badge is-up" title="Up ${diffEntry.delta} from #${diffEntry.prevRank}">&#9650; +${diffEntry.delta}</span>`;
+    }
+    if (diffEntry.type === "down") {
+      return `<span class="top100-diff-badge is-down" title="Down ${Math.abs(diffEntry.delta)} from #${diffEntry.prevRank}">&#9660; ${diffEntry.delta}</span>`;
+    }
+    return "";
+  }
+
+  function closeTop100RevisionMenus() {
+    if (top100RevisionMenu) top100RevisionMenu.style.display = "none";
+    if (top100RevisionTrigger) top100RevisionTrigger.setAttribute("aria-expanded", "false");
+    if (top100CompareMenu) top100CompareMenu.style.display = "none";
+    if (top100CompareTrigger) top100CompareTrigger.setAttribute("aria-expanded", "false");
+  }
+
+  function syncTop100HeaderCopy() {
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const activeMeta = getActiveSnapshotMeta(type);
+    const compareMeta = getCompareSnapshotMeta(type);
+
+    const baseHeaderTitle = type === "albums"
+      ? (topAlbumsCount === "all" ? "Sosa's All-Time Top Albums" : `Sosa's All-Time Top ${topAlbumsCount} Albums`)
+      : (topArtistsCount === "all" ? "Sosa's All-Time Top Artists" : `Sosa's All-Time Top ${topArtistsCount} Artists`);
+
+    const baseWindowTitle = type === "albums"
+      ? (topAlbumsCount === "all" ? "Sosa's Top Albums Showcase" : `Sosa's Top ${topAlbumsCount} Albums Showcase`)
+      : (topArtistsCount === "all" ? "Sosa's Top Artists Showcase" : `Sosa's Top ${topArtistsCount} Artists Showcase`);
+
+    if (top100HeaderTitle) {
+      top100HeaderTitle.textContent = activeMeta
+        ? `${baseHeaderTitle} • ${activeMeta.label}`
+        : baseHeaderTitle;
+    }
+    if (top100WindowTitleSpan) {
+      top100WindowTitleSpan.textContent = baseWindowTitle;
+    }
+    if (top100TitleRevisionPill) {
+      if (activeMeta) {
+        top100TitleRevisionPill.textContent = `Archive: ${activeMeta.label}`;
+        top100TitleRevisionPill.style.display = "inline-flex";
+      } else if (compareMeta) {
+        top100TitleRevisionPill.textContent = "Compare Mode";
+        top100TitleRevisionPill.style.display = "inline-flex";
+      } else {
+        top100TitleRevisionPill.style.display = "none";
+      }
+    }
+    if (top100HeaderSubtitle) {
+      if (compareMeta) {
+        const leftName = activeMeta ? activeMeta.label : "Live";
+        top100HeaderSubtitle.textContent = `"When Sosa Speaks, we listen." • Comparing ${leftName} vs. ${compareMeta.label}`;
+      } else if (activeMeta && activeMeta.snapshot_date) {
+        top100HeaderSubtitle.textContent = `"When Sosa Speaks, we listen." • Frozen ${formatSnapshotShortDate(activeMeta.snapshot_date)}`;
+      } else {
+        top100HeaderSubtitle.textContent = `"When Sosa Speaks, we listen."`;
+      }
+    }
+
+    if (top100ArchiveNoteBanner) {
+      if (activeMeta) {
+        const stateObj = type === "artists" ? getActiveTopArtistsState() : getActiveTopAlbumsState();
+        const itemCount = Object.keys(stateObj).filter((k) => {
+          const it = stateObj[k];
+          return type === "artists" ? !!(it && it.artist) : !!(it && it.artist && it.title);
+        }).length;
+        const unit = type === "artists" ? "Artists" : "Albums";
+        const noteHtml = activeMeta.note
+          ? ` &mdash; <em>&ldquo;${escapeHtml(activeMeta.note)}&rdquo;</em>`
+          : "";
+        top100ArchiveNoteBanner.innerHTML = `
+          <div><strong>${escapeHtml(activeMeta.label)} Edition</strong>${noteHtml}</div>
+          <div class="top100-archive-note-meta">Frozen ${escapeHtml(formatSnapshotShortDate(activeMeta.snapshot_date))} &bull; ${itemCount} ${unit}</div>
+        `;
+        top100ArchiveNoteBanner.style.display = "flex";
+      } else {
+        top100ArchiveNoteBanner.style.display = "none";
+        top100ArchiveNoteBanner.innerHTML = "";
+      }
+    }
+  }
+
+  function renderTop100RevisionDropdownMenus() {
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const list = topSnapshotsByType[type] || [];
+    const activeId = activeSnapshotIdByType[type];
+    const compareId = compareSnapshotIdByType[type];
+
+    if (top100RevisionMenu) {
+      let html = `
+        <button type="button" class="top100-rev-option ${activeId === "live" ? "is-selected" : ""}" data-rev-id="live" role="option" aria-selected="${activeId === "live"}">
+          <div class="top100-rev-option-row">
+            <span class="top100-rev-option-left"><span class="rev-status-dot is-live"></span> Live (Current)</span>
+            <span class="rev-date-mono">Current</span>
+          </div>
+        </button>
+      `;
+      list.forEach((snap) => {
+        const sel = String(activeId) === String(snap.id);
+        html += `
+          <button type="button" class="top100-rev-option ${sel ? "is-selected" : ""}" data-rev-id="${snap.id}" role="option" aria-selected="${sel}">
+            <div class="top100-rev-option-row">
+              <span class="top100-rev-option-left"><span class="rev-status-dot is-archive"></span> ${escapeHtml(snap.label)}</span>
+              <span class="rev-date-mono">${escapeHtml(String(snap.snapshot_date || "").slice(0, 10))}</span>
+            </div>
+            ${snap.note ? `<div class="top100-rev-option-note">${escapeHtml(snap.note)}</div>` : ""}
+          </button>
+        `;
+      });
+      if (!list.length) {
+        html += `<div style="padding: 6px 8px; font-size: 0.72rem; color: #64748b;">No saved snapshots for this list yet.</div>`;
+      }
+      top100RevisionMenu.innerHTML = html;
+    }
+
+    if (top100CompareMenu) {
+      const candidates = [];
+      if (activeId !== "live") {
+        candidates.push({ id: "live", label: "Live (Current)", snapshot_date: "Current", isLive: true });
+      }
+      list.forEach((snap) => {
+        if (String(snap.id) !== String(activeId)) {
+          candidates.push({ ...snap, isLive: false });
+        }
+      });
+
+      let html = "";
+      if (compareId) {
+        html += `
+          <button type="button" class="top100-rev-option" data-cmp-id="" role="option">
+            <div class="top100-rev-option-row">
+              <span class="top100-rev-option-left"><i class='bx bx-x' style="color:#e11d48;"></i> Turn Off Compare</span>
+            </div>
+          </button>
+        `;
+      }
+      candidates.forEach((cand) => {
+        const sel = String(compareId) === String(cand.id);
+        html += `
+          <button type="button" class="top100-rev-option ${sel ? "is-selected" : ""}" data-cmp-id="${cand.id}" role="option" aria-selected="${sel}">
+            <div class="top100-rev-option-row">
+              <span class="top100-rev-option-left">
+                <span class="rev-status-dot ${cand.isLive ? "is-live" : "is-archive"}"></span>
+                ${escapeHtml(cand.label)}
+              </span>
+              <span class="rev-date-mono">${escapeHtml(String(cand.snapshot_date || "").slice(0, 10))}</span>
+            </div>
+          </button>
+        `;
+      });
+      top100CompareMenu.innerHTML = html;
+    }
+  }
+
+  function syncTop100RevisionBarUI(diffCounts = null) {
+    if (!top100RevisionBar) return;
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const list = topSnapshotsByType[type] || [];
+    const activeMeta = getActiveSnapshotMeta(type);
+    const compareMeta = getCompareSnapshotMeta(type);
+    const isArchived = !!activeMeta;
+
+    // Show bar if admin (can save snapshots) OR if there are saved snapshots to browse
+    top100RevisionBar.style.display = (isAdmin || list.length > 0) ? "flex" : "none";
+
+    if (top100RevisionTrigger) {
+      top100RevisionTrigger.classList.toggle("is-archive", isArchived);
+    }
+    if (top100RevisionDot) {
+      top100RevisionDot.className = `rev-status-dot ${isArchived ? "is-archive" : "is-live"}`;
+    }
+    if (top100RevisionLabelText) {
+      top100RevisionLabelText.textContent = activeMeta ? activeMeta.label : "Live (Current)";
+    }
+    if (top100RevisionDateText) {
+      top100RevisionDateText.textContent = activeMeta && activeMeta.snapshot_date
+        ? String(activeMeta.snapshot_date).slice(0, 10)
+        : "";
+    }
+    if (top100ArchiveBadge) {
+      top100ArchiveBadge.style.display = isArchived ? "inline-flex" : "none";
+    }
+
+    // Compare button available whenever at least 1 other revision exists
+    const hasCompareTargets = list.length > 0 && (!isArchived || list.length >= 1);
+    if (top100CompareDropdownWrap) {
+      top100CompareDropdownWrap.style.display = hasCompareTargets ? "inline-flex" : "none";
+    }
+    if (top100CompareTrigger) {
+      top100CompareTrigger.classList.toggle("is-active", !!compareMeta);
+    }
+    if (top100CompareLabelText) {
+      top100CompareLabelText.textContent = compareMeta
+        ? `Compare vs. ${compareMeta.label}`
+        : (isArchived ? "Compare vs. Live" : "Compare vs. Snapshot");
+    }
+    if (top100CompareClearBtn) {
+      top100CompareClearBtn.style.display = compareMeta ? "inline-flex" : "none";
+    }
+
+    if (top100DiffTelemetry) {
+      if (compareMeta && diffCounts) {
+        top100DiffTelemetry.innerHTML = `
+          <span class="diff-stat-chip is-up" title="Moved up">&#9650; ${diffCounts.up}</span>
+          <span class="diff-stat-chip is-down" title="Moved down">&#9660; ${diffCounts.down}</span>
+          <span class="diff-stat-chip is-new" title="New entries">NEW ${diffCounts.newCount}</span>
+        `;
+        top100DiffTelemetry.style.display = "inline-flex";
+      } else {
+        top100DiffTelemetry.style.display = "none";
+        top100DiffTelemetry.innerHTML = "";
+      }
+    }
+
+    // Right-side buttons
+    if (top100BackToLiveBtn) {
+      top100BackToLiveBtn.style.display = isArchived ? "inline-flex" : "none";
+    }
+    if (top100SaveSnapshotBtn) {
+      top100SaveSnapshotBtn.style.display = (isAdmin && !isArchived && !isTop100Editing) ? "inline-flex" : "none";
+    }
+    if (top100RestoreSnapshotBtn) {
+      top100RestoreSnapshotBtn.style.display = (isAdmin && isArchived) ? "inline-flex" : "none";
+    }
+    if (top100DeleteSnapshotBtn) {
+      top100DeleteSnapshotBtn.style.display = (isAdmin && isArchived) ? "inline-flex" : "none";
+    }
+    if (top100EditModeBtn) {
+      top100EditModeBtn.style.display = (isAdmin && !isTop100Editing && !isArchived) ? "inline-flex" : "none";
+    }
+
+    if (top100StatusMode && !isTop100Editing) {
+      if (isArchived) {
+        top100StatusMode.textContent = "Archive (Read-Only)";
+        top100StatusMode.style.color = "#d97706";
+        top100StatusMode.style.fontWeight = "700";
+      } else if (compareMeta) {
+        top100StatusMode.textContent = "Live (Compare ON)";
+        top100StatusMode.style.color = "#0284c7";
+        top100StatusMode.style.fontWeight = "700";
+      } else {
+        top100StatusMode.textContent = "Viewing";
+        top100StatusMode.style.color = "";
+        top100StatusMode.style.fontWeight = "";
+      }
+    }
+
+    syncTop100HeaderCopy();
+    renderTop100RevisionDropdownMenus();
+  }
+
+  function renderDroppedStrip(droppedItems, baselineLabel, listType) {
+    if (!top100DroppedStrip || !top100DroppedList) return;
+    lastDroppedItemsForClick = Array.isArray(droppedItems) ? droppedItems : [];
+
+    if (!lastDroppedItemsForClick.length || !baselineLabel) {
+      top100DroppedStrip.style.display = "none";
+      top100DroppedList.innerHTML = "";
+      return;
+    }
+
+    const isAlbums = listType !== "artists";
+    const unit = isAlbums
+      ? (lastDroppedItemsForClick.length === 1 ? "album" : "albums")
+      : (lastDroppedItemsForClick.length === 1 ? "artist" : "artists");
+
+    if (top100DroppedHeadingText) {
+      top100DroppedHeadingText.textContent = `Dropped since ${baselineLabel}`;
+    }
+    if (top100DroppedCountPill) {
+      top100DroppedCountPill.textContent = `${lastDroppedItemsForClick.length} ${unit}`;
+    }
+    if (top100DroppedToggleBtn) {
+      top100DroppedToggleBtn.setAttribute("aria-expanded", top100DroppedExpanded ? "true" : "false");
+    }
+    top100DroppedList.style.display = top100DroppedExpanded ? "grid" : "none";
+
+    top100DroppedList.innerHTML = lastDroppedItemsForClick.map((entry, idx) => {
+      const it = entry.item || {};
+      if (isAlbums) {
+        const resolved = resolveTopAlbumData(it) || it;
+        const coverSrc = resolved.cover_url || "assets/images/spins/placeholder.png";
+        const thumbSrc = getCoverThumbUrl(coverSrc);
+        return `
+          <button type="button" class="dropped-item-card" data-dropped-idx="${idx}" data-dropped-type="albums">
+            <img src="${thumbSrc}" data-full-src="${coverSrc}" alt="${escapeHtml(resolved.title || "")}" class="dropped-thumb" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png');">
+            <div class="dropped-meta">
+              <div class="dropped-prev-rank">was #${entry.prevRank}</div>
+              <div class="dropped-title" title="${escapeHtml(resolved.title || "")}">${escapeHtml(resolved.title || "")}</div>
+              <div class="dropped-artist" title="${escapeHtml(resolved.artist || "")}">${escapeHtml(resolved.artist || "")}</div>
+            </div>
+          </button>
+        `;
+      } else {
+        const canonical = getCanonicalArtist(it.artist);
+        const stats = getArtistStats(canonical);
+        const imgSrc = getSyncedArtistPortrait(canonical, it) || stats.cover || it.top_album_cover || "assets/images/spins/placeholder.png";
+        const thumbSrc = getCoverThumbUrl(imgSrc);
+        return `
+          <button type="button" class="dropped-item-card" data-dropped-idx="${idx}" data-dropped-type="artists">
+            <img src="${thumbSrc}" data-full-src="${imgSrc}" alt="${escapeHtml(canonical)}" class="dropped-thumb" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png');">
+            <div class="dropped-meta">
+              <div class="dropped-prev-rank">was #${entry.prevRank}</div>
+              <div class="dropped-title" title="${escapeHtml(canonical)}">${escapeHtml(canonical)}</div>
+              <div class="dropped-artist">${escapeHtml(it.top_album_title || "Artist")}</div>
+            </div>
+          </button>
+        `;
+      }
+    }).join("");
+
+    top100DroppedStrip.style.display = "block";
+  }
+
+  async function selectTop100Revision(revId) {
+    closeTop100RevisionMenus();
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const nextId = revId === "live" ? "live" : Number(revId);
+    if (String(activeSnapshotIdByType[type]) === String(nextId)) return;
+
+    if (isTop100Editing) {
+      exitTop100EditMode();
+    }
+
+    if (nextId !== "live") {
+      const ok = await ensureSnapshotItemsLoaded(nextId, type);
+      if (!ok) {
+        alert("Could not load snapshot items. Please try again.");
+        return;
+      }
+    }
+
+    activeSnapshotIdByType[type] = nextId;
+    if (String(compareSnapshotIdByType[type]) === String(nextId)) {
+      compareSnapshotIdByType[type] = null;
+    }
+
+    if (type === "albums") renderTop100View(true);
+    else renderTopArtistsView(true);
+  }
+
+  async function selectTop100Compare(revId) {
+    closeTop100RevisionMenus();
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    if (!revId) {
+      compareSnapshotIdByType[type] = null;
+      if (type === "albums") renderTop100View(true);
+      else renderTopArtistsView(true);
+      return;
+    }
+
+    const nextCmpId = revId === "live" ? "live" : Number(revId);
+    if (nextCmpId !== "live") {
+      const ok = await ensureSnapshotItemsLoaded(nextCmpId, type);
+      if (!ok) {
+        alert("Could not load comparison snapshot. Please try again.");
+        return;
+      }
+    }
+
+    compareSnapshotIdByType[type] = nextCmpId;
+    if (type === "albums") renderTop100View(true);
+    else renderTopArtistsView(true);
+  }
+
+  function openSaveSnapshotModal() {
+    if (!isAdmin || !top100SaveSnapshotModal) return;
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const cap = type === "artists" ? 50 : 100;
+    const stateObj = type === "artists" ? topArtistsCuratedState : topAlbumsState;
+    let count = 0;
+    for (let r = 1; r <= cap; r++) {
+      const it = stateObj[r];
+      if (type === "artists" ? (it && it.artist) : (it && it.artist && it.title)) count++;
+    }
+    const listTitle = type === "artists" ? "Top 50 Artists" : "Top 100 Albums";
+    const unit = type === "artists" ? "ranked artists" : "ranked albums";
+
+    if (top100SaveSnapshotTitleSpan) {
+      top100SaveSnapshotTitleSpan.textContent = `Save Named Snapshot — ${listTitle}`;
+    }
+    if (top100SnapSummaryText) {
+      top100SnapSummaryText.innerHTML = `Freezing <strong>${count} ${unit}</strong> from Live without modifying the current chart.`;
+    }
+    if (top100SnapDateInput) {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      top100SnapDateInput.value = `${yyyy}-${mm}-${dd}`;
+    }
+    if (top100SnapLabelInput) {
+      top100SnapLabelInput.value = "";
+      setTimeout(() => top100SnapLabelInput.focus(), 40);
+    }
+    if (top100SnapNoteInput) {
+      top100SnapNoteInput.value = "";
+    }
+    openAeroModal(top100SaveSnapshotModal);
+  }
+
+  function closeSaveSnapshotModal() {
+    closeAeroModal(top100SaveSnapshotModal);
+  }
+
+  async function handleSaveSnapshotSubmit(e) {
+    e.preventDefault();
+    if (!isAdmin || !supabaseClient) return;
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const label = (top100SnapLabelInput && top100SnapLabelInput.value || "").trim();
+    const snapshotDate = (top100SnapDateInput && top100SnapDateInput.value || "").trim();
+    const note = (top100SnapNoteInput && top100SnapNoteInput.value || "").trim() || null;
+
+    if (!label) {
+      alert("Please enter an Edition Label (e.g. Spring 2026).");
+      return;
+    }
+
+    const items = [];
+    if (type === "albums") {
+      for (let r = 1; r <= 100; r++) {
+        const raw = topAlbumsState[r];
+        if (!raw || !raw.artist || !raw.title) continue;
+        const resolved = resolveTopAlbumData(raw) || raw;
+        items.push({
+          rank: r,
+          spin_id: resolved.spin_id || raw.spin_id || null,
+          artist: resolved.artist,
+          title: resolved.title,
+          release_year: resolved.release_year || resolved.year || null,
+          cover_url: resolved.cover_url || null,
+          rating: (resolved.rating !== null && resolved.rating !== undefined && resolved.rating !== "")
+            ? parseFloat(resolved.rating)
+            : null,
+          custom_note: raw.custom_note || null,
+          scenes: Array.isArray(resolved.scenes) ? resolved.scenes : [],
+          movements: Array.isArray(resolved.movements) ? resolved.movements : []
+        });
+      }
+    } else {
+      for (let r = 1; r <= 50; r++) {
+        const entry = topArtistsCuratedState[r];
+        if (!entry || !entry.artist) continue;
+        const canonical = getCanonicalArtist(entry.artist);
+        const stats = getArtistStats(canonical);
+        items.push({
+          rank: r,
+          artist: canonical,
+          custom_image: entry.custom_image || null,
+          top_album_title: (stats.topProject && stats.topProject.title) || entry.top_album_title || null,
+          top_album_cover: getSyncedArtistPortrait(canonical, entry) || stats.cover || entry.top_album_cover || null,
+          top_album_rating: entry.top_album_rating || null,
+          avg_rating: stats.count > 0 ? Number(stats.avg) : (entry.avg_rating ?? null),
+          spins_count: stats.count > 0 ? stats.count : (entry.spins_count ?? 0)
+        });
+      }
+    }
+
+    const origBtnHtml = submitTop100SaveSnapshotBtn ? submitTop100SaveSnapshotBtn.innerHTML : "";
+    if (submitTop100SaveSnapshotBtn) {
+      submitTop100SaveSnapshotBtn.disabled = true;
+      submitTop100SaveSnapshotBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Saving...`;
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("top_list_snapshots")
+        .insert({
+          list_type: type,
+          label,
+          snapshot_date: snapshotDate || new Date().toISOString().slice(0, 10),
+          note,
+          items
+        })
+        .select("id, list_type, label, snapshot_date, note, created_at")
+        .single();
+
+      if (error) throw error;
+
+      snapshotItemsCache.set(Number(data.id), normalizeSnapshotItemsToRankMap(items, type));
+      topSnapshotsByType[type].unshift(data);
+      topSnapshotsByType[type].sort((a, b) => {
+        const dCmp = String(b.snapshot_date || "").localeCompare(String(a.snapshot_date || ""));
+        return dCmp !== 0 ? dCmp : (Number(b.id) - Number(a.id));
+      });
+
+      closeSaveSnapshotModal();
+      syncTop100RevisionBarUI();
+      showTop100Toast(`Saved snapshot "${label}" (${items.length} ${type}).`);
+    } catch (err) {
+      console.error("Save snapshot error:", err);
+      alert("Failed to save snapshot: " + (err && err.message ? err.message : err));
+    } finally {
+      if (submitTop100SaveSnapshotBtn) {
+        submitTop100SaveSnapshotBtn.disabled = false;
+        submitTop100SaveSnapshotBtn.innerHTML = origBtnHtml;
+      }
+    }
+  }
+
+  async function restoreActiveSnapshotToLive() {
+    if (!isAdmin) return;
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const meta = getActiveSnapshotMeta(type);
+    if (!meta) return;
+
+    const listLabel = type === "artists" ? "Top 50 Artists" : "Top 100 Albums";
+    const confirmed = confirm(
+      `Load "${meta.label}" into the Live ${listLabel} editor?\n\nYou can review the rankings and click "Save Order" to publish, or "Cancel" to discard.`
+    );
+    if (!confirmed) return;
+
+    const ok = await ensureSnapshotItemsLoaded(meta.id, type);
+    if (!ok) {
+      alert("Could not load snapshot items.");
+      return;
+    }
+
+    const snapMap = snapshotItemsCache.get(Number(meta.id)) || {};
+    if (type === "albums") {
+      topAlbumsState = JSON.parse(JSON.stringify(snapMap));
+    } else {
+      topArtistsCuratedState = JSON.parse(JSON.stringify(snapMap));
+    }
+
+    activeSnapshotIdByType[type] = "live";
+    compareSnapshotIdByType[type] = null;
+    setTop100EditMode(true);
+    showTop100Toast(`Loaded "${meta.label}" into editor — click Save Order to publish to Live.`);
+  }
+
+  async function deleteActiveSnapshot() {
+    if (!isAdmin || !supabaseClient) return;
+    const type = activeTop100Tab === "artists" ? "artists" : "albums";
+    const meta = getActiveSnapshotMeta(type);
+    if (!meta) return;
+
+    const confirmed = confirm(`Permanently delete snapshot "${meta.label}"? This cannot be undone.`);
+    if (!confirmed) return;
+
+    try {
+      const { error } = await supabaseClient
+        .from("top_list_snapshots")
+        .delete()
+        .eq("id", meta.id);
+
+      if (error) throw error;
+
+      topSnapshotsByType[type] = (topSnapshotsByType[type] || []).filter(s => String(s.id) !== String(meta.id));
+      snapshotItemsCache.delete(Number(meta.id));
+      activeSnapshotIdByType[type] = "live";
+      if (String(compareSnapshotIdByType[type]) === String(meta.id)) {
+        compareSnapshotIdByType[type] = null;
+      }
+
+      if (type === "albums") renderTop100View(true);
+      else renderTopArtistsView(true);
+      showTop100Toast(`Deleted snapshot "${meta.label}".`);
+    } catch (err) {
+      console.error("Delete snapshot error:", err);
+      alert("Failed to delete snapshot: " + (err && err.message ? err.message : err));
+    }
+  }
+
+  function wireTop100SnapshotsUI() {
+    if (top100SnapshotsWired || !top100RevisionBar) return;
+    top100SnapshotsWired = true;
+
+    if (top100RevisionTrigger && top100RevisionMenu) {
+      top100RevisionTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = top100RevisionMenu.style.display === "block";
+        closeTop100RevisionMenus();
+        if (!isOpen) {
+          renderTop100RevisionDropdownMenus();
+          top100RevisionMenu.style.display = "block";
+          top100RevisionTrigger.setAttribute("aria-expanded", "true");
+        }
+      });
+
+      top100RevisionMenu.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-rev-id]");
+        if (!btn) return;
+        selectTop100Revision(btn.getAttribute("data-rev-id"));
+      });
+    }
+
+    if (top100CompareTrigger && top100CompareMenu) {
+      top100CompareTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const type = activeTop100Tab === "artists" ? "artists" : "albums";
+        const isOpen = top100CompareMenu.style.display === "block";
+        closeTop100RevisionMenus();
+
+        // If Compare is currently OFF and there is only 1 candidate, toggle it ON immediately; otherwise open picker
+        const list = topSnapshotsByType[type] || [];
+        const activeId = activeSnapshotIdByType[type];
+        if (!compareSnapshotIdByType[type] && !isOpen) {
+          const defaultTarget = activeId === "live"
+            ? (list[0] ? list[0].id : null)
+            : "live";
+          if (defaultTarget !== null && list.length === 1 && activeId === "live") {
+            selectTop100Compare(defaultTarget);
+            return;
+          }
+        }
+
+        if (!isOpen) {
+          renderTop100RevisionDropdownMenus();
+          top100CompareMenu.style.display = "block";
+          top100CompareTrigger.setAttribute("aria-expanded", "true");
+        }
+      });
+
+      top100CompareMenu.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-cmp-id]");
+        if (!btn) return;
+        selectTop100Compare(btn.getAttribute("data-cmp-id"));
+      });
+    }
+
+    if (top100CompareClearBtn) {
+      top100CompareClearBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectTop100Compare(null);
+      });
+    }
+
+    if (top100BackToLiveBtn) {
+      top100BackToLiveBtn.addEventListener("click", () => selectTop100Revision("live"));
+    }
+
+    if (top100SaveSnapshotBtn) {
+      top100SaveSnapshotBtn.addEventListener("click", openSaveSnapshotModal);
+    }
+
+    if (top100RestoreSnapshotBtn) {
+      top100RestoreSnapshotBtn.addEventListener("click", restoreActiveSnapshotToLive);
+    }
+
+    if (top100DeleteSnapshotBtn) {
+      top100DeleteSnapshotBtn.addEventListener("click", deleteActiveSnapshot);
+    }
+
+    if (top100DroppedToggleBtn && top100DroppedList) {
+      top100DroppedToggleBtn.addEventListener("click", () => {
+        top100DroppedExpanded = !top100DroppedExpanded;
+        top100DroppedToggleBtn.setAttribute("aria-expanded", top100DroppedExpanded ? "true" : "false");
+        top100DroppedList.style.display = top100DroppedExpanded ? "grid" : "none";
+      });
+    }
+
+    if (top100DroppedList) {
+      top100DroppedList.addEventListener("click", (e) => {
+        const card = e.target.closest(".dropped-item-card");
+        if (!card) return;
+        const idx = parseInt(card.getAttribute("data-dropped-idx"), 10);
+        const dtype = card.getAttribute("data-dropped-type");
+        const entry = lastDroppedItemsForClick[idx];
+        if (!entry || !entry.item) return;
+        if (dtype === "artists") {
+          openArtistDetailModal(entry.prevRank, getCanonicalArtist(entry.item.artist));
+        } else {
+          openTop100DetailModal(entry.prevRank, resolveTopAlbumData(entry.item));
+        }
+      });
+    }
+
+    if (closeTop100SaveSnapshotModalBtn) {
+      closeTop100SaveSnapshotModalBtn.addEventListener("click", closeSaveSnapshotModal);
+    }
+    if (cancelTop100SaveSnapshotBtn) {
+      cancelTop100SaveSnapshotBtn.addEventListener("click", closeSaveSnapshotModal);
+    }
+    if (top100SaveSnapshotModal) {
+      top100SaveSnapshotModal.addEventListener("click", (e) => {
+        if (e.target === top100SaveSnapshotModal) closeSaveSnapshotModal();
+      });
+    }
+    if (top100SaveSnapshotForm) {
+      top100SaveSnapshotForm.addEventListener("submit", handleSaveSnapshotSubmit);
+    }
+
+    document.addEventListener("click", (e) => {
+      if (top100RevisionDropdownWrap && top100RevisionDropdownWrap.contains(e.target)) return;
+      if (top100CompareDropdownWrap && top100CompareDropdownWrap.contains(e.target)) return;
+      closeTop100RevisionMenus();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeTop100RevisionMenus();
+        if (top100SaveSnapshotModal && top100SaveSnapshotModal.style.display !== "none") {
+          closeSaveSnapshotModal();
+        }
+      }
+    });
+  }
   let albumBankSearchTerm = "";
   let albumBankSortMode = "rating-desc";
   let artistBankSortMode = "rating-desc";
@@ -7250,7 +8244,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           return rows || [];
         };
 
-        // Kick off top_artists in parallel in the background so it never blocks first Top Albums paint
+        // Kick off top_artists and snapshot metadata in parallel so neither blocks first Top Albums paint
+        fetchTopListSnapshotsMetadata(force).catch(() => {});
         topArtistsFetchPromise = fetchTopArtistsCurated(force).then(() => {
           top100DataVersion++;
           if (isTop100View && activeTop100Tab === "artists") {
@@ -7390,6 +8385,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       alert("Administrator passkey required to edit.");
       return;
     }
+    if (editing && isViewingArchivedTopList()) {
+      alert("Archived snapshots are read-only. Switch back to Live or click Restore to Live to edit.");
+      return;
+    }
 
     isTop100Editing = editing;
     document.body.classList.toggle("top100-editing-mode", isTop100Editing);
@@ -7402,7 +8401,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
 
     if (top100EditModeBtn) {
-      top100EditModeBtn.style.display = (isAdmin && !isTop100Editing) ? "inline-flex" : "none";
+      top100EditModeBtn.style.display = (isAdmin && !isTop100Editing && !isViewingArchivedTopList()) ? "inline-flex" : "none";
     }
     if (top100SaveOrderBtn) {
       top100SaveOrderBtn.style.display = (isAdmin && isTop100Editing) ? "inline-flex" : "none";
@@ -7442,6 +8441,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     } else {
       renderTopArtistsView();
     }
+    syncTop100RevisionBarUI();
   }
 
   function exitTop100EditMode() {
@@ -7479,32 +8479,23 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (topArtistsShowcase) topArtistsShowcase.style.display = "none";
       if (topAlbumsCountWrap) topAlbumsCountWrap.style.display = "inline-flex";
       if (topArtistsCountWrap) topArtistsCountWrap.style.display = "none";
-      if (top100HeaderTitle) {
-        top100HeaderTitle.textContent = topAlbumsCount === "all" ? "Sosa's All-Time Top Albums" : `Sosa's All-Time Top ${topAlbumsCount} Albums`;
-      }
-      if (top100WindowTitleSpan) {
-        top100WindowTitleSpan.textContent = topAlbumsCount === "all" ? "Sosa's Top Albums Showcase" : `Sosa's Top ${topAlbumsCount} Albums Showcase`;
-      }
-      renderTop100View(false);
+      syncTop100HeaderCopy();
+      renderTop100View(true);
     } else {
       if (topAlbumsShowcase) topAlbumsShowcase.style.display = "none";
       if (topArtistsShowcase) topArtistsShowcase.style.display = "block";
       if (topAlbumsCountWrap) topAlbumsCountWrap.style.display = "none";
       if (topArtistsCountWrap) topArtistsCountWrap.style.display = "inline-flex";
-      if (top100HeaderTitle) {
-        top100HeaderTitle.textContent = topArtistsCount === "all" ? "Sosa's All-Time Top Artists" : `Sosa's All-Time Top ${topArtistsCount} Artists`;
-      }
-      if (top100WindowTitleSpan) {
-        top100WindowTitleSpan.textContent = topArtistsCount === "all" ? "Sosa's Top Artists Showcase" : `Sosa's Top ${topArtistsCount} Artists Showcase`;
-      }
+      syncTop100HeaderCopy();
       if (topArtistsFetchPromise && !topArtistsLoadedFromSupabase) {
         topArtistsFetchPromise.then(() => {
           if (activeTop100Tab === "artists") renderTopArtistsView(true);
         });
       }
-      renderTopArtistsView(false);
+      renderTopArtistsView(true);
     }
     hideTop100FloatingTooltip();
+    closeTop100RevisionMenus();
 
     syncBankSortOptions(tab);
     if (isBankOpen) {
@@ -7520,13 +8511,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         btn.classList.toggle("active", btn.getAttribute("data-count") === String(val));
       });
     }
-    if (top100HeaderTitle) {
-      top100HeaderTitle.textContent = topAlbumsCount === "all" ? "Sosa's All-Time Top Albums" : `Sosa's All-Time Top ${topAlbumsCount} Albums`;
-    }
-    if (top100WindowTitleSpan) {
-      top100WindowTitleSpan.textContent = topAlbumsCount === "all" ? "Sosa's Top Albums Showcase" : `Sosa's Top ${topAlbumsCount} Albums Showcase`;
-    }
-    renderTop100View();
+    syncTop100HeaderCopy();
+    renderTop100View(true);
   };
 
   window.changeTopArtistsCount = function(val) {
@@ -7537,13 +8523,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         btn.classList.toggle("active", btn.getAttribute("data-count") === String(val));
       });
     }
-    if (top100HeaderTitle) {
-      top100HeaderTitle.textContent = topArtistsCount === "all" ? "Sosa's All-Time Top Artists" : `Sosa's All-Time Top ${topArtistsCount} Artists`;
-    }
-    if (top100WindowTitleSpan) {
-      top100WindowTitleSpan.textContent = topArtistsCount === "all" ? "Sosa's Top Artists Showcase" : `Sosa's Top ${topArtistsCount} Artists Showcase`;
-    }
-    renderTopArtistsView();
+    syncTop100HeaderCopy();
+    renderTopArtistsView(true);
   };
 
 
@@ -7551,29 +8532,39 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (!top100ViewContainer) return;
 
     const maxRank = topAlbumsCount === "all" ? 100 : parseInt(topAlbumsCount, 10);
+    const activeState = getActiveTopAlbumsState();
+    const activeRevId = activeSnapshotIdByType.albums;
+    const compareRevId = compareSnapshotIdByType.albums;
+    const compareMeta = getCompareSnapshotMeta("albums");
+    const baselineState = compareRevId ? getStateForRevisionId(compareRevId, "albums") : null;
+    const diffData = baselineState ? computeRankDiff(activeState, baselineState, "albums", maxRank) : null;
 
     let assignedCount = 0;
     for (let r = 1; r <= maxRank; r++) {
-      if (topAlbumsState[r] && topAlbumsState[r].artist && topAlbumsState[r].title) {
+      if (activeState[r] && activeState[r].artist && activeState[r].title) {
         assignedCount++;
       }
     }
     if (top100StatusCount) {
-      top100StatusCount.textContent = `${assignedCount} / ${maxRank} assigned`;
+      const cmpSuffix = compareMeta ? ` • Comparing vs. ${compareMeta.label}` : "";
+      top100StatusCount.textContent = `${assignedCount} / ${maxRank} assigned${cmpSuffix}`;
     }
 
-    const renderKey = `${maxRank}|${isTop100Editing ? 1 : 0}|${isAdmin ? 1 : 0}|${top100DataVersion}|${assignedCount}`;
+    syncTop100RevisionBarUI(diffData ? diffData.counts : null);
+    renderDroppedStrip(diffData ? diffData.droppedItems : [], compareMeta ? compareMeta.label : "", "albums");
+
+    const renderKey = `${maxRank}|${isTop100Editing ? 1 : 0}|${isAdmin ? 1 : 0}|${top100DataVersion}|${assignedCount}|${activeRevId}|${compareRevId || ""}`;
     if (!force && lastRenderedTopAlbumsKey === renderKey && top100Podium && top100Podium.children.length > 0) {
       return;
     }
     lastRenderedTopAlbumsKey = renderKey;
 
-    renderPodium();
+    renderPodium(activeState, diffData);
 
     if (top100TierSection) {
       top100TierSection.style.display = maxRank >= 4 ? "block" : "none";
     }
-    renderTier();
+    renderTier(activeState, diffData);
 
     if (top100MainSection) {
       top100MainSection.style.display = maxRank >= 11 ? "block" : "none";
@@ -7581,10 +8572,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (topAlbumsMainGridPill) {
       topAlbumsMainGridPill.innerHTML = `[ RANKS 11 &ndash; ${maxRank} ]`;
     }
-    renderMainGrid(maxRank);
+    renderMainGrid(maxRank, activeState, diffData);
   }
 
-  function renderPodium() {
+  function renderPodium(activeState = getActiveTopAlbumsState(), diffData = null) {
     if (!top100Podium) return;
 
     const podiumRanks = [
@@ -7594,9 +8585,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     ];
 
     top100Podium.innerHTML = podiumRanks.map(p => {
-      const albumRaw = topAlbumsState[p.rank];
+      const albumRaw = activeState[p.rank];
       const album = resolveTopAlbumData(albumRaw);
       const isPopulated = !!(album && album.artist && album.title);
+      const diffBadgeHtml = diffData ? renderDiffBadgeHtml(diffData.deltaByRank[p.rank]) : "";
 
       if (isPopulated) {
         const coverSrc = album.cover_url || "assets/images/spins/placeholder.png";
@@ -7607,6 +8599,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           <div class="podium-slot ${p.slotClass}" data-rank="${p.rank}" draggable="${isTop100Editing}">
             <div class="podium-badge">${p.badgeText}</div>
             <div class="podium-cover-wrap">
+              ${diffBadgeHtml}
               <img src="${coverSrc}" alt="${escapeHtml(album.title)}" class="podium-cover-img" fetchpriority="high" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${p.rank}" title="Clear slot #${p.rank}">✕</button>` : ""}
             </div>
@@ -7647,14 +8640,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     attachSlotEvents(top100Podium, false);
   }
 
-  function renderTier() {
+  function renderTier(activeState = getActiveTopAlbumsState(), diffData = null) {
     if (!top100TierGrid) return;
 
     let tierHtml = "";
     for (let r = 4; r <= 10; r++) {
-      const albumRaw = topAlbumsState[r];
+      const albumRaw = activeState[r];
       const album = resolveTopAlbumData(albumRaw);
       const isPopulated = !!(album && album.artist && album.title);
+      const diffBadgeHtml = diffData ? renderDiffBadgeHtml(diffData.deltaByRank[r]) : "";
 
       if (isPopulated) {
         const coverSrc = album.cover_url || "assets/images/spins/placeholder.png";
@@ -7666,6 +8660,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         tierHtml += `
           <div class="top100-card top10-tier-card" data-rank="${r}" draggable="${isTop100Editing}" data-tt-artist="${escapeHtml(album.artist)}" data-tt-title="${escapeHtml(album.title)}" data-tt-year="${escapeHtml(yearVal)}" data-tt-genre="${escapeHtml(genreVal)}">
             <div class="tier-card-cover-wrap">
+              ${diffBadgeHtml}
               <img src="${thumbCoverSrc}" data-full-src="${coverSrc}" alt="${escapeHtml(album.title)}" class="tier-card-cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png');">
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${r}" title="Clear slot #${r}">✕</button>` : ""}
             </div>
@@ -7701,15 +8696,16 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     attachSlotEvents(top100TierGrid, false);
   }
 
-  function renderMainGrid(maxRank = 100) {
+  function renderMainGrid(maxRank = 100, activeState = getActiveTopAlbumsState(), diffData = null) {
     if (!top100MainGrid) return;
 
     const limit = (typeof maxRank === "number") ? maxRank : 100;
     let mainHtml = "";
     for (let r = 11; r <= limit; r++) {
-      const albumRaw = topAlbumsState[r];
+      const albumRaw = activeState[r];
       const album = resolveTopAlbumData(albumRaw);
       const isPopulated = !!(album && album.artist && album.title);
+      const diffBadgeHtml = diffData ? renderDiffBadgeHtml(diffData.deltaByRank[r]) : "";
 
       if (isPopulated) {
         const coverSrc = album.cover_url || "assets/images/spins/placeholder.png";
@@ -7720,6 +8716,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         mainHtml += `
           <div class="top100-tile" data-rank="${r}" draggable="${isTop100Editing}" data-tt-artist="${escapeHtml(album.artist)}" data-tt-title="${escapeHtml(album.title)}" data-tt-year="${escapeHtml(yearVal)}" data-tt-genre="${escapeHtml(genreVal)}">
             <div class="top100-rank-chip">#${r}</div>
+            ${diffBadgeHtml}
             <img src="${TOP100_BLANK_PIXEL}" data-src="${thumbCoverSrc}" data-full-src="${coverSrc}" alt="${escapeHtml(album.title)}" class="top100-tile-img is-deferred" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png', this.classList.add('is-loaded'));">
             ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${r}" title="Clear slot #${r}">✕</button>` : ""}
           </div>
@@ -7743,19 +8740,30 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (!topArtistsPodium) return;
 
     const limit = topArtistsCount === "all" ? 50 : parseInt(topArtistsCount, 10);
+    const activeState = getActiveTopArtistsState();
+    const activeRevId = activeSnapshotIdByType.artists;
+    const isArchived = activeRevId !== "live";
+    const compareRevId = compareSnapshotIdByType.artists;
+    const compareMeta = getCompareSnapshotMeta("artists");
+    const baselineState = compareRevId ? getStateForRevisionId(compareRevId, "artists") : null;
+    const diffData = baselineState ? computeRankDiff(activeState, baselineState, "artists", limit) : null;
 
     let assignedCount = 0;
     for (let r = 1; r <= limit; r++) {
-      if (topArtistsCuratedState[r] && topArtistsCuratedState[r].artist) {
+      if (activeState[r] && activeState[r].artist) {
         assignedCount++;
       }
     }
 
     if (top100StatusCount) {
-      top100StatusCount.textContent = `${assignedCount} / ${limit} artists assigned`;
+      const cmpSuffix = compareMeta ? ` • Comparing vs. ${compareMeta.label}` : "";
+      top100StatusCount.textContent = `${assignedCount} / ${limit} artists assigned${cmpSuffix}`;
     }
 
-    const renderKey = `${limit}|${isTop100Editing ? 1 : 0}|${isAdmin ? 1 : 0}|${top100DataVersion}|${assignedCount}`;
+    syncTop100RevisionBarUI(diffData ? diffData.counts : null);
+    renderDroppedStrip(diffData ? diffData.droppedItems : [], compareMeta ? compareMeta.label : "", "artists");
+
+    const renderKey = `${limit}|${isTop100Editing ? 1 : 0}|${isAdmin ? 1 : 0}|${top100DataVersion}|${assignedCount}|${activeRevId}|${compareRevId || ""}`;
     if (!force && lastRenderedTopArtistsKey === renderKey && topArtistsPodium.children.length > 0) {
       return;
     }
@@ -7769,8 +8777,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     ];
 
     topArtistsPodium.innerHTML = podiumRanks.map(p => {
-      const item = topArtistsCuratedState[p.rank];
+      const item = activeState[p.rank];
       const isPopulated = !!(item && item.artist);
+      const diffBadgeHtml = diffData ? renderDiffBadgeHtml(diffData.deltaByRank[p.rank]) : "";
 
       if (isPopulated) {
         const canonical = getCanonicalArtist(item.artist);
@@ -7784,12 +8793,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             : "0.00";
         const ratingStr = hasLiveStats ? stats.avg : fallbackAvg;
         const spinsStr = hasLiveStats ? stats.count : (Number.isFinite(Number(item.spins_count)) ? Number(item.spins_count) : 0);
-        const showCustomImgBtn = isTop100Editing || isAdmin;
+        const showCustomImgBtn = (isTop100Editing || isAdmin) && !isArchived;
 
         return `
           <div class="podium-slot ${p.slotClass} artist-podium-slot" data-rank="${p.rank}" data-artist="${escapeHtml(canonical)}" draggable="${isTop100Editing}">
             <div class="podium-badge">${p.badgeText}</div>
             <div class="podium-cover-wrap">
+              ${diffBadgeHtml}
               <img src="${displayImg}" alt="${escapeHtml(canonical)}" class="podium-cover-img" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
               ${topTitle ? `<div class="artist-podium-top-badge" title="Top: ${escapeHtml(topTitle)}">Top: ${escapeHtml(topTitle)}</div>` : ""}
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${p.rank}" title="Clear slot #${p.rank}">✕</button>` : ""}
@@ -7845,11 +8855,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             : "0.00";
         const ratingStr = hasLiveStats ? stats.avg : fallbackAvg;
         const spinsStr = hasLiveStats ? stats.count : (Number.isFinite(Number(item.spins_count)) ? Number(item.spins_count) : 0);
-        const showCustomImgBtn = isTop100Editing || isAdmin;
+        const showCustomImgBtn = (isTop100Editing || isAdmin) && !isArchived;
+        const diffBadgeHtml = diffData ? renderDiffBadgeHtml(diffData.deltaByRank[r]) : "";
 
         return `
           <div class="artist-tier-card top10-tier-card" data-rank="${r}" data-artist="${escapeHtml(canonical)}" draggable="${isTop100Editing}" title="${escapeHtml(canonical)}">
             <div class="artist-tier-cover-wrap tier-card-cover-wrap">
+              ${diffBadgeHtml}
               <img ${lazyLoad ? `src="${TOP100_BLANK_PIXEL}" data-src="${displayThumbImg}" data-full-src="${displayImg}" class="artist-tier-cover tier-card-cover is-deferred"` : `src="${displayThumbImg}" data-full-src="${displayImg}" class="artist-tier-cover tier-card-cover"`} alt="${escapeHtml(canonical)}" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null, this.src='assets/images/spins/placeholder.png', this.classList.add('is-loaded'));">
               ${isTop100Editing ? `<button type="button" class="slot-clear-btn" data-rank="${r}" title="Clear slot #${r}">✕</button>` : ""}
               ${showCustomImgBtn ? `<button type="button" class="slot-custom-img-btn" data-rank="${r}" title="Change Custom Image / GIF"><i class='bx bx-image-alt'></i></button>` : ""}
@@ -7885,7 +8897,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         topArtistsTierSection.style.display = "block";
         let tierHtml = "";
         for (let r = 4; r <= 15; r++) {
-          tierHtml += renderArtistTierCardHtml(r, topArtistsCuratedState[r], false);
+          tierHtml += renderArtistTierCardHtml(r, activeState[r], false);
         }
         topArtistsTierGrid.innerHTML = tierHtml;
         attachSlotEvents(topArtistsTierGrid, true);
@@ -7903,7 +8915,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         }
         let mainHtml = "";
         for (let r = 16; r <= limit; r++) {
-          mainHtml += renderArtistTierCardHtml(r, topArtistsCuratedState[r], true);
+          mainHtml += renderArtistTierCardHtml(r, activeState[r], true);
         }
         topArtistsMainGrid.innerHTML = mainHtml;
         attachSlotEvents(topArtistsMainGrid, true);
@@ -7963,7 +8975,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           const artistName = el.getAttribute("data-artist");
           if (artistName) openArtistDetailModal(rank, artistName);
         } else {
-          const album = topAlbumsState[rank];
+          const activeAlbums = getActiveTopAlbumsState();
+          const album = activeAlbums[rank];
           if (album && album.artist && album.title) {
             openTop100DetailModal(rank, resolveTopAlbumData(album));
           }
@@ -9971,11 +10984,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   function getAvailableExportCount(dataset) {
     let n = 0;
     const cap = dataset === "artists" ? 50 : 100;
+    const stateObj = dataset === "artists" ? getActiveTopArtistsState() : getActiveTopAlbumsState();
     for (let r = 1; r <= cap; r++) {
       if (dataset === "artists") {
-        if (topArtistsCuratedState[r] && topArtistsCuratedState[r].artist) n++;
+        if (stateObj[r] && stateObj[r].artist) n++;
       } else {
-        const album = resolveTopAlbumData(topAlbumsState[r]);
+        const album = resolveTopAlbumData(stateObj[r]);
         if (album && album.artist && album.title) n++;
       }
     }
@@ -9986,9 +11000,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     const items = [];
     const maxAllowed = dataset === "artists" ? 50 : 100;
     const targetCount = Math.max(3, Math.min(maxAllowed, Number(countOverride) || top100ExportCount || maxAllowed));
+    const snapMeta = getActiveSnapshotMeta(dataset);
+    const editionLabel = snapMeta ? snapMeta.label : "";
+    const editionDate = snapMeta && snapMeta.snapshot_date ? formatSnapshotShortDate(snapMeta.snapshot_date) : "";
+    const editionSuffix = editionLabel ? ` • ${editionLabel}` : "";
+
     if (dataset === "artists") {
+      const artistsState = getActiveTopArtistsState();
       for (let r = 1; r <= maxAllowed && items.length < targetCount; r++) {
-        const entry = topArtistsCuratedState[r];
+        const entry = artistsState[r];
         if (!entry || !entry.artist) continue;
         const canonical = getCanonicalArtist(entry.artist);
         const stats = getArtistStats(canonical);
@@ -10012,13 +11032,16 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       }
       return {
         dataset: "artists",
-        title: `Sosa's Top ${items.length || targetCount} Artists`,
+        title: `Sosa's Top ${items.length || targetCount} Artists${editionSuffix}`,
+        editionLabel,
+        editionDate,
         items
       };
     }
 
+    const albumsState = getActiveTopAlbumsState();
     for (let r = 1; r <= maxAllowed && items.length < targetCount; r++) {
-      const album = resolveTopAlbumData(topAlbumsState[r]);
+      const album = resolveTopAlbumData(albumsState[r]);
       if (!album || !album.artist || !album.title) continue;
       items.push({
         rank: r,
@@ -10031,7 +11054,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
     return {
       dataset: "albums",
-      title: `Sosa's Top ${items.length || targetCount} Albums`,
+      title: `Sosa's Top ${items.length || targetCount} Albums${editionSuffix}`,
+      editionLabel,
+      editionDate,
       items
     };
   }
@@ -10137,7 +11162,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         downloadBtn: document.getElementById("top100ExportDownloadBtn"),
         getFilename: () => {
           const listTag = top100ExportDataset === "artists" ? "top50-artists" : "top100-albums";
-          return `sosaspins-${listTag}-${top100ExportTheme}-${top100ExportFormat}.png`;
+          const snapMeta = getActiveSnapshotMeta(top100ExportDataset);
+          const slug = snapMeta && snapMeta.label
+            ? "-" + String(snapMeta.label).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+            : "";
+          return `sosaspins-${listTag}${slug}-${top100ExportTheme}-${top100ExportFormat}.png`;
         }
       });
     }
@@ -10231,7 +11260,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     hideTop100FloatingTooltip();
     if (!window.SosaTop100Export && typeof SOSA_SHARED.loadScriptOnce === "function") {
       try {
-        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261213f");
+        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261216a");
       } catch (err) {
         console.error("Failed to lazy-load top100-export.js:", err);
       }
@@ -10251,6 +11280,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
   function initTop100Controller() {
     if (!top100ViewContainer) return;
+
+    wireTop100SnapshotsUI();
+    syncTop100RevisionBarUI();
 
     if (spinsTop100ToggleBtn) {
       spinsTop100ToggleBtn.addEventListener("click", () => {
