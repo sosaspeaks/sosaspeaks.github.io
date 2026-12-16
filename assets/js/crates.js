@@ -208,6 +208,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let genreUsageCounts = new Map();
   let spinTypeById = new Map();
   let spinRatingById = new Map();
+  let spinByArtistTitle = new Map();
   let adminSpinsPool = null; // Lazy-loaded on admin modal open
   let backlogMonthsCache = null;
 
@@ -326,11 +327,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     `;
   }
 
+  function makeSingleSpinLookupKey(artist, title) {
+    const norm = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    const a = norm(artist);
+    const t = norm(title);
+    return a && t ? `${a}::${t}` : "";
+  }
+
+  function resolveLinkedSpinId(single) {
+    if (!single) return null;
+    if (single.spin_id !== null && single.spin_id !== undefined && single.spin_id !== "") {
+      return single.spin_id;
+    }
+    const key = makeSingleSpinLookupKey(single.artist, single.title);
+    if (!key) return null;
+    const hit = spinByArtistTitle.get(key);
+    return hit ? hit.id : null;
+  }
+
   function isSingleLogged(single) {
-    if (!single || !single.spin_id) return false;
+    const resolvedSpinId = resolveLinkedSpinId(single);
+    if (!resolvedSpinId) return false;
     const hasBSide = !!String(single.b_side_title || "").trim();
     if (!hasBSide) return true; // A-side-only single (album single) counts as logged even when linked to parent album
-    const linkedType = String(spinTypeById.get(String(single.spin_id)) || "").trim().toLowerCase();
+    const linkedType = String(spinTypeById.get(String(resolvedSpinId)) || "").trim().toLowerCase();
     if (linkedType && linkedType !== "single") return false;
     return true;
   }
@@ -687,6 +713,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             const rn = Number(r.rating);
             if (Number.isFinite(rn) && rn > 0) spinRatingById.set(String(r.id), rn);
           }
+          const k = makeSingleSpinLookupKey(r.artist, r.title);
+          if (k) {
+            const existing = spinByArtistTitle.get(k);
+            const isSingleType = String(r.type || "").trim().toLowerCase() === "single";
+            const existingIsSingle = existing && String(existing.type || "").trim().toLowerCase() === "single";
+            if (!existing || (isSingleType && !existingIsSingle) || (isSingleType === existingIsSingle && Number(r.id) > Number(existing.id))) {
+              spinByArtistTitle.set(k, { id: r.id, type: r.type || "" });
+            }
+          }
         }
         const gs = [...Core.toStringArray(r && r.genres), ...Core.toStringArray(r && r.secondary_genres)];
         for (const g of gs) {
@@ -729,7 +764,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tasks = [];
       if (!gotSpins) {
         tasks.push(
-          sb.from("spins").select("id,type,rating,genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data, true))
+          sb.from("spins").select("id,artist,title,type,rating,genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data, true))
         );
       }
       if (!gotBacklog) {
@@ -1092,9 +1127,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         : genres.slice(0, 2).join(" · ");
 
       const loggedSelf = isSingleLogged(single);
-      const linkedSpinRating = single.spin_id ? spinRatingById.get(String(single.spin_id)) : null;
+      const effectiveSpinId = resolveLinkedSpinId(single);
+      const linkedSpinRating = effectiveSpinId ? spinRatingById.get(String(effectiveSpinId)) : null;
       const hasLinkedRating = Number.isFinite(linkedSpinRating) && linkedSpinRating > 0;
-      const spunBadgeHtml = single.spin_id
+      const spunBadgeHtml = effectiveSpinId
         ? `<span class="ledge-sticker-spun${loggedSelf ? "" : " is-lp"}" title="${loggedSelf ? "Spun in SosaSpins" : "Parent LP spun in SosaSpins"}${hasLinkedRating ? ` (${linkedSpinRating.toFixed(1)}★)` : ""}"><span class="ledge-spun-tag">${loggedSelf ? "SPUN" : "LP"}</span><span class="ledge-spun-val">${hasLinkedRating ? `${linkedSpinRating.toFixed(1)}<span class="ledge-spun-star">★</span>` : "<i class='bx bx-check' aria-hidden='true'></i>"}</span></span>`
         : "";
 
@@ -1115,7 +1151,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span class="record-45-artist-name">${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}</span>
               <span class="record-45-artist-tags">
                 ${hasBSide ? `<span class="ledge-ab-tag" title="B-Side: ${escapeHtml(single.b_side_title)}">A/B</span>` : ""}
-                ${single.spin_id ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="record-45-logged-badge" title="${loggedSelf ? "View linked spin in SosaSpins" : "View parent release in SosaSpins"}" onclick="event.stopPropagation();">${loggedSelf ? "Spin ↗" : "LP ↗"}</a>` : ""}
+                ${effectiveSpinId ? `<a href="/sosaspins?highlight=${encodeURIComponent(effectiveSpinId)}" class="record-45-logged-badge" title="${loggedSelf ? "View linked spin in SosaSpins" : "View parent release in SosaSpins"}" onclick="event.stopPropagation();">${loggedSelf ? "Spin ↗" : "LP ↗"}</a>` : ""}
               </span>
             </div>
             ${subMetaLine ? `<div class="record-45-descriptors" title="${escapeHtml(subMetaLine)}">${escapeHtml(subMetaLine)}</div>` : ""}
@@ -1258,20 +1294,26 @@ document.addEventListener("DOMContentLoaded", async () => {
               : ""
           }
           ${
-            single.spin_id
-              ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="turntable-source-link turntable-logged-link"><i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}</a>`
-              : ""
+            (() => {
+              const effId = resolveLinkedSpinId(single);
+              return effId
+                ? `<a href="/sosaspins?highlight=${encodeURIComponent(effId)}" class="turntable-source-link turntable-logged-link"><i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}</a>`
+                : "";
+            })()
           }
         </div>
       </div>
 
       <div class="turntable-triage-col">
         ${
-          single.spin_id
-            ? `<a href="/sosaspins?highlight=${encodeURIComponent(single.spin_id)}" class="triage-action-btn ${loggedSelf ? "is-keep" : "is-promote"}" style="text-decoration:none;">
+          (() => {
+            const effId = resolveLinkedSpinId(single);
+            return effId
+              ? `<a href="/sosaspins?highlight=${encodeURIComponent(effId)}" class="triage-action-btn ${loggedSelf ? "is-keep" : "is-promote"}" style="text-decoration:none;">
                 <i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin ↗" : "View Parent LP ↗"}
               </a>`
-            : ""
+              : "";
+          })()
         }
         ${
           isAdmin
