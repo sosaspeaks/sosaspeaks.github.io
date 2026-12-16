@@ -207,6 +207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let knownDbDescriptors = [];
   let genreUsageCounts = new Map();
   let spinTypeById = new Map();
+  let spinRatingById = new Map();
   let adminSpinsPool = null; // Lazy-loaded on admin modal open
   let backlogMonthsCache = null;
 
@@ -682,6 +683,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       for (const r of rows) {
         if (isSpins && r && r.id !== undefined && r.id !== null) {
           spinTypeById.set(String(r.id), String(r.type || ""));
+          if (r.rating !== null && r.rating !== undefined && r.rating !== "") {
+            const rn = Number(r.rating);
+            if (Number.isFinite(rn) && rn > 0) spinRatingById.set(String(r.id), rn);
+          }
         }
         const gs = [...Core.toStringArray(r && r.genres), ...Core.toStringArray(r && r.secondary_genres)];
         for (const g of gs) {
@@ -724,7 +729,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tasks = [];
       if (!gotSpins) {
         tasks.push(
-          sb.from("spins").select("id,type,genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data, true))
+          sb.from("spins").select("id,type,rating,genres,secondary_genres,descriptors").limit(1000).then((r) => ingestRows(r.data, true))
         );
       }
       if (!gotBacklog) {
@@ -1087,14 +1092,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         : genres.slice(0, 2).join(" · ");
 
       const loggedSelf = isSingleLogged(single);
+      const linkedSpinRating = single.spin_id ? spinRatingById.get(String(single.spin_id)) : null;
+      const hasLinkedRating = Number.isFinite(linkedSpinRating) && linkedSpinRating > 0;
+      const spunBadgeHtml = single.spin_id
+        ? `<span class="ledge-sticker-spun${loggedSelf ? "" : " is-lp"}" title="${loggedSelf ? "Spun in SosaSpins" : "Parent LP spun in SosaSpins"}${hasLinkedRating ? ` (${linkedSpinRating.toFixed(1)}★)` : ""}"><span class="ledge-spun-tag">${loggedSelf ? "SPUN" : "LP"}</span><span class="ledge-spun-val">${hasLinkedRating ? `${linkedSpinRating.toFixed(1)}<span class="ledge-spun-star">★</span>` : "<i class='bx bx-check' aria-hidden='true'></i>"}</span></span>`
+        : "";
 
       return `
-        <article class="record-45-card is-wall-ledge${isSel ? " is-selected" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
+        <article class="record-45-card is-wall-ledge${isSel ? " is-selected" : ""}${loggedSelf ? " is-spun-7" : ""}" data-select-single="${escapeHtml(single.id)}" tabindex="0" role="button" aria-pressed="${isSel}">
           <div class="record-45-stage">
             <div class="record-45-sleeve">
               <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(full)}" alt="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}" loading="lazy" decoding="async"${r2CrossOriginAttr(thumb)} onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
               ${avgRatingNum ? `<span class="ledge-sticker-rating" title="RYM Avg Rating">★ ${avgRatingNum.toFixed(2)}</span>` : ""}
-              ${loggedSelf ? `<span class="ledge-sticker-logged" title="Logged in SosaSpins"><i class='bx bx-check'></i></span>` : ""}
+              ${spunBadgeHtml}
             </div>
             ${buildVinylDiscHtml(labelColor, sideLabel, single.release_year ? String(single.release_year) : "45 RPM", full)}
           </div>
@@ -2022,13 +2032,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const { data } = await sb
         .from("spins")
-        .select("id,artist,title,year,cover_url,runtime,genres,secondary_genres,type,fav_tracks")
+        .select("id,artist,title,year,cover_url,runtime,genres,secondary_genres,type,rating,fav_tracks")
         .order("id", { ascending: false })
         .limit(800);
       adminSpinsPool = Array.isArray(data) ? data : [];
       adminSpinsPool.forEach((sp) => {
         if (sp && sp.id !== undefined && sp.id !== null) {
           spinTypeById.set(String(sp.id), String(sp.type || ""));
+          if (sp.rating !== null && sp.rating !== undefined && sp.rating !== "") {
+            const rn = Number(sp.rating);
+            if (Number.isFinite(rn) && rn > 0) spinRatingById.set(String(sp.id), rn);
+          }
         }
       });
     } catch (_) {

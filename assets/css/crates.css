@@ -3110,20 +3110,98 @@ body.dark-mode .records-oak-ledge {
   line-height: 1.25;
 }
 
-.ledge-sticker-logged {
+/* Spun 7" tint (matches challenge.html completed records; excludes LP-only links) */
+.record-45-card.is-wall-ledge.is-spun-7 .record-45-sleeve img {
+  filter: saturate(0.6) brightness(0.74) contrast(0.96);
+  opacity: 0.86;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+.record-45-card.is-wall-ledge.is-spun-7:hover .record-45-sleeve img,
+.record-45-card.is-wall-ledge.is-spun-7.is-selected .record-45-sleeve img {
+  filter: saturate(1) brightness(1) contrast(1);
+  opacity: 1;
+}
+
+.record-45-card.is-wall-ledge.is-spun-7 .record-45-sleeve::after {
+  content: "";
   position: absolute;
-  top: 7px;
-  right: 7px;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(16, 185, 129, 0.08) 34%,
+    transparent 38%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.2s ease;
+}
+
+.record-45-card.is-wall-ledge.is-spun-7:hover .record-45-sleeve::after,
+.record-45-card.is-wall-ledge.is-spun-7.is-selected .record-45-sleeve::after {
+  opacity: 0;
+}
+
+/* B2 Minimal Split Strip: Spun Single / Parent LP Rating Tag */
+.ledge-sticker-spun {
+  position: absolute;
+  top: 6px;
+  right: 6px;
   z-index: 5;
-  width: 20px;
-  height: 20px;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.3);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.ledge-spun-tag {
   background: #059669;
   color: #ffffff;
-  font-size: 0.8rem;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.56rem;
   font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 3px 5px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ledge-sticker-spun.is-lp .ledge-spun-tag {
+  background: #d97706;
+}
+
+.ledge-spun-val {
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 3px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.ledge-spun-star {
+  color: #f59e0b;
+  font-size: 0.58rem;
+}
+
+body.dark-mode .ledge-sticker-spun {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.48);
+}
+
+body.dark-mode .ledge-spun-val {
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
 }
 
 /* Caption neatly below the oak ledge */
