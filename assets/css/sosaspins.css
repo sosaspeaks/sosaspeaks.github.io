@@ -3396,6 +3396,36 @@ body.dark-mode .recal-tooltip::after,
   box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
 
+/* Rich Song Attribution Footer (<cite>) when data-song contains [Artist] links */
+.spin-memo-entry .memo-quote-song-attr,
+.cf-memo-preview .memo-quote-song-attr {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
+  font-size: 0.64rem;
+  font-weight: 700;
+  font-style: normal !important;
+  color: #047857;
+  opacity: 0.94;
+  margin-top: 0.75rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(16, 185, 129, 0.22);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.dark-mode .spin-memo-entry .memo-quote-song-attr,
+.dark-mode .cf-memo-preview .memo-quote-song-attr,
+body.dark-mode .spin-memo-entry .memo-quote-song-attr,
+body.dark-mode .cf-memo-preview .memo-quote-song-attr {
+  color: #a7f3d0;
+  border-top-color: rgba(52, 211, 153, 0.22);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
 /* Consistent Language Header Badge across both columns (Windows Aero Glass Pill) */
 .spin-memo-entry [data-lang]::before,
 .spin-memo-entry bilingual [data-lang]::before,
@@ -3803,6 +3833,7 @@ a.inline-quoted-track.song-embed-link {
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
+  white-space: nowrap;
   font-family: "Noto Sans Mono", "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", "Apple SD Gothic Neo", "Malgun Gothic", monospace;
   font-size: 0.72rem;
   font-weight: 500;
@@ -4310,9 +4341,7 @@ body.dark-mode .single-play-chip i,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
 }
 
 .dark-mode .track-name {
@@ -18411,14 +18440,14 @@ body.dark-mode .artist-modal-orbit-hint {
 
 /* Inline [Artist] links inside track titles (Option 3: Clean Tinted Ink -> Hover Highlight) */
 .track-feat-artist-link {
-  display: inline-block;
-  padding: 0 3px;
-  border-radius: 4px;
+  display: inline;
+  padding: 1px 2px;
+  margin: 0 -2px;
+  border-radius: 3px;
   font-weight: 700;
   background: transparent;
   color: #0f766e;
   text-decoration: none;
-  line-height: 1.42;
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }

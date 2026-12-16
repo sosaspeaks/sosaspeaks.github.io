@@ -76,14 +76,46 @@
     return match ? match.primary : trimmed;
   }
 
+  const PROTECTED_ARTIST_NAMES = [
+    "Tyler, The Creator",
+    "Sleeping with Sirens",
+    "Black Country, New Road",
+    "Earth, Wind & Fire",
+    "Simon & Garfunkel",
+    "Hall & Oates"
+  ];
+
   function resolveCanonicalCredits(rawArtist) {
     const raw = String(rawArtist || "").trim();
     if (!raw) return [];
-    const tylerSentinel = "__TYLER_THE_CREATOR__";
-    const credits = raw
-      .replace(/Tyler,\s*The Creator/gi, tylerSentinel)
+    const lowerRaw = raw.toLowerCase();
+    // Never split if the full string is already a known canonical artist or alias
+    if (
+      activeArtistAliases.some(g => g.primary.toLowerCase() === lowerRaw || g.aliases.some(a => a.toLowerCase() === lowerRaw)) ||
+      (Array.isArray(profilesData) && profilesData.some(p => p && String(p.canonical_artist || "").trim().toLowerCase() === lowerRaw))
+    ) {
+      return [getCanonicalArtist(raw)];
+    }
+    let working = raw;
+    const sentinels = [];
+    PROTECTED_ARTIST_NAMES.forEach((name, idx) => {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+      const re = new RegExp(escaped, "gi");
+      if (re.test(working)) {
+        const token = `__PROTECTED_ARTIST_${idx}__`;
+        sentinels.push([token, name]);
+        working = working.replace(re, token);
+      }
+    });
+    const credits = working
       .split(/(?:,|\s+(?:&|feat\.?|ft\.?|with)\s+)/i)
-      .map(a => getCanonicalArtist(a.replace(new RegExp(tylerSentinel, "g"), "Tyler, The Creator").trim()))
+      .map(part => {
+        let out = part.trim();
+        sentinels.forEach(([token, name]) => {
+          out = out.replace(new RegExp(token, "g"), name);
+        });
+        return getCanonicalArtist(out.trim());
+      })
       .filter(Boolean);
     return Array.from(new Set(credits));
   }

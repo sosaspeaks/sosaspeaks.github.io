@@ -348,14 +348,46 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
     } catch (_) {}
   }
 
+  const PROTECTED_ARTIST_NAMES = [
+    "Tyler, The Creator",
+    "Sleeping with Sirens",
+    "Black Country, New Road",
+    "Earth, Wind & Fire",
+    "Simon & Garfunkel",
+    "Hall & Oates"
+  ];
+
   function splitArtistCredits(rawArtist) {
     const raw = String(rawArtist || "").trim();
     if (!raw) return [];
-    const tylerSentinel = "__TYLER_THE_CREATOR__";
-    return raw
-      .replace(/Tyler,\s*The Creator/gi, tylerSentinel)
+    const lowerRaw = raw.toLowerCase();
+    // Never split if the full string is already a known canonical artist or alias
+    if (
+      (artistProfilesMap && artistProfilesMap[lowerRaw]) ||
+      activeArtistAliases.some(g => g.primary.toLowerCase() === lowerRaw || g.aliases.some(a => a.toLowerCase() === lowerRaw))
+    ) {
+      return [raw];
+    }
+    let working = raw;
+    const sentinels = [];
+    PROTECTED_ARTIST_NAMES.forEach((name, idx) => {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+      const re = new RegExp(escaped, "gi");
+      if (re.test(working)) {
+        const token = `__PROTECTED_ARTIST_${idx}__`;
+        sentinels.push([token, name]);
+        working = working.replace(re, token);
+      }
+    });
+    return working
       .split(/(?:,|\s+(?:&|feat\.?|ft\.?|with)\s+)/i)
-      .map(a => a.replace(new RegExp(tylerSentinel, "g"), "Tyler, The Creator").trim())
+      .map(part => {
+        let out = part.trim();
+        sentinels.forEach(([token, name]) => {
+          out = out.replace(new RegExp(token, "g"), name);
+        });
+        return out.trim();
+      })
       .filter(Boolean);
   }
 
@@ -398,6 +430,13 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
         const titlePart = String(f || "").split("|")[0];
         if (titlePart) names.push(...extractLinkedArtistsFromText(titlePart));
       });
+    }
+    if (spin.memo && /data-(?:song|track|from)=/i.test(spin.memo)) {
+      const dsRe = /data-(?:song|track|from)=["']([^"']+)["']/gi;
+      let dm;
+      while ((dm = dsRe.exec(spin.memo)) !== null) {
+        if (dm[1]) names.push(...extractLinkedArtistsFromText(dm[1]));
+      }
     }
     return Array.from(new Set(names.map(n => getCanonicalArtist(n)).filter(Boolean)));
   }
@@ -3111,7 +3150,21 @@ function getDominantColorFromImg(imgUrl) {
           blockHtml = `<${tag}${attrs} data-song="${escapeHtml(childMatch[2])}">${inner}</${tag}>`;
         }
       }
-      return stash(sanitizeMemoBlockHtml(blockHtml));
+      let safeBlock = sanitizeMemoBlockHtml(blockHtml);
+      // If data-song contains [Artist] links, replace pseudo-element footer with real clickable <cite>
+      const dsMatch = safeBlock.match(/^(<(?:bilingual|blockquote)\b[^>]*?)\s+data-song=(["'])([^"']+)\2([^>]*>)([\s\S]*)(<\/(?:bilingual|blockquote)>)$/i);
+      if (dsMatch) {
+        const rawSongAttr = dsMatch[3]
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, "&")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">");
+        if (extractLinkedArtistsFromText(rawSongAttr).length > 0) {
+          safeBlock = `${dsMatch[1]}${dsMatch[4]}${dsMatch[5]}<cite class="memo-quote-song-attr">From: ${renderTrackTitleWithArtistLinks(rawSongAttr)}</cite>${dsMatch[6]}`;
+        }
+      }
+      return stash(safeBlock);
     });
 
     // 2. Protect [[spin:...]] embed tokens
@@ -3162,6 +3215,26 @@ function getDominantColorFromImg(imgUrl) {
     cleanText = cleanText.replace(/<[^>]+>/g, (tagHtml) => {
       const safeTag = sanitizeMemoInlineTag(tagHtml);
       return safeTag ? stash(safeTag) : "";
+    });
+
+    // 5b. Inline Artist Links: [[artist:Name|Label]] or [Artist Name]
+    const buildMemoArtistLink = (lookupName, displayLabel) => {
+      const canon = getCanonicalArtist(lookupName);
+      const safeJs = canon.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      return `<a href="#" class="track-feat-artist-link" title="Inspect ${escapeHtml(canon)}" onclick="event.preventDefault(); event.stopPropagation(); openArtistQuickModal('${safeJs}');">${escapeHtml(displayLabel)}</a>`;
+    };
+
+    cleanText = cleanText.replace(/\[\[artist:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
+      const pipeIdx = payload.indexOf("|");
+      const lookup = (pipeIdx >= 0 ? payload.slice(0, pipeIdx) : payload).trim();
+      const label = (pipeIdx >= 0 ? payload.slice(pipeIdx + 1) : lookup).trim();
+      return lookup ? stash(buildMemoArtistLink(lookup, label || lookup)) : "";
+    });
+
+    cleanText = cleanText.replace(/\[([^\[\]\r\n]{1,80})\]/g, (full, inner) => {
+      const t = String(inner || "").trim();
+      if (!t || /^(?:\.{2,}|sic|\d+(?::\d{2})?)$/i.test(t)) return full;
+      return stash(buildMemoArtistLink(t, t));
     });
 
     // 6. Format both curly (“...”) and straight ("...") quotes across all boundaries (including —, –, /, 's)
@@ -10496,9 +10569,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                       const linkedNameHtml = renderTrackTitleWithArtistLinks(name);
                       const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
                       if (url) {
-                        return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(cleanName)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${linkedNameHtml}</span>`;
+                        return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(cleanName)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> <span class="fav-track-text">${linkedNameHtml}</span></span>`;
                       }
-                      return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${linkedNameHtml}</span>`;
+                      return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"><span class="fav-track-text">${linkedNameHtml}</span></span>`;
                     }).join("")}
                   </div>
                 </div>
