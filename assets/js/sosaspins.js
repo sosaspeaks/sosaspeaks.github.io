@@ -2770,7 +2770,7 @@ function getDominantColorFromImg(imgUrl) {
   }
 
   function extractTrackTitleAliases(title) {
-    const raw = String(title || "").trim();
+    const raw = stripArtistLinkBrackets(String(title || "")).trim();
     if (!raw) return [];
     const keys = new Set();
     const fullKey = normalizeTrackMatchKey(raw);
@@ -3116,13 +3116,14 @@ function getDominantColorFromImg(imgUrl) {
         : NaN;
       const ratingNote = !Number.isNaN(ratingNum) ? ` · ★ ${ratingNum.toFixed(1)}` : "";
       const durNote = matchedTr && matchedTr.duration ? ` (${matchedTr.duration})` : "";
-      const escapedLabel = escapeHtml(displayLabel);
+      const cleanDisplay = stripArtistLinkBrackets(displayLabel);
+      const escapedLabel = escapeHtml(cleanDisplay);
 
-      const longCls = displayLabel.length > 36 ? " is-long-track" : "";
+      const longCls = cleanDisplay.length > 36 ? " is-long-track" : "";
       if (resolvedUrl) {
         const jsSafeUrl = resolvedUrl.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-        const jsSafeTrack = String(matchedTr ? matchedTr.title : displayLabel).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-        return `<a class="inline-quoted-track song-embed-link${longCls}" onclick="playAudioTrack('${jsSafeUrl}', '${jsSafeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')" title="Play ${escapeHtml(displayLabel)}${escapeHtml(ratingNote + durNote)}"><span class="inline-track-play-orb" aria-hidden="true"></span>${escapedLabel}</a>`;
+        const jsSafeTrack = stripArtistLinkBrackets(String(matchedTr ? matchedTr.title : cleanDisplay)).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        return `<a class="inline-quoted-track song-embed-link${longCls}" onclick="playAudioTrack('${jsSafeUrl}', '${jsSafeTrack}', '${safeArtist}', '${safeAlbum}', '${safeCover}')" title="Play ${escapeHtml(cleanDisplay)}${escapeHtml(ratingNote + durNote)}"><span class="inline-track-play-orb" aria-hidden="true"></span>${escapedLabel}</a>`;
       }
       const titleAttr = ratingNote || durNote ? ` title="Track${escapeHtml(ratingNote + durNote)}"` : "";
       return `<span class="inline-quoted-track${longCls}"${titleAttr}><i class='bx bx-music inline-track-ico' aria-hidden="true"></i>${escapedLabel}</span>`;
@@ -3180,7 +3181,7 @@ function getDominantColorFromImg(imgUrl) {
     });
 
     // 3. Explicit [[track:Name]] / [[track:Name|Label]] and [[quote:Text]] tokens
-    cleanText = cleanText.replace(/\[\[track:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
+    cleanText = cleanText.replace(/\[\[track:([^\r\n]+?)\]\]/gi, (_, payload) => {
       const pipeIdx = payload.indexOf("|");
       const lookup = (pipeIdx >= 0 ? payload.slice(0, pipeIdx) : payload).trim();
       const label = (pipeIdx >= 0 ? payload.slice(pipeIdx + 1) : lookup).trim();
