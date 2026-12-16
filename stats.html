@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
     <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/stats.css?v=20261216b">
+    <link rel="stylesheet" href="assets/css/stats.css?v=20261216c">
     <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
 
     <!-- Box icons -->
@@ -693,6 +693,19 @@
 
                         <!-- VIEW 5: ARTISTS -->
                         <section class="explorer-view-panel" data-view="artists" aria-label="Artists" style="display: none;">
+                            <div class="artists-subview-bar">
+                                <div class="aero-segmented-control" role="tablist" aria-label="Artists view mode">
+                                    <button type="button" class="segmented-btn active" id="btnArtistsSubAnalytics" data-artists-sub="analytics" role="tab" aria-selected="true">
+                                        <i class='bx bx-bar-chart-alt-2'></i> Analytics
+                                    </button>
+                                    <button type="button" class="segmented-btn" id="btnArtistsSubGallery" data-artists-sub="gallery" role="tab" aria-selected="false">
+                                        <i class='bx bx-grid-alt'></i> Artist Gallery
+                                    </button>
+                                </div>
+                                <span class="panel-badge" id="artistsGalleryCountBadge">0 Artists</span>
+                            </div>
+
+                            <div id="artistsAnalyticsPane">
                             <div class="artists-grid-layout">
                                 <div class="aero-panel explorer-card">
                                     <div class="panel-header">
@@ -793,6 +806,35 @@
                                         <span><i class="const-dot is-amber"></i>Collab</span>
                                         <span><i class="const-dot is-emerald"></i>Shared Scene</span>
                                         <span class="const-legend-hint">Click any orbiting artist to re-center</span>
+                                    </div>
+                                </div>
+                            </div>
+                            </div>
+
+                            <!-- Sub-View 2: Option B Aero Artist Gallery -->
+                            <div id="artistsGalleryPane" hidden>
+                                <div class="aero-panel explorer-card artist-gallery-panel">
+                                    <div class="artist-gallery-toolbar">
+                                        <div class="artist-gallery-search-wrap">
+                                            <i class='bx bx-search' aria-hidden="true"></i>
+                                            <input type="search" id="artistGallerySearch" class="artist-gallery-search" placeholder="Search artists..." autocomplete="off">
+                                        </div>
+                                        <div class="artist-gallery-controls-right">
+                                            <div class="artist-gallery-sort-group" role="group" aria-label="Sort artists">
+                                                <button type="button" class="artist-gallery-pill is-active" data-ag-sort="spins">Spins</button>
+                                                <button type="button" class="artist-gallery-pill" data-ag-sort="rating">Rating</button>
+                                                <button type="button" class="artist-gallery-pill" data-ag-sort="hours">Hours</button>
+                                                <button type="button" class="artist-gallery-pill" data-ag-sort="az">A–Z</button>
+                                            </div>
+                                            <button type="button" class="artist-gallery-pill is-toggle" id="artistGalleryPortraitsToggle" aria-pressed="false" title="Show only artists with saved portraits">
+                                                <i class='bx bx-image'></i> Portraits Only
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="artist-gallery-grid" id="artistGalleryGrid"></div>
+                                    <div class="artist-gallery-empty" id="artistGalleryEmpty" hidden>
+                                        <i class='bx bx-user-x'></i>
+                                        <span>No artists match your filter.</span>
                                     </div>
                                 </div>
                             </div>
@@ -1137,6 +1179,22 @@
         </p>
     </footer>
 
+    <!-- Artist Stats Dossier Modal (triggered from Artist Gallery cards) -->
+    <div class="sosa-modal-backdrop stats-artist-backdrop" id="statsArtistModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="statsArtistModalTitle">
+        <div class="window glass w7-modal-window stats-artist-window">
+            <div class="title-bar">
+                <div class="title-bar-text" id="statsArtistModalTitle">
+                    <i class='bx bx-user-voice' style="color:#10b981; margin-right:6px;"></i>
+                    <span>Artist Stats Dossier</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeStatsArtistModalBtn" aria-label="Close" class="is-close"></button>
+                </div>
+            </div>
+            <div class="window-body stats-artist-modal-body" id="statsArtistModalBody"></div>
+        </div>
+    </div>
+
     <!-- Admin-Only Challenge Backlog Swap & Rebalance Modal -->
     <div class="chal-swap-backdrop" id="chalSwapModal" role="dialog" aria-modal="true" aria-labelledby="chalSwapModalTitle" hidden>
         <div class="chal-swap-window">
@@ -1185,7 +1243,7 @@
     <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
     <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
-    <script src="assets/js/stats.js?v=20261216f"></script>
+    <script src="assets/js/stats.js?v=20261216g"></script>
     <script src="assets/js/dock.js?v=20261212a"></script>
     <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>
 </body>
