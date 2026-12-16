@@ -19134,9 +19134,9 @@ body.dark-mode .dropped-artist {
 }
 
 /* Save Named Snapshot Modal (Zero nested backdrop-filter) */
-.top100-snapshot-modal-window {
-  width: 92%;
-  max-width: 460px;
+.window.w7-modal-window.top100-detail-window.top100-snapshot-modal-window {
+  width: 92% !important;
+  max-width: 470px !important;
   isolation: isolate;
   contain: layout paint;
   backdrop-filter: none !important;
