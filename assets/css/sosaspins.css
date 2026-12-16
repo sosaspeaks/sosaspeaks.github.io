@@ -4338,6 +4338,7 @@ body.dark-mode .single-play-chip i,
   color: var(--text-color);
   flex: 0 1 auto;
   min-width: 0;
+  padding-right: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -18441,19 +18442,20 @@ body.dark-mode .artist-modal-orbit-hint {
 /* Inline [Artist] links inside track titles (Option 3: Clean Tinted Ink -> Hover Highlight) */
 .track-feat-artist-link {
   display: inline;
-  padding: 1px 2px;
-  margin: 0 -2px;
+  padding: 1px 0;
+  margin: 0;
   border-radius: 3px;
   font-weight: 700;
   background: transparent;
   color: #0f766e;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
 }
 
 .track-feat-artist-link:hover {
   background: rgba(14, 165, 233, 0.14);
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.14);
   color: #0369a1;
   text-decoration: none;
 }
@@ -18465,5 +18467,6 @@ body.dark-mode .track-feat-artist-link {
 
 body.dark-mode .track-feat-artist-link:hover {
   background: rgba(56, 189, 248, 0.2);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
   color: #bae6fd;
 }
