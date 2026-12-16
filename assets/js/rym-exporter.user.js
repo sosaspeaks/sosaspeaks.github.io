@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RYM to SosaSpins & Challenge Exporter
 // @namespace    https://sosaspeaks.org/
-// @version      2.2
+// @version      2.3
 // @description  Extracts release data, 7" A/B sides & per-side media links, user rating, genres (deduped from scenes/movements), descriptors, tracklists, Bandcamp track links, and expanded-only track ratings from Rate Your Music (RYM) — plus standalone 7" Single, Tracks & Ratings, and Descriptors copy modes.
 // @author       SosaSpins
 // @match        *://rateyourmusic.com/*
@@ -348,12 +348,26 @@
 
   function cleanTrackMatchKey(str) {
     return String(str || "")
+      .replace(/\[([^\[\]]+)\]/g, "$1")
       .replace(/[\u2018\u2019]/g, "'")
       .replace(/[\u201C\u201D]/g, '"')
       .replace(/^\s*\d+\.\s*/, "")
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
+  }
+
+  function extractTextWithBracketedArtists(el) {
+    if (!el) return "";
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll("a.artist, a[href*='/artist/']").forEach(a => {
+      const artistTxt = a.textContent.trim();
+      if (!artistTxt) return;
+      if (!/^\[.*\]$/.test(artistTxt)) {
+        a.textContent = `[${artistTxt}]`;
+      }
+    });
+    return clone.textContent.replace(/\s+/g, " ").trim();
   }
 
   function extractExpandedPanelTrackRatingsMap() {
@@ -462,11 +476,13 @@
       const num = numEl ? numEl.textContent.trim() : String(idx + 1);
 
       let title = "";
+      let baseTitleForMatch = "";
       const titleContainer = li.querySelector(".tracklist_title") || li.querySelector(".tracklist_line");
       if (titleContainer) {
         const nameEl = titleContainer.querySelector("[itemprop='name'], a.song");
         if (nameEl && nameEl.textContent.trim()) {
-          title = nameEl.textContent.trim();
+          baseTitleForMatch = nameEl.textContent.replace(/\s+/g, " ").trim();
+          title = extractTextWithBracketedArtists(nameEl);
         } else {
           const clone = titleContainer.cloneNode(true);
           clone
@@ -476,13 +492,35 @@
               ".subtrack_btn, button, script, style"
             )
             .forEach(el => el.remove());
-          title = clone.textContent.trim();
+          baseTitleForMatch = clone.textContent.replace(/\s+/g, " ").trim();
+          title = extractTextWithBracketedArtists(clone);
+        }
+
+        // Preserve RYM .featured_credit (e.g. "feat. Vince Staples") with inline [Artist] links
+        const featEl = titleContainer.querySelector(".featured_credit") || li.querySelector(".featured_credit");
+        if (featEl && featEl.textContent.trim()) {
+          const featArtists = Array.from(featEl.querySelectorAll("a.artist, a[href*='/artist/']"))
+            .map(a => a.textContent.trim())
+            .filter(Boolean);
+          const lowerTitle = title.toLowerCase();
+          const alreadyIncluded = featArtists.length > 0 && featArtists.every(fa => lowerTitle.includes(fa.toLowerCase()));
+          if (!alreadyIncluded) {
+            let featText = extractTextWithBracketedArtists(featEl)
+              .replace(/^[\s(]+|[\s)]+$/g, "")
+              .trim();
+            if (featText) {
+              if (!/^(?:feat\.?|ft\.?|with)\b/i.test(featText)) {
+                featText = `feat. ${featText}`;
+              }
+              title = `${title} (${featText})`;
+            }
+          }
         }
       }
 
       if (!title) return;
 
-      const dedupeKey = `${num}::${title.toLowerCase()}`;
+      const dedupeKey = `${num}::${(baseTitleForMatch || title).toLowerCase()}`;
       if (seen.has(dedupeKey)) return;
       seen.add(dedupeKey);
 
@@ -501,9 +539,12 @@
       let trackRating = null;
       if (ratingsExpanded) {
         const titleKey = cleanTrackMatchKey(title);
+        const baseKey = cleanTrackMatchKey(baseTitleForMatch);
         const numKey = String(num || "").trim().toLowerCase();
         if (panelRatingsMap.byTitle.has(titleKey)) {
           trackRating = panelRatingsMap.byTitle.get(titleKey);
+        } else if (baseKey && panelRatingsMap.byTitle.has(baseKey)) {
+          trackRating = panelRatingsMap.byTitle.get(baseKey);
         } else if (numKey && panelRatingsMap.byNum.has(numKey)) {
           trackRating = panelRatingsMap.byNum.get(numKey);
         }
@@ -2146,5 +2187,5 @@
     init();
   }
 
-  console.log('%c[SosaSpins] RYM Exporter v2.1 Ready! Shortcuts: Alt+S (Full), Alt+7 (7" Single), Alt+T (Tracks), Alt+D (Descriptors)', "color: #10b981; font-weight: bold;");
+  console.log('%c[SosaSpins] RYM Exporter v2.3 Ready! Shortcuts: Alt+S (Full), Alt+7 (7" Single), Alt+T (Tracks), Alt+D (Descriptors)', "color: #10b981; font-weight: bold;");
 })();
