@@ -92,7 +92,7 @@
     // Never split if the full string is already a known canonical artist or alias
     if (
       activeArtistAliases.some(g => g.primary.toLowerCase() === lowerRaw || g.aliases.some(a => a.toLowerCase() === lowerRaw)) ||
-      (Array.isArray(profilesData) && profilesData.some(p => p && String(p.canonical_artist || "").trim().toLowerCase() === lowerRaw))
+      (Array.isArray(artistProfilesData) && artistProfilesData.some(p => p && String(p.canonical_artist || "").trim().toLowerCase() === lowerRaw))
     ) {
       return [getCanonicalArtist(raw)];
     }
@@ -123,6 +123,7 @@
   let allSpins = [];
   let backlogEntries = [];
   let filteredSpins = [];
+  let artistProfilesData = [];
   let currentFilter = "all";
   let currentExplorerView = "overview"; // "overview" | "clouds" | "years" | "calendar" | "artists" | "challenge"
   let cloudWorkspaceMode = "genres";    // "genres" | "descriptors" | "scenes" | "movements"
@@ -4979,7 +4980,8 @@
           if (cachedProfs) profilesData = Object.values(JSON.parse(cachedProfs) || {});
         } catch (_) {}
       }
-      rebuildStatsArtistAliases(profilesData);
+      artistProfilesData = Array.isArray(profilesData) ? profilesData : [];
+      rebuildStatsArtistAliases(artistProfilesData);
 
       if (!data.length) {
         const cached = localStorage.getItem("sosaspins_cache");
@@ -5172,7 +5174,7 @@
     // 2. Lineage from artist_profiles + aliases
     if (orbitState.layers.lineage) {
       const seenAliases = new Set();
-      (Array.isArray(profilesData) ? profilesData : []).forEach(prof => {
+      (Array.isArray(artistProfilesData) ? artistProfilesData : []).forEach(prof => {
         const canon = String(prof && prof.canonical_artist || "").trim();
         if (!canon) return;
         const portrait = prof.portrait_url ? String(prof.portrait_url).trim() : "";
@@ -5595,7 +5597,7 @@
 
   function buildArtistGalleryDataset() {
     const profileByLower = new Map();
-    (Array.isArray(profilesData) ? profilesData : []).forEach(p => {
+    (Array.isArray(artistProfilesData) ? artistProfilesData : []).forEach(p => {
       const canon = String(p && p.canonical_artist || "").trim();
       if (!canon) return;
       profileByLower.set(canon.toLowerCase(), p);
