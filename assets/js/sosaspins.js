@@ -6822,6 +6822,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (top100EditModeBtn) {
       top100EditModeBtn.style.display = (isAdmin && !isTop100Editing && !isArchived) ? "inline-flex" : "none";
     }
+    const battleTriggerBtn = document.getElementById("top100BattleBtn");
+    if (battleTriggerBtn) {
+      battleTriggerBtn.style.display = (isAdmin && type === "albums" && !isTop100Editing) ? "inline-flex" : "none";
+    }
 
     if (top100StatusMode && !isTop100Editing) {
       if (isArchived) {
@@ -7287,6 +7291,541 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         if (top100SaveSnapshotModal && top100SaveSnapshotModal.style.display !== "none") {
           closeSaveSnapshotModal();
         }
+      }
+    });
+  }
+
+  // ============================================================
+  // ADMIN-ONLY ALBUM BATTLE (SWISS ELO ARENA)
+  // ============================================================
+  const top100BattleBtn = document.getElementById("top100BattleBtn");
+  const top100BattleModal = document.getElementById("top100BattleModal");
+  const closeTop100BattleModalBtn = document.getElementById("closeTop100BattleModalBtn");
+  const battlePoolPills = document.getElementById("battlePoolPills");
+  const battleRoundMeta = document.getElementById("battleRoundMeta");
+  const battleDuelRow = document.getElementById("battleDuelRow");
+  const battleUndoBtn = document.getElementById("battleUndoBtn");
+  const battleTieBtn = document.getElementById("battleTieBtn");
+  const battleResetBtn = document.getElementById("battleResetBtn");
+  const battleStandingsList = document.getElementById("battleStandingsList");
+  const battleApplyTop100Btn = document.getElementById("battleApplyTop100Btn");
+
+  const BATTLE_STORAGE_KEY = "sosa_top100_elo_arena_v1";
+  const BATTLE_EXCLUDED_TYPES = new Set(["single", "music video", "extra"]);
+  let battleWired = false;
+  let activeBattlePool = "all_high"; // all_high | five_only | albums_only | top100_only
+  let battlePoolItems = [];
+  let battleStore = null; // { pools: { [poolId]: { rounds, ratings: { [key]: { elo, w, l, t } } } } }
+  let currentBattlePair = null; // [itemA, itemB]
+  let lastBattlePairKeys = "";
+  let battleUndoStack = [];
+  const battleRecalQueuedKeys = new Set();
+
+  function readBattleStore() {
+    if (battleStore) return battleStore;
+    try {
+      const raw = localStorage.getItem(BATTLE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === "object" && parsed.pools) {
+        battleStore = parsed;
+        return battleStore;
+      }
+    } catch (_) {}
+    battleStore = { pools: {} };
+    return battleStore;
+  }
+
+  function saveBattleStore() {
+    try {
+      localStorage.setItem(BATTLE_STORAGE_KEY, JSON.stringify(readBattleStore()));
+    } catch (_) {}
+  }
+
+  function getBattlePoolState(poolId = activeBattlePool) {
+    const store = readBattleStore();
+    if (!store.pools[poolId]) {
+      store.pools[poolId] = { rounds: 0, ratings: {} };
+    }
+    return store.pools[poolId];
+  }
+
+  function makeBattleKey(artist, title) {
+    const a = String(artist || "").trim().toLowerCase();
+    const t = String(title || "").trim().toLowerCase();
+    return a && t ? `${a}::${t}` : "";
+  }
+
+  function getCurrentTop100RankMap() {
+    const bySpinId = new Map();
+    const byKey = new Map();
+    for (let r = 1; r <= 100; r++) {
+      const it = topAlbumsState[r];
+      if (!it || !it.artist || !it.title) continue;
+      if (it.spin_id !== null && it.spin_id !== undefined && it.spin_id !== "") {
+        bySpinId.set(String(it.spin_id), r);
+      }
+      const k = makeBattleKey(it.artist, it.title);
+      if (k && !byKey.has(k)) byKey.set(k, r);
+    }
+    return { bySpinId, byKey };
+  }
+
+  function buildBattlePoolCandidates(poolId = activeBattlePool) {
+    const rankMap = getCurrentTop100RankMap();
+    const latestMap = new Map();
+
+    // 1. Gather all 4.5★ & 5.0★ non-Single/non-MV/non-Extra spins
+    (allEntries || []).forEach((s) => {
+      if (!s || !s.artist || !s.title) return;
+      const rNum = Number(s.rating);
+      if (!Number.isFinite(rNum) || rNum < 4.5) return;
+      const typeLow = String(s.type || "Album").trim().toLowerCase();
+      if (BATTLE_EXCLUDED_TYPES.has(typeLow)) return;
+
+      const key = makeBattleKey(s.artist, s.title);
+      if (!key) return;
+      const prev = latestMap.get(key);
+      if (!prev) {
+        latestMap.set(key, s);
+      } else {
+        const tPrev = typeof parseLogDate === "function" ? parseLogDate(prev.log_date) : 0;
+        const tNew = typeof parseLogDate === "function" ? parseLogDate(s.log_date) : 0;
+        if (tNew > tPrev || (tNew === tPrev && (Number(s.id) || 0) > (Number(prev.id) || 0))) {
+          latestMap.set(key, s);
+        }
+      }
+    });
+
+    // Also include any current Top 100 albums if pool is top100_only (even if spins haven't matched)
+    if (poolId === "top100_only") {
+      for (let r = 1; r <= 100; r++) {
+        const row = resolveTopAlbumData(topAlbumsState[r]);
+        if (!row || !row.artist || !row.title) continue;
+        const key = makeBattleKey(row.artist, row.title);
+        if (key && !latestMap.has(key)) {
+          latestMap.set(key, {
+            id: row.spin_id || null,
+            artist: row.artist,
+            title: row.title,
+            year: row.release_year || row.year || null,
+            type: "Album",
+            rating: row.rating ?? 5,
+            cover_url: row.cover_url || ""
+          });
+        }
+      }
+    }
+
+    const items = [];
+    latestMap.forEach((s, key) => {
+      const rNum = Number(s.rating) || 0;
+      const typeLow = String(s.type || "Album").trim().toLowerCase();
+      const topRank = (s.id && rankMap.bySpinId.get(String(s.id))) || rankMap.byKey.get(key) || null;
+
+      if (poolId === "five_only" && rNum < 5) return;
+      if (poolId === "albums_only" && typeLow !== "album") return;
+      if (poolId === "top100_only" && !topRank) return;
+
+      items.push({
+        key,
+        spin_id: s.id || null,
+        artist: s.artist,
+        title: s.title,
+        year: s.year || s.release_year || "",
+        type: s.type || "Album",
+        rating: rNum,
+        rym_rating: s.rym_rating ?? null,
+        runtime: s.runtime || null,
+        genres: Array.isArray(s.genres) ? s.genres : [],
+        secondary_genres: Array.isArray(s.secondary_genres) ? s.secondary_genres : [],
+        descriptors: Array.isArray(s.descriptors) ? s.descriptors : [],
+        cover_url: s.cover_url || "assets/images/spins/placeholder.png",
+        topRank
+      });
+    });
+
+    // Ensure every item has an Elo entry in the active pool state
+    const poolState = getBattlePoolState(poolId);
+    items.forEach((it) => {
+      if (!poolState.ratings[it.key]) {
+        const baseElo = it.rating >= 5 ? 1540 : 1480;
+        const rankNudge = it.topRank ? Math.max(0, Math.round((101 - it.topRank) * 0.25)) : 0;
+        poolState.ratings[it.key] = { elo: baseElo + rankNudge, w: 0, l: 0, t: 0 };
+      }
+    });
+
+    return items;
+  }
+
+  function updateBattlePoolPillCounts() {
+    if (!battlePoolPills) return;
+    const counts = {
+      all_high: buildBattlePoolCandidates("all_high").length,
+      five_only: buildBattlePoolCandidates("five_only").length,
+      albums_only: buildBattlePoolCandidates("albums_only").length,
+      top100_only: buildBattlePoolCandidates("top100_only").length
+    };
+    const labels = {
+      all_high: `4.5★ & 5.0★ (${counts.all_high})`,
+      five_only: `5.0★ Only (${counts.five_only})`,
+      albums_only: `Albums Only (${counts.albums_only})`,
+      top100_only: `Current Top 100 (${counts.top100_only})`
+    };
+    battlePoolPills.querySelectorAll("[data-battle-pool]").forEach((btn) => {
+      const pid = btn.getAttribute("data-battle-pool");
+      if (labels[pid]) btn.textContent = labels[pid];
+      btn.classList.toggle("is-active", pid === activeBattlePool);
+    });
+  }
+
+  function pickNextBattlePair() {
+    if (battlePoolItems.length < 2) {
+      currentBattlePair = null;
+      return;
+    }
+    const poolState = getBattlePoolState(activeBattlePool);
+    const withStats = battlePoolItems.map((it) => {
+      const st = poolState.ratings[it.key] || { elo: 1500, w: 0, l: 0, t: 0 };
+      return { item: it, elo: st.elo, played: (st.w || 0) + (st.l || 0) + (st.t || 0) };
+    });
+
+    // Pick first contender from least-played quartile so every album gets tested evenly
+    withStats.sort((a, b) => a.played - b.played || Math.random() - 0.5);
+    const minPlayedWindow = Math.max(4, Math.min(withStats.length, Math.ceil(withStats.length * 0.28)));
+    const first = withStats[Math.floor(Math.random() * minPlayedWindow)];
+
+    // Swiss-style: pair with a close-Elo opponent (from top 6 closest Elo candidates)
+    const opponents = withStats
+      .filter((x) => x.item.key !== first.item.key)
+      .sort((a, b) => Math.abs(a.elo - first.elo) - Math.abs(b.elo - first.elo));
+
+    const closeWindow = Math.min(opponents.length, 6);
+    let second = opponents[Math.floor(Math.random() * closeWindow)];
+
+    // Avoid immediate repeat pair
+    const pairSig = [first.item.key, second.item.key].sort().join("||");
+    if (pairSig === lastBattlePairKeys && opponents.length > 1) {
+      second = opponents.find((x) => [first.item.key, x.item.key].sort().join("||") !== lastBattlePairKeys) || second;
+    }
+
+    lastBattlePairKeys = [first.item.key, second.item.key].sort().join("||");
+    currentBattlePair = Math.random() < 0.5 ? [first.item, second.item] : [second.item, first.item];
+  }
+
+  function renderBattleArena() {
+    const poolState = getBattlePoolState(activeBattlePool);
+    if (battleRoundMeta) {
+      battleRoundMeta.textContent = `Round #${poolState.rounds} • Auto-saved`;
+    }
+    if (battleUndoBtn) {
+      battleUndoBtn.disabled = battleUndoStack.length === 0;
+    }
+
+    if (battleDuelRow) {
+      if (!currentBattlePair) {
+        battleDuelRow.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2rem; color: #64748b;">Need at least 2 rated albums in this pool to start a battle.</div>`;
+      } else {
+        const [left, right] = currentBattlePair;
+        const renderContender = (item, side) => {
+          const st = poolState.ratings[item.key] || { elo: 1500, w: 0, l: 0, t: 0 };
+          const cover = item.cover_url || "assets/images/spins/placeholder.png";
+          const rankLabel = item.topRank ? `Top 100 #${item.topRank}` : "Unranked";
+          const yr = item.year ? ` (${item.year})` : "";
+          const hint = side === "left" ? "← Pick Left" : "Pick Right →";
+          const isQueuedRecal = battleRecalQueuedKeys.has(item.key) || (typeof getActiveRecalibrateMeta === "function" && !!getActiveRecalibrateMeta(item));
+          return `
+            <div class="battle-contender-col">
+              <button type="button" class="battle-contender-card" data-battle-pick="${side}">
+                <div class="battle-cover-wrap">
+                  <span class="battle-rank-chip">${escapeHtml(rankLabel)}</span>
+                  <span class="battle-star-chip">★ ${Number(item.rating).toFixed(1)}</span>
+                  <img src="${escapeHtml(cover)}" alt="${escapeHtml(item.title)}" class="battle-cover-img" decoding="async" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+                </div>
+                <div class="battle-c-artist" title="${escapeHtml(item.artist)}">${escapeHtml(item.artist)}</div>
+                <div class="battle-c-title" title="${escapeHtml(item.title)}${escapeHtml(yr)}">${escapeHtml(item.title)}${escapeHtml(yr)}</div>
+                <div class="battle-c-meta">Elo ${Math.round(st.elo)} &bull; ${st.w}W&ndash;${st.l}L${st.t ? `&ndash;${st.t}T` : ""}</div>
+                <span class="battle-kbd-hint">${hint}</span>
+              </button>
+              <button type="button" class="battle-recal-btn${isQueuedRecal ? " is-queued" : ""}" data-battle-recal="${side}" ${isQueuedRecal ? "disabled" : ""} title="${isQueuedRecal ? "Already in your Recalibrate Queue" : "Send to Challenge Recalibrate Queue to spin again"}">
+                <i class='bx ${isQueuedRecal ? "bx-check" : "bx-redo"}'></i> ${isQueuedRecal ? "In Recalibrate Queue" : "Send to Recalibrate"}
+              </button>
+            </div>
+          `;
+        };
+        battleDuelRow.innerHTML = `${renderContender(left, "left")}<div class="battle-vs-orb">VS</div>${renderContender(right, "right")}`;
+      }
+    }
+
+    if (battleStandingsList) {
+      const sorted = [...battlePoolItems].sort((a, b) => {
+        const ea = (poolState.ratings[a.key] && poolState.ratings[a.key].elo) || 1500;
+        const eb = (poolState.ratings[b.key] && poolState.ratings[b.key].elo) || 1500;
+        if (eb !== ea) return eb - ea;
+        return (a.topRank || 999) - (b.topRank || 999);
+      });
+
+      battleStandingsList.innerHTML = sorted.slice(0, 100).map((it, idx) => {
+        const eloRank = idx + 1;
+        const st = poolState.ratings[it.key] || { elo: 1500, w: 0, l: 0, t: 0 };
+        const thumb = typeof getCoverThumbUrl === "function" ? getCoverThumbUrl(it.cover_url) : it.cover_url;
+        let deltaHtml = "";
+        if (!it.topRank) {
+          deltaHtml = `<span class="battle-st-delta is-new">NEW</span>`;
+        } else {
+          const d = it.topRank - eloRank;
+          if (d > 0) deltaHtml = `<span class="battle-st-delta is-up">▲ +${d}</span>`;
+          else if (d < 0) deltaHtml = `<span class="battle-st-delta is-down">▼ ${d}</span>`;
+          else deltaHtml = `<span class="battle-st-delta is-same">Top #${it.topRank}</span>`;
+        }
+        return `
+          <div class="battle-standing-row">
+            <span class="battle-st-rank">#${eloRank}</span>
+            <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(it.cover_url)}" alt="" class="battle-st-thumb" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+            <div class="battle-st-info">
+              <div class="battle-st-title" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</div>
+              <div class="battle-st-sub" title="${escapeHtml(it.artist)}">${escapeHtml(it.artist)}</div>
+            </div>
+            <div class="battle-st-right">
+              <div>${Math.round(st.elo)}</div>
+              ${deltaHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  function recordBattleResult(outcome) {
+    if (!currentBattlePair) return;
+    const [left, right] = currentBattlePair;
+    const poolState = getBattlePoolState(activeBattlePool);
+    const stL = poolState.ratings[left.key] || { elo: 1500, w: 0, l: 0, t: 0 };
+    const stR = poolState.ratings[right.key] || { elo: 1500, w: 0, l: 0, t: 0 };
+
+    battleUndoStack.push({
+      pool: activeBattlePool,
+      leftKey: left.key,
+      rightKey: right.key,
+      prevL: { ...stL },
+      prevR: { ...stR },
+      prevRounds: poolState.rounds,
+      pair: [left, right]
+    });
+    if (battleUndoStack.length > 60) battleUndoStack.shift();
+
+    const K = 32;
+    const expL = 1 / (1 + Math.pow(10, (stR.elo - stL.elo) / 400));
+    const expR = 1 - expL;
+    const scoreL = outcome === "left" ? 1 : (outcome === "right" ? 0 : 0.5);
+    const scoreR = 1 - scoreL;
+
+    stL.elo = stL.elo + K * (scoreL - expL);
+    stR.elo = stR.elo + K * (scoreR - expR);
+    if (outcome === "left") { stL.w++; stR.l++; }
+    else if (outcome === "right") { stR.w++; stL.l++; }
+    else { stL.t++; stR.t++; }
+
+    poolState.ratings[left.key] = stL;
+    poolState.ratings[right.key] = stR;
+    poolState.rounds++;
+    saveBattleStore();
+
+    pickNextBattlePair();
+    renderBattleArena();
+  }
+
+  function undoLastBattle() {
+    const snap = battleUndoStack.pop();
+    if (!snap) return;
+    if (snap.pool !== activeBattlePool) {
+      activeBattlePool = snap.pool;
+      battlePoolItems = buildBattlePoolCandidates(activeBattlePool);
+      updateBattlePoolPillCounts();
+    }
+    const poolState = getBattlePoolState(activeBattlePool);
+    poolState.ratings[snap.leftKey] = snap.prevL;
+    poolState.ratings[snap.rightKey] = snap.prevR;
+    poolState.rounds = snap.prevRounds;
+    saveBattleStore();
+    currentBattlePair = snap.pair;
+    renderBattleArena();
+  }
+
+  function applyBattleStandingsToTop100Editor() {
+    if (!isAdmin || !battlePoolItems.length) return;
+    const poolState = getBattlePoolState(activeBattlePool);
+    const sorted = [...battlePoolItems].sort((a, b) => {
+      const ea = (poolState.ratings[a.key] && poolState.ratings[a.key].elo) || 1500;
+      const eb = (poolState.ratings[b.key] && poolState.ratings[b.key].elo) || 1500;
+      return eb - ea;
+    });
+    const loadCount = Math.min(100, sorted.length);
+    const ok = confirm(
+      `Load the top ${loadCount} Elo-ranked albums into the Live Top 100 editor?\n\nNothing is saved to Supabase until you review and click "Save Order".`
+    );
+    if (!ok) return;
+
+    const nextState = {};
+    for (let i = 0; i < loadCount; i++) {
+      const it = sorted[i];
+      const rank = i + 1;
+      nextState[rank] = {
+        rank,
+        spin_id: it.spin_id || null,
+        artist: it.artist,
+        title: it.title,
+        release_year: it.year || null,
+        cover_url: it.cover_url || null,
+        rating: it.rating ?? null
+      };
+    }
+
+    activeSnapshotIdByType.albums = "live";
+    compareSnapshotIdByType.albums = null;
+    topAlbumsState = nextState;
+    closeTop100BattleModal();
+    setTop100EditMode(true);
+    showTop100Toast(`Loaded ${loadCount} Elo standings into editor — click Save Order to publish.`);
+  }
+
+  async function sendBattleContenderToRecalibrate(side, btnEl) {
+    if (!isAdmin || !supabaseClient || !currentBattlePair) return;
+    const item = side === "left" ? currentBattlePair[0] : currentBattlePair[1];
+    if (!item || battleRecalQueuedKeys.has(item.key)) return;
+
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Sending...`;
+    }
+
+    try {
+      const payload = {
+        artist: item.artist,
+        title: item.title,
+        release_year: item.year ? (parseInt(item.year, 10) || null) : null,
+        type: item.type || "Album",
+        cover_url: item.cover_url && !item.cover_url.includes("placeholder.png") ? item.cover_url : null,
+        runtime: item.runtime || null,
+        month: "recalibrate",
+        year: new Date().getFullYear(),
+        genres: Array.isArray(item.genres) ? item.genres : [],
+        secondary_genres: Array.isArray(item.secondary_genres) ? item.secondary_genres : [],
+        descriptors: Array.isArray(item.descriptors) ? item.descriptors : [],
+        rym_rating: (item.rym_rating !== null && item.rym_rating !== undefined && item.rym_rating !== "") ? Number(item.rym_rating) : null,
+        relisten_reason: "Longevity",
+        prev_rating: (item.rating !== null && item.rating !== undefined && item.rating !== "") ? Number(item.rating) : null
+      };
+
+      const { error } = await supabaseClient.from("challenge_backlog").insert(payload);
+      if (error) throw error;
+
+      battleRecalQueuedKeys.add(item.key);
+      if (typeof activeRecalibrateMap !== "undefined" && activeRecalibrateMap && typeof activeRecalibrateMap.set === "function") {
+        activeRecalibrateMap.set(item.key, { month: "recalibrate", relisten_reason: "Longevity" });
+      }
+      if (btnEl) {
+        btnEl.classList.add("is-queued");
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<i class='bx bx-check'></i> In Recalibrate Queue`;
+      }
+      showTop100Toast(`Sent "${item.title}" to Recalibrate Queue.`);
+    } catch (err) {
+      console.error("Send to Recalibrate failed:", err);
+      alert("Failed to send to Recalibrate Queue: " + (err && err.message ? err.message : err));
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = `<i class='bx bx-redo'></i> Send to Recalibrate`;
+      }
+    }
+  }
+
+  function closeTop100BattleModal() {
+    closeAeroModal(top100BattleModal);
+  }
+
+  async function openTop100BattleModal() {
+    if (!isAdmin || !top100BattleModal) return;
+    openAeroModal(top100BattleModal);
+    if (battleDuelRow) {
+      battleDuelRow.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2.5rem; color: #64748b;"><i class='bx bx-loader-alt bx-spin' style="font-size:1.3rem;"></i> Loading your 4.5★ &amp; 5.0★ albums...</div>`;
+    }
+    if (!top100SpinsLoaded && document.getElementById("top100DedicatedPage")) {
+      await ensureTop100SpinsLoaded();
+    }
+    battlePoolItems = buildBattlePoolCandidates(activeBattlePool);
+    updateBattlePoolPillCounts();
+    pickNextBattlePair();
+    renderBattleArena();
+  }
+
+  function wireTop100BattleUI() {
+    if (battleWired || !top100BattleModal) return;
+    battleWired = true;
+
+    top100BattleBtn?.addEventListener("click", openTop100BattleModal);
+    closeTop100BattleModalBtn?.addEventListener("click", closeTop100BattleModal);
+    top100BattleModal.addEventListener("click", (e) => {
+      if (e.target === top100BattleModal) closeTop100BattleModal();
+    });
+
+    battlePoolPills?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-battle-pool]");
+      if (!btn) return;
+      const nextPool = btn.getAttribute("data-battle-pool");
+      if (!nextPool || nextPool === activeBattlePool) return;
+      activeBattlePool = nextPool;
+      battleUndoStack = [];
+      battlePoolItems = buildBattlePoolCandidates(activeBattlePool);
+      updateBattlePoolPillCounts();
+      pickNextBattlePair();
+      renderBattleArena();
+    });
+
+    battleDuelRow?.addEventListener("click", (e) => {
+      const recalBtn = e.target.closest("[data-battle-recal]");
+      if (recalBtn) {
+        e.stopPropagation();
+        sendBattleContenderToRecalibrate(recalBtn.getAttribute("data-battle-recal"), recalBtn);
+        return;
+      }
+      const card = e.target.closest("[data-battle-pick]");
+      if (!card) return;
+      recordBattleResult(card.getAttribute("data-battle-pick"));
+    });
+
+    battleUndoBtn?.addEventListener("click", undoLastBattle);
+    battleTieBtn?.addEventListener("click", () => recordBattleResult("tie"));
+    battleApplyTop100Btn?.addEventListener("click", applyBattleStandingsToTop100Editor);
+
+    battleResetBtn?.addEventListener("click", () => {
+      if (!confirm("Reset Elo ratings and round count for this pool?")) return;
+      const store = readBattleStore();
+      delete store.pools[activeBattlePool];
+      saveBattleStore();
+      battleUndoStack = [];
+      battlePoolItems = buildBattlePoolCandidates(activeBattlePool);
+      pickNextBattlePair();
+      renderBattleArena();
+      showTop100Toast("Album Battle arena reset.");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!top100BattleModal || top100BattleModal.style.display === "none") return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/i.test(e.target.tagName)) return;
+      if (e.key === "Escape") {
+        closeTop100BattleModal();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        recordBattleResult("left");
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        recordBattleResult("right");
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        recordBattleResult("tie");
+      } else if (e.key === "z" || e.key === "Z") {
+        e.preventDefault();
+        undoLastBattle();
       }
     });
   }
@@ -11282,6 +11821,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (!top100ViewContainer) return;
 
     wireTop100SnapshotsUI();
+    wireTop100BattleUI();
     syncTop100RevisionBarUI();
 
     if (spinsTop100ToggleBtn) {

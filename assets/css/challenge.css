@@ -899,7 +899,7 @@ body.dark-mode .aero-month-popover .pop-month-pill {
 }
 
 .challenge-progress-box.is-expanded {
-  max-height: 360px;
+  max-height: 290px;
 }
 
 .challenge-progress-box.is-collapsed {
@@ -1302,7 +1302,9 @@ body.is-admin #addNewMonthBtn.admin-only[style*="display: none"] {
   background: transparent !important;
   border: none !important;
   display: flex !important;
-  justify-content: center !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
 }
 
 .export-capture-zone {
@@ -12048,7 +12050,8 @@ body.dark-mode .crate-stepper-btn:hover {
 
 /* Recessed 7" Singles Companion Strip inside Challenge Window */
 .challenge-crates-strip {
-  margin: 14px 16px 16px;
+  width: 100%;
+  margin: 18px 0 4px;
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid rgba(148, 163, 184, 0.45);

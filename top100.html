@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261216k">
+    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261216m">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
 
     <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -141,6 +141,11 @@
               <!-- Open/Close Bank Toggle Button -->
               <button type="button" id="top100ToggleBankBtn" class="aero-command-btn admin-only" style="display: none;" onclick="toggleBankDrawer()" title="Open or tuck away Bank Drawer">
                 <i class='bx bx-archive-in'></i> <span id="top100ToggleBankLabel">Bank</span>
+              </button>
+
+              <!-- Admin-Only Album Battle (Elo Arena) Trigger -->
+              <button type="button" id="top100BattleBtn" class="aero-command-btn top100-battle-trigger-btn admin-only" style="display: none;" title="Pit your 4.5★ &amp; 5.0★ albums head-to-head in Elo Arena">
+                <i class='bx bx-trophy'></i> Album Battle
               </button>
             </div>
             <div class="command-group-right">
@@ -420,6 +425,65 @@
         </div>
         <div class="modal-content-glass artist-quick-content" id="artistQuickModalBody">
           <!-- Injected dynamically via openArtistQuickModal(artistName) -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN ALBUM BATTLE (ELO ARENA) MODAL -->
+    <div id="top100BattleModal" class="sosa-modal-backdrop" style="display: none;">
+      <div class="window glass w7-modal-window top100-detail-window top100-battle-modal-window" role="dialog" aria-modal="true" aria-labelledby="top100BattleTitle">
+        <div class="title-bar">
+          <div class="title-bar-text" id="top100BattleTitle">
+            <i class='bx bxs-trophy' style="color: #f59e0b; margin-right: 4px;"></i>
+            <span>Album Battle &mdash; Elo Arena</span>
+          </div>
+          <div class="title-bar-controls">
+            <button type="button" id="closeTop100BattleModalBtn" aria-label="Close" class="is-close"></button>
+          </div>
+        </div>
+
+        <div class="window-body top100-battle-body">
+          <div class="battle-toolbar">
+            <div class="battle-pool-pills" id="battlePoolPills" role="group" aria-label="Battle Pool Filter">
+              <button type="button" class="battle-pool-pill is-active" data-battle-pool="all_high">4.5&#9733; &amp; 5.0&#9733;</button>
+              <button type="button" class="battle-pool-pill" data-battle-pool="five_only">5.0&#9733; Only</button>
+              <button type="button" class="battle-pool-pill" data-battle-pool="albums_only">Albums Only</button>
+              <button type="button" class="battle-pool-pill" data-battle-pool="top100_only">Current Top 100</button>
+            </div>
+            <div class="battle-round-meta" id="battleRoundMeta">Round #0 &bull; Auto-saved</div>
+          </div>
+
+          <div class="battle-arena-split">
+            <div class="battle-arena-stage">
+              <div class="battle-duel-row" id="battleDuelRow">
+                <!-- Left Contender, VS Orb, Right Contender injected dynamically -->
+              </div>
+              <div class="battle-duel-actions">
+                <button type="button" id="battleUndoBtn" class="aero-command-btn" disabled title="Undo last pick (Z)">
+                  <i class='bx bx-undo'></i> Undo (Z)
+                </button>
+                <button type="button" id="battleTieBtn" class="aero-command-btn" title="Count as tie / skip matchup (Down Arrow)">
+                  <i class='bx bx-equalizer'></i> Tie / Skip (&darr;)
+                </button>
+                <button type="button" id="battleResetBtn" class="aero-command-btn top100-danger-btn" title="Reset Elo ratings for this pool">
+                  <i class='bx bx-refresh'></i> Reset Arena
+                </button>
+              </div>
+            </div>
+
+            <aside class="battle-standings-col" aria-label="Live Elo Standings">
+              <div class="battle-standings-head">
+                <span><i class='bx bx-list-ol'></i> Live Elo Standings</span>
+                <span class="battle-standings-sub" id="battleStandingsSub">vs. Top 100</span>
+              </div>
+              <div class="battle-standings-list" id="battleStandingsList"></div>
+              <div class="battle-standings-footer">
+                <button type="button" id="battleApplyTop100Btn" class="aero-command-btn save-emerald-btn" title="Load top 100 Elo standings into the Top 100 Editor">
+                  <i class='bx bx-upload'></i> Load into Top 100 Editor
+                </button>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
     </div>
@@ -820,7 +884,7 @@
     <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/sosaspins.js?v=20261216i"></script>
+    <script src="assets/js/sosaspins.js?v=20261216k"></script>
 
     <script src="assets/js/dock.js?v=20261212a"></script>
     <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

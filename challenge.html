@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261216b">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261216d">
   <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -146,27 +146,6 @@
       </div>
       <div class="progress-bar-track" role="progressbar">
         <div class="progress-bar-fill" id="progressFill" style="width: 0%;"></div>
-      </div>
-
-      <!-- Approach A: Slim Monthly 7" Crates Quota Sub-Bar -->
-      <div class="challenge-crate-subbar" id="crateQuotaProgressRow">
-        <div class="progress-labels is-sub is-crate-row">
-          <span class="crate-subbar-left">
-            <i class='bx bx-disc'></i>
-            <span>7&quot; Singles Spun:</span>
-            <strong id="crateSpunCounter">0 / 10</strong>
-            <span class="crate-quota-stepper admin-only" id="crateQuotaStepper" style="display: none;" title="Adjust monthly 7&quot; singles quota">
-              <span class="crate-quota-label">Goal:</span>
-              <button type="button" id="crateQuotaDecBtn" class="crate-stepper-btn" aria-label="Decrease 7 inch quota">&minus;</button>
-              <strong id="crateQuotaValue">10</strong>
-              <button type="button" id="crateQuotaIncBtn" class="crate-stepper-btn" aria-label="Increase 7 inch quota">+</button>
-            </span>
-          </span>
-          <span class="crate-subbar-pct" id="crateSpunPercent">0%</span>
-        </div>
-        <div class="progress-bar-track is-sub" role="progressbar" aria-label="Monthly 7-inch singles quota progress">
-          <div class="progress-bar-fill is-crate-amber" id="crateProgressFill" style="width: 0%;"></div>
-        </div>
       </div>
 
       <div class="challenge-progress-extra" id="challengeProgressExtra" aria-hidden="true">
@@ -336,13 +315,19 @@
           <div id="monthlyRecalSection" class="monthly-recal-section size-standard" style="display: none;"></div>
         </div>
 
-        <!-- Approach A: Recessed Monthly 7" Singles Companion Strip (Outside Topster Export Zone) -->
+        <!-- Recessed Monthly 7" Singles Companion Strip (Active & Past Months Only, Outside Topster Export Zone) -->
         <section id="challengeCratesStrip" class="challenge-crates-strip" style="display: none;" aria-label="Monthly 7-inch Singles Spun">
           <div class="challenge-crates-strip-header">
             <div class="challenge-crates-strip-title">
               <i class='bx bx-disc'></i>
               <span id="challengeCratesStripTitle">7&quot; Singles Spun</span>
               <span class="crates-strip-quota-readout" id="challengeCratesStripQuota">(0 / 10 quota)</span>
+              <span class="crate-quota-stepper admin-only" id="crateQuotaStepper" style="display: none;" title="Adjust monthly 7&quot; singles quota">
+                <span class="crate-quota-label">Goal:</span>
+                <button type="button" id="crateQuotaDecBtn" class="crate-stepper-btn" aria-label="Decrease 7 inch quota">&minus;</button>
+                <strong id="crateQuotaValue">10</strong>
+                <button type="button" id="crateQuotaIncBtn" class="crate-stepper-btn" aria-label="Increase 7 inch quota">+</button>
+              </span>
             </div>
             <div class="challenge-crates-strip-actions">
               <button type="button" id="challengeSpinRandomCrateBtn" class="aero-command-btn crates-strip-amber-btn" title="Pull &amp; spin a random unplayed 7&quot; single">
@@ -886,7 +871,7 @@
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-  <script src="assets/js/challenge.js?v=20261216c"></script>
+  <script src="assets/js/challenge.js?v=20261216d"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

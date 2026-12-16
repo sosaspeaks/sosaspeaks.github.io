@@ -10074,7 +10074,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     lastCratesRenderCtx = ctx;
     const { isMonthlyView, activeMonth: mLower, activeYearNum, displayMonth } = ctx;
 
-    if (!isMonthlyView) {
+    const now = new Date();
+    const curYM = now.getFullYear() * 12 + now.getMonth();
+    const targetMonthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === String(mLower || "").toLowerCase());
+    const targetYM = (Number(activeYearNum) || now.getFullYear()) * 12 + (targetMonthIdx >= 0 ? targetMonthIdx : now.getMonth());
+    const isFutureMonth = targetYM > curYM;
+
+    if (!isMonthlyView || isFutureMonth) {
       if (crateQuotaProgressRow) crateQuotaProgressRow.style.display = "none";
       if (challengeCratesStrip) challengeCratesStrip.style.display = "none";
       return;
@@ -10084,14 +10090,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const spunEntries = getCratesSpunForMonth(mLower, activeYearNum);
     const unspunPool = getUnspunCrateSingles();
     const spunCount = spunEntries.length;
-    const pct = quota > 0 ? Math.min(100, Math.round((spunCount / quota) * 100)) : 0;
 
-    if (crateQuotaProgressRow) {
-      crateQuotaProgressRow.style.display = (challengeCratesLoaded || isAdmin) ? "block" : "none";
-    }
-    if (crateSpunCounter) crateSpunCounter.textContent = `${spunCount} / ${quota}`;
-    if (crateSpunPercent) crateSpunPercent.textContent = `${pct}%`;
-    if (crateProgressFill) crateProgressFill.style.width = `${pct}%`;
     if (crateQuotaValueEl) crateQuotaValueEl.textContent = String(quota);
     if (crateQuotaStepper) {
       crateQuotaStepper.style.display = isAdmin ? "inline-flex" : "none";
