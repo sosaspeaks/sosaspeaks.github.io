@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261215a">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261216a">
   <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -294,6 +294,7 @@
           <button type="button" class="recalibrate-chip" data-reason="Longevity">Longevity (<span id="countReasonLongevity">0</span>)</button>
           <button type="button" class="recalibrate-chip" data-reason="Fresh Ears">Fresh Ears (<span id="countReasonFreshEars">0</span>)</button>
           <button type="button" class="recalibrate-chip" data-reason="Deep Dive">Deep Dive (<span id="countReasonDeepDive">0</span>)</button>
+          <button type="button" class="recalibrate-chip" data-reason="On the Cusp">On the Cusp (<span id="countReasonOntheCusp">0</span>)</button>
         </div>
       </div>
 
@@ -463,19 +464,30 @@
                 </div>
                 <div id="recalSpinSearchResults" class="recal-spin-search-dropdown" role="listbox" aria-label="Historical spin search results" style="display: none;"></div>
               </div>
-              <div class="modal-split-row">
-                <div style="flex: 1;">
-                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 3px;"><i class='bx bx-revision'></i> Relisten Reason:</label>
-                  <select id="addRelistenReason" class="sosa-search-input">
-                    <option value="Hazy">Hazy (Forgot it; need a refresher)</option>
-                    <option value="Longevity">Longevity (Old favorite; seeing if it holds up)</option>
-                    <option value="Fresh Ears">Fresh Ears (Tastes shifted or second chance)</option>
-                    <option value="Deep Dive">Deep Dive (Beyond singles or catalog run)</option>
-                  </select>
+              <div class="modal-split-row recal-meta-split-row">
+                <div style="flex: 1; min-width: 0;">
+                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 4px;"><i class='bx bx-revision'></i> Relisten Reason:</label>
+                  <div class="recal-reason-dd" id="addRelistenReasonDropdown">
+                    <input type="hidden" id="addRelistenReason" value="Hazy">
+                    <button type="button" class="recal-reason-trigger" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="recal-reason-trig-left">
+                        <span class="recal-reason-ico"><i class='bx bx-cloud'></i></span>
+                        <span class="recal-reason-trig-text">Hazy</span>
+                      </span>
+                      <i class='bx bx-chevron-down recal-reason-chev' aria-hidden="true"></i>
+                    </button>
+                    <div class="recal-reason-menu" role="listbox" aria-label="Relisten Reason" hidden></div>
+                  </div>
                 </div>
-                <div style="width: 130px;">
-                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 3px;">Prior Rating:</label>
-                  <input type="number" id="addPrevRating" class="sosa-search-input" placeholder="e.g. 3.5" min="0.5" max="5.0" step="0.5">
+                <div class="recal-prior-rating-col">
+                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 4px;">Prior Rating:</label>
+                  <div class="rym-star-picker is-prior-picker" id="addPrevRatingPicker" tabindex="0" role="slider" aria-label="Prior Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" title="Hover &amp; click stars to set prior rating (click active star to clear)">
+                    <input type="hidden" id="addPrevRating" value="">
+                    <span class="rym-stars-strip" aria-hidden="true">
+                      <i class='bx bx-star'></i><i class='bx bx-star'></i><i class='bx bx-star'></i><i class='bx bx-star'></i><i class='bx bx-star'></i>
+                    </span>
+                    <span class="rym-star-readout is-empty">—</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -818,7 +830,7 @@
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-  <script src="assets/js/challenge.js?v=20261214a"></script>
+  <script src="assets/js/challenge.js?v=20261216a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261212a"></script>
   <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

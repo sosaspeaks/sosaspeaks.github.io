@@ -187,12 +187,141 @@ document.addEventListener("DOMContentLoaded", async () => {
   const relistenFieldsContainer = document.getElementById("relistenFieldsContainer");
   let activeRelistenReason = "all";
 
-  const RELISTEN_REASONS = [
-    "Hazy",
-    "Longevity",
-    "Fresh Ears",
-    "Deep Dive"
+  const RELISTEN_REASON_META = [
+    { value: "Hazy", icon: "bx-cloud", desc: "Forgot it; need a refresher" },
+    { value: "Longevity", icon: "bx-time-five", desc: "Old favorite; seeing if it holds up" },
+    { value: "Fresh Ears", icon: "bx-headphone", desc: "Tastes shifted or second chance" },
+    { value: "Deep Dive", icon: "bx-layer", desc: "Beyond singles or catalog run" },
+    { value: "On the Cusp", icon: "bx-trending-up", desc: "Hovering near 5/5; needs another spin to click" }
   ];
+
+  const RELISTEN_REASONS = RELISTEN_REASON_META.map(r => r.value);
+
+  function getRelistenReasonMeta(val) {
+    const norm = normalizeRelistenReason(val);
+    return RELISTEN_REASON_META.find(r => r.value.toLowerCase() === norm.toLowerCase()) || RELISTEN_REASON_META[0];
+  }
+
+  function closeAllRelistenReasonDropdowns(exceptEl = null) {
+    document.querySelectorAll(".recal-reason-dd.is-open").forEach(dd => {
+      if (dd === exceptEl) return;
+      dd.classList.remove("is-open", "is-dropup");
+      const trig = dd.querySelector(".recal-reason-trigger");
+      const menu = dd.querySelector(".recal-reason-menu");
+      if (trig) trig.setAttribute("aria-expanded", "false");
+      if (menu) menu.hidden = true;
+    });
+  }
+
+  function syncRelistenReasonDropdown(hiddenOrDdEl) {
+    if (!hiddenOrDdEl) return;
+    const dd = hiddenOrDdEl.classList && hiddenOrDdEl.classList.contains("recal-reason-dd")
+      ? hiddenOrDdEl
+      : hiddenOrDdEl.closest(".recal-reason-dd");
+    if (!dd) return;
+    const hidden = dd.querySelector("input[type='hidden']");
+    const meta = getRelistenReasonMeta(hidden ? hidden.value : "Hazy");
+    if (hidden) hidden.value = meta.value;
+
+    const trigIco = dd.querySelector(".recal-reason-trigger .recal-reason-ico i");
+    const trigText = dd.querySelector(".recal-reason-trigger .recal-reason-trig-text");
+    if (trigIco) trigIco.className = `bx ${meta.icon}`;
+    if (trigText) trigText.textContent = meta.value;
+
+    dd.querySelectorAll(".recal-reason-opt").forEach(opt => {
+      const isSel = opt.getAttribute("data-value") === meta.value;
+      opt.classList.toggle("is-selected", isSel);
+      opt.setAttribute("aria-selected", isSel ? "true" : "false");
+    });
+  }
+
+  function initRelistenReasonDropdown(ddEl, { onChange } = {}) {
+    if (!ddEl || ddEl.dataset.recalDdBound === "1") {
+      syncRelistenReasonDropdown(ddEl);
+      return ddEl;
+    }
+    ddEl.dataset.recalDdBound = "1";
+    const hidden = ddEl.querySelector("input[type='hidden']");
+    const trigger = ddEl.querySelector(".recal-reason-trigger");
+    const menu = ddEl.querySelector(".recal-reason-menu");
+    if (!hidden || !trigger || !menu) return ddEl;
+
+    const currentMeta = getRelistenReasonMeta(hidden.value);
+    hidden.value = currentMeta.value;
+
+    menu.innerHTML = RELISTEN_REASON_META.map(item => `
+      <button type="button" class="recal-reason-opt${item.value === currentMeta.value ? " is-selected" : ""}" role="option" data-value="${escapeHtml(item.value)}" aria-selected="${item.value === currentMeta.value ? "true" : "false"}">
+        <span class="recal-reason-ico"><i class='bx ${item.icon}' aria-hidden="true"></i></span>
+        <span class="recal-reason-opt-body">
+          <span class="recal-reason-opt-title">${escapeHtml(item.value)}</span>
+          <span class="recal-reason-opt-desc">${escapeHtml(item.desc)}</span>
+        </span>
+        <i class='bx bx-check recal-reason-check' aria-hidden="true"></i>
+      </button>
+    `).join("");
+
+    const openMenu = () => {
+      closeAllRelistenReasonDropdowns(ddEl);
+      menu.hidden = false;
+      const rect = trigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      ddEl.classList.toggle("is-dropup", spaceBelow < 260 && rect.top > spaceBelow);
+      ddEl.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+    };
+
+    const closeMenu = () => {
+      ddEl.classList.remove("is-open", "is-dropup");
+      trigger.setAttribute("aria-expanded", "false");
+      menu.hidden = true;
+    };
+
+    const selectValue = (val) => {
+      const meta = getRelistenReasonMeta(val);
+      hidden.value = meta.value;
+      syncRelistenReasonDropdown(ddEl);
+      closeMenu();
+      hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      if (typeof onChange === "function") onChange(meta.value);
+    };
+
+    trigger.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ddEl.classList.contains("is-open")) closeMenu();
+      else openMenu();
+    });
+
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const idx = RELISTEN_REASONS.indexOf(getRelistenReasonMeta(hidden.value).value);
+        const dir = e.key === "ArrowDown" ? 1 : -1;
+        const nextIdx = (idx + dir + RELISTEN_REASONS.length) % RELISTEN_REASONS.length;
+        selectValue(RELISTEN_REASONS[nextIdx]);
+      } else if (e.key === "Escape") {
+        closeMenu();
+      }
+    });
+
+    menu.addEventListener("click", (e) => {
+      const opt = e.target.closest(".recal-reason-opt");
+      if (!opt) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selectValue(opt.getAttribute("data-value"));
+      trigger.focus();
+    });
+
+    syncRelistenReasonDropdown(ddEl);
+    return ddEl;
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".recal-reason-dd")) {
+      closeAllRelistenReasonDropdowns();
+    }
+  });
 
   const REASON_MIGRATION_MAP = {
     "memory fog": "Hazy",
@@ -220,6 +349,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const match = RELISTEN_REASONS.find(r => r.toLowerCase() === lower);
     return match || trimmed;
   }
+
+  initRelistenReasonDropdown(document.getElementById("addRelistenReasonDropdown"));
 
   const LOCAL_RELISTEN_KEY = "sosa_challenge_relisten_meta";
   let _localRelistenMetaCache = null;
@@ -3047,6 +3178,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderRymStarPickerVisual(pickerEl, norm);
     return pickerEl;
   }
+
+  function syncRymStarPicker(hiddenInputEl) {
+    if (!hiddenInputEl) return;
+    const pickerEl = hiddenInputEl.closest(".rym-star-picker");
+    if (!pickerEl) return;
+    const norm = normalizeTrackStarRating(hiddenInputEl.value);
+    hiddenInputEl.value = norm;
+    pickerEl.classList.toggle("is-rated", !!norm);
+    renderRymStarPickerVisual(pickerEl, norm);
+  }
+
+  initRymStarPicker(document.getElementById("addPrevRatingPicker"));
 
   function parseTrackDurationToSeconds(raw) {
     const str = String(raw || "").trim();
@@ -8456,6 +8599,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (addPrevRating) {
       const rNum = spin.rating !== null && spin.rating !== undefined && spin.rating !== "" ? Number(spin.rating) : NaN;
       addPrevRating.value = Number.isFinite(rNum) ? rNum.toFixed(1) : "";
+      syncRymStarPicker(addPrevRating);
     }
     if (addReleaseType) {
       const resolvedType = normalizeChallengeReleaseType(spin.type || "Album");
@@ -8735,7 +8879,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (addMonth) addMonth.value = targetMonth;
     isEditingRecalEntry = true;
     if (relistenFieldsContainer) relistenFieldsContainer.style.display = "block";
-    if (addRelistenReason) addRelistenReason.value = pullRecalSelectedReason || "Hazy";
+    if (addRelistenReason) {
+      addRelistenReason.value = pullRecalSelectedReason || "Hazy";
+      syncRelistenReasonDropdown(addRelistenReason);
+    }
     closeCustomMonthMenu();
     syncCustomMonthDropdownUI();
     if (submitAddAlbumBtn) submitAddAlbumBtn.textContent = "Save to Recalibrate";
@@ -8858,14 +9005,25 @@ document.addEventListener("DOMContentLoaded", async () => {
             <i class='bx bx-history'></i> Search All Past Spins
           </button>
         </div>
-        ${pullRecalMode === "spins" ? `
-          <label class="pull-recal-reason-select-wrap">
+        ${pullRecalMode === "spins" ? (() => {
+          const selMeta = getRelistenReasonMeta(pullRecalSelectedReason || "Hazy");
+          return `
+          <div class="pull-recal-reason-select-wrap">
             <span>Reason:</span>
-            <select id="pullRecalReasonSelect" class="sosa-search-input">
-              ${RELISTEN_REASONS.map((r) => `<option value="${escapeHtml(r)}"${r === pullRecalSelectedReason ? " selected" : ""}>${escapeHtml(r)}</option>`).join("")}
-            </select>
-          </label>
-        ` : ""}
+            <div class="recal-reason-dd is-compact" id="pullRecalReasonDropdown">
+              <input type="hidden" id="pullRecalReasonSelect" value="${escapeHtml(selMeta.value)}">
+              <button type="button" class="recal-reason-trigger" aria-haspopup="listbox" aria-expanded="false">
+                <span class="recal-reason-trig-left">
+                  <span class="recal-reason-ico"><i class='bx ${selMeta.icon}' aria-hidden="true"></i></span>
+                  <span class="recal-reason-trig-text">${escapeHtml(selMeta.value)}</span>
+                </span>
+                <i class='bx bx-chevron-down recal-reason-chev' aria-hidden="true"></i>
+              </button>
+              <div class="recal-reason-menu" role="listbox" aria-label="Relisten Reason" hidden></div>
+            </div>
+          </div>
+          `;
+        })() : ""}
       </div>
     `;
 
@@ -9012,10 +9170,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
       });
     } else {
-      const reasonSel = document.getElementById("pullRecalReasonSelect");
-      if (reasonSel) {
-        reasonSel.addEventListener("change", () => {
-          pullRecalSelectedReason = reasonSel.value || "Hazy";
+      const pullReasonDd = document.getElementById("pullRecalReasonDropdown");
+      if (pullReasonDd) {
+        initRelistenReasonDropdown(pullReasonDd, {
+          onChange: (val) => {
+            pullRecalSelectedReason = val || "Hazy";
+          }
         });
       }
 
@@ -9226,10 +9386,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isRel = albumMonth === "recalibrate" || isRecalEntry(album);
     isEditingRecalEntry = isRel;
     if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
-    if (addRelistenReason) addRelistenReason.value = getAlbumRelistenReason(album);
+    if (addRelistenReason) {
+      addRelistenReason.value = getAlbumRelistenReason(album);
+      syncRelistenReasonDropdown(addRelistenReason);
+    }
     if (addPrevRating) {
       const p = getAlbumPrevRating(album);
       addPrevRating.value = p !== null ? p : "";
+      syncRymStarPicker(addPrevRating);
     }
 
     window.addGenresManager.setTags(album.genres);
@@ -9288,8 +9452,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       isEditingRecalEntry = false;
       resetAddModalSpinSearch();
       if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
-      if (addRelistenReason) addRelistenReason.value = "Hazy";
-      if (addPrevRating) addPrevRating.value = "";
+      if (addRelistenReason) {
+        addRelistenReason.value = "Hazy";
+        syncRelistenReasonDropdown(addRelistenReason);
+      }
+      if (addPrevRating) {
+        addPrevRating.value = "";
+        syncRymStarPicker(addPrevRating);
+      }
 
       window.addGenresManager.setTags([]);
       window.addSecondaryGenresManager.setTags([]);
@@ -9554,7 +9724,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         editEntryId.value = "";
         if (addReleaseType) addReleaseType.value = "Album";
         if (addRymRating) addRymRating.value = "";
-        if (addPrevRating) addPrevRating.value = "";
+        if (addPrevRating) {
+          addPrevRating.value = "";
+          syncRymStarPicker(addPrevRating);
+        }
+        if (addRelistenReason) {
+          addRelistenReason.value = "Hazy";
+          syncRelistenReasonDropdown(addRelistenReason);
+        }
         isEditingRecalEntry = false;
         resetAddModalSpinSearch();
         if (relistenFieldsContainer) relistenFieldsContainer.style.display = "none";
