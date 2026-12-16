@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
     <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/stats.css?v=20261215a">
+    <link rel="stylesheet" href="assets/css/stats.css?v=20261216b">
     <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
 
     <!-- Box icons -->
@@ -750,6 +750,52 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Radial Artist Constellations Orbit Map -->
+                            <div class="aero-panel explorer-card constellation-panel" id="artistConstellationPanel">
+                                <div class="panel-header constellation-panel-header">
+                                    <div class="panel-title">
+                                        <i class='bx bx-planet'></i> Artist Constellations
+                                    </div>
+                                    <div class="constellation-header-meta">
+                                        <span class="panel-badge" id="constellationSummaryBadge">0 Connected Artists</span>
+                                    </div>
+                                </div>
+                                <div class="orbit-controls-bar">
+                                    <div class="orbit-nav-left">
+                                        <button type="button" class="orbit-back-btn" id="orbitBackBtn" disabled title="Previous artist">
+                                            <i class='bx bx-arrow-back'></i> Back
+                                        </button>
+                                        <div class="orbit-search-wrap">
+                                            <i class='bx bx-search'></i>
+                                            <input type="search" id="orbitArtistSearch" class="orbit-search-input" placeholder="Jump to artist..." autocomplete="off" list="orbitArtistsDatalist">
+                                            <datalist id="orbitArtistsDatalist"></datalist>
+                                        </div>
+                                        <a href="/sosaspins" id="orbitOpenSpinsLink" class="orbit-open-link" target="_blank" rel="noopener" hidden>
+                                            View Spins <i class='bx bx-link-external'></i>
+                                        </a>
+                                    </div>
+                                    <div class="constellation-filter-group" role="toolbar" aria-label="Orbit layers">
+                                        <button type="button" class="constellation-chip is-active" data-const-edge="lineage" aria-pressed="true">Lineage</button>
+                                        <button type="button" class="constellation-chip is-active" data-const-edge="collab" aria-pressed="true">+ Collabs</button>
+                                        <button type="button" class="constellation-chip" data-const-edge="scene" aria-pressed="false">+ Scenes</button>
+                                    </div>
+                                </div>
+                                <div class="orbit-hub-pills" id="orbitHubPills" aria-label="Top connected artists"></div>
+                                <div class="constellation-stage is-orbit" id="constellationStage">
+                                    <div class="orbit-svg-wrap" id="orbitSvgWrap" aria-label="Interactive radial artist orbit map"></div>
+                                    <div class="constellation-empty" id="constellationEmpty" hidden>
+                                        <i class='bx bx-planet'></i>
+                                        <span>No connected artists found for the active layers.</span>
+                                    </div>
+                                    <div class="constellation-legend" aria-hidden="true">
+                                        <span><i class="const-dot is-cyan"></i>Alias / Lineage</span>
+                                        <span><i class="const-dot is-amber"></i>Collab</span>
+                                        <span><i class="const-dot is-emerald"></i>Shared Scene</span>
+                                        <span class="const-legend-hint">Click any orbiting artist to re-center</span>
+                                    </div>
+                                </div>
+                            </div>
                         </section>
 
                         <!-- VIEW 6: CHALLENGE BACKLOG -->
@@ -1139,7 +1185,7 @@
     <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
     <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
-    <script src="assets/js/stats.js?v=20261213a"></script>
+    <script src="assets/js/stats.js?v=20261216e"></script>
     <script src="assets/js/dock.js?v=20261212a"></script>
     <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>
 </body>

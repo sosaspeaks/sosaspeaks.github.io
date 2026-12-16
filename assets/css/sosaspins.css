@@ -18362,3 +18362,79 @@ body.dark-mode .modal-cover-preview .aero-icon-tooltip::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* Radial Artist Orbit Map inside Artist Quick-View Modal */
+.artist-modal-orbit-stage {
+  margin-top: 8px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 184, 218, 0.45);
+  background: radial-gradient(circle at 50% 48%, #ffffff 0%, #eff8ff 60%, #e5f5ef 100%);
+  padding: 6px 6px 8px;
+  text-align: center;
+}
+
+.artist-modal-orbit-stage svg {
+  width: 100%;
+  height: auto;
+  max-height: 390px;
+  display: block;
+}
+
+.artist-modal-orbit-node {
+  cursor: pointer;
+}
+
+.artist-modal-orbit-node:hover .artist-modal-orbit-circle {
+  stroke-width: 2.9;
+}
+
+.artist-modal-orbit-node:hover .artist-modal-orbit-label {
+  font-weight: 800;
+}
+
+.artist-modal-orbit-hint {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+body.dark-mode .artist-modal-orbit-stage {
+  background: radial-gradient(circle at 50% 48%, #16263f 0%, #0b1324 60%, #060b16 100%);
+  border-color: rgba(56, 189, 248, 0.24);
+}
+
+body.dark-mode .artist-modal-orbit-hint {
+  color: #94a3b8;
+}
+
+/* Inline [Artist] links inside track titles (Option 3: Clean Tinted Ink -> Hover Highlight) */
+.track-feat-artist-link {
+  display: inline-block;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: 700;
+  background: transparent;
+  color: #0f766e;
+  text-decoration: none;
+  line-height: 1.42;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.track-feat-artist-link:hover {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+  text-decoration: none;
+}
+
+body.dark-mode .track-feat-artist-link {
+  background: transparent;
+  color: #5eead4;
+}
+
+body.dark-mode .track-feat-artist-link:hover {
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+}

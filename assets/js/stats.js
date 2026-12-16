@@ -3990,6 +3990,7 @@
       if (m) {
         renderLeaderboards(m);
         renderCharts(m);
+        renderArtistConstellationChart();
       }
     } else if (viewName === "challenge") {
       renderChallengeView();
@@ -4992,6 +4993,558 @@
         `;
       }
     }
+  }
+
+  // ============================================================
+  // Radial Artist Constellations Orbit Map (Pure SVG, Click-to-Hop)
+  // ============================================================
+  const orbitState = {
+    layers: { lineage: true, collab: true, scene: false },
+    nodeMap: new Map(),
+    hubs: [],
+    selectedId: null,
+    history: [],
+    bound: false
+  };
+
+  function getArtistMonogram(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "?";
+    const parts = clean.split(/[\s/&-]+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return clean.slice(0, Math.min(4, clean.length));
+  }
+
+  function buildArtistOrbitGraph() {
+    const nodeMap = new Map();
+    const edgeSet = new Map();
+
+    const ensureNode = (rawName, extra = {}) => {
+      const name = String(rawName || "").trim();
+      if (!name) return null;
+      const key = name.toLowerCase();
+      if (!nodeMap.has(key)) {
+        nodeMap.set(key, {
+          id: key,
+          label: name,
+          spins: 0,
+          ratingSum: 0,
+          ratingCount: 0,
+          avgRating: null,
+          kind: extra.kind || "Solo",
+          isAlias: !!extra.isAlias,
+          portrait: extra.portrait || "",
+          links: []
+        });
+      }
+      const n = nodeMap.get(key);
+      if (extra.kind && n.kind === "Solo") n.kind = extra.kind;
+      if (extra.isAlias === false) n.isAlias = false;
+      if (extra.portrait && !n.portrait) n.portrait = extra.portrait;
+      return n;
+    };
+
+    const addLink = (aRaw, bRaw, kind, labelAtoB, labelBtoA) => {
+      const a = ensureNode(aRaw);
+      const b = ensureNode(bRaw);
+      if (!a || !b || a.id === b.id) return;
+      const [u, v] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
+      const eKey = `${u}::${v}::${kind}`;
+      if (!edgeSet.has(eKey)) {
+        const edge = { aId: a.id, bId: b.id, kind, weight: 1, labelAtoB, labelBtoA };
+        edgeSet.set(eKey, edge);
+      } else {
+        edgeSet.get(eKey).weight += 1;
+      }
+    };
+
+    // 1. Collect spin stats + collaborations & scenes from filteredSpins
+    const spinStatsByKey = new Map();
+    const sceneToArtists = new Map();
+    const spinsList = Array.isArray(filteredSpins) ? filteredSpins : [];
+
+    spinsList.forEach(s => {
+      if (!s || !s.artist) return;
+      const credits = resolveCanonicalCredits(String(s.artist).trim());
+      const r = parseFloat(s.rating);
+      credits.forEach(artist => {
+        const key = artist.toLowerCase();
+        if (!spinStatsByKey.has(key)) {
+          spinStatsByKey.set(key, { label: artist, spins: 0, ratingSum: 0, ratingCount: 0, bestCover: "", bestRating: -1 });
+        }
+        const st = spinStatsByKey.get(key);
+        st.spins += 1;
+        const cov = s.cover_url ? String(s.cover_url).trim() : "";
+        if (!isNaN(r) && r > 0) {
+          st.ratingSum += r;
+          st.ratingCount += 1;
+          if (cov && r >= st.bestRating) {
+            st.bestRating = r;
+            st.bestCover = cov;
+          }
+        } else if (cov && !st.bestCover) {
+          st.bestCover = cov;
+        }
+        if (orbitState.layers.scene && Array.isArray(s.scenes)) {
+          s.scenes.forEach(sc => {
+            const cleanSc = String(sc || "").trim();
+            if (!cleanSc) return;
+            if (!sceneToArtists.has(cleanSc)) sceneToArtists.set(cleanSc, new Set());
+            sceneToArtists.get(cleanSc).add(artist);
+          });
+        }
+      });
+
+      if (orbitState.layers.collab && credits.length >= 2) {
+        for (let i = 0; i < credits.length; i++) {
+          for (let j = i + 1; j < credits.length; j++) {
+            addLink(credits[i], credits[j], "collab", "Collab", "Collab");
+          }
+        }
+      }
+
+      // Also extract explicit [Artist] links from track titles (when cached) or fav_tracks
+      if (orbitState.layers.collab) {
+        const featSet = new Set();
+        const scanBracketArtists = (txt) => {
+          const str = String(txt || "");
+          if (!str.includes("[")) return;
+          const re = /\[([^\[\]]{1,80})\]/g;
+          let m;
+          while ((m = re.exec(str)) !== null) {
+            const inner = String(m[1] || "").trim();
+            if (!inner || /^\d+(?::\d{2})?$/.test(inner)) continue;
+            featSet.add(getCanonicalArtist(inner));
+          }
+        };
+        if (Array.isArray(s.track_ratings)) {
+          s.track_ratings.forEach(tr => tr && tr.title && scanBracketArtists(tr.title));
+        }
+        if (s.fav_tracks) {
+          const rawFavs = Array.isArray(s.fav_tracks) ? s.fav_tracks : String(s.fav_tracks).split(/\r?\n|,/);
+          rawFavs.forEach(f => scanBracketArtists(String(f || "").split("|")[0]));
+        }
+        if (featSet.size) {
+          credits.forEach(mc => {
+            featSet.forEach(fa => {
+              if (fa && fa.toLowerCase() !== mc.toLowerCase()) {
+                addLink(mc, fa, "collab", "Featured", "Featured");
+              }
+            });
+          });
+        }
+      }
+    });
+
+    // 2. Lineage from artist_profiles + aliases
+    if (orbitState.layers.lineage) {
+      const seenAliases = new Set();
+      (Array.isArray(profilesData) ? profilesData : []).forEach(prof => {
+        const canon = String(prof && prof.canonical_artist || "").trim();
+        if (!canon) return;
+        const portrait = prof.portrait_url ? String(prof.portrait_url).trim() : "";
+        ensureNode(canon, { kind: prof.artist_kind || "Solo", isAlias: false, portrait });
+
+        if (Array.isArray(prof.aliases)) {
+          prof.aliases.forEach(al => {
+            const cleanAl = String(al || "").trim();
+            if (!cleanAl || cleanAl.toLowerCase() === canon.toLowerCase()) return;
+            ensureNode(cleanAl, { kind: "Alias", isAlias: true });
+            addLink(canon, cleanAl, "alias", "Alias", `Alias of ${canon}`);
+            seenAliases.add(`${canon.toLowerCase()}::${cleanAl.toLowerCase()}`);
+          });
+        }
+        if (Array.isArray(prof.member_of)) {
+          prof.member_of.forEach(parent => {
+            const cleanParent = String(parent || "").trim();
+            if (!cleanParent || cleanParent.toLowerCase() === canon.toLowerCase()) return;
+            ensureNode(cleanParent, { kind: "Group", isAlias: false });
+            const isSub = prof.artist_kind === "Subunit";
+            addLink(canon, cleanParent, "member", isSub ? "Parent Group" : "Member Of", isSub ? "Subunit" : "Member");
+          });
+        }
+      });
+
+      activeArtistAliases.forEach(group => {
+        if (!group || !group.primary || !Array.isArray(group.aliases)) return;
+        const canon = String(group.primary).trim();
+        group.aliases.forEach(al => {
+          const cleanAl = String(al || "").trim();
+          if (!cleanAl || cleanAl.toLowerCase() === canon.toLowerCase()) return;
+          const k = `${canon.toLowerCase()}::${cleanAl.toLowerCase()}`;
+          if (seenAliases.has(k)) return;
+          ensureNode(canon, { isAlias: false });
+          ensureNode(cleanAl, { kind: "Alias", isAlias: true });
+          addLink(canon, cleanAl, "alias", "Alias", `Alias of ${canon}`);
+        });
+      });
+    }
+
+    // 3. Optional Shared Scene links
+    if (orbitState.layers.scene) {
+      sceneToArtists.forEach((artistSet, sceneName) => {
+        const ranked = Array.from(artistSet)
+          .filter(a => (spinStatsByKey.get(a.toLowerCase())?.spins || 0) >= 2)
+          .sort((a, b) => (spinStatsByKey.get(b.toLowerCase())?.spins || 0) - (spinStatsByKey.get(a.toLowerCase())?.spins || 0))
+          .slice(0, 8);
+        for (let i = 0; i < ranked.length; i++) {
+          for (let j = i + 1; j < ranked.length; j++) {
+            addLink(ranked[i], ranked[j], "scene", sceneName, sceneName);
+          }
+        }
+      });
+    }
+
+    // Attach directed link lists to nodes
+    edgeSet.forEach(e => {
+      const a = nodeMap.get(e.aId);
+      const b = nodeMap.get(e.bId);
+      if (!a || !b) return;
+      a.links.push({ targetId: b.id, kind: e.kind, label: e.labelAtoB, weight: e.weight });
+      b.links.push({ targetId: a.id, kind: e.kind, label: e.labelBtoA, weight: e.weight });
+    });
+
+    // Hydrate spin stats + prune disconnected nodes
+    const connectedMap = new Map();
+    nodeMap.forEach((n, id) => {
+      if (!n.links.length) return;
+      const st = spinStatsByKey.get(id);
+      if (st) {
+        n.spins = st.spins;
+        n.ratingSum = st.ratingSum;
+        n.ratingCount = st.ratingCount;
+        n.avgRating = st.ratingCount > 0 ? st.ratingSum / st.ratingCount : null;
+        if (!n.portrait && st.bestCover) n.portrait = st.bestCover;
+      }
+      connectedMap.set(id, n);
+    });
+
+    const hubs = Array.from(connectedMap.values()).sort((a, b) => {
+      const scoreA = a.links.length * 3 + a.spins * 2 + (a.isAlias ? -10 : 0);
+      const scoreB = b.links.length * 3 + b.spins * 2 + (b.isAlias ? -10 : 0);
+      return scoreB - scoreA || a.label.localeCompare(b.label);
+    });
+
+    return { nodeMap: connectedMap, hubs };
+  }
+
+  function renderOrbitHubPills() {
+    const pillsEl = document.getElementById("orbitHubPills");
+    const datalistEl = document.getElementById("orbitArtistsDatalist");
+    if (datalistEl) {
+      datalistEl.innerHTML = orbitState.hubs
+        .map(n => `<option value="${escapeHtml(n.label)}"></option>`)
+        .join("");
+    }
+    if (!pillsEl) return;
+    const topHubs = orbitState.hubs.filter(n => !n.isAlias).slice(0, 9);
+    pillsEl.innerHTML = topHubs.map(n => `
+      <button type="button" class="orbit-hub-pill${n.id === orbitState.selectedId ? " is-active" : ""}" data-orbit-jump="${escapeHtml(n.id)}">
+        <span>${escapeHtml(n.label)}</span>
+        <span class="orbit-hub-pill-cnt">${n.links.length}</span>
+      </button>
+    `).join("");
+  }
+
+  function selectOrbitArtist(artistId, { pushHistory = true } = {}) {
+    if (!artistId || !orbitState.nodeMap.has(artistId)) return;
+    if (pushHistory && orbitState.selectedId && orbitState.selectedId !== artistId) {
+      orbitState.history.push(orbitState.selectedId);
+      if (orbitState.history.length > 25) orbitState.history.shift();
+    }
+    orbitState.selectedId = artistId;
+    renderOrbitSvg();
+  }
+
+  function renderOrbitSvg() {
+    const wrap = document.getElementById("orbitSvgWrap");
+    const emptyEl = document.getElementById("constellationEmpty");
+    const backBtn = document.getElementById("orbitBackBtn");
+    const openLink = document.getElementById("orbitOpenSpinsLink");
+    const searchInput = document.getElementById("orbitArtistSearch");
+    if (!wrap) return;
+
+    if (backBtn) backBtn.disabled = orbitState.history.length === 0;
+    renderOrbitHubPills();
+
+    const center = orbitState.selectedId ? orbitState.nodeMap.get(orbitState.selectedId) : null;
+    if (!center) {
+      wrap.innerHTML = "";
+      if (emptyEl) emptyEl.hidden = false;
+      if (openLink) openLink.hidden = true;
+      return;
+    }
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (searchInput && document.activeElement !== searchInput) searchInput.value = "";
+    if (openLink) {
+      const targetUrl = window.SosaCleanUrls && typeof window.SosaCleanUrls.resolvePageUrl === "function"
+        ? window.SosaCleanUrls.resolvePageUrl(`/sosaspins?artist=${encodeURIComponent(center.label)}`)
+        : `/sosaspins?artist=${encodeURIComponent(center.label)}`;
+      openLink.href = targetUrl;
+      openLink.hidden = false;
+    }
+
+    const isDark = document.body.classList.contains("dark-mode");
+    const W = 760;
+    const H = 440;
+    const CX = W / 2;
+    const CY = H / 2;
+
+    // Deduplicate links per target, split into Inner Ring (Groups/Subunits/Aliases) vs Outer Ring (Members/Collabs/Scenes)
+    const hierarchyLinks = [];
+    const peerLinks = [];
+    const seenTargets = new Set();
+
+    const sortedLinks = [...center.links].sort((a, b) => {
+      const prio = { alias: 0, member: 1, collab: 2, scene: 3 };
+      return (prio[a.kind] ?? 9) - (prio[b.kind] ?? 9) || (b.weight - a.weight);
+    });
+
+    sortedLinks.forEach(l => {
+      if (seenTargets.has(l.targetId)) return;
+      const target = orbitState.nodeMap.get(l.targetId);
+      if (!target) return;
+      seenTargets.add(l.targetId);
+      const isHierarchy = l.kind === "alias" || (l.kind === "member" && (l.label === "Parent Group" || l.label === "Member Of" || l.label === "Subunit"));
+      if (isHierarchy) {
+        hierarchyLinks.push({ ...l, node: target });
+      } else {
+        peerLinks.push({ ...l, node: target });
+      }
+    });
+
+    const innerLinks = hierarchyLinks.length ? hierarchyLinks : peerLinks;
+    const outerLinks = hierarchyLinks.length ? peerLinks : [];
+
+    const hasBoth = innerLinks.length > 0 && outerLinks.length > 0;
+    const rInnerX = hasBoth ? (innerLinks.length > 6 ? 132 : 112) : 178;
+    const rInnerY = hasBoth ? (innerLinks.length > 6 ? 92 : 78) : 126;
+    const rOuterX = outerLinks.length > 10 ? 276 : 258;
+    const rOuterY = outerLinks.length > 10 ? 172 : 158;
+
+    const ringStrokeInner = isDark ? "rgba(56, 189, 248, 0.24)" : "rgba(14, 165, 233, 0.24)";
+    const ringStrokeOuter = isDark ? "rgba(52, 211, 153, 0.18)" : "rgba(16, 185, 129, 0.2)";
+    const labelMainColor = isDark ? "#f1f5f9" : "#0f172a";
+    const labelSubColor = isDark ? "#94a3b8" : "#64748b";
+    const nodeFillDefault = isDark ? "#152236" : "#ffffff";
+
+    const clipDefs = [];
+    let clipIdx = 0;
+
+    const buildOrbitItems = (items, rx, ry, angleOffset = -Math.PI / 2, isOuterRing = false) => {
+      const total = items.length;
+      const baseR = isOuterRing
+        ? (total > 12 ? 15.5 : total > 8 ? 17.5 : 20)
+        : (total > 7 ? 17 : 21);
+      return items.map((item, idx) => {
+        const angle = angleOffset + (idx / Math.max(1, total)) * Math.PI * 2;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const x = CX + cosA * rx;
+        const y = CY + sinA * ry;
+        const color = item.kind === "collab"
+          ? "#f59e0b"
+          : item.kind === "scene"
+            ? "#10b981"
+            : "#0ea5e9";
+        const isDashed = item.kind === "collab" || item.kind === "scene";
+        const r = item.kind === "alias" ? Math.max(15, baseR - 2) : baseR;
+        const mono = getArtistMonogram(item.node.label);
+        const shortName = item.node.label.length > 18 ? `${item.node.label.slice(0, 16)}…` : item.node.label;
+        const subText = item.kind === "collab" && item.weight > 1
+          ? `Collab ×${item.weight}`
+          : (item.label || item.kind);
+        const shortSub = subText.length > 16 ? `${subText.slice(0, 14)}…` : subText;
+        const ratingBadge = item.node.avgRating !== null ? ` · ${item.node.avgRating.toFixed(1)}★` : "";
+
+        const imgUrl = item.node.portrait ? String(item.node.portrait).trim() : "";
+        const hasImg = !!(imgUrl && (/^https?:\/\//i.test(imgUrl) || imgUrl.startsWith("assets/")));
+        let innerVisual = `<text y="3.5" text-anchor="middle" fill="${labelMainColor}" font-size="8.5" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(mono)}</text>`;
+        if (hasImg) {
+          const cid = `orbitNodeClip_${++clipIdx}`;
+          const imgR = Math.max(12, r - 1.5);
+          clipDefs.push(`<clipPath id="${cid}"><circle cx="0" cy="0" r="${imgR}"/></clipPath>`);
+          innerVisual = `<image href="${escapeHtml(imgUrl)}" x="${-imgR}" y="${-imgR}" width="${imgR * 2}" height="${imgR * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>`;
+        }
+
+        // Radial outward label placement to prevent overlaps on dense rings
+        let anchor = "middle";
+        let lx = 0;
+        let ly = r + 13;
+        let lSubY = r + 24;
+        if (isOuterRing || total > 6) {
+          if (Math.abs(cosA) > 0.42) {
+            anchor = cosA > 0 ? "start" : "end";
+            lx = cosA > 0 ? r + 8 : -(r + 8);
+            ly = -2;
+            lSubY = 10;
+          } else if (sinA < 0) {
+            anchor = "middle";
+            lx = 0;
+            ly = -(r + 15);
+            lSubY = -(r + 4);
+          } else {
+            anchor = "middle";
+            lx = 0;
+            ly = r + 13;
+            lSubY = r + 24;
+          }
+        }
+
+        const edgeSvg = `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="${isDashed ? "1.5" : "2"}" ${isDashed ? 'stroke-dasharray="5 4"' : ""} opacity="${isDark ? "0.62" : "0.56"}"/>`;
+
+        const nodeSvg = `
+          <g class="orbit-node-g" data-orbit-node="${escapeHtml(item.node.id)}" transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})" role="button" tabindex="0" aria-label="Center orbit on ${escapeHtml(item.node.label)} (${escapeHtml(subText)})">
+            <title>${escapeHtml(item.node.label)} — ${escapeHtml(subText)} (${item.node.spins} spins${ratingBadge}) · Click to re-center</title>
+            <circle class="orbit-node-circle" r="${r}" fill="${nodeFillDefault}" stroke="${color}" stroke-width="2.1"/>
+            ${innerVisual}
+            <text class="orbit-node-label" x="${lx}" y="${ly}" text-anchor="${anchor}" fill="${labelMainColor}" font-size="10.2" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(shortName)}</text>
+            <text x="${lx}" y="${lSubY}" text-anchor="${anchor}" fill="${labelSubColor}" font-size="8.5" font-weight="600" font-family="Noto Sans Mono, monospace">${escapeHtml(shortSub)}${escapeHtml(ratingBadge)}</text>
+          </g>
+        `;
+        return { edgeSvg, nodeSvg };
+      });
+    };
+
+    const innerRendered = buildOrbitItems(innerLinks, rInnerX, rInnerY, -Math.PI / 2, false);
+    const outerRendered = buildOrbitItems(outerLinks, rOuterX, rOuterY, -Math.PI / 2 + (innerLinks.length ? Math.PI / Math.max(4, outerLinks.length) : 0), true);
+
+    const centerRatingStr = center.avgRating !== null ? `${center.avgRating.toFixed(2)}★` : `${center.spins} spins`;
+    const centerShort = center.label.length > 22 ? `${center.label.slice(0, 20)}…` : center.label;
+    const centerMono = getArtistMonogram(center.label);
+    const hasPortrait = !!(center.portrait && (/^https?:\/\//i.test(center.portrait) || center.portrait.startsWith("assets/")));
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <clipPath id="orbitCenterClip"><circle cx="${CX}" cy="${CY}" r="33"/></clipPath>
+          ${clipDefs.join("")}
+        </defs>
+        ${innerLinks.length ? `<ellipse cx="${CX}" cy="${CY}" rx="${rInnerX}" ry="${rInnerY}" fill="none" stroke="${ringStrokeInner}" stroke-width="1.2" stroke-dasharray="3 5"/>` : ""}
+        ${outerLinks.length ? `<ellipse cx="${CX}" cy="${CY}" rx="${rOuterX}" ry="${rOuterY}" fill="none" stroke="${ringStrokeOuter}" stroke-width="1.2" stroke-dasharray="2 6"/>` : ""}
+
+        ${outerRendered.map(o => o.edgeSvg).join("")}
+        ${innerRendered.map(o => o.edgeSvg).join("")}
+
+        ${outerRendered.map(o => o.nodeSvg).join("")}
+        ${innerRendered.map(o => o.nodeSvg).join("")}
+
+        <!-- Center Selected Artist -->
+        <g class="orbit-center-g">
+          <circle cx="${CX}" cy="${CY}" r="39" fill="${isDark ? "rgba(16,185,129,0.16)" : "rgba(16,185,129,0.14)"}"/>
+          <circle cx="${CX}" cy="${CY}" r="34" fill="#0f172a" stroke="#10b981" stroke-width="3"/>
+          ${hasPortrait
+            ? `<image href="${escapeHtml(center.portrait)}" x="${CX - 33}" y="${CY - 33}" width="66" height="66" preserveAspectRatio="xMidYMid slice" clip-path="url(#orbitCenterClip)"/>`
+            : `<text x="${CX}" y="${CY - 1}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(centerMono)}</text>
+               <text x="${CX}" y="${CY + 14}" text-anchor="middle" fill="#6ee7b7" font-size="9.5" font-weight="700" font-family="Noto Sans Mono, monospace">${escapeHtml(centerRatingStr)}</text>`
+          }
+          <rect x="${CX - 86}" y="${CY + 41}" width="172" height="22" rx="11" fill="${isDark ? "rgba(15,23,42,0.92)" : "rgba(255,255,255,0.94)"}" stroke="rgba(16,185,129,0.45)" stroke-width="1"/>
+          <text x="${CX}" y="${CY + 55.5}" text-anchor="middle" fill="${labelMainColor}" font-size="11" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(centerShort)}</text>
+          <text x="${CX}" y="${CY + 75}" text-anchor="middle" fill="${isDark ? "#6ee7b7" : "#047857"}" font-size="9.2" font-weight="700" font-family="Noto Sans Mono, monospace">${center.spins} spin${center.spins === 1 ? "" : "s"}${center.avgRating !== null ? ` · ${center.avgRating.toFixed(2)}★` : ""}</text>
+        </g>
+      </svg>
+    `;
+  }
+
+  function bindArtistOrbitEvents() {
+    if (orbitState.bound) return;
+    const panel = document.getElementById("artistConstellationPanel");
+    if (!panel) return;
+    orbitState.bound = true;
+
+    panel.querySelectorAll(".constellation-chip[data-const-edge]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-const-edge");
+        if (!key || !(key in orbitState.layers)) return;
+        orbitState.layers[key] = !orbitState.layers[key];
+        btn.classList.toggle("is-active", orbitState.layers[key]);
+        btn.setAttribute("aria-pressed", orbitState.layers[key] ? "true" : "false");
+        renderArtistConstellationChart();
+      });
+    });
+
+    const backBtn = document.getElementById("orbitBackBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        const prev = orbitState.history.pop();
+        if (prev && orbitState.nodeMap.has(prev)) {
+          selectOrbitArtist(prev, { pushHistory: false });
+        } else {
+          renderOrbitSvg();
+        }
+      });
+    }
+
+    const searchInput = document.getElementById("orbitArtistSearch");
+    if (searchInput) {
+      const tryJump = () => {
+        const q = String(searchInput.value || "").trim().toLowerCase();
+        if (!q) return;
+        const exact = orbitState.nodeMap.get(q);
+        if (exact) {
+          selectOrbitArtist(exact.id);
+          return;
+        }
+        const partial = orbitState.hubs.find(n => n.label.toLowerCase().includes(q));
+        if (partial) selectOrbitArtist(partial.id);
+      };
+      searchInput.addEventListener("change", tryJump);
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          tryJump();
+        }
+      });
+    }
+
+    const pillsEl = document.getElementById("orbitHubPills");
+    if (pillsEl) {
+      pillsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-orbit-jump]");
+        if (!btn) return;
+        selectOrbitArtist(btn.getAttribute("data-orbit-jump"));
+      });
+    }
+
+    const wrap = document.getElementById("orbitSvgWrap");
+    if (wrap) {
+      wrap.addEventListener("click", (e) => {
+        const nodeEl = e.target.closest("[data-orbit-node]");
+        if (!nodeEl) return;
+        selectOrbitArtist(nodeEl.getAttribute("data-orbit-node"));
+      });
+      wrap.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const nodeEl = e.target.closest("[data-orbit-node]");
+        if (!nodeEl) return;
+        e.preventDefault();
+        selectOrbitArtist(nodeEl.getAttribute("data-orbit-node"));
+      });
+    }
+  }
+
+  function renderArtistConstellationChart() {
+    const panel = document.getElementById("artistConstellationPanel");
+    const badgeEl = document.getElementById("constellationSummaryBadge");
+    if (!panel) return;
+
+    bindArtistOrbitEvents();
+    const { nodeMap, hubs } = buildArtistOrbitGraph();
+    orbitState.nodeMap = nodeMap;
+    orbitState.hubs = hubs;
+
+    if (badgeEl) {
+      badgeEl.textContent = `${hubs.length} Connected Artist${hubs.length === 1 ? "" : "s"}`;
+    }
+
+    if (!orbitState.selectedId || !nodeMap.has(orbitState.selectedId)) {
+      const defaultHub = hubs.find(n => !n.isAlias) || hubs[0] || null;
+      orbitState.selectedId = defaultHub ? defaultHub.id : null;
+      orbitState.history = [];
+    }
+
+    renderOrbitSvg();
   }
 
   // ============================================================

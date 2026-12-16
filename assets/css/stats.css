@@ -4817,6 +4817,372 @@ body.dark-mode .chal-toast-undo-btn {
   }
 }
 
+/* ============================================================
+   RADIAL ARTIST CONSTELLATIONS ORBIT MAP (VIEW 5: ARTISTS)
+   ============================================================ */
+.constellation-panel {
+  margin-top: 16px;
+}
+
+.constellation-panel-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.orbit-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.orbit-nav-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.orbit-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: linear-gradient(180deg, #ffffff 0%, #eef6fc 100%);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #1e293b;
+  cursor: pointer;
+  transition: border-color 0.14s ease, opacity 0.14s ease, background-color 0.14s ease;
+}
+
+.orbit-back-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.orbit-back-btn:not(:disabled):hover {
+  border-color: rgba(14, 165, 233, 0.55);
+  color: #0369a1;
+}
+
+.orbit-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.orbit-search-wrap i {
+  position: absolute;
+  left: 9px;
+  font-size: 0.88rem;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.orbit-search-input {
+  width: 195px;
+  padding: 5px 10px 5px 28px;
+  border-radius: 7px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.48);
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.orbit-search-input:focus {
+  border-color: rgba(14, 165, 233, 0.65);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}
+
+.orbit-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #047857;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.orbit-open-link:hover {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.58);
+}
+
+.orbit-hub-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.orbit-hub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  color: #334155;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.orbit-hub-pill:hover {
+  border-color: rgba(14, 165, 233, 0.5);
+  color: #0f172a;
+}
+
+.orbit-hub-pill.is-active {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  border-color: #047857;
+  color: #ffffff;
+}
+
+.orbit-hub-pill-cnt {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.66rem;
+  opacity: 0.78;
+}
+
+.constellation-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.constellation-chip {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(241, 245, 249, 0.9);
+  color: #475569;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.constellation-chip:hover {
+  border-color: rgba(14, 165, 233, 0.55);
+  color: #0f172a;
+}
+
+.constellation-chip.is-active {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.48);
+}
+
+.constellation-stage.is-orbit {
+  position: relative;
+  width: 100%;
+  min-height: 410px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 48%, #ffffff 0%, #eff8ff 58%, #e4f4ee 100%);
+  border: 1px solid rgba(148, 184, 218, 0.48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(15, 23, 42, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orbit-svg-wrap {
+  width: 100%;
+  height: 410px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orbit-svg-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.orbit-node-g {
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.orbit-node-g:hover .orbit-node-circle {
+  stroke-width: 2.8;
+}
+
+.orbit-node-g:hover .orbit-node-label {
+  font-weight: 800;
+}
+
+.constellation-legend {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.const-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.const-dot.is-emerald { background: #10b981; }
+.const-dot.is-cyan { background: #0ea5e9; }
+.const-dot.is-amber { background: #f59e0b; }
+
+.const-legend-hint {
+  color: #64748b;
+  border-left: 1px solid rgba(148, 163, 184, 0.32);
+  padding-left: 10px;
+}
+
+.constellation-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 0.84rem;
+  text-align: center;
+  padding: 20px;
+}
+
+.constellation-empty[hidden] {
+  display: none !important;
+}
+
+.constellation-empty i {
+  font-size: 2rem;
+  color: #0ea5e9;
+  opacity: 0.75;
+}
+
+/* Dark Mode Parity */
+body.dark-mode .orbit-back-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+body.dark-mode .orbit-back-btn:not(:disabled):hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+body.dark-mode .orbit-search-input {
+  background: rgba(15, 23, 42, 0.9);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #f8fafc;
+}
+
+body.dark-mode .orbit-open-link {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+
+body.dark-mode .orbit-hub-pill {
+  background: rgba(30, 41, 59, 0.82);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}
+
+body.dark-mode .orbit-hub-pill:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+}
+
+body.dark-mode .constellation-chip {
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+body.dark-mode .constellation-chip.is-active {
+  background: rgba(16, 185, 129, 0.24);
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+body.dark-mode .constellation-stage.is-orbit {
+  background: radial-gradient(circle at 50% 48%, #16263f 0%, #0b1324 58%, #060b16 100%);
+  border-color: rgba(56, 189, 248, 0.24);
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+body.dark-mode .constellation-legend {
+  background: rgba(11, 19, 36, 0.88);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #94a3b8;
+}
+
+body.dark-mode .constellation-empty {
+  color: #94a3b8;
+}
+
+@media (max-width: 768px) {
+  .constellation-stage.is-orbit,
+  .orbit-svg-wrap {
+    min-height: 330px;
+    height: 330px;
+  }
+  .orbit-search-input {
+    width: 150px;
+  }
+  .const-legend-hint {
+    display: none;
+  }
+  .constellation-legend {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    justify-content: center;
+    gap: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .explorer-view-panel.active,
   .aero-segmented-control .aero-capsule-glider.is-ready,

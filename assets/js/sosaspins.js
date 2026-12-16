@@ -359,6 +359,72 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
       .filter(Boolean);
   }
 
+  // Extract explicit [Artist] links from track titles (e.g. "Song (ft. [Danny Brown])")
+  function extractLinkedArtistsFromText(rawText) {
+    const str = String(rawText || "");
+    if (!str.includes("[")) return [];
+    const found = [];
+    const re = /\[([^\[\]]{1,80})\]/g;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      const inner = String(m[1] || "").trim();
+      if (!inner) continue;
+      // Ignore pure numbers/years/timestamps like [2024], [03:12], [1]
+      if (/^\d+(?::\d{2})?$/.test(inner)) continue;
+      found.push(inner);
+    }
+    return found;
+  }
+
+  function stripArtistLinkBrackets(rawText) {
+    return String(rawText || "").replace(/\[([^\[\]]{1,80})\]/g, (full, inner) => {
+      const t = String(inner || "").trim();
+      if (!t || /^\d+(?::\d{2})?$/.test(t)) return full;
+      return t;
+    });
+  }
+
+  function extractSpinFeaturedArtists(spin) {
+    if (!spin) return [];
+    const names = [];
+    if (Array.isArray(spin.track_ratings)) {
+      spin.track_ratings.forEach(tr => {
+        if (tr && tr.title) names.push(...extractLinkedArtistsFromText(tr.title));
+      });
+    }
+    if (spin.fav_tracks) {
+      const rawFavs = Array.isArray(spin.fav_tracks) ? spin.fav_tracks : String(spin.fav_tracks).split(/\r?\n|,/);
+      rawFavs.forEach(f => {
+        const titlePart = String(f || "").split("|")[0];
+        if (titlePart) names.push(...extractLinkedArtistsFromText(titlePart));
+      });
+    }
+    return Array.from(new Set(names.map(n => getCanonicalArtist(n)).filter(Boolean)));
+  }
+
+  function renderTrackTitleWithArtistLinks(rawTitle) {
+    const str = String(rawTitle || "");
+    if (!str.includes("[")) return escapeHtml(str);
+    let out = "";
+    let lastIdx = 0;
+    const re = /\[([^\[\]]{1,80})\]/g;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      out += escapeHtml(str.slice(lastIdx, m.index));
+      const inner = String(m[1] || "").trim();
+      if (!inner || /^\d+(?::\d{2})?$/.test(inner)) {
+        out += escapeHtml(m[0]);
+      } else {
+        const canon = getCanonicalArtist(inner);
+        const safeJs = canon.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        out += `<a href="#" class="track-feat-artist-link" title="Inspect ${escapeHtml(canon)}" onclick="event.preventDefault(); event.stopPropagation(); openArtistQuickModal('${safeJs}');">${escapeHtml(inner)}</a>`;
+      }
+      lastIdx = m.index + m[0].length;
+    }
+    out += escapeHtml(str.slice(lastIdx));
+    return out;
+  }
+
   function getCanonicalArtist(rawArtist) {
     if (!rawArtist) return "";
     const trimmed = String(rawArtist).trim();
@@ -9285,13 +9351,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
 
     // ------------------------------------------------------------
-    // Feature #5B: Artist Constellation / Family Tree Strip
+    // Feature #5B: Artist Constellation — Radial Orbit Map (SVG)
     // ------------------------------------------------------------
     let constellationHtml = "";
     const familyNodes = [];
     const seenFamily = new Set([canonical.toLowerCase()]);
-    const addFamilyNode = (rawName, roleLabel, roleType) => {
-      const cname = getCanonicalArtist(rawName);
+    const addFamilyNode = (rawName, roleLabel, roleType, { keepRaw = false, weight = 1, viaArtist = "" } = {}) => {
+      const cname = keepRaw ? String(rawName || "").trim() : getCanonicalArtist(rawName);
       if (!cname) return;
       const key = cname.toLowerCase();
       if (seenFamily.has(key)) return;
@@ -9303,6 +9369,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         name: cname,
         roleLabel,
         roleType,
+        weight,
+        viaArtist,
         count: st.count || 0,
         avg: st.avg || "—",
         avgNum: parseFloat(st.avg),
@@ -9311,6 +9379,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         kind: relProf.artist_kind || ""
       });
     };
+
+    // Direct aliases (inner ring)
+    const canonicalAliases = getArtistAliases(canonical) || [];
+    canonicalAliases.forEach(al => addFamilyNode(al, "Alias", "alias", { keepRaw: true }));
 
     memberOfList.forEach(g => addFamilyNode(g, isSubunitArtist ? "Parent Group" : "Group", "group"));
     subunitsList.forEach(s => addFamilyNode(s, "Subunit", "subunit"));
@@ -9334,12 +9406,75 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       });
     });
 
+    // Build full collaborator map across all spins (split album credits + ft. [Artist] track links)
+    const collabGraph = new Map();
+    const recordCollabPair = (aName, bName) => {
+      const a = getCanonicalArtist(aName);
+      const b = getCanonicalArtist(bName);
+      if (!a || !b || a.toLowerCase() === b.toLowerCase()) return;
+      const aKey = a.toLowerCase();
+      const bKey = b.toLowerCase();
+      if (!collabGraph.has(aKey)) collabGraph.set(aKey, new Map());
+      if (!collabGraph.has(bKey)) collabGraph.set(bKey, new Map());
+      const aMap = collabGraph.get(aKey);
+      const bMap = collabGraph.get(bKey);
+      aMap.set(bKey, { name: b, count: (aMap.get(bKey)?.count || 0) + 1 });
+      bMap.set(aKey, { name: a, count: (bMap.get(aKey)?.count || 0) + 1 });
+    };
+
+    (Array.isArray(allEntries) ? allEntries : []).forEach(sp => {
+      if (!sp || !sp.artist) return;
+      const mainCredits = Array.from(new Set(splitArtistCredits(sp.artist).map(c => getCanonicalArtist(c)).filter(Boolean)));
+      for (let i = 0; i < mainCredits.length; i++) {
+        for (let j = i + 1; j < mainCredits.length; j++) {
+          recordCollabPair(mainCredits[i], mainCredits[j]);
+        }
+      }
+      const featArtists = extractSpinFeaturedArtists(sp);
+      if (featArtists.length) {
+        mainCredits.forEach(mc => {
+          featArtists.forEach(fa => recordCollabPair(mc, fa));
+        });
+      }
+    });
+
+    // 1. Direct collaborators of the centered artist
+    const directCollabs = collabGraph.get(canonical.toLowerCase());
+    if (directCollabs) {
+      Array.from(directCollabs.values())
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+        .slice(0, 10)
+        .forEach(({ name: otherName, count: cnt }) => {
+          addFamilyNode(otherName, cnt > 1 ? `Collab ×${cnt}` : "Collab", "collab", { weight: cnt });
+        });
+    }
+
+    // 2. Collaborators of groupmates / members / subunits (2nd-hop collabs)
+    const relSnapshot = familyNodes.filter(fn => fn.roleType === "member" || fn.roleType === "sibling" || fn.roleType === "subunit" || fn.roleType === "group");
+    const peerCollabCandidates = [];
+    relSnapshot.forEach(rel => {
+      const cMap = collabGraph.get(rel.name.toLowerCase());
+      if (!cMap) return;
+      cMap.forEach(({ name: otherName, count: cnt }) => {
+        if (seenFamily.has(otherName.toLowerCase())) return;
+        peerCollabCandidates.push({ otherName, viaName: rel.name, count: cnt });
+      });
+    });
+    peerCollabCandidates
+      .sort((a, b) => b.count - a.count || a.otherName.localeCompare(b.otherName))
+      .slice(0, 8)
+      .forEach(({ otherName, viaName, count: cnt }) => {
+        const shortVia = viaName.length > 10 ? `${viaName.slice(0, 9)}…` : viaName;
+        addFamilyNode(otherName, `via ${shortVia}`, "peer-collab", { weight: cnt, viaArtist: viaName });
+      });
+
     if (familyNodes.length > 0) {
-      // Aggregate family stats across canonical + all linked relatives
+      // Aggregate family stats across canonical + all linked relatives (exclude alias duplicates from spin sum)
       let famSpins = stats.count || 0;
       let famWeightedSum = (Number.isFinite(avgNumeric) && stats.ratingsCount) ? avgNumeric * stats.ratingsCount : 0;
       let famRated = stats.ratingsCount || 0;
       familyNodes.forEach(fn => {
+        if (fn.roleType === "alias") return;
         famSpins += fn.count;
         if (Number.isFinite(fn.avgNum) && fn.ratingsCount > 0) {
           famWeightedSum += fn.avgNum * fn.ratingsCount;
@@ -9348,37 +9483,140 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       });
       const famAvgStr = famRated > 0 ? (famWeightedSum / famRated).toFixed(2) : "—";
 
-      // Sort: groups -> subunits -> members -> siblings, then by logged spins desc
-      const roleOrder = { group: 0, subunit: 1, member: 2, sibling: 3 };
-      familyNodes.sort((a, b) => {
-        const ro = (roleOrder[a.roleType] ?? 9) - (roleOrder[b.roleType] ?? 9);
-        if (ro !== 0) return ro;
-        return b.count - a.count;
-      });
+      // Smart ring split: Inner = Groups / Subunits / Aliases (hierarchy); Outer = Members / Groupmates / Collabs / Peer Collabs
+      // Zero truncation: every groupmate & member is shown!
+      const hierarchyNodes = familyNodes.filter(fn => fn.roleType === "group" || fn.roleType === "subunit" || fn.roleType === "alias");
+      const peerNodes = familyNodes.filter(fn => fn.roleType === "member" || fn.roleType === "sibling" || fn.roleType === "collab" || fn.roleType === "peer-collab");
+      const innerNodes = hierarchyNodes.length ? hierarchyNodes : peerNodes;
+      const outerNodes = hierarchyNodes.length ? peerNodes : [];
+
+      const isDarkModal = document.body.classList.contains("dark-mode");
+      const hasOuter = outerNodes.length > 0;
+      const outerDense = outerNodes.length > 10;
+      const W = hasOuter ? 640 : 560;
+      const H = hasOuter ? (outerDense ? 430 : 390) : 340;
+      const CX = W / 2;
+      const CY = H / 2;
+      const rInX = hasOuter ? (innerNodes.length > 6 ? 116 : 96) : 148;
+      const rInY = hasOuter ? (innerNodes.length > 6 ? 84 : 70) : 106;
+      const rOutX = hasOuter ? (outerDense ? 228 : 216) : 216;
+      const rOutY = hasOuter ? (outerDense ? 162 : 146) : 146;
+
+      const labelMain = isDarkModal ? "#f1f5f9" : "#0f172a";
+      const labelSub = isDarkModal ? "#94a3b8" : "#64748b";
+      const nodeFill = isDarkModal ? "#152236" : "#ffffff";
+      const clipParts = [];
+      let mClipIdx = 0;
+
+      // Pre-compute node coordinates so peer-collabs can draw dashed amber rays directly from their groupmate!
+      const nodePosByLower = new Map();
+      const computeCoords = (items, rx, ry, angleOffset) => {
+        const total = items.length;
+        return items.map((fn, idx) => {
+          const ang = angleOffset + (idx / Math.max(1, total)) * Math.PI * 2;
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+          const x = CX + cosA * rx;
+          const y = CY + sinA * ry;
+          nodePosByLower.set(fn.name.toLowerCase(), { x, y });
+          return { fn, x, y, cosA, sinA };
+        });
+      };
+
+      const inCoords = computeCoords(innerNodes, rInX, rInY, -Math.PI / 2);
+      const outCoords = computeCoords(outerNodes, rOutX, rOutY, -Math.PI / 2 + (innerNodes.length ? Math.PI / Math.max(4, outerNodes.length) : 0));
+
+      const renderRingFromCoords = (coords, isOuterRing) => {
+        const total = coords.length;
+        const baseR = isOuterRing
+          ? (total > 12 ? 15 : total > 8 ? 16.5 : 18.5)
+          : (total > 7 ? 16 : 19);
+        return coords.map(({ fn, x, y, cosA, sinA }) => {
+          const isCollab = fn.roleType === "collab" || fn.roleType === "peer-collab";
+          const color = isCollab ? "#f59e0b" : (fn.roleType === "group" || fn.roleType === "subunit" ? "#10b981" : "#0ea5e9");
+          const r = fn.roleType === "alias" || fn.roleType === "peer-collab" ? Math.max(14, baseR - 1.5) : baseR;
+          const cid = `mOrbitClip_${++mClipIdx}`;
+          const imgR = r - 1.5;
+          clipParts.push(`<clipPath id="${cid}"><circle cx="0" cy="0" r="${imgR}"/></clipPath>`);
+          const shortName = fn.name.length > 15 ? `${fn.name.slice(0, 13)}…` : fn.name;
+          const ratingStr = fn.count > 0 && fn.avg !== "—" ? ` · ${fn.avg}★` : "";
+          const subCompact = fn.roleType === "sibling" ? "Member" : fn.roleLabel;
+
+          let anchor = "middle";
+          let lx = 0;
+          let ly = r + 12;
+          let lSubY = r + 22;
+          if (isOuterRing || total > 6) {
+            if (Math.abs(cosA) > 0.42) {
+              anchor = cosA > 0 ? "start" : "end";
+              lx = cosA > 0 ? r + 7 : -(r + 7);
+              ly = -2;
+              lSubY = 9;
+            } else if (sinA < 0) {
+              anchor = "middle";
+              lx = 0;
+              ly = -(r + 14);
+              lSubY = -(r + 4);
+            } else {
+              anchor = "middle";
+              lx = 0;
+              ly = r + 12;
+              lSubY = r + 22;
+            }
+          }
+
+          const viaPos = fn.viaArtist ? nodePosByLower.get(fn.viaArtist.toLowerCase()) : null;
+          const x1 = viaPos ? viaPos.x : CX;
+          const y1 = viaPos ? viaPos.y : CY;
+          const edge = `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="${isCollab ? "1.4" : "1.8"}" ${isCollab ? 'stroke-dasharray="4 3"' : ""} opacity="${fn.roleType === "peer-collab" ? "0.62" : (isOuterRing ? "0.48" : "0.68")}"/>`;
+          const node = `
+            <g class="artist-modal-orbit-node" data-constellation-artist="${escapeHtml(fn.name)}" transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})" role="button" tabindex="0">
+              <title>${escapeHtml(fn.name)} — ${escapeHtml(fn.roleLabel)} (${fn.count} spins${ratingStr}) · Click to inspect</title>
+              <circle class="artist-modal-orbit-circle" r="${r}" fill="${nodeFill}" stroke="${color}" stroke-width="2"/>
+              <image href="${escapeHtml(fn.cover)}" x="${-imgR}" y="${-imgR}" width="${imgR * 2}" height="${imgR * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>
+              <text class="artist-modal-orbit-label" x="${lx}" y="${ly}" text-anchor="${anchor}" fill="${labelMain}" font-size="9.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(shortName)}</text>
+              <text x="${lx}" y="${lSubY}" text-anchor="${anchor}" fill="${labelSub}" font-size="7.8" font-weight="600" font-family="Noto Sans Mono, monospace">${escapeHtml(subCompact)}${escapeHtml(ratingStr)}</text>
+            </g>
+          `;
+          return { edge, node };
+        });
+      };
+
+      const inRendered = renderRingFromCoords(inCoords, false);
+      const outRendered = renderRingFromCoords(outCoords, true);
+      const centerShort = canonical.length > 18 ? `${canonical.slice(0, 16)}…` : canonical;
 
       constellationHtml = `
         <div class="artist-quick-section artist-constellation-section" id="artistConstellationSection">
           <button type="button" class="artist-arc-toggle" id="artistConstellationToggleBtn" aria-expanded="false" aria-controls="artistConstellationBody">
-            <span class="artist-arc-toggle-left"><i class='bx bx-network-chart'></i> Artist Constellation (${familyNodes.length})</span>
+            <span class="artist-arc-toggle-left"><i class='bx bx-planet'></i> Artist Constellation (${familyNodes.length})</span>
             <span class="artist-arc-toggle-right">
-              <span class="artist-arc-summary-pill">Family: ${famSpins} spins · ${famAvgStr}★ Avg</span>
+              <span class="artist-arc-summary-pill">Orbit: ${famSpins} spins · ${famAvgStr}★ Avg</span>
               <i class='bx bx-chevron-down artist-arc-chevron' aria-hidden="true"></i>
             </span>
           </button>
           <div id="artistConstellationBody" style="display: none;">
-            <div class="artist-constellation-strip">
-              ${familyNodes.map(fn => `
-                <button type="button" class="artist-constellation-node is-${escapeHtml(fn.roleType)}" data-constellation-artist="${escapeHtml(fn.name)}" title="Inspect ${escapeHtml(fn.name)}">
-                  <img src="${escapeHtml(fn.cover)}" alt="" class="constellation-node-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
-                  <span class="constellation-node-info">
-                    <span class="constellation-node-name">${escapeHtml(fn.name)}</span>
-                    <span class="constellation-node-meta">
-                      <span class="constellation-role-pill is-${escapeHtml(fn.roleType)}">${escapeHtml(fn.roleLabel)}</span>
-                      ${fn.count > 0 ? `<span class="constellation-node-stat">${fn.count}·${escapeHtml(fn.avg)}★</span>` : `<span class="constellation-node-stat is-empty">0 spins</span>`}
-                    </span>
-                  </span>
-                </button>
-              `).join("")}
+            <div class="artist-modal-orbit-stage">
+              <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-label="Radial artist constellation for ${escapeHtml(canonical)}">
+                <defs>
+                  <clipPath id="mOrbitCenterClip"><circle cx="${CX}" cy="${CY}" r="24"/></clipPath>
+                  ${clipParts.join("")}
+                </defs>
+                ${innerNodes.length ? `<ellipse cx="${CX}" cy="${CY}" rx="${rInX}" ry="${rInY}" fill="none" stroke="${isDarkModal ? "rgba(56,189,248,0.22)" : "rgba(14,165,233,0.24)"}" stroke-width="1.1" stroke-dasharray="3 4"/>` : ""}
+                ${outerNodes.length ? `<ellipse cx="${CX}" cy="${CY}" rx="${rOutX}" ry="${rOutY}" fill="none" stroke="${isDarkModal ? "rgba(148,163,184,0.2)" : "rgba(148,163,184,0.28)"}" stroke-width="1.1" stroke-dasharray="2 5"/>` : ""}
+                ${outRendered.map(o => o.edge).join("")}
+                ${inRendered.map(o => o.edge).join("")}
+                ${outRendered.map(o => o.node).join("")}
+                ${inRendered.map(o => o.node).join("")}
+                <g>
+                  <circle cx="${CX}" cy="${CY}" r="29" fill="${isDarkModal ? "rgba(16,185,129,0.16)" : "rgba(16,185,129,0.14)"}"/>
+                  <circle cx="${CX}" cy="${CY}" r="25" fill="#0f172a" stroke="#10b981" stroke-width="2.5"/>
+                  <image href="${escapeHtml(displayImg)}" x="${CX - 24}" y="${CY - 24}" width="48" height="48" preserveAspectRatio="xMidYMid slice" clip-path="url(#mOrbitCenterClip)"/>
+                  <rect x="${CX - 54}" y="${CY + 28}" width="108" height="17" rx="8.5" fill="${isDarkModal ? "rgba(15,23,42,0.92)" : "rgba(255,255,255,0.95)"}" stroke="rgba(16,185,129,0.45)" stroke-width="1"/>
+                  <text x="${CX}" y="${CY + 39.5}" text-anchor="middle" fill="${labelMain}" font-size="9.2" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(centerShort)}</text>
+                </g>
+              </svg>
+              <div class="artist-modal-orbit-hint">Click any orbiting artist to open their profile</div>
             </div>
           </div>
         </div>
@@ -9490,10 +9728,17 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         if (constellationSection) constellationSection.classList.toggle("is-open", nextOpen);
       });
     }
-    body.querySelectorAll(".artist-constellation-node[data-constellation-artist]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+    body.querySelectorAll("[data-constellation-artist]").forEach((btn) => {
+      const openTarget = () => {
         const nextArtist = btn.getAttribute("data-constellation-artist");
         if (nextArtist) openArtistQuickModal(nextArtist);
+      };
+      btn.addEventListener("click", openTarget);
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openTarget();
+        }
       });
     });
 
@@ -10247,11 +10492,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                       const isBareUrl = !t.includes("|") && /^https?:\/\//i.test(t.trim());
                       const parts = isBareUrl ? [item.title || "Track", t.trim()] : (t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""]);
                       const name = parts[0] || item.title || "Track";
+                      const cleanName = stripArtistLinkBrackets(name);
+                      const linkedNameHtml = renderTrackTitleWithArtistLinks(name);
                       const url = resolveFavTrackUrl(name, parts[1], itemTrackRatings);
                       if (url) {
-                        return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(name)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(name)}</span>`;
+                        return `<span class="fav-track-chip song-embed-link" data-play-url="${escapeHtml(url)}" data-play-track="${escapeHtml(cleanName)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" onclick="playAudioTrackFromEl(this)"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${linkedNameHtml}</span>`;
                       }
-                      return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${escapeHtml(name)}</span>`;
+                      return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon">${linkedNameHtml}</span>`;
                     }).join("")}
                   </div>
                 </div>
@@ -10332,11 +10579,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                       const hasTrRating = Number.isFinite(parsedRating);
                       const isFavTrack = favTitleSet.has(String(tr.title || "").trim().toLowerCase());
                       const durHtml = tr.duration ? `<span class="track-duration">${escapeHtml(tr.duration)}</span>` : "";
+                      const cleanTrTitle = stripArtistLinkBrackets(tr.title || "");
+                      const linkedTrHtml = renderTrackTitleWithArtistLinks(tr.title || "");
                       const playDataAttrs = hasUrl
-                        ? `data-play-url="${escapeHtml(cleanTrUrl)}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="playAudioTrackFromEl(this)"`
+                        ? `data-play-url="${escapeHtml(cleanTrUrl)}" data-play-track="${escapeHtml(cleanTrTitle)}" data-play-artist="${escapeHtml(item.artist || "")}" data-play-album="${escapeHtml(item.title || "")}" data-play-cover="${escapedCoverSrc}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="playAudioTrackFromEl(this)"`
                         : "";
                       const playOrbHtml = hasUrl
-                        ? `<button type="button" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
+                        ? `<button type="button" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(cleanTrTitle)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
                         : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
                       const favGutterStarHtml = isFavTrack
                         ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
@@ -10346,9 +10595,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
                           <span class="track-num">${favGutterStarHtml}${tIdx + 1}.</span>
                           ${playOrbHtml}
                           ${hasUrl ? `
-                            <span class="track-name song-embed-link" ${playDataAttrs}>${escapeHtml(tr.title || "")}</span>
+                            <span class="track-name song-embed-link" ${playDataAttrs}>${linkedTrHtml}</span>
                           ` : `
-                            <span class="track-name">${escapeHtml(tr.title || "")}</span>
+                            <span class="track-name">${linkedTrHtml}</span>
                           `}
                           <span class="track-leader" aria-hidden="true"></span>
                           ${durHtml}
