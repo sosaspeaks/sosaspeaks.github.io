@@ -5795,7 +5795,7 @@
 
     bodyEl.innerHTML = `
       <div class="sa-header">
-        <img class="sa-avatar" src="${escapeHtml(it.displayImage)}" alt="${escapeHtml(it.name)}" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
+        <img class="sa-avatar" id="saModalAvatarImg" src="${escapeHtml(it.displayImage)}" alt="${escapeHtml(it.name)}" decoding="async" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
         <div class="sa-head-info">
           <div class="sa-name-row">
             <span class="sa-name">${escapeHtml(it.name)}</span>
@@ -5804,7 +5804,23 @@
           ${it.aliases.length ? `<div class="sa-aliases">AKA: ${escapeHtml(it.aliases.join(", "))}</div>` : ""}
           ${it.memberOf.length ? `<div class="sa-aliases">Member of: ${escapeHtml(it.memberOf.join(", "))}</div>` : ""}
         </div>
+        ${statsIsAdmin ? `<button type="button" class="sa-edit-img-btn" id="saToggleEditImgBtn" title="Upload or paste artist portrait"><i class='bx bx-image-add'></i> Update Image</button>` : ""}
       </div>
+
+      ${statsIsAdmin ? `
+      <div class="sa-img-editor" id="saImgEditor" hidden>
+        <div class="sa-img-editor-row">
+          <label class="sa-action-btn is-primary sa-file-label">
+            <i class='bx bx-upload'></i> Upload File / GIF
+            <input type="file" id="saImgFileInput" accept="image/*" hidden>
+          </label>
+          <input type="url" id="saImgUrlInput" class="sa-img-url-input" placeholder="Or paste image URL (auto-mirrored to R2)..." value="${escapeHtml(it.portrait || "")}">
+          <button type="button" class="sa-action-btn" id="saImgSaveUrlBtn">Save URL</button>
+          ${it.hasSavedPortrait ? `<button type="button" class="sa-action-btn is-danger" id="saImgClearBtn" title="Revert to album cover">Clear</button>` : ""}
+        </div>
+        <div class="sa-img-status" id="saImgStatus" hidden></div>
+      </div>
+      ` : ""}
 
       <div class="sa-stats-grid">
         <div class="sa-stat-box"><span class="sa-stat-lbl">Avg Rating</span><span class="sa-stat-val is-gold">${escapeHtml(avgStr)}</span></div>
@@ -5846,6 +5862,140 @@
         selectOrbitArtist(it.key);
         const constPanel = document.getElementById("artistConstellationPanel");
         if (constPanel) constPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+
+    // Admin-Only Inline Portrait Uploader (R2 + Supabase artist_profiles)
+    const toggleImgBtn = bodyEl.querySelector("#saToggleEditImgBtn");
+    const imgEditor = bodyEl.querySelector("#saImgEditor");
+    const imgFileInput = bodyEl.querySelector("#saImgFileInput");
+    const imgUrlInput = bodyEl.querySelector("#saImgUrlInput");
+    const imgSaveUrlBtn = bodyEl.querySelector("#saImgSaveUrlBtn");
+    const imgClearBtn = bodyEl.querySelector("#saImgClearBtn");
+    const imgStatusEl = bodyEl.querySelector("#saImgStatus");
+    const avatarImgEl = bodyEl.querySelector("#saModalAvatarImg");
+
+    const setImgStatus = (msg, isErr = false) => {
+      if (!imgStatusEl) return;
+      imgStatusEl.textContent = msg;
+      imgStatusEl.classList.toggle("is-error", isErr);
+      imgStatusEl.hidden = !msg;
+    };
+
+    const persistArtistPortraitUrl = async (nextUrl) => {
+      if (!(await verifyAdminSessionBeforeWrite())) {
+        setImgStatus("Admin session required.", true);
+        return;
+      }
+      const { error } = await supabaseClient
+        .from("artist_profiles")
+        .upsert(
+          { canonical_artist: it.name, portrait_url: nextUrl || null, updated_at: new Date().toISOString() },
+          { onConflict: "canonical_artist" }
+        );
+      if (error) throw error;
+
+      // Sync in-memory artistProfilesData + localStorage + SosaDataCache
+      const existingIdx = artistProfilesData.findIndex(
+        p => p && String(p.canonical_artist || "").trim().toLowerCase() === it.key
+      );
+      if (existingIdx >= 0) {
+        artistProfilesData[existingIdx] = { ...artistProfilesData[existingIdx], portrait_url: nextUrl || null };
+      } else {
+        artistProfilesData.push({ canonical_artist: it.name, portrait_url: nextUrl || null, aliases: it.aliases || [], member_of: it.memberOf || [], artist_kind: it.kind || "Solo" });
+      }
+      try {
+        const cached = JSON.parse(localStorage.getItem("sosa_artist_profiles") || "{}");
+        const prevRec = cached[it.key] || { canonical_artist: it.name };
+        cached[it.key] = { ...prevRec, canonical_artist: it.name, portrait_url: nextUrl || null };
+        localStorage.setItem("sosa_artist_profiles", JSON.stringify(cached));
+      } catch (_) {}
+      if (window.SosaDataCache && typeof window.SosaDataCache.invalidateTable === "function") {
+        window.SosaDataCache.invalidateTable("artist_profiles");
+      }
+
+      const resolvedDisplay = nextUrl || it.bestCover || "assets/images/spins/placeholder.png";
+      it.portrait = nextUrl || "";
+      it.hasSavedPortrait = !!nextUrl;
+      it.displayImage = resolvedDisplay;
+      if (avatarImgEl) avatarImgEl.src = resolvedDisplay;
+      if (imgUrlInput) imgUrlInput.value = nextUrl || "";
+
+      refreshArtistGalleryData();
+      renderArtistConstellationChart();
+    };
+
+    if (toggleImgBtn && imgEditor) {
+      toggleImgBtn.addEventListener("click", () => {
+        imgEditor.hidden = !imgEditor.hidden;
+      });
+    }
+
+    if (imgFileInput) {
+      imgFileInput.addEventListener("change", async () => {
+        const file = imgFileInput.files && imgFileInput.files[0];
+        if (!file) return;
+        try {
+          setImgStatus("Uploading portrait to R2...");
+          const { data: sessData } = await supabaseClient.auth.getSession();
+          const token = sessData?.session?.access_token;
+          if (!token) throw new Error("Admin session missing.");
+          const safeSlug = it.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artist";
+          const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+          const uploadedUrl = await window.SosaShared.r2UploadBlob({
+            endpoint: "https://upload.sosaspeaks.org/upload",
+            token,
+            blobOrFile: file,
+            folder: "artists",
+            filename: `${safeSlug}-${Date.now()}.${ext}`
+          });
+          await persistArtistPortraitUrl(uploadedUrl);
+          setImgStatus("Portrait uploaded to R2 & saved!");
+        } catch (err) {
+          setImgStatus(err?.message || "Upload failed.", true);
+        } finally {
+          imgFileInput.value = "";
+        }
+      });
+    }
+
+    if (imgSaveUrlBtn && imgUrlInput) {
+      imgSaveUrlBtn.addEventListener("click", async () => {
+        const rawUrl = String(imgUrlInput.value || "").trim();
+        if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+          setImgStatus("Enter a valid http(s) image URL.", true);
+          return;
+        }
+        try {
+          setImgStatus("Mirroring image to R2 & saving...");
+          const { data: sessData } = await supabaseClient.auth.getSession();
+          const token = sessData?.session?.access_token;
+          if (!token) throw new Error("Admin session missing.");
+          const safeSlug = it.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artist";
+          const finalUrl = await window.SosaShared.r2MirrorUrl({
+            endpoint: "https://upload.sosaspeaks.org/upload",
+            token,
+            sourceUrl: rawUrl,
+            folder: "artists",
+            filename: `${safeSlug}-${Date.now()}.jpg`
+          });
+          await persistArtistPortraitUrl(finalUrl);
+          setImgStatus("Portrait saved!");
+        } catch (err) {
+          setImgStatus(err?.message || "Could not save URL.", true);
+        }
+      });
+    }
+
+    if (imgClearBtn) {
+      imgClearBtn.addEventListener("click", async () => {
+        try {
+          setImgStatus("Clearing custom portrait...");
+          await persistArtistPortraitUrl(null);
+          setImgStatus("Reverted to album cover.");
+        } catch (err) {
+          setImgStatus(err?.message || "Could not clear portrait.", true);
+        }
       });
     }
 

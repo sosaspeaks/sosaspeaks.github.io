@@ -5613,6 +5613,113 @@ body.dark-mode .constellation-empty {
   filter: brightness(1.05);
 }
 
+.sa-action-btn.is-danger {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.sa-edit-img-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+  border: 1px solid rgba(14, 165, 233, 0.42);
+  color: #0369a1;
+  transition: border-color 0.14s ease, filter 0.14s ease;
+}
+
+.sa-edit-img-btn:hover {
+  border-color: rgba(14, 165, 233, 0.75);
+  filter: brightness(1.03);
+}
+
+.sa-img-editor {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(240, 249, 255, 0.85);
+  border: 1px solid rgba(148, 184, 218, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sa-img-editor[hidden] {
+  display: none !important;
+}
+
+.sa-img-editor-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sa-file-label {
+  cursor: pointer;
+}
+
+.sa-img-url-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.48);
+  color: #0f172a;
+  outline: none;
+}
+
+.sa-img-url-input:focus {
+  border-color: rgba(16, 185, 129, 0.65);
+}
+
+.sa-img-status {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #047857;
+}
+
+.sa-img-status.is-error {
+  color: #dc2626;
+}
+
+body.dark-mode .sa-edit-img-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+}
+
+body.dark-mode .sa-img-editor {
+  background: rgba(15, 23, 42, 0.84);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.dark-mode .sa-img-url-input {
+  background: rgba(15, 23, 42, 0.96);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #f8fafc;
+}
+
+body.dark-mode .sa-img-status {
+  color: #6ee7b7;
+}
+
+body.dark-mode .sa-img-status.is-error,
+body.dark-mode .sa-action-btn.is-danger {
+  color: #f87171;
+}
+
 /* Dark Mode Parity */
 body.dark-mode .artist-gallery-search {
   background: rgba(15, 23, 42, 0.9);
