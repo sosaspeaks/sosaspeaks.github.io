@@ -295,9 +295,9 @@ body.dark-mode .aero-theme-opt.is-moon,
   background:
     linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.8) 0%,
-      rgba(232, 246, 255, 0.74) 48%,
-      rgba(222, 248, 238, 0.72) 100%
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(232, 246, 255, 0.94) 48%,
+      rgba(222, 248, 238, 0.94) 100%
     ) !important;
   border: 1px solid rgba(255, 255, 255, 0.9) !important;
   border-radius: 8px 8px 6px 6px !important;
@@ -306,8 +306,10 @@ body.dark-mode .aero-theme-opt.is-moon,
     0 4px 18px rgba(14, 165, 233, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 0 0 1px rgba(255, 255, 255, 0.36) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  isolation: isolate;
+  contain: layout paint;
   padding: 0 !important;
   overflow: hidden !important;
   box-sizing: border-box;

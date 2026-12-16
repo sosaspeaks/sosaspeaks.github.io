@@ -453,9 +453,10 @@ body.is-admin #addNewMonthBtn.admin-only[style*="display: none"] {
 .sosa-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.42) !important;
-  backdrop-filter: blur(8px) saturate(130%);
-  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  background: rgba(15, 23, 42, 0.54) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overscroll-behavior: contain;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -470,7 +471,7 @@ body.is-admin #addNewMonthBtn.admin-only[style*="display: none"] {
 }
 
 body.dark-mode .sosa-modal-backdrop {
-  background: rgba(2, 6, 23, 0.56) !important;
+  background: rgba(2, 6, 23, 0.72) !important;
 }
 
 .sosa-modal-backdrop .window.w7-window,
@@ -1400,12 +1401,14 @@ header,
   max-width: 605px !important;
   width: 94% !important;
   margin: auto !important;
+  isolation: isolate;
+  contain: layout paint;
   background:
     linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.8) 0%,
-      rgba(232, 246, 255, 0.74) 48%,
-      rgba(222, 248, 238, 0.72) 100%
+      #ffffff 0%,
+      #eef7fe 52%,
+      #ebfaf3 100%
     ) !important;
   border: 1px solid rgba(255, 255, 255, 0.9) !important;
   border-radius: 8px 8px 6px 6px !important;
@@ -1414,8 +1417,8 @@ header,
     0 4px 18px rgba(14, 165, 233, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 0 0 1px rgba(255, 255, 255, 0.36) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   overflow: hidden !important;
   padding: 0 !important;
 }
@@ -1424,17 +1427,17 @@ body.dark-mode .window.w7-modal-window {
   background:
     linear-gradient(
       145deg,
-      rgba(30, 41, 59, 0.84) 0%,
-      rgba(15, 23, 42, 0.88) 55%,
-      rgba(6, 78, 59, 0.64) 100%
+      #1d2738 0%,
+      #111927 56%,
+      #0d231e 100%
     ) !important;
   border: 1px solid rgba(255, 255, 255, 0.22) !important;
   box-shadow:
     0 26px 65px rgba(0, 0, 0, 0.68),
     0 0 28px rgba(56, 189, 248, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-  backdrop-filter: blur(18px) saturate(145%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .window.w7-modal-window .title-bar {

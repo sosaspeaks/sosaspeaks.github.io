@@ -14,27 +14,29 @@
   border-radius: 8px 8px 6px 6px !important;
   overflow: hidden !important;
   padding: 0 !important;
+  isolation: isolate;
+  contain: layout paint;
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(232, 245, 254, 0.88) 55%,
-    rgba(236, 253, 245, 0.88) 100%
+    #ffffff 0%,
+    #eef7fe 55%,
+    #ecfbf4 100%
   ) !important;
   border: 1px solid rgba(255, 255, 255, 0.92) !important;
   box-shadow:
     0 24px 60px rgba(15, 23, 42, 0.32),
     0 4px 18px rgba(14, 165, 233, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 body.dark-mode .export-studio-window {
   background: linear-gradient(
     145deg,
-    rgba(30, 41, 59, 0.92) 0%,
-    rgba(15, 23, 42, 0.95) 55%,
-    rgba(6, 78, 59, 0.72) 100%
+    #1e293b 0%,
+    #0f172a 55%,
+    #0b241f 100%
   ) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
   box-shadow:
