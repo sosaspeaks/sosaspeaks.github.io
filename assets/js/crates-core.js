@@ -898,7 +898,8 @@
    * By default, only returns crates that have >= 1 single (unless `showEmpty` is true).
    */
   function buildCrateShelfSummary(singles = [], genreParentMap = DEFAULT_GENRE_PARENT_MAP, options = {}) {
-    const { showEmpty = false, statusFilter = "all", searchQuery = "", primaryCrateOnly = false } = options;
+    const { showEmpty = false, statusFilter = "all", searchQuery = "", primaryCrateOnly = false, isLogged = null } = options;
+    const checkLogged = typeof isLogged === "function" ? isLogged : (s) => !!(s && s.spin_id);
     const allCrateIds = getAllParentCrateIds(genreParentMap);
     const bucketMap = new Map();
 
@@ -934,8 +935,9 @@
     for (const single of Array.isArray(singles) ? singles : []) {
       if (!single) continue;
       const status = normalizeTriageStatus(single.status);
-      if (statusFilter === "queued" && single.spin_id) continue;
-      if (statusFilter === "logged" && !single.spin_id) continue;
+      const logged = !!checkLogged(single);
+      if (statusFilter === "queued" && logged) continue;
+      if (statusFilter === "logged" && !logged) continue;
       if (!isLinkMode && normStatus !== "all" && status !== normStatus) continue;
       if (q && !matchesSingleSearch(single, q)) continue;
 
@@ -946,7 +948,7 @@
       for (const crateId of targetCrates) {
         const bucket = ensureBucket(crateId);
         bucket.totalCount += 1;
-        if (single.spin_id) bucket.loggedCount += 1;
+        if (logged) bucket.loggedCount += 1;
         const rNum = Number(single.rym_rating);
         if (Number.isFinite(rNum) && rNum > 0) {
           bucket.ratingSum += rNum;
@@ -1040,9 +1042,11 @@
       search = "",
       onlyDoubleSided = false,
       primaryCrateOnly = false,
-      sortBy = "newest"
+      sortBy = "newest",
+      isLogged = null
     } = filters;
 
+    const checkLogged = typeof isLogged === "function" ? isLogged : (s) => !!(s && s.spin_id);
     const q = String(search || "").trim().toLowerCase();
     const isLinkMode = status === "queued" || status === "logged";
     const normStatus = !isLinkMode && status && status !== "all" ? normalizeTriageStatus(status) : "all";
@@ -1050,8 +1054,9 @@
 
     const filtered = (Array.isArray(singles) ? singles : []).filter((s) => {
       if (!s) return false;
-      if (status === "queued" && s.spin_id) return false;
-      if (status === "logged" && !s.spin_id) return false;
+      const logged = !!checkLogged(s);
+      if (status === "queued" && logged) return false;
+      if (status === "logged" && !logged) return false;
       if (!isLinkMode && normStatus !== "all" && normalizeTriageStatus(s.status) !== normStatus) {
         return false;
       }
@@ -1077,8 +1082,8 @@
     const sorted = filtered.slice();
     if (sortBy === "queued_first") {
       sorted.sort((a, b) => {
-        const ra = a.spin_id ? 1 : 0;
-        const rb = b.spin_id ? 1 : 0;
+        const ra = checkLogged(a) ? 1 : 0;
+        const rb = checkLogged(b) ? 1 : 0;
         if (ra !== rb) return ra - rb;
         return getSingleTimestamp(b) - getSingleTimestamp(a);
       });

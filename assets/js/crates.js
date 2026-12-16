@@ -896,7 +896,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       showEmpty: showEmptyCrates,
       statusFilter,
       searchQuery,
-      primaryCrateOnly
+      primaryCrateOnly,
+      isLogged: isSingleLogged
     });
 
     if (!crates.length) {
@@ -992,7 +993,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         search: searchQuery,
         onlyDoubleSided,
         primaryCrateOnly,
-        sortBy
+        sortBy,
+        isLogged: isSingleLogged
       },
       genreParentMap
     );
