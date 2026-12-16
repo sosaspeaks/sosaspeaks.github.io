@@ -7880,8 +7880,76 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     });
   }
 
+  function insertIntoRankedState(state, targetRank, newItem, maxRank) {
+    if (!state[targetRank]) {
+      state[targetRank] = { ...newItem, rank: targetRank };
+      return { bumped: null };
+    }
+    let stopRank = null;
+    for (let r = targetRank + 1; r <= maxRank; r++) {
+      if (!state[r]) {
+        stopRank = r;
+        break;
+      }
+    }
+    let bumped = null;
+    if (stopRank === null) {
+      bumped = state[maxRank] || null;
+      stopRank = maxRank;
+    }
+    for (let r = stopRank; r > targetRank; r--) {
+      state[r] = state[r - 1] ? { ...state[r - 1], rank: r } : null;
+    }
+    state[targetRank] = { ...newItem, rank: targetRank };
+    return { bumped };
+  }
+
+  function moveInRankedState(state, sourceRank, targetRank) {
+    if (!sourceRank || !targetRank || sourceRank === targetRank) return false;
+    const dragged = state[sourceRank];
+    if (!dragged) return false;
+
+    if (!state[targetRank]) {
+      state[targetRank] = { ...dragged, rank: targetRank };
+      state[sourceRank] = null;
+      return true;
+    }
+
+    if (sourceRank > targetRank) {
+      // Moving up: targetRank shifts down, stopping at the next empty slot (or sourceRank)
+      let stopRank = sourceRank;
+      for (let r = targetRank + 1; r < sourceRank; r++) {
+        if (!state[r]) {
+          stopRank = r;
+          break;
+        }
+      }
+      state[sourceRank] = null;
+      for (let r = stopRank; r > targetRank; r--) {
+        state[r] = state[r - 1] ? { ...state[r - 1], rank: r } : null;
+      }
+      state[targetRank] = { ...dragged, rank: targetRank };
+    } else {
+      // Moving down: targetRank shifts up, stopping at the nearest empty slot above (or sourceRank)
+      let stopRank = sourceRank;
+      for (let r = targetRank - 1; r > sourceRank; r--) {
+        if (!state[r]) {
+          stopRank = r;
+          break;
+        }
+      }
+      state[sourceRank] = null;
+      for (let r = stopRank; r < targetRank; r++) {
+        state[r] = state[r + 1] ? { ...state[r + 1], rank: r } : null;
+      }
+      state[targetRank] = { ...dragged, rank: targetRank };
+    }
+    return true;
+  }
+
   function handleSlotDrop(payload, targetRank, isArtist = false) {
-    if (!targetRank || targetRank < 1 || targetRank > 100) return;
+    const maxRank = isArtist ? 50 : 100;
+    if (!targetRank || targetRank < 1 || targetRank > maxRank) return;
 
     if (!isArtist) {
       if (payload.type === "bank") {
@@ -7903,7 +7971,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           return;
         }
 
-        topAlbumsState[targetRank] = {
+        const newAlbum = {
           rank: targetRank,
           spin_id: spin.id,
           artist: spin.artist,
@@ -7915,18 +7983,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           scenes: Array.isArray(spin.scenes) ? spin.scenes : [],
           movements: Array.isArray(spin.movements) ? spin.movements : []
         };
+        const { bumped } = insertIntoRankedState(topAlbumsState, targetRank, newAlbum, maxRank);
+        if (bumped) {
+          showTop100Toast(`Inserted at #${targetRank}. "${bumped.title}" was bumped off #${maxRank}.`);
+        }
         renderTop100View();
         renderAlbumBank();
       } else if (payload.type === "grid") {
         const sourceRank = payload.rank;
-        if (sourceRank && sourceRank !== targetRank) {
-          const temp = topAlbumsState[targetRank];
-          topAlbumsState[targetRank] = topAlbumsState[sourceRank]
-            ? { ...topAlbumsState[sourceRank], rank: targetRank }
-            : null;
-          topAlbumsState[sourceRank] = temp
-            ? { ...temp, rank: sourceRank }
-            : null;
+        if (moveInRankedState(topAlbumsState, sourceRank, targetRank)) {
           renderTop100View();
           renderAlbumBank();
         }
@@ -7950,7 +8015,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         }
 
         const stats = getArtistStats(artistName);
-        topArtistsCuratedState[targetRank] = {
+        const newArtist = {
           rank: targetRank,
           artist: artistName,
           custom_image: null,
@@ -7960,18 +8025,15 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           avg_rating: stats.avg,
           spins_count: stats.count
         };
+        const { bumped } = insertIntoRankedState(topArtistsCuratedState, targetRank, newArtist, maxRank);
+        if (bumped) {
+          showTop100Toast(`Inserted at #${targetRank}. "${bumped.artist}" was bumped off #${maxRank}.`);
+        }
         renderTopArtistsView();
         renderAlbumBank();
       } else if (payload.type === "artist-grid") {
         const sourceRank = payload.rank;
-        if (sourceRank && sourceRank !== targetRank) {
-          const temp = topArtistsCuratedState[targetRank];
-          topArtistsCuratedState[targetRank] = topArtistsCuratedState[sourceRank]
-            ? { ...topArtistsCuratedState[sourceRank], rank: targetRank }
-            : null;
-          topArtistsCuratedState[sourceRank] = temp
-            ? { ...temp, rank: sourceRank }
-            : null;
+        if (moveInRankedState(topArtistsCuratedState, sourceRank, targetRank)) {
           renderTopArtistsView();
           renderAlbumBank();
         }
