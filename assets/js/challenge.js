@@ -192,7 +192,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     { value: "Longevity", icon: "bx-time-five", desc: "Old favorite; seeing if it holds up" },
     { value: "Fresh Ears", icon: "bx-headphone", desc: "Tastes shifted or second chance" },
     { value: "Deep Dive", icon: "bx-layer", desc: "Beyond singles or catalog run" },
-    { value: "On the Cusp", icon: "bx-trending-up", desc: "Hovering near 5/5; needs another spin to click" }
+    { value: "On the Cusp", icon: "bx-trending-up", desc: "Close to a higher tier; needs another spin to click" }
   ];
 
   const RELISTEN_REASONS = RELISTEN_REASON_META.map(r => r.value);
