@@ -778,7 +778,8 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
 
     const showStreamLink = isSingleType && singleAudioMode === "stream";
     if (favTracksFieldWrap) {
-      favTracksFieldWrap.style.display = showStreamLink ? "none" : "";
+      if (showStreamLink) favTracksFieldWrap.style.setProperty("display", "none", "important");
+      else favTracksFieldWrap.style.removeProperty("display");
     } else if (logFavTracks) {
       logFavTracks.style.display = showStreamLink ? "none" : "";
     }
@@ -2537,19 +2538,13 @@ function getDominantColorFromImg(imgUrl) {
 
   function parseFavTracks(raw) {
     if (!raw) return [];
-    const items = Array.isArray(raw) ? raw : [String(raw)];
-    const result = [];
-    items.forEach(entry => {
-      const str = String(entry || "").trim();
-      if (!str) return;
-      // Semicolon is the sole separator between favorite tracks so track titles can contain commas
-      const parts = str.split(/\s*;\s*/);
-      parts.forEach(p => {
-        const cleaned = p.trim();
-        if (cleaned) result.push(cleaned);
-      });
-    });
-    return result;
+    if (Array.isArray(raw)) {
+      return raw.map(entry => String(entry || "").trim()).filter(Boolean);
+    }
+    const str = String(raw).trim();
+    if (!str) return [];
+    // Split serialized string only on semicolon + whitespace so titles like "TL;DR" stay intact
+    return str.split(/;\s+/).map(p => p.trim()).filter(Boolean);
   }
 
   function resetSpinModalFields() {
