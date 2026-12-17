@@ -7320,6 +7320,49 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   let lastBattlePairKeys = "";
   let battleUndoStack = [];
   const battleRecalQueuedKeys = new Set();
+  let battleRecalLoaded = false;
+
+  function makeBattleNormKey(artist, title) {
+    const norm = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    const a = norm(artist);
+    const t = norm(title);
+    return a && t ? `${a}::${t}` : "";
+  }
+
+  async function ensureBattleRecalibrateKeysLoaded(force = false) {
+    if (battleRecalLoaded && !force) return;
+    try {
+      let rows = [];
+      const cacheApi = window.SosaDataCache;
+      if (!force && cacheApi && typeof cacheApi.getTable === "function") {
+        const cached = await cacheApi.getTable("challenge_backlog", { minTier: "lite" });
+        if (Array.isArray(cached) && cached.length) rows = cached;
+      }
+      if (!rows.length && supabaseClient) {
+        const { data, error } = await supabaseClient
+          .from("challenge_backlog")
+          .select("artist,title,month,relisten_reason");
+        if (!error && Array.isArray(data)) rows = data;
+      }
+      rows.forEach((b) => {
+        if (!b || !b.artist || !b.title) return;
+        const m = String(b.month || "").trim().toLowerCase();
+        if (m === "recalibrate" || m === "relisten" || !!b.relisten_reason) {
+          const nk = makeBattleNormKey(b.artist, b.title);
+          if (nk) battleRecalQueuedKeys.add(nk);
+        }
+      });
+      battleRecalLoaded = true;
+    } catch (err) {
+      console.warn("ensureBattleRecalibrateKeysLoaded failed:", err);
+    }
+  }
 
   function readBattleStore() {
     if (battleStore) return battleStore;
@@ -7532,7 +7575,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           const rankLabel = item.topRank ? `Top 100 #${item.topRank}` : "Unranked";
           const yr = item.year ? ` (${item.year})` : "";
           const hint = side === "left" ? "← Pick Left" : "Pick Right →";
-          const isQueuedRecal = battleRecalQueuedKeys.has(item.key) || (typeof getActiveRecalibrateMeta === "function" && !!getActiveRecalibrateMeta(item));
+          const normKey = makeBattleNormKey(item.artist, item.title);
+          const isQueuedRecal =
+            battleRecalQueuedKeys.has(normKey) ||
+            battleRecalQueuedKeys.has(item.key) ||
+            (typeof getActiveRecalibrateMeta === "function" && !!getActiveRecalibrateMeta(item));
           return `
             <div class="battle-contender-col">
               <button type="button" class="battle-contender-card" data-battle-pick="${side}">
@@ -7691,7 +7738,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   async function sendBattleContenderToRecalibrate(side, btnEl) {
     if (!isAdmin || !supabaseClient || !currentBattlePair) return;
     const item = side === "left" ? currentBattlePair[0] : currentBattlePair[1];
-    if (!item || battleRecalQueuedKeys.has(item.key)) return;
+    const normKey = item ? makeBattleNormKey(item.artist, item.title) : "";
+    if (!item || battleRecalQueuedKeys.has(normKey) || battleRecalQueuedKeys.has(item.key)) return;
 
     if (btnEl) {
       btnEl.disabled = true;
@@ -7720,6 +7768,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       if (error) throw error;
 
       battleRecalQueuedKeys.add(item.key);
+      if (normKey) battleRecalQueuedKeys.add(normKey);
       if (typeof activeRecalibrateMap !== "undefined" && activeRecalibrateMap && typeof activeRecalibrateMap.set === "function") {
         activeRecalibrateMap.set(item.key, { month: "recalibrate", relisten_reason: "Longevity" });
       }
@@ -7749,9 +7798,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     if (battleDuelRow) {
       battleDuelRow.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding: 2.5rem; color: #64748b;"><i class='bx bx-loader-alt bx-spin' style="font-size:1.3rem;"></i> Loading your 4.5★ &amp; 5.0★ albums...</div>`;
     }
+    const tasks = [ensureBattleRecalibrateKeysLoaded(true)];
     if (!top100SpinsLoaded && document.getElementById("top100DedicatedPage")) {
-      await ensureTop100SpinsLoaded();
+      tasks.push(ensureTop100SpinsLoaded());
     }
+    await Promise.all(tasks);
     battlePoolItems = buildBattlePoolCandidates(activeBattlePool);
     updateBattlePoolPillCounts();
     pickNextBattlePair();
