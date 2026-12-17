@@ -756,19 +756,50 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
     }
   }
 
-  function updateSingleModeFields() {
+  const singleAudioModeBar = document.getElementById("singleAudioModeBar");
+  let singleAudioMode = "stream"; // "stream" | "tracks"
+
+  function updateSingleModeFields(preferredMode = null) {
+    const tVal = logType ? String(logType.value || "").trim().toLowerCase() : "";
+    const isSingleType = tVal === "single" || tVal === "music video";
+
+    if (preferredMode === "stream" || preferredMode === "tracks") {
+      singleAudioMode = preferredMode;
+    }
+
+    if (singleAudioModeBar) {
+      singleAudioModeBar.style.display = isSingleType ? "flex" : "none";
+      singleAudioModeBar.querySelectorAll("[data-single-audio-mode]").forEach((btn) => {
+        const act = btn.getAttribute("data-single-audio-mode") === singleAudioMode;
+        btn.classList.toggle("is-active", act);
+        btn.setAttribute("aria-pressed", String(act));
+      });
+    }
+
+    const showStreamLink = isSingleType && singleAudioMode === "stream";
     if (favTracksFieldWrap) {
-      favTracksFieldWrap.style.display = "";
+      favTracksFieldWrap.style.display = showStreamLink ? "none" : "";
     } else if (logFavTracks) {
-      logFavTracks.style.display = "";
+      logFavTracks.style.display = showStreamLink ? "none" : "";
     }
     if (logSingleAudioUrl) {
-      logSingleAudioUrl.style.display = "none";
+      logSingleAudioUrl.style.display = showStreamLink ? "" : "none";
     }
   }
 
+  if (singleAudioModeBar) {
+    singleAudioModeBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-single-audio-mode]");
+      if (!btn) return;
+      const mode = btn.getAttribute("data-single-audio-mode");
+      if (mode === "stream" || mode === "tracks") {
+        updateSingleModeFields(mode);
+      }
+    });
+  }
+
   if (logType) {
-    logType.addEventListener("change", updateSingleModeFields);
+    logType.addEventListener("change", () => updateSingleModeFields());
   }
 
   // Artwork Candidates & Datalist
@@ -2497,7 +2528,7 @@ function getDominantColorFromImg(imgUrl) {
       pendingModalTracklist = [];
       populateFavTrackSuggestions([]);
       closeMemoEmbedPopover();
-      updateSingleModeFields();
+      updateSingleModeFields("stream");
     }
     openAeroModal(modalOverlay);
     if (modalTitle) modalTitle.textContent = isEdit ? "Edit Spin" : "Log a Spin";
@@ -2566,7 +2597,7 @@ function getDominantColorFromImg(imgUrl) {
     pendingModalTracklist = [];
     populateFavTrackSuggestions([]);
     closeMemoEmbedPopover();
-    updateSingleModeFields();
+    updateSingleModeFields("stream");
   }
 
   function closeModal() {
@@ -11814,6 +11845,14 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         if (stateObj[r] && stateObj[r].artist) n++;
       } else {
         const album = resolveTopAlbumData(stateObj[r]);
+        if (album && album.artist && album.title) n++;
+      }
+    }
+    return Math.max(3, Math.min(cap, n || cap));
+  }
+
+  function buildTop100ExportPayload(dataset, countOverride = null) {
+    const items = [];
     const maxAllowed = dataset === "artists" ? 50 : 100;
     const targetCount = Math.max(3, Math.min(maxAllowed, Number(countOverride) || top100ExportCount || maxAllowed));
     const snapMeta = getActiveSnapshotMeta(dataset);
@@ -13880,7 +13919,9 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     } else {
       if (logSingleAudioUrl) logSingleAudioUrl.value = "";
     }
-    updateSingleModeFields();
+    updateSingleModeFields(
+      (Array.isArray(item.fav_tracks) && item.fav_tracks.length > 1) ? "tracks" : "stream"
+    );
     document.getElementById("logMemo").value = item.memo || "";
     if (logRuntime) logRuntime.value = item.runtime || "";
     if (logRymRating) logRymRating.value = (item.rym_rating !== null && item.rym_rating !== undefined && item.rym_rating !== "") ? item.rym_rating : "";
@@ -14050,7 +14091,7 @@ if (addTrackRatingRowBtn && trackRatingsList) {
     if (logTitle) logTitle.value = spinData.title || "";
     if (document.getElementById("logType")) {
       document.getElementById("logType").value = spinData.type || "Album";
-      updateSingleModeFields();
+      updateSingleModeFields("stream");
     }
     if (document.getElementById("logYear")) document.getElementById("logYear").value = spinData.year || "";
     if (logRuntime) logRuntime.value = spinData.runtime || "";
@@ -14205,7 +14246,12 @@ if (addTrackRatingRowBtn && trackRatingsList) {
         const rymRatingVal = Number.isFinite(parsedRymVal) ? parsedRymVal : null;
         const logTypeVal = document.getElementById("logType").value;
         if (window.logFavTracksManager) window.logFavTracksManager.commitPendingInput();
-        const favTracksPayload = parseFavTracks(document.getElementById("logFavTracks").value || "");
+        const isSingleSaveType = /^(single|music video)$/i.test(String(logTypeVal || "").trim());
+        const singleStreamUrlVal = logSingleAudioUrl ? logSingleAudioUrl.value.trim() : "";
+        let favTracksPayload = parseFavTracks(document.getElementById("logFavTracks").value || "");
+        if (isSingleSaveType && singleAudioMode === "stream") {
+          favTracksPayload = singleStreamUrlVal ? [`${titleVal || "Single"} | ${singleStreamUrlVal}`] : [];
+        }
 
         const spinData = {
           artist: artistVal,
@@ -14854,7 +14900,7 @@ if (addTrackRatingRowBtn && trackRatingsList) {
           }
         }
       }
-      updateSingleModeFields();
+      updateSingleModeFields("stream");
 
       const logRatingEl = document.getElementById("logRating");
       if (data.rating !== undefined && data.rating !== null && logRatingEl) {
