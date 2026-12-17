@@ -19,7 +19,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const topsterGrid = document.getElementById("topsterGrid");
   const monthlyRecalSection = document.getElementById("monthlyRecalSection");
   const MAX_MONTHLY_ALBUMS = 36;
-  const MAX_MONTHLY_RECALIBRATE = 6;
   const monthFilterButtons = document.querySelectorAll(".post-filter .filter-item[data-month]");
   const counterEl = document.getElementById("completedCounter");
   const percentEl = document.getElementById("completedPercent");
@@ -6349,7 +6348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const rawRecal = monthEntries.filter(item => isRecalEntry(item));
       const sortedRecal = sortAlbums(rawRecal, currentSort);
       const sortedDiscovery = sortAlbums(rawDiscovery, currentSort);
-      recalList = sortedRecal.slice(0, MAX_MONTHLY_RECALIBRATE);
+      recalList = sortedRecal;
       discoveryList = sortedDiscovery;
       list = [...discoveryList, ...recalList];
     }
@@ -6498,7 +6497,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="monthly-recal-header">
               <span class="monthly-recal-line"></span>
               <div class="monthly-recal-pull-footer">
-                <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)} (up to ${MAX_MONTHLY_RECALIBRATE})">
+                <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)}">
                   <i class='bx bx-plus'></i> Pull from Queue
                 </button>
               </div>
@@ -6534,14 +6533,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (monthlyRecalSection) {
       if (isMonthlyView) {
         const hasRecal = recalList.length > 0;
-        const canPullMore = recalList.length < MAX_MONTHLY_RECALIBRATE;
+        const canPullMore = true;
         monthlyRecalSection.classList.toggle("is-empty-admin", !hasRecal);
         monthlyRecalSection.style.display = "";
 
         if (hasRecal) {
           const pullFooterHtml = canPullMore ? `
             <div class="monthly-recal-pull-footer">
-              <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)} (${recalList.length}/${MAX_MONTHLY_RECALIBRATE} used)">
+              <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)} (${recalList.length} scheduled)">
                 <i class='bx bx-plus'></i> Pull from Queue
               </button>
             </div>
@@ -6566,7 +6565,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="monthly-recal-header">
               <span class="monthly-recal-line"></span>
               <div class="monthly-recal-pull-footer">
-                <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)} (up to ${MAX_MONTHLY_RECALIBRATE})">
+                <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)}">
                   <i class='bx bx-plus'></i> Pull from Queue
                 </button>
               </div>
@@ -6933,13 +6932,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       return { key: m, year: yr, label, count };
     });
 
-    const sourceRecalCount = sourceMonth !== "recalibrate" ? getOrderedMonthRecalAlbums(sourceMonth).length : MAX_MONTHLY_RECALIBRATE;
     const unscheduledRecalQueue = backlogEntries.filter(a =>
       a && !String(a.id || "").startsWith("spin_") &&
       (String(a.month || "").toLowerCase() === "recalibrate" || String(a.month || "").toLowerCase() === "relisten") &&
       !getMatchingSpin(a, true)
     );
-    const canSwapNormalWithRecalQueue = !isSourceRecal && sourceMonth !== "recalibrate" && sourceRecalCount < MAX_MONTHLY_RECALIBRATE && unscheduledRecalQueue.length > 0;
+    const canSwapNormalWithRecalQueue = !isSourceRecal && sourceMonth !== "recalibrate" && unscheduledRecalQueue.length > 0;
 
     const validTargetKeys = new Set(monthOptions.map(o => o.key));
     if (canSwapNormalWithRecalQueue) validTargetKeys.add("recalibrate");
@@ -6987,7 +6985,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isCrossMonth = swapTargetMonth !== sourceMonth;
 
     // Direction A: Recalibrate Queue -> Month (or cross-month recal swap) can swap with existing Recal slots AND (when Recal slots < 4) normal challenge entries!
-    const canRecalReplaceNormal = isSourceRecal && !isTargetRecalQueue && isCrossMonth && targetRecalList.length < MAX_MONTHLY_RECALIBRATE;
+    const canRecalReplaceNormal = isSourceRecal && !isTargetRecalQueue && isCrossMonth;
     const isCrossTypeSwapAvailable = canRecalReplaceNormal || isTargetRecalQueue;
 
     // Pick default overflow destination month for any displaced normal challenge album
@@ -7111,9 +7109,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isTargetAtOrOverBase = targetTotalMonthCount >= MAX_MONTHLY_ALBUMS;
     const canMoveToOpenSlot = isTargetRecalQueue
       ? false
-      : (isSourceRecal
-          ? (isCrossMonth && targetRecalList.length < MAX_MONTHLY_RECALIBRATE)
-          : isCrossMonth);
+      : isCrossMonth;
     let moveMixBadge = "";
     if (canMoveToOpenSlot) {
       const moveAfter = computeMonthGenreMixScore([...targetFullList, sourceAlbum]).score;
@@ -7122,8 +7118,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       moveMixBadge = ` <span class="swap-move-delta ${moveDelta > 0 ? "is-pos" : (moveDelta < 0 ? "is-neg" : "")}">(${moveDelta === 0 ? "±0" : sign} Mix)</span>`;
     }
     const moveDirectBtnHtml = canMoveToOpenSlot ? `
-      <button type="button" class="swap-move-open-btn" id="swapMoveToOpenSlotBtn" title="${isSourceRecal ? `Schedule into ${escapeHtml(targetMonthLabel)} Recalibrate Row (${targetRecalList.length + 1}/${MAX_MONTHLY_RECALIBRATE})` : `Move directly into Slot #${targetDiscoveryList.length + 1} of ${escapeHtml(targetMonthLabel)} (no swap)`}">
-        <i class='bx ${isSourceRecal ? "bx-revision" : "bx-right-arrow-alt"}'></i> ${isSourceRecal ? `Add to Recal Row (#${targetRecalList.length + 1}/${MAX_MONTHLY_RECALIBRATE})` : `${isTargetAtOrOverBase ? "Add Bonus" : "Move to"} Slot #${targetDiscoveryList.length + 1}`}${moveMixBadge}
+      <button type="button" class="swap-move-open-btn" id="swapMoveToOpenSlotBtn" title="${isSourceRecal ? `Schedule into ${escapeHtml(targetMonthLabel)} Recalibrate Row (#${targetRecalList.length + 1})` : `Move directly into Slot #${targetDiscoveryList.length + 1} of ${escapeHtml(targetMonthLabel)} (no swap)`}">
+        <i class='bx ${isSourceRecal ? "bx-revision" : "bx-right-arrow-alt"}'></i> ${isSourceRecal ? `Add to Recal Row (#${targetRecalList.length + 1})` : `${isTargetAtOrOverBase ? "Add Bonus" : "Move to"} Slot #${targetDiscoveryList.length + 1}`}${moveMixBadge}
       </button>
     ` : "";
 
@@ -7306,10 +7302,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const normalPrevYear = normalAlbum.year || resolveBacklogMonthTabYear(hostMonth);
 
     const hostRecalList = getOrderedMonthRecalAlbums(hostMonth).filter(a => String(a.id) !== String(recalAlbum.id));
-    if (hostRecalList.length >= MAX_MONTHLY_RECALIBRATE) {
-      alert(`${formatMonthDisplay(hostMonth)} already has ${MAX_MONTHLY_RECALIBRATE} / ${MAX_MONTHLY_RECALIBRATE} Recalibrate slots filled.`);
-      return;
-    }
 
     const hostNormalList = getOrderedMonthAlbums(hostMonth).filter(a => String(a.id) !== String(normalAlbum.id));
     const overflowNormalList = getOrderedMonthAlbums(overflowMonth).filter(a => String(a.id) !== String(normalAlbum.id));
@@ -8902,11 +8894,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
 
     const monthEntries = backlogEntries.filter((a) => (a.month || "").toLowerCase().trim() === targetMonth);
-    const currentRecalList = monthEntries.filter((a) => isRecalEntry(a));
-    if (currentRecalList.length >= MAX_MONTHLY_RECALIBRATE) {
-      alert(`This month already has ${MAX_MONTHLY_RECALIBRATE} Recalibrate albums.`);
-      return;
-    }
 
     if (triggerBtn) triggerBtn.disabled = true;
 
@@ -8988,18 +8975,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const monthEntries = backlogEntries.filter(a => (a.month || "").toLowerCase().trim() === targetMonth);
     const currentRecalCount = monthEntries.filter(a => isRecalEntry(a)).length;
     const currentTotalCount = monthEntries.length;
-    const recalFull = currentRecalCount >= MAX_MONTHLY_RECALIBRATE;
-    const canPull = !recalFull;
+    const canPull = true;
 
     // Only real challenge_backlog rows in the unscheduled Recalibrate queue can be moved directly
     const queueEntries = getRelistenEntries().filter(item => !String(item.id).startsWith("spin_"));
 
-    const fullNoticeHtml = !canPull ? `
-      <div class="pull-recal-full-notice">
-        <i class='bx bx-info-circle'></i>
-        <span>${escapeHtml(targetMonthLabel)} already has all ${MAX_MONTHLY_RECALIBRATE} Recalibrate slots filled.</span>
-      </div>
-    ` : "";
+    const fullNoticeHtml = "";
 
     const modeTabsHtml = `
       <div class="pull-recal-mode-bar">
@@ -9115,11 +9096,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="swap-source-left">
             <div class="swap-source-text">
               <div class="swap-source-kicker">Scheduling Into ${escapeHtml(targetMonthLabel)}</div>
-              <div class="swap-source-title">${pullRecalMode === "spins" ? "Search entire spins history to autofill a Recalibrate slot" : `Pick up to ${MAX_MONTHLY_RECALIBRATE} albums from your Recalibrate Queue`}</div>
+              <div class="swap-source-title">${pullRecalMode === "spins" ? "Search entire spins history to autofill a Recalibrate slot" : "Pick albums from your Recalibrate Queue"}</div>
             </div>
           </div>
           <div class="pull-recal-cap-pills">
-            <span class="pull-cap-pill${recalFull ? " is-full" : ""}"><i class='bx bx-revision'></i> ${currentRecalCount} / ${MAX_MONTHLY_RECALIBRATE} Recal</span>
+            <span class="pull-cap-pill"><i class='bx bx-revision'></i> ${currentRecalCount} Recal</span>
             <span class="pull-cap-pill"><i class='bx bx-grid-alt'></i> ${currentTotalCount} Total</span>
           </div>
         </div>
@@ -9250,10 +9231,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const monthEntries = backlogEntries.filter(a => (a.month || "").toLowerCase().trim() === targetMonth);
     const currentRecalList = monthEntries.filter(a => isRecalEntry(a));
-    if (currentRecalList.length >= MAX_MONTHLY_RECALIBRATE) {
-      alert(`This month already has ${MAX_MONTHLY_RECALIBRATE} Recalibrate albums.`);
-      return;
-    }
 
     const ensuredReason = getAlbumRelistenReason(album);
     const maxPos = currentRecalList.reduce(
