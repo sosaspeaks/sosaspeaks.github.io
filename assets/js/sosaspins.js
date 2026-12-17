@@ -7329,19 +7329,69 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     return store.settings;
   }
 
-  function getBattlePinnedSet() {
+  function getBattlePinnedMap() {
     const store = readBattleStore();
-    if (!Array.isArray(store.pinned)) store.pinned = [];
-    return new Set(store.pinned);
+    if (!store.pinnedRanks || typeof store.pinnedRanks !== "object" || Array.isArray(store.pinnedRanks)) {
+      store.pinnedRanks = {};
+      if (Array.isArray(store.pinned)) {
+        store.pinned.forEach((k, i) => {
+          if (k) store.pinnedRanks[k] = i + 1;
+        });
+        delete store.pinned;
+      }
+    }
+    return store.pinnedRanks;
   }
 
-  function toggleBattlePin(key) {
+  function getBattlePinnedSet() {
+    return new Set(Object.keys(getBattlePinnedMap()));
+  }
+
+  function getSortedBattleStandings(items, poolState) {
+    const pinnedMap = getBattlePinnedMap();
+    const byElo = [...items].sort((a, b) => {
+      const ea = (poolState.ratings[a.key] && poolState.ratings[a.key].elo) || 1500;
+      const eb = (poolState.ratings[b.key] && poolState.ratings[b.key].elo) || 1500;
+      if (eb !== ea) return eb - ea;
+      return (a.topRank || 999) - (b.topRank || 999);
+    });
+
+    const result = new Array(byElo.length).fill(null);
+    const unpinned = [];
+    const overflowPinned = [];
+
+    byElo.forEach((it) => {
+      const lockedRank = Number(pinnedMap[it.key]);
+      if (Number.isFinite(lockedRank) && lockedRank >= 1) {
+        const idx = lockedRank - 1;
+        if (idx < result.length && !result[idx]) {
+          result[idx] = it;
+        } else {
+          overflowPinned.push(it);
+        }
+      } else {
+        unpinned.push(it);
+      }
+    });
+
+    const fillQueue = [...overflowPinned, ...unpinned];
+    let qIdx = 0;
+    for (let i = 0; i < result.length; i++) {
+      if (!result[i] && qIdx < fillQueue.length) {
+        result[i] = fillQueue[qIdx++];
+      }
+    }
+    return result.filter(Boolean);
+  }
+
+  function toggleBattlePin(key, currentRank) {
     if (!key) return;
-    const store = readBattleStore();
-    if (!Array.isArray(store.pinned)) store.pinned = [];
-    const idx = store.pinned.indexOf(key);
-    if (idx >= 0) store.pinned.splice(idx, 1);
-    else store.pinned.push(key);
+    const pinnedMap = getBattlePinnedMap();
+    if (pinnedMap[key]) {
+      delete pinnedMap[key];
+    } else {
+      pinnedMap[key] = Math.max(1, Number(currentRank) || 1);
+    }
     saveBattleStore();
     if (currentBattlePair && (currentBattlePair[0].key === key || currentBattlePair[1].key === key)) {
       pickNextBattlePair();
@@ -7744,12 +7794,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
 
     if (battleStandingsList) {
-      const sorted = [...battlePoolItems].sort((a, b) => {
-        const ea = (poolState.ratings[a.key] && poolState.ratings[a.key].elo) || 1500;
-        const eb = (poolState.ratings[b.key] && poolState.ratings[b.key].elo) || 1500;
-        if (eb !== ea) return eb - ea;
-        return (a.topRank || 999) - (b.topRank || 999);
-      });
+      const sorted = getSortedBattleStandings(battlePoolItems, poolState);
 
       battleStandingsList.innerHTML = sorted.slice(0, 100).map((it, idx) => {
         const eloRank = idx + 1;
@@ -7777,7 +7822,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
               <div>${Math.round(st.elo)}</div>
               ${deltaHtml}
             </div>
-            <button type="button" class="battle-pin-btn${isPinned ? " is-pinned" : ""}" data-battle-pin-key="${escapeHtml(it.key)}" title="${isPinned ? "Unpin album (include in duels)" : "Pin / lock album (exclude from duels)"}" aria-label="${isPinned ? "Unpin album" : "Pin album"}">
+            <button type="button" class="battle-pin-btn${isPinned ? " is-pinned" : ""}" data-battle-pin-key="${escapeHtml(it.key)}" data-battle-pin-rank="${eloRank}" title="${isPinned ? "Unpin album (include in duels)" : "Pin / lock album at #" + eloRank}" aria-label="${isPinned ? "Unpin album" : "Pin album"}">
               <i class='bx ${isPinned ? "bxs-lock-alt" : "bx-lock-open-alt"}'></i>
             </button>
           </div>
@@ -7845,11 +7890,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   function applyBattleStandingsToTop100Editor() {
     if (!isAdmin || !battlePoolItems.length) return;
     const poolState = getBattlePoolState(activeBattlePool);
-    const sorted = [...battlePoolItems].sort((a, b) => {
-      const ea = (poolState.ratings[a.key] && poolState.ratings[a.key].elo) || 1500;
-      const eb = (poolState.ratings[b.key] && poolState.ratings[b.key].elo) || 1500;
-      return eb - ea;
-    });
+    const sorted = getSortedBattleStandings(battlePoolItems, poolState);
     const loadCount = Math.min(100, sorted.length);
     const ok = confirm(
       `Load the top ${loadCount} Elo-ranked albums into the Live Top 100 editor?\n\nNothing is saved to Supabase until you review and click "Save Order".`
@@ -8006,7 +8047,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     battleStandingsList?.addEventListener("click", (e) => {
       const pinBtn = e.target.closest("[data-battle-pin-key]");
       if (!pinBtn) return;
-      toggleBattlePin(pinBtn.getAttribute("data-battle-pin-key"));
+      toggleBattlePin(pinBtn.getAttribute("data-battle-pin-key"), parseInt(pinBtn.getAttribute("data-battle-pin-rank"), 10));
     });
 
     document.addEventListener("click", (e) => {
