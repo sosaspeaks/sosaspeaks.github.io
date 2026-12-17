@@ -3501,10 +3501,11 @@ function getDominantColorFromImg(imgUrl) {
         }
         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(name)}</span>`;
       }).join("");
+      const isSingleStream = String(latest.type || latest.release_type || "").toLowerCase() === "single" && favTracksList.length === 1;
       favTracksSectionHtml = `
         <div class="modal-detail-section">
           <div class="fav-tracks-row">
-            <span class="fav-label">Fav Tracks:</span>
+            <span class="fav-label">${isSingleStream ? "Listen:" : "Fav Tracks:"}</span>
             <div class="fav-tracks-chips">${chipsHtml}</div>
           </div>
         </div>
@@ -10632,10 +10633,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         }
         return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(name)}</span>`;
       }).join("");
+      const isSingleStream = String((latestSpin && (latestSpin.type || latestSpin.release_type)) || album.type || album.release_type || "").toLowerCase() === "single" && favTracks.length === 1;
       favTracksHtml = `
         <div class="modal-detail-section">
           <div class="fav-tracks-row">
-            <span class="fav-label">Fav Tracks:</span>
+            <span class="fav-label">${isSingleStream ? "Listen:" : "Fav Tracks:"}</span>
             <div class="fav-tracks-chips">${chipsHtml}</div>
           </div>
         </div>
@@ -12467,9 +12469,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
             const itemTrackRatings = Array.isArray(item.track_ratings) ? item.track_ratings : [];
             let favHtml = "";
             if (favList.length) {
+              const isSingleStream = String(item.type || item.release_type || "").toLowerCase() === "single" && favList.length === 1;
               favHtml = `
                 <div class="fav-tracks-row">
-                  <span class="fav-label">Fav Tracks:</span>
+                  <span class="fav-label">${isSingleStream ? "Listen:" : "Fav Tracks:"}</span>
                   <div class="fav-tracks-chips">
                     ${favList.map(t => {
                       const isBareUrl = !t.includes("|") && /^https?:\/\//i.test(t.trim());
