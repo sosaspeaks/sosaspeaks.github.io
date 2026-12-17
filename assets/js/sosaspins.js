@@ -7302,6 +7302,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   const top100BattleModal = document.getElementById("top100BattleModal");
   const closeTop100BattleModalBtn = document.getElementById("closeTop100BattleModalBtn");
   const battlePoolPills = document.getElementById("battlePoolPills");
+  const battleRefineTop20Btn = document.getElementById("battleRefineTop20Btn");
   const battleRoundMeta = document.getElementById("battleRoundMeta");
   const battleDuelRow = document.getElementById("battleDuelRow");
   const battleUndoBtn = document.getElementById("battleUndoBtn");
@@ -7314,6 +7315,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   const BATTLE_EXCLUDED_TYPES = new Set(["single", "music video", "extra"]);
   let battleWired = false;
   let activeBattlePool = "all_high"; // all_high | five_only | albums_only | top100_only
+  let battleRefineTop20 = false;
   let battlePoolItems = [];
   let battleStore = null; // { pools: { [poolId]: { rounds, ratings: { [key]: { elo, w, l, t } } } } }
   let currentBattlePair = null; // [itemA, itemB]
@@ -7532,17 +7534,25 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       return { item: it, elo: st.elo, played: (st.w || 0) + (st.l || 0) + (st.t || 0) };
     });
 
-    // Pick first contender from least-played quartile so every album gets tested evenly
-    withStats.sort((a, b) => a.played - b.played || Math.random() - 0.5);
-    const minPlayedWindow = Math.max(4, Math.min(withStats.length, Math.ceil(withStats.length * 0.28)));
-    const first = withStats[Math.floor(Math.random() * minPlayedWindow)];
+    // Determine candidate subset: either locked to current Elo Top 20, or ~40% top-weighted heavyweight clash
+    const byElo = [...withStats].sort((a, b) => b.elo - a.elo);
+    const useTopHeavyweight = battleRefineTop20 || (withStats.length > 25 && Math.random() < 0.4);
+    const topCap = battleRefineTop20 ? 20 : 25;
+    const candidates = useTopHeavyweight
+      ? byElo.slice(0, Math.min(topCap, byElo.length))
+      : withStats;
 
-    // Swiss-style: pair with a close-Elo opponent (from top 6 closest Elo candidates)
-    const opponents = withStats
+    // Pick first contender from least-played quartile of chosen candidates
+    const byPlayed = [...candidates].sort((a, b) => a.played - b.played || Math.random() - 0.5);
+    const minPlayedWindow = Math.max(3, Math.min(byPlayed.length, Math.ceil(byPlayed.length * 0.3)));
+    const first = byPlayed[Math.floor(Math.random() * minPlayedWindow)];
+
+    // Swiss-style: pair with a close-Elo opponent within the same candidate pool
+    const opponents = candidates
       .filter((x) => x.item.key !== first.item.key)
       .sort((a, b) => Math.abs(a.elo - first.elo) - Math.abs(b.elo - first.elo));
 
-    const closeWindow = Math.min(opponents.length, 6);
+    const closeWindow = Math.min(opponents.length, battleRefineTop20 ? 4 : 6);
     let second = opponents[Math.floor(Math.random() * closeWindow)];
 
     // Avoid immediate repeat pair
@@ -7558,7 +7568,21 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   function renderBattleArena() {
     const poolState = getBattlePoolState(activeBattlePool);
     if (battleRoundMeta) {
-      battleRoundMeta.textContent = `Round #${poolState.rounds} • Auto-saved`;
+      let testedCount = 0;
+      const byElo = [...battlePoolItems].map((it) => {
+        const st = poolState.ratings[it.key] || { elo: 1500, w: 0, l: 0, t: 0 };
+        const played = (st.w || 0) + (st.l || 0) + (st.t || 0);
+        if (played > 0) testedCount++;
+        return { elo: st.elo, played };
+      }).sort((a, b) => b.elo - a.elo);
+      const top10 = byElo.slice(0, Math.min(10, byElo.length));
+      const top10Avg = top10.length ? top10.reduce((s, x) => s + x.played, 0) / top10.length : 0;
+      const top10Conf = Math.min(100, Math.round((top10Avg / 6) * 100));
+      battleRoundMeta.textContent = `Round #${poolState.rounds} • ${testedCount}/${battlePoolItems.length} tested • Top 10: ${top10Conf}% settled`;
+    }
+    if (battleRefineTop20Btn) {
+      battleRefineTop20Btn.classList.toggle("is-active", battleRefineTop20);
+      battleRefineTop20Btn.setAttribute("aria-pressed", String(battleRefineTop20));
     }
     if (battleUndoBtn) {
       battleUndoBtn.disabled = battleUndoStack.length === 0;
@@ -7828,6 +7852,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       battleUndoStack = [];
       battlePoolItems = buildBattlePoolCandidates(activeBattlePool);
       updateBattlePoolPillCounts();
+      pickNextBattlePair();
+      renderBattleArena();
+    });
+
+    battleRefineTop20Btn?.addEventListener("click", () => {
+      battleRefineTop20 = !battleRefineTop20;
       pickNextBattlePair();
       renderBattleArena();
     });
