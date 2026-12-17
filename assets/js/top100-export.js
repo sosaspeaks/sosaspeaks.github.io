@@ -849,11 +849,11 @@
     const rowStep = tileSize + capH + gap;
     const rows = Math.max(1, Math.ceil(count / cols));
     const gridH = rows * (tileSize + capH) + (rows - 1) * gap;
-    const headerH = 124;
+    const headerH = options.showHeader ? 124 : 0;
     const legendCols = count <= 25 ? 2 : count <= 50 ? 3 : 4;
     const legendH = options.showLegend ? measureLegendHeight(count, legendCols, 18) : 0;
-    const footerH = 32;
-    const H = pad + headerH + 22 + gridH + (legendH ? 22 + legendH : 0) + 20 + footerH + pad - 10;
+    const footerH = options.showFooter ? 32 : 0;
+    const H = pad + (headerH ? headerH + 22 : 0) + gridH + (legendH ? 22 + legendH : 0) + (footerH ? 20 + footerH : 0) + pad - (footerH ? 10 : 0);
 
     return {
       width: W,
@@ -861,8 +861,10 @@
       draw(ctx, images) {
         drawBackground(ctx, W, H, theme);
         let cy = pad;
-        cy += drawHeader(ctx, pad, cy, innerW, payload, theme);
-        cy += 22;
+        if (options.showHeader) {
+          cy += drawHeader(ctx, pad, cy, innerW, payload, theme);
+          cy += 22;
+        }
 
         const gridTotalW = cols * tileSize + (cols - 1) * gap;
         const gridStartX = pad + Math.floor((innerW - gridTotalW) / 2);
@@ -890,8 +892,10 @@
             rowH: 18
           });
         }
-        cy += 20;
-        drawFooter(ctx, pad, cy, innerW, theme, payload);
+        if (options.showFooter) {
+          cy += 20;
+          drawFooter(ctx, pad, cy, innerW, theme, payload);
+        }
       }
     };
   }
@@ -933,11 +937,11 @@
       return { ...t, tileSize, capH, rows, h, offsetY };
     });
 
-    const headerH = 124;
+    const headerH = options.showHeader ? 124 : 0;
     const legendCols = items.length <= 20 ? 2 : 3;
     const legendH = options.showLegend ? measureLegendHeight(items.length, legendCols, 18) : 0;
-    const footerH = 32;
-    const H = pad + headerH + 22 + gridH + (legendH ? 22 + legendH : 0) + 20 + footerH + pad - 10;
+    const footerH = options.showFooter ? 32 : 0;
+    const H = pad + (headerH ? headerH + 22 : 0) + gridH + (legendH ? 22 + legendH : 0) + (footerH ? 20 + footerH : 0) + pad - (footerH ? 10 : 0);
 
     return {
       width: W,
@@ -945,8 +949,10 @@
       draw(ctx, images) {
         drawBackground(ctx, W, H, theme);
         let cy = pad;
-        cy += drawHeader(ctx, pad, cy, innerW, { ...payload, items }, theme);
-        cy += 22;
+        if (options.showHeader) {
+          cy += drawHeader(ctx, pad, cy, innerW, { ...payload, items }, theme);
+          cy += 22;
+        }
 
         const radius = theme.id === "terminal" ? 1 : 4;
         tierMetrics.forEach((tier) => {
@@ -975,8 +981,10 @@
             rowH: 18
           });
         }
-        cy += 20;
-        drawFooter(ctx, pad, cy, innerW, theme, payload);
+        if (options.showFooter) {
+          cy += 20;
+          drawFooter(ctx, pad, cy, innerW, theme, payload);
+        }
       }
     };
   }
@@ -1002,7 +1010,9 @@
         draw(ctx, images) {
           drawBackground(ctx, W, H, theme);
           let cy = pad;
-          cy += drawHeader(ctx, pad, cy, innerW, payload, theme, { compact: true });
+          if (options.showHeader) {
+            cy += drawHeader(ctx, pad, cy, innerW, payload, theme, { compact: true });
+          }
           cy += 16;
 
           const availH = H - cy - pad - 24;
@@ -1032,7 +1042,9 @@
               drawArtistTileCaption(ctx, item, tx, ty + tileSize, tileSize, theme, true);
             }
           });
-          drawFooter(ctx, pad, H - pad - 18, innerW, theme, payload);
+          if (options.showFooter) {
+            drawFooter(ctx, pad, H - pad - 18, innerW, theme, payload);
+          }
         }
       };
     }
@@ -1045,7 +1057,9 @@
       draw(ctx, images) {
         drawBackground(ctx, W, H, theme);
         let cy = pad;
-        cy += drawHeader(ctx, pad, cy, innerW, { ...payload, items: top10 }, theme, { compact: true });
+        if (options.showHeader) {
+          cy += drawHeader(ctx, pad, cy, innerW, { ...payload, items: top10 }, theme, { compact: true });
+        }
         cy += 18;
 
         const radius = theme.id === "terminal" ? 2 : 6;
@@ -1136,7 +1150,9 @@
           ctx.fillText(truncate(ctx, sub, tw), tx, imgY + 45);
         });
 
-        drawFooter(ctx, pad, H - pad - 22, innerW, theme, { ...payload, items: top10 });
+        if (options.showFooter) {
+          drawFooter(ctx, pad, H - pad - 22, innerW, theme, { ...payload, items: top10 });
+        }
       }
     };
   }
@@ -1163,7 +1179,9 @@
       draw(ctx, images) {
         drawBackground(ctx, W, H, theme);
         let cy = topSafe;
-        cy += drawHeader(ctx, sidePad, cy, innerW, payload, theme, { storyHero: true });
+        if (options.showHeader) {
+          cy += drawHeader(ctx, sidePad, cy, innerW, payload, theme, { storyHero: true });
+        }
         cy += 20;
 
         const footerH = 26;
@@ -1238,7 +1256,9 @@
           });
         }
 
-        drawFooter(ctx, sidePad, safeBottomY - footerH + 4, innerW, theme, payload);
+        if (options.showFooter) {
+          drawFooter(ctx, sidePad, safeBottomY - footerH + 4, innerW, theme, payload);
+        }
       }
     };
   }
@@ -1303,18 +1323,24 @@
           });
 
           let ry = pad;
-          ry += drawHeader(ctx, rightX, ry, rightW, payload, theme);
+          if (options.showHeader) {
+            ry += drawHeader(ctx, rightX, ry, rightW, payload, theme);
+          }
           ry += 20;
           const legendCols = count <= 25 ? 1 : count <= 50 ? 2 : 3;
           const legendAvailH = H - pad - 34 - ry;
           const legendRows = Math.ceil(count / legendCols);
           const rowH = Math.max(16, Math.min(24, Math.floor((legendAvailH - 52) / Math.max(1, legendRows))));
           drawLegendBlock(ctx, rightX, ry, rightW, items, isAlbums, theme, { cols: legendCols, rowH });
-          drawFooter(ctx, pad, H - pad - 18, innerW, theme, payload);
+          if (options.showFooter) {
+            drawFooter(ctx, pad, H - pad - 18, innerW, theme, payload);
+          }
         } else {
           // Full-Bleed Widescreen 16:9 Wallpaper (20x5 for Top 100 / 10x5 for Top 50)
           let cy = pad;
-          cy += drawHeader(ctx, pad, cy, innerW, payload, theme, { compact: true });
+          if (options.showHeader) {
+            cy += drawHeader(ctx, pad, cy, innerW, payload, theme, { compact: true });
+          }
           cy += 22;
           const availH = H - cy - pad - 28;
           const count = items.length;
@@ -1348,7 +1374,9 @@
               drawArtistTileCaption(ctx, item, tx, ty + tileSize, tileSize, theme, true);
             }
           });
-          drawFooter(ctx, pad, H - pad - 18, innerW, theme, payload);
+          if (options.showFooter) {
+            drawFooter(ctx, pad, H - pad - 18, innerW, theme, payload);
+          }
         }
       }
     };
@@ -1368,16 +1396,20 @@
     const showLegend = options.showLegend !== false;
     const showRanks = options.showRanks !== false;
     const showArtistMeta = options.showArtistMeta !== false;
+    const showHeader = options.showHeader !== false;
+    const showFooter = options.showFooter !== false;
 
     const cleanItems = Array.isArray(payload.items) ? payload.items : [];
     const safePayload = {
       dataset: payload.dataset === "artists" ? "artists" : "albums",
       title: payload.title || "",
+      editionLabel: payload.editionLabel || "",
+      editionDate: payload.editionDate || "",
       items: cleanItems
     };
 
     await ensureExportFonts();
-    const opts = { showLegend, showRanks, showArtistMeta };
+    const opts = { showLegend, showRanks, showArtistMeta, showHeader, showFooter };
     const layout =
       format === "topster"
         ? layoutTopster(safePayload, theme, opts)

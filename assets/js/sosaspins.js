@@ -11781,6 +11781,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   const top100ExportDimReadout = document.getElementById("top100ExportDimReadout");
   const top100ExportLegendToggle = document.getElementById("top100ExportLegendToggle");
   const top100ExportRanksToggle = document.getElementById("top100ExportRanksToggle");
+  const top100ExportHeaderToggle = document.getElementById("top100ExportHeaderToggle");
+  const top100ExportFooterToggle = document.getElementById("top100ExportFooterToggle");
   const top100ExportArtistMetaToggle = document.getElementById("top100ExportArtistMetaToggle");
   const top100ExportCountSlider = document.getElementById("top100ExportCountSlider");
   const top100ExportCountValue = document.getElementById("top100ExportCountValue");
@@ -11796,6 +11798,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   })();
   let top100ExportShowLegend = true;
   let top100ExportShowRanks = true;
+  let top100ExportShowHeader = true;
+  let top100ExportShowFooter = true;
   let top100ExportShowArtistMeta = true;
   let top100ExportRenderSeq = 0;
   let top100ExportViewer = null;
@@ -11810,14 +11814,6 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         if (stateObj[r] && stateObj[r].artist) n++;
       } else {
         const album = resolveTopAlbumData(stateObj[r]);
-        if (album && album.artist && album.title) n++;
-      }
-    }
-    return Math.max(3, Math.min(cap, n || cap));
-  }
-
-  function buildTop100ExportPayload(dataset, countOverride = null) {
-    const items = [];
     const maxAllowed = dataset === "artists" ? 50 : 100;
     const targetCount = Math.max(3, Math.min(maxAllowed, Number(countOverride) || top100ExportCount || maxAllowed));
     const snapMeta = getActiveSnapshotMeta(dataset);
@@ -11906,6 +11902,14 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       top100ExportRanksToggle.classList.toggle("is-active", top100ExportShowRanks);
       top100ExportRanksToggle.setAttribute("aria-pressed", String(top100ExportShowRanks));
     }
+    if (top100ExportHeaderToggle) {
+      top100ExportHeaderToggle.classList.toggle("is-active", top100ExportShowHeader);
+      top100ExportHeaderToggle.setAttribute("aria-pressed", String(top100ExportShowHeader));
+    }
+    if (top100ExportFooterToggle) {
+      top100ExportFooterToggle.classList.toggle("is-active", top100ExportShowFooter);
+      top100ExportFooterToggle.setAttribute("aria-pressed", String(top100ExportShowFooter));
+    }
     if (top100ExportArtistMetaToggle) {
       top100ExportArtistMetaToggle.style.display = top100ExportDataset === "artists" ? "" : "none";
       top100ExportArtistMetaToggle.classList.toggle("is-active", top100ExportShowArtistMeta);
@@ -11938,6 +11942,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         format: top100ExportFormat,
         showLegend: top100ExportShowLegend,
         showRanks: top100ExportShowRanks,
+        showHeader: top100ExportShowHeader,
+        showFooter: top100ExportShowFooter,
         showArtistMeta: top100ExportShowArtistMeta,
         scale: 2
       });
@@ -12060,6 +12066,22 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       });
     }
 
+    if (top100ExportHeaderToggle) {
+      top100ExportHeaderToggle.addEventListener("click", () => {
+        top100ExportShowHeader = !top100ExportShowHeader;
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    }
+
+    if (top100ExportFooterToggle) {
+      top100ExportFooterToggle.addEventListener("click", () => {
+        top100ExportShowFooter = !top100ExportShowFooter;
+        syncTop100ExportButtons();
+        renderTop100ExportPreview();
+      });
+    }
+
     if (top100ExportArtistMetaToggle) {
       top100ExportArtistMetaToggle.addEventListener("click", () => {
         top100ExportShowArtistMeta = !top100ExportShowArtistMeta;
@@ -12080,7 +12102,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     hideTop100FloatingTooltip();
     if (!window.SosaTop100Export && typeof SOSA_SHARED.loadScriptOnce === "function") {
       try {
-        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261216a");
+        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261217a");
       } catch (err) {
         console.error("Failed to lazy-load top100-export.js:", err);
       }
