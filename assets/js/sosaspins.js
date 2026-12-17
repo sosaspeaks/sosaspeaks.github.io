@@ -7302,7 +7302,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   const top100BattleModal = document.getElementById("top100BattleModal");
   const closeTop100BattleModalBtn = document.getElementById("closeTop100BattleModalBtn");
   const battlePoolPills = document.getElementById("battlePoolPills");
-  const battleRefineTop20Btn = document.getElementById("battleRefineTop20Btn");
+  const battleSettingsWrap = document.getElementById("battleSettingsWrap");
+  const battleSettingsBtn = document.getElementById("battleSettingsBtn");
+  const battleSettingsDot = document.getElementById("battleSettingsDot");
+  const battleSettingsPopover = document.getElementById("battleSettingsPopover");
   const battleRoundMeta = document.getElementById("battleRoundMeta");
   const battleDuelRow = document.getElementById("battleDuelRow");
   const battleUndoBtn = document.getElementById("battleUndoBtn");
@@ -7315,9 +7318,51 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   const BATTLE_EXCLUDED_TYPES = new Set(["single", "music video", "extra"]);
   let battleWired = false;
   let activeBattlePool = "all_high"; // all_high | five_only | albums_only | top100_only
-  let battleRefineTop20 = false;
   let battlePoolItems = [];
-  let battleStore = null; // { pools: { [poolId]: { rounds, ratings: { [key]: { elo, w, l, t } } } } }
+  let battleStore = null; // { pools, settings, pinned }
+
+  function getBattleSettings() {
+    const store = readBattleStore();
+    if (!store.settings || typeof store.settings !== "object") {
+      store.settings = { focus: "balanced", kFactor: 32, slice: "all", clash: "any" };
+    }
+    return store.settings;
+  }
+
+  function getBattlePinnedSet() {
+    const store = readBattleStore();
+    if (!Array.isArray(store.pinned)) store.pinned = [];
+    return new Set(store.pinned);
+  }
+
+  function toggleBattlePin(key) {
+    if (!key) return;
+    const store = readBattleStore();
+    if (!Array.isArray(store.pinned)) store.pinned = [];
+    const idx = store.pinned.indexOf(key);
+    if (idx >= 0) store.pinned.splice(idx, 1);
+    else store.pinned.push(key);
+    saveBattleStore();
+    if (currentBattlePair && (currentBattlePair[0].key === key || currentBattlePair[1].key === key)) {
+      pickNextBattlePair();
+    }
+    renderBattleArena();
+  }
+
+  function syncBattleSettingsUI() {
+    const s = getBattleSettings();
+    const isCustomized = s.focus !== "balanced" || Number(s.kFactor) !== 32 || s.slice !== "all" || s.clash !== "any";
+    if (battleSettingsDot) battleSettingsDot.style.display = isCustomized ? "inline-block" : "none";
+    if (battleSettingsPopover) {
+      battleSettingsPopover.querySelectorAll("[data-setting-group]").forEach((groupEl) => {
+        const g = groupEl.getAttribute("data-setting-group");
+        const curVal = String(s[g] ?? "");
+        groupEl.querySelectorAll("[data-setting-val]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-setting-val") === curVal);
+        });
+      });
+    }
+  }
   let currentBattlePair = null; // [itemA, itemB]
   let lastBattlePairKeys = "";
   let battleUndoStack = [];
@@ -7529,33 +7574,105 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       return;
     }
     const poolState = getBattlePoolState(activeBattlePool);
-    const withStats = battlePoolItems.map((it) => {
+    const settings = getBattleSettings();
+    const pinnedSet = getBattlePinnedSet();
+
+    const allWithStats = battlePoolItems.map((it) => {
       const st = poolState.ratings[it.key] || { elo: 1500, w: 0, l: 0, t: 0 };
-      return { item: it, elo: st.elo, played: (st.w || 0) + (st.l || 0) + (st.t || 0) };
+      return { item: it, elo: st.elo, played: (st.w || 0) + (st.l || 0) + (st.t || 0), pinned: pinnedSet.has(it.key) };
     });
 
-    // Determine candidate subset: either locked to current Elo Top 20, or ~40% top-weighted heavyweight clash
-    const byElo = [...withStats].sort((a, b) => b.elo - a.elo);
-    const useTopHeavyweight = battleRefineTop20 || (withStats.length > 25 && Math.random() < 0.4);
-    const topCap = battleRefineTop20 ? 20 : 25;
-    const candidates = useTopHeavyweight
-      ? byElo.slice(0, Math.min(topCap, byElo.length))
-      : withStats;
+    const byEloAll = [...allWithStats].sort((a, b) => b.elo - a.elo);
 
-    // Pick first contender from least-played quartile of chosen candidates
-    const byPlayed = [...candidates].sort((a, b) => a.played - b.played || Math.random() - 0.5);
-    const minPlayedWindow = Math.max(3, Math.min(byPlayed.length, Math.ceil(byPlayed.length * 0.3)));
-    const first = byPlayed[Math.floor(Math.random() * minPlayedWindow)];
+    // Apply Target Slice (All / Top 10 / Top 20 / Bubble #80-120)
+    let sliced = byEloAll;
+    if (settings.slice === "top10") {
+      sliced = byEloAll.slice(0, Math.min(10, byEloAll.length));
+    } else if (settings.slice === "top20") {
+      sliced = byEloAll.slice(0, Math.min(20, byEloAll.length));
+    } else if (settings.slice === "bubble") {
+      const start = byEloAll.length >= 85 ? 79 : Math.floor(byEloAll.length / 2);
+      const end = Math.min(byEloAll.length, start + 41);
+      sliced = byEloAll.slice(start, end);
+      if (sliced.length < 2) sliced = byEloAll;
+    }
 
-    // Swiss-style: pair with a close-Elo opponent within the same candidate pool
-    const opponents = candidates
-      .filter((x) => x.item.key !== first.item.key)
-      .sort((a, b) => Math.abs(a.elo - first.elo) - Math.abs(b.elo - first.elo));
+    // Exclude pinned albums when at least 2 unpinned candidates remain
+    const unpinned = sliced.filter((x) => !x.pinned);
+    let candidates = unpinned.length >= 2 ? unpinned : sliced;
 
-    const closeWindow = Math.min(opponents.length, battleRefineTop20 ? 4 : 6);
-    let second = opponents[Math.floor(Math.random() * closeWindow)];
+    // Apply Matchmaking Focus when slice === "all"
+    if (settings.slice === "all") {
+      if (settings.focus === "top_heavy" && candidates.length > 25 && Math.random() < 0.75) {
+        candidates = candidates.slice(0, 25);
+      } else if (settings.focus === "balanced" && candidates.length > 25 && Math.random() < 0.4) {
+        candidates = candidates.slice(0, 25);
+      } else if (settings.focus === "untested") {
+        const zeroPlayed = candidates.filter((x) => x.played === 0);
+        if (zeroPlayed.length >= 2) candidates = zeroPlayed;
+      }
+    }
 
-    // Avoid immediate repeat pair
+    // Helper for Clash Filter (Same Genre / Same Artist)
+    const sharesGenre = (a, b) => {
+      const ga = Array.isArray(a.item.genres) ? a.item.genres.map((g) => String(g).toLowerCase()) : [];
+      const gb = Array.isArray(b.item.genres) ? b.item.genres.map((g) => String(g).toLowerCase()) : [];
+      return ga.some((g) => gb.includes(g));
+    };
+    const sharesArtist = (a, b) => {
+      const ca = typeof getCanonicalArtist === "function" ? getCanonicalArtist(a.item.artist) : a.item.artist;
+      const cb = typeof getCanonicalArtist === "function" ? getCanonicalArtist(b.item.artist) : b.item.artist;
+      return String(ca || "").trim().toLowerCase() === String(cb || "").trim().toLowerCase();
+    };
+
+    let first = null;
+    let opponents = [];
+
+    if (settings.clash === "same_artist") {
+      const artistGroups = new Map();
+      candidates.forEach((c) => {
+        const ca = String(typeof getCanonicalArtist === "function" ? getCanonicalArtist(c.item.artist) : c.item.artist || "").trim().toLowerCase();
+        if (!artistGroups.has(ca)) artistGroups.set(ca, []);
+        artistGroups.get(ca).push(c);
+      });
+      const multi = Array.from(artistGroups.values()).filter((g) => g.length >= 2);
+      if (multi.length) {
+        const grp = multi[Math.floor(Math.random() * multi.length)];
+        const sortedGrp = [...grp].sort((a, b) => a.played - b.played || Math.random() - 0.5);
+        first = sortedGrp[0];
+        opponents = grp.filter((x) => x.item.key !== first.item.key);
+      }
+    }
+
+    if (!first) {
+      if (settings.focus === "chaos") {
+        first = candidates[Math.floor(Math.random() * candidates.length)];
+        opponents = candidates.filter((x) => x.item.key !== first.item.key);
+      } else {
+        const byPlayed = [...candidates].sort((a, b) => a.played - b.played || Math.random() - 0.5);
+        const minPlayedWindow = Math.max(3, Math.min(byPlayed.length, Math.ceil(byPlayed.length * 0.3)));
+        first = byPlayed[Math.floor(Math.random() * minPlayedWindow)];
+        opponents = candidates.filter((x) => x.item.key !== first.item.key);
+      }
+    }
+
+    if (settings.clash === "same_genre") {
+      const genreMatches = opponents.filter((x) => sharesGenre(first, x));
+      if (genreMatches.length) opponents = genreMatches;
+    } else if (settings.clash === "same_artist") {
+      const artistMatches = opponents.filter((x) => sharesArtist(first, x));
+      if (artistMatches.length) opponents = artistMatches;
+    }
+
+    if (settings.focus !== "chaos") {
+      opponents.sort((a, b) => Math.abs(a.elo - first.elo) - Math.abs(b.elo - first.elo));
+    }
+
+    const closeWindow = settings.focus === "chaos"
+      ? opponents.length
+      : Math.min(opponents.length, settings.slice === "top10" || settings.slice === "top20" ? 4 : 6);
+    let second = opponents[Math.floor(Math.random() * Math.max(1, closeWindow))];
+
     const pairSig = [first.item.key, second.item.key].sort().join("||");
     if (pairSig === lastBattlePairKeys && opponents.length > 1) {
       second = opponents.find((x) => [first.item.key, x.item.key].sort().join("||") !== lastBattlePairKeys) || second;
@@ -7567,6 +7684,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
   function renderBattleArena() {
     const poolState = getBattlePoolState(activeBattlePool);
+    const pinnedSet = getBattlePinnedSet();
+    syncBattleSettingsUI();
+
     if (battleRoundMeta) {
       let testedCount = 0;
       const byElo = [...battlePoolItems].map((it) => {
@@ -7579,10 +7699,6 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       const top10Avg = top10.length ? top10.reduce((s, x) => s + x.played, 0) / top10.length : 0;
       const top10Conf = Math.min(100, Math.round((top10Avg / 6) * 100));
       battleRoundMeta.textContent = `Round #${poolState.rounds} • ${testedCount}/${battlePoolItems.length} tested • Top 10: ${top10Conf}% settled`;
-    }
-    if (battleRefineTop20Btn) {
-      battleRefineTop20Btn.classList.toggle("is-active", battleRefineTop20);
-      battleRefineTop20Btn.setAttribute("aria-pressed", String(battleRefineTop20));
     }
     if (battleUndoBtn) {
       battleUndoBtn.disabled = battleUndoStack.length === 0;
@@ -7648,18 +7764,22 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           else if (d < 0) deltaHtml = `<span class="battle-st-delta is-down">▼ ${d}</span>`;
           else deltaHtml = `<span class="battle-st-delta is-same">Top #${it.topRank}</span>`;
         }
+        const isPinned = pinnedSet.has(it.key);
         return `
-          <div class="battle-standing-row">
+          <div class="battle-standing-row${isPinned ? " is-pinned" : ""}">
             <span class="battle-st-rank">#${eloRank}</span>
             <img src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(it.cover_url)}" alt="" class="battle-st-thumb" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
             <div class="battle-st-info">
               <div class="battle-st-title" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</div>
-              <div class="battle-st-sub" title="${escapeHtml(it.artist)}">${escapeHtml(it.artist)}</div>
+              <div class="battle-st-sub" title="${escapeHtml(it.artist)}">${escapeHtml(it.artist)}${isPinned ? " • Pinned" : ""}</div>
             </div>
             <div class="battle-st-right">
               <div>${Math.round(st.elo)}</div>
               ${deltaHtml}
             </div>
+            <button type="button" class="battle-pin-btn${isPinned ? " is-pinned" : ""}" data-battle-pin-key="${escapeHtml(it.key)}" title="${isPinned ? "Unpin album (include in duels)" : "Pin / lock album (exclude from duels)"}" aria-label="${isPinned ? "Unpin album" : "Pin album"}">
+              <i class='bx ${isPinned ? "bxs-lock-alt" : "bx-lock-open-alt"}'></i>
+            </button>
           </div>
         `;
       }).join("");
@@ -7684,7 +7804,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     });
     if (battleUndoStack.length > 60) battleUndoStack.shift();
 
-    const K = 32;
+    const K = Number(getBattleSettings().kFactor) || 32;
     const expL = 1 / (1 + Math.pow(10, (stR.elo - stL.elo) / 400));
     const expR = 1 - expL;
     const scoreL = outcome === "left" ? 1 : (outcome === "right" ? 0 : 0.5);
@@ -7856,10 +7976,49 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       renderBattleArena();
     });
 
-    battleRefineTop20Btn?.addEventListener("click", () => {
-      battleRefineTop20 = !battleRefineTop20;
-      pickNextBattlePair();
+    battleSettingsBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!battleSettingsPopover) return;
+      const isOpen = battleSettingsPopover.style.display === "flex";
+      battleSettingsPopover.style.display = isOpen ? "none" : "flex";
+      battleSettingsBtn.setAttribute("aria-expanded", String(!isOpen));
+      battleSettingsBtn.classList.toggle("is-active", !isOpen);
+    });
+
+    battleSettingsPopover?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const btn = e.target.closest("[data-setting-val]");
+      if (!btn) return;
+      const groupEl = btn.closest("[data-setting-group]");
+      if (!groupEl) return;
+      const group = groupEl.getAttribute("data-setting-group");
+      const rawVal = btn.getAttribute("data-setting-val");
+      const settings = getBattleSettings();
+      settings[group] = group === "kFactor" ? Number(rawVal) : rawVal;
+      saveBattleStore();
+      syncBattleSettingsUI();
+      if (group !== "kFactor") {
+        pickNextBattlePair();
+      }
       renderBattleArena();
+    });
+
+    battleStandingsList?.addEventListener("click", (e) => {
+      const pinBtn = e.target.closest("[data-battle-pin-key]");
+      if (!pinBtn) return;
+      toggleBattlePin(pinBtn.getAttribute("data-battle-pin-key"));
+    });
+
+    document.addEventListener("click", (e) => {
+      if (battleSettingsPopover && battleSettingsPopover.style.display === "flex") {
+        if (battleSettingsWrap && !battleSettingsWrap.contains(e.target)) {
+          battleSettingsPopover.style.display = "none";
+          if (battleSettingsBtn) {
+            battleSettingsBtn.setAttribute("aria-expanded", "false");
+            battleSettingsBtn.classList.remove("is-active");
+          }
+        }
+      }
     });
 
     battleDuelRow?.addEventListener("click", (e) => {

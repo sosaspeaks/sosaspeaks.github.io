@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261216m">
+    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261216n">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
 
     <link rel="stylesheet" href="assets/css/dock.css?v=20261212a">
@@ -449,9 +449,47 @@
               <button type="button" class="battle-pool-pill" data-battle-pool="five_only">5.0&#9733; Only</button>
               <button type="button" class="battle-pool-pill" data-battle-pool="albums_only">Albums Only</button>
               <button type="button" class="battle-pool-pill" data-battle-pool="top100_only">Current Top 100</button>
-              <button type="button" class="battle-pool-pill" id="battleRefineTop20Btn" aria-pressed="false" title="Lock matchups to your current Elo Top 20 to dial in the top ranks">
-                <i class='bx bx-target-lock'></i> Refine Top 20
-              </button>
+              <div class="battle-settings-wrap" id="battleSettingsWrap">
+                <button type="button" class="battle-pool-pill battle-settings-trigger" id="battleSettingsBtn" aria-haspopup="true" aria-expanded="false" title="Customize matchmaking, K-factor, slice, and clash filter">
+                  <i class='bx bx-slider-alt'></i> Settings <span class="battle-settings-dot" id="battleSettingsDot" style="display: none;"></span>
+                </button>
+                <div class="battle-settings-popover" id="battleSettingsPopover" style="display: none;" role="dialog" aria-label="Album Battle Algorithm Settings">
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>Matchmaking Focus</span><span class="battle-setting-hint">How pairs are chosen</span></div>
+                    <div class="battle-seg-row" data-setting-group="focus">
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="balanced">Balanced</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="top_heavy">Top-Heavy</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="untested">Untested</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="chaos">Chaos</button>
+                    </div>
+                  </div>
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>K-Factor (Swing)</span><span class="battle-setting-hint">Points moved per duel</span></div>
+                    <div class="battle-seg-row is-cols-3" data-setting-group="kFactor">
+                      <button type="button" class="battle-seg-btn" data-setting-val="16">Steady (16)</button>
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="32">Standard (32)</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="56">Spicy (56)</button>
+                    </div>
+                  </div>
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>Target Slice</span><span class="battle-setting-hint">Focus a rank range</span></div>
+                    <div class="battle-seg-row" data-setting-group="slice">
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="all">All</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="top10">Top 10</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="top20">Top 20</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="bubble">Bubble 80–120</button>
+                    </div>
+                  </div>
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>Clash Filter</span><span class="battle-setting-hint">Match within group</span></div>
+                    <div class="battle-seg-row is-cols-3" data-setting-group="clash">
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="any">Any</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="same_genre">Same Genre</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="same_artist">Same Artist</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="battle-round-meta" id="battleRoundMeta">Round #0 &bull; Auto-saved</div>
           </div>
@@ -887,7 +925,7 @@
     <script src="assets/js/sosa-auth.js?v=20261208e"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/sosaspins.js?v=20261216m"></script>
+    <script src="assets/js/sosaspins.js?v=20261216n"></script>
 
     <script src="assets/js/dock.js?v=20261212a"></script>
     <script src="assets/js/aero-capsules.js?v=20261208c" defer></script>

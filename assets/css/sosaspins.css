@@ -19808,6 +19808,183 @@ body.dark-mode .battle-recal-btn:disabled {
   color: #6ee7b7;
 }
 
+/* Album Battle Algorithm Settings Popover & Standings Lock/Pin */
+.battle-settings-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.battle-settings-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.battle-settings-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.85);
+}
+
+.battle-settings-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  z-index: 120;
+  padding: 13px 14px 14px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ffffff 0%, #eef5fc 100%);
+  border: 1px solid rgba(100, 130, 160, 0.65);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.25), inset 0 1px 0 #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+body.dark-mode .battle-settings-popover {
+  background: linear-gradient(180deg, #162235 0%, #0d1421 100%);
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.battle-setting-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 5px;
+}
+
+body.dark-mode .battle-setting-label {
+  color: #e2e8f0;
+}
+
+.battle-setting-hint {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+body.dark-mode .battle-setting-hint {
+  color: #94a3b8;
+}
+
+.battle-seg-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.battle-seg-row.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.battle-seg-btn {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 5px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #334155;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.battle-seg-btn:hover {
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+
+.battle-seg-btn.is-active {
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 50%, #7dd3fc 100%);
+  color: #0c4a6e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+body.dark-mode .battle-seg-btn {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+}
+
+body.dark-mode .battle-seg-btn:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+body.dark-mode .battle-seg-btn.is-active {
+  border-color: rgba(56, 189, 248, 0.78);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.32) 0%, rgba(2, 132, 199, 0.36) 100%);
+  color: #f0f9ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Standings Pin / Lock Button */
+.battle-standing-row.is-pinned {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(254, 243, 199, 0.45);
+}
+
+body.dark-mode .battle-standing-row.is-pinned {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(120, 53, 15, 0.24);
+}
+
+.battle-pin-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.battle-pin-btn:hover {
+  border-color: #d97706;
+  color: #d97706;
+}
+
+.battle-pin-btn.is-pinned {
+  border-color: rgba(217, 119, 6, 0.65);
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+
+body.dark-mode .battle-pin-btn {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #64748b;
+}
+
+body.dark-mode .battle-pin-btn:hover {
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+}
+
+body.dark-mode .battle-pin-btn.is-pinned {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}
+
 body.dark-mode .battle-standings-footer {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
