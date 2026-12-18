@@ -2288,9 +2288,25 @@ function getDominantColorFromImg(imgUrl) {
       }, 15);
     }
 
+    syncLinkToTrackRatings(trackTitle, nextUrl) {
+      if (!trackRatingsList || !trackTitle) return;
+      const targetKey = normalizeTrackMatchKey(trackTitle);
+      if (!targetKey) return;
+      trackRatingsList.querySelectorAll(".track-rating-input-row").forEach((row) => {
+        const titleInput = row.querySelector(".tr-title-input");
+        const urlInput = row.querySelector(".tr-url-input");
+        if (!titleInput || !urlInput) return;
+        if (normalizeTrackMatchKey(titleInput.value) === targetKey) {
+          urlInput.value = nextUrl || "";
+        }
+      });
+    }
+
     saveCurrentLink(refocusMainInput = true) {
       if (this.editingTrackIdx >= 0 && this.tracks[this.editingTrackIdx] && this.linkInput) {
-        this.tracks[this.editingTrackIdx].url = this.linkInput.value.trim();
+        const nextUrl = this.linkInput.value.trim();
+        this.tracks[this.editingTrackIdx].url = nextUrl;
+        this.syncLinkToTrackRatings(this.tracks[this.editingTrackIdx].title, nextUrl);
         this.renderChips();
       }
       this.closeLinkPopover(refocusMainInput);
@@ -2472,7 +2488,9 @@ function getDominantColorFromImg(imgUrl) {
           e.preventDefault();
           e.stopPropagation();
           if (this.editingTrackIdx >= 0 && this.tracks[this.editingTrackIdx]) {
+            const clearedTitle = this.tracks[this.editingTrackIdx].title;
             this.tracks[this.editingTrackIdx].url = "";
+            this.syncLinkToTrackRatings(clearedTitle, "");
             this.renderChips();
           }
           this.closeLinkPopover(true);
