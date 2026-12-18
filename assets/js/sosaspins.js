@@ -12626,6 +12626,334 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   }
 
   // ============================================================
+  // MOMENT CAPSULE (Concept B — Win7 Moment Capsule Module)
+  // ============================================================
+  function getMomentMonthNames() {
+    return [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+  }
+
+  function getMomentCapsuleState() {
+    if (!window.__sosaMomentCapsuleState) {
+      window.__sosaMomentCapsuleState = {
+        mode: "capsule", // "capsule" | "backlog"
+        capsuleOrder: [],
+        capsuleCursor: 0,
+        capsuleSignature: "",
+        backlogOrder: [],
+        backlogCursor: 0,
+        backlogSignature: ""
+      };
+    }
+    return window.__sosaMomentCapsuleState;
+  }
+
+  function parseSpinLogYmd(logDate) {
+    if (!logDate) return null;
+    if (typeof parseLogDate === "function") {
+      const ts = parseLogDate(logDate);
+      if (ts && Number.isFinite(ts)) {
+        const d = new Date(ts);
+        if (!Number.isNaN(d.getTime())) {
+          return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate() };
+        }
+      }
+    }
+    const raw = String(logDate).trim();
+    const slash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (slash) {
+      let y = Number(slash[3]);
+      if (y < 100) y += 2000;
+      const month = Number(slash[1]) - 1;
+      const day = Number(slash[2]);
+      if (month >= 0 && month <= 11 && day >= 1 && day <= 31) return { year: y, month, day };
+    }
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      const year = Number(iso[1]);
+      const month = Number(iso[2]) - 1;
+      const day = Number(iso[3]);
+      if (Number.isFinite(year) && month >= 0 && month <= 11 && day >= 1 && day <= 31) return { year, month, day };
+    }
+    return null;
+  }
+
+  function getDayOfYearIndex(month, day) {
+    const d = new Date(2024, month, day); // leap-year reference for stable 0..365 index
+    const start = new Date(2024, 0, 1);
+    return Math.round((d - start) / 86400000);
+  }
+
+  function getMomentCapsuleData() {
+    const monthNames = getMomentMonthNames();
+    const mcState = getMomentCapsuleState();
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    const curDay = now.getDate();
+    const curMonthName = monthNames[curMonth];
+    const curMonthKey = curMonthName.toLowerCase();
+    const todayDoy = getDayOfYearIndex(curMonth, curDay);
+
+    // Mode 1: Time Capsule across all years (closest spins date-wise, shuffleable pool)
+    const candidateSpins = [];
+    (allEntries || []).forEach((s) => {
+      const ymd = parseSpinLogYmd(s && s.log_date);
+      if (!ymd) return;
+      const doy = getDayOfYearIndex(ymd.month, ymd.day);
+      const rawDiff = Math.abs(doy - todayDoy);
+      const dist = Math.min(rawDiff, 366 - rawDiff);
+      candidateSpins.push({
+        spin: s,
+        ymd,
+        dist,
+        isExact: dist === 0,
+        yearsAgo: Math.max(0, curYear - ymd.year)
+      });
+    });
+
+    let capsuleItems = [];
+    if (candidateSpins.length > 0) {
+      candidateSpins.sort((a, b) => {
+        if (a.dist !== b.dist) return a.dist - b.dist;
+        const rA = Number(a.spin.rating) || 0;
+        const rB = Number(b.spin.rating) || 0;
+        if (rB !== rA) return rB - rA;
+        return b.ymd.year - a.ymd.year;
+      });
+      const withinWindow = candidateSpins.filter((p) => p.dist <= 14);
+      capsuleItems = (withinWindow.length >= 6 ? withinWindow : candidateSpins).slice(0, 12);
+    }
+
+    const capSig = capsuleItems.map((p) => p.spin.id || `${p.spin.artist}|${p.spin.title}`).join(",");
+    if (capSig !== mcState.capsuleSignature) {
+      mcState.capsuleSignature = capSig;
+      const rest = capsuleItems.slice(1).map((_, idx) => idx + 1);
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = rest[i];
+        rest[i] = rest[j];
+        rest[j] = tmp;
+      }
+      mcState.capsuleOrder = capsuleItems.length > 0 ? [0, ...rest] : [];
+      mcState.capsuleCursor = 0;
+    }
+
+    // Mode 2: Current calendar month unplayed challenge_backlog rows
+    const backlogItems = (backlogTagEntries || []).filter((b) => {
+      if (!b || !b.title) return false;
+      const m = String(b.month || "").trim().toLowerCase();
+      if (m !== curMonthKey) return false;
+      if (b.year && Number(b.year) !== curYear) return false;
+      return true;
+    });
+
+    const sig = backlogItems.map((b) => b.id || `${b.artist}|${b.title}`).join(",");
+    if (sig !== mcState.backlogSignature) {
+      mcState.backlogSignature = sig;
+      const indices = backlogItems.map((_, idx) => idx);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = indices[i];
+        indices[i] = indices[j];
+        indices[j] = tmp;
+      }
+      mcState.backlogOrder = indices;
+      mcState.backlogCursor = 0;
+    }
+
+    return {
+      curYear,
+      curMonth,
+      curDay,
+      curMonthName,
+      curMonthKey,
+      capsuleItems,
+      backlogItems
+    };
+  }
+
+  function renderMomentCoverHtml(coverUrl, altText) {
+    const safeAlt = (window.SosaShared ? window.SosaShared.escapeHtml(altText) : String(altText || ""));
+    const rawUrl = coverUrl || "assets/images/spins/placeholder.png";
+    const thumbUrl = window.SosaShared && typeof window.SosaShared.getCoverThumbUrl === "function"
+      ? window.SosaShared.getCoverThumbUrl(rawUrl)
+      : rawUrl;
+    const corsAttr = window.SosaShared && typeof window.SosaShared.r2CrossOriginAttr === "function"
+      ? window.SosaShared.r2CrossOriginAttr(thumbUrl)
+      : "";
+    const safeThumb = window.SosaShared ? window.SosaShared.escapeHtml(thumbUrl) : thumbUrl;
+    const safeFull = window.SosaShared ? window.SosaShared.escapeHtml(rawUrl) : rawUrl;
+    const imgTag = `<img src="${safeThumb}" data-full-src="${safeFull}" alt="${safeAlt}" loading="lazy" decoding="async"${corsAttr} onerror="if(window.sosaCoverFallback){window.sosaCoverFallback(this);}else{this.onerror=null;this.src='assets/images/spins/placeholder.png';}">`;
+    return `
+      <div class="mc-sleeve-wrap">
+        <div class="mc-cover">${imgTag}</div>
+        <div class="mc-sleeve-reflection" aria-hidden="true">${imgTag}</div>
+      </div>
+    `;
+  }
+
+  function renderMomentCapsule() {
+    const host = document.getElementById("spinsMomentCapsuleHost");
+    if (!host) return;
+
+    const monthNames = getMomentMonthNames();
+    const mcState = getMomentCapsuleState();
+    const data = getMomentCapsuleData();
+    const hasCapsule = data.capsuleItems.length > 0;
+    if (!hasCapsule && mcState.mode === "capsule") {
+      mcState.mode = "backlog";
+    }
+
+    const isCapsule = mcState.mode === "capsule" && hasCapsule;
+    const esc = (v) => (window.SosaShared ? window.SosaShared.escapeHtml(String(v ?? "")) : String(v ?? ""));
+
+    let stampDay = String(data.curDay);
+    let stampMonth = data.curMonthName;
+    let stampMeta = "Time Capsule";
+    let coverHtml = "";
+    let promptHtml = "";
+    let metaText = "";
+    let actionsHtml = "";
+
+    if (isCapsule) {
+      const capTotal = data.capsuleItems.length;
+      const capOrderIdx = mcState.capsuleOrder[mcState.capsuleCursor % capTotal] ?? 0;
+      const { spin, ymd, isExact, yearsAgo } = data.capsuleItems[capOrderIdx] || data.capsuleItems[0];
+      const capPosition = (mcState.capsuleCursor % capTotal) + 1;
+      stampDay = String(ymd.day);
+      stampMonth = monthNames[ymd.month];
+      stampMeta = isExact ? "Time Capsule" : "Closest";
+      const ratingNum = Number(spin.rating);
+      const ratingPart = Number.isFinite(ratingNum) && ratingNum > 0
+        ? ` a <span class="mc-rating">${esc(ratingNum % 1 === 0 ? ratingNum.toFixed(1) : ratingNum)}<i class="bx bxs-star" aria-hidden="true"></i></span>`
+        : "";
+      const lead = isExact ? "On this day you gave" : `Around this time (${esc(monthNames[ymd.month])} ${ymd.day}) you gave`;
+      promptHtml = `${lead} <strong>${esc(spin.title || "Untitled")}</strong>${ratingPart}; <em>ready to revisit?</em>`;
+      const whenLabel = yearsAgo >= 1
+        ? `${yearsAgo} ${yearsAgo === 1 ? "year" : "years"} ago`
+        : `${monthNames[ymd.month]} ${ymd.day}, ${ymd.year}`;
+      const metaBits = [
+        spin.artist,
+        spin.year,
+        whenLabel,
+        capTotal > 1 ? `Pick ${capPosition} of ${capTotal}` : ""
+      ].filter(Boolean);
+      metaText = metaBits.map(esc).join(" \u00b7 ");
+      coverHtml = renderMomentCoverHtml(spin.cover_url, `${spin.artist || ""} - ${spin.title || ""}`);
+      actionsHtml = `
+        ${capTotal > 1 ? `<button type="button" class="mc-shuffle-orb" data-mc-action="shuffle-capsule" aria-label="Shuffle close throwback spin"><i class="bx bx-shuffle" aria-hidden="true"></i><span class="mc-tip">Shuffle throwback</span></button>` : ""}
+        <button type="button" class="mc-aero-pill is-primary" data-mc-action="revisit" data-spin-id="${Number(spin.id)}"><i class="bx bx-history" aria-hidden="true"></i> Revisit Spin</button>
+      `;
+    } else {
+      const total = data.backlogItems.length;
+      stampDay = String(total);
+      stampMonth = data.curMonthName;
+      stampMeta = total > 0 ? "Unplayed Left" : "Month Cleared";
+      const challengeHref = `/challenge#${encodeURIComponent(data.curMonthKey)}`;
+
+      if (total > 0) {
+        const orderIdx = mcState.backlogOrder[mcState.backlogCursor % total] ?? 0;
+        const pick = data.backlogItems[orderIdx] || data.backlogItems[0];
+        const primaryGenre = Array.isArray(pick.genres) && pick.genres.length ? pick.genres[0] : "";
+        const pickPosition = (mcState.backlogCursor % total) + 1;
+        promptHtml = `Still unplayed this month: <strong>${esc(pick.title || "Untitled")}.</strong>`;
+        const metaBits = [
+          pick.artist,
+          pick.release_year,
+          pick.runtime,
+          primaryGenre,
+          `Pick ${pickPosition} of ${total}`
+        ].filter(Boolean);
+        metaText = metaBits.map(esc).join(" \u00b7 ");
+        coverHtml = renderMomentCoverHtml(pick.cover_url, `${pick.artist || ""} - ${pick.title || ""}`);
+        actionsHtml = `
+          ${total > 1 ? `<button type="button" class="mc-shuffle-orb" data-mc-action="shuffle" aria-label="Shuffle backlog pick"><i class="bx bx-shuffle" aria-hidden="true"></i><span class="mc-tip">Shuffle pick</span></button>` : ""}
+          <a href="${challengeHref}" class="mc-aero-pill"><i class="bx bx-right-arrow-alt" aria-hidden="true"></i> Challenge</a>
+        `;
+      } else {
+        promptHtml = `All picks for <strong>${esc(data.curMonthName)}</strong> have been logged.`;
+        metaText = `${esc(data.curMonthName)} ${data.curYear} \u00b7 Listening Challenge`;
+        coverHtml = "";
+        actionsHtml = `<a href="${challengeHref}" class="mc-aero-pill is-primary"><i class="bx bx-right-arrow-alt" aria-hidden="true"></i> Open ${esc(data.curMonthName)}</a>`;
+      }
+    }
+
+    const tabsHtml = hasCapsule
+      ? `
+        <div class="mc-tabs" role="tablist" aria-label="Moment Capsule mode">
+          <button type="button" class="mc-tab${isCapsule ? " is-active" : ""}" role="tab" aria-selected="${isCapsule}" data-mc-mode="capsule"><i class="bx bx-history" aria-hidden="true"></i>This Day</button>
+          <button type="button" class="mc-tab${!isCapsule ? " is-active" : ""}" role="tab" aria-selected="${!isCapsule}" data-mc-mode="backlog"><i class="bx bx-shuffle" aria-hidden="true"></i>Backlog</button>
+        </div>
+        <button type="button" class="mc-arrow" data-mc-action="toggle-mode" aria-label="Previous mode"><i class="bx bx-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="mc-arrow" data-mc-action="toggle-mode" aria-label="Next mode"><i class="bx bx-chevron-right" aria-hidden="true"></i></button>
+      `
+      : `
+        <div class="mc-tabs" role="tablist" aria-label="Moment Capsule mode">
+          <button type="button" class="mc-tab is-active" role="tab" aria-selected="true" data-mc-mode="backlog"><i class="bx bx-shuffle" aria-hidden="true"></i>Backlog</button>
+        </div>
+      `;
+
+    host.innerHTML = `
+      <aside class="spins-moment-capsule" aria-label="SosaSpins Moment Capsule">
+        <div class="mc-titlebar">
+          <div class="mc-title"><span class="mc-title-dot" aria-hidden="true"></span>SosaSpins &middot; Moment Capsule</div>
+          <div class="mc-controls">${tabsHtml}</div>
+        </div>
+        <div class="mc-body">
+          <div class="mc-stamp">
+            <div class="mc-stamp-day">${esc(stampDay)}</div>
+            <div class="mc-stamp-month">${esc(stampMonth)}</div>
+            <div class="mc-stamp-meta">${esc(stampMeta)}</div>
+          </div>
+          ${coverHtml}
+          <div class="mc-copy">
+            <p class="mc-prompt">${promptHtml}</p>
+            <div class="mc-meta">${metaText}</div>
+          </div>
+          <div class="mc-actions">${actionsHtml}</div>
+        </div>
+      </aside>
+    `;
+
+    if (!host.dataset.mcBound) {
+      host.dataset.mcBound = "1";
+      host.addEventListener("click", (e) => {
+        const stateRef = getMomentCapsuleState();
+        const modeBtn = e.target.closest("[data-mc-mode]");
+        if (modeBtn) {
+          const nextMode = modeBtn.dataset.mcMode;
+          if (nextMode && nextMode !== stateRef.mode) {
+            stateRef.mode = nextMode;
+            renderMomentCapsule();
+          }
+          return;
+        }
+        const actionBtn = e.target.closest("[data-mc-action]");
+        if (!actionBtn) return;
+        const action = actionBtn.dataset.mcAction;
+        if (action === "toggle-mode") {
+          stateRef.mode = stateRef.mode === "capsule" ? "backlog" : "capsule";
+          renderMomentCapsule();
+        } else if (action === "shuffle-capsule") {
+          stateRef.capsuleCursor += 1;
+          renderMomentCapsule();
+        } else if (action === "shuffle") {
+          stateRef.backlogCursor += 1;
+          renderMomentCapsule();
+        } else if (action === "revisit") {
+          const spinId = Number(actionBtn.dataset.spinId);
+          if (spinId && typeof window.jumpToSpinInTimeline === "function") {
+            window.jumpToSpinInTimeline(spinId);
+          }
+        }
+      });
+    }
+  }
+
+  // ============================================================
   // RENDER FEED
   // ============================================================
   function renderFeed(entries, animateFade = false) {
@@ -12653,7 +12981,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       } else {
         const initialCount = Math.min(FEED_PAGE_SIZE, currentFeedEntries.length);
         renderedFeedCount = initialCount;
-        feed.innerHTML = currentFeedEntries.slice(0, initialCount).map(renderSpinRowHtml).join("");
+        const rowsHtml = currentFeedEntries.slice(0, initialCount).map(renderSpinRowHtml);
+        if (rowsHtml.length >= 2) {
+          rowsHtml.splice(2, 0, `<div id="spinsMomentCapsuleHost" class="spins-moment-capsule-host"></div>`);
+        }
+        feed.innerHTML = rowsHtml.join("");
+        renderMomentCapsule();
         setupFeedSentinel();
       }
 
