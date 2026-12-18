@@ -1023,7 +1023,9 @@
       single.notes,
       ...toStringArray(single.genres),
       ...toStringArray(single.secondary_genres),
-      ...toStringArray(single.descriptors)
+      ...toStringArray(single.descriptors),
+      ...toStringArray(single.scenes),
+      ...toStringArray(single.movements)
     ]
       .filter((v) => v !== null && v !== undefined && v !== "")
       .join(" ")
@@ -1371,6 +1373,8 @@
       genres: toStringArray(parsed.genres),
       secondary_genres: toStringArray(parsed.secondary_genres || parsed.secondaryGenres),
       descriptors: toStringArray(parsed.descriptors),
+      scenes: toStringArray(parsed.scenes),
+      movements: toStringArray(parsed.movements),
       rym_rating: rymRating
     };
   }

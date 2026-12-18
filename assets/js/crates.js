@@ -166,6 +166,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const singleDescriptorsBox = document.getElementById("singleDescriptorsBox");
   const singleDescriptorText = document.getElementById("singleDescriptorText");
   const singleDescriptorsDropdown = document.getElementById("singleDescriptorsDropdown");
+  const singleScenesBox = document.getElementById("singleScenesBox");
+  const singleSceneText = document.getElementById("singleSceneText");
+  const singleMovementsBox = document.getElementById("singleMovementsBox");
+  const singleMovementText = document.getElementById("singleMovementText");
   const inlineUnmappedAssignBox = document.getElementById("inlineUnmappedAssignBox");
   const singleStatusPicker = document.getElementById("singleStatusPicker");
   const singleLabelSwatches = document.getElementById("singleLabelSwatches");
@@ -237,6 +241,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let formPrimaryGenres = [];
   let formSecondaryGenres = [];
   let formDescriptors = [];
+  let formScenes = [];
+  let formMovements = [];
   let formStatusValue = "unplayed";
   let formLabelColor = "";
   let isSavingSingle = false;
@@ -1799,6 +1805,26 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? ""
         : "Add descriptor and press Enter (e.g. atmospheric, nocturnal)...";
     }
+    const renderSimpleTagBox = (boxEl, inputEl, list, placeholderText) => {
+      if (!boxEl || !inputEl) return;
+      boxEl.querySelectorAll(".crates-tag-chip").forEach((n) => n.remove());
+      list.forEach((val, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "crates-tag-chip is-secondary";
+        chip.innerHTML = `
+          <span>${escapeHtml(val)}</span>
+          <button type="button" aria-label="Remove ${escapeHtml(val)}">&times;</button>
+        `;
+        chip.querySelector("button").addEventListener("click", () => {
+          list.splice(idx, 1);
+          renderFormGenreChips();
+        });
+        boxEl.insertBefore(chip, inputEl);
+      });
+      inputEl.placeholder = list.length ? "" : placeholderText;
+    };
+    renderSimpleTagBox(singleScenesBox, singleSceneText, formScenes, "e.g. Bloghouse, Madchester...");
+    renderSimpleTagBox(singleMovementsBox, singleMovementText, formMovements, "e.g. Afrofuturism, No Wave...");
     renderInlineUnmappedAssigner();
   }
 
@@ -2089,7 +2115,38 @@ document.addEventListener("DOMContentLoaded", async () => {
   wireGenreTagInput(singleSecondaryGenreText, singleSecondaryGenresDropdown, formSecondaryGenres);
 
   // Wire Descriptor Tag Box (matching SosaSpins modal)
-  if (singleDescriptorText && singleDescriptorsDropdown) {
+    const bindSimpleTagInput = (inputEl, list) => {
+      if (!inputEl) return;
+      const commitVal = (raw) => {
+        const parts = String(raw || "").split(",").map((s) => s.trim()).filter(Boolean);
+        let added = false;
+        for (const p of parts) {
+          const k = Core.normalizeGenreKey(p);
+          if (!list.some((x) => Core.normalizeGenreKey(x) === k)) {
+            list.push(p);
+            added = true;
+          }
+        }
+        inputEl.value = "";
+        if (added) renderFormGenreChips();
+      };
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === ",") {
+          e.preventDefault();
+          if (inputEl.value.trim()) commitVal(inputEl.value);
+        } else if (e.key === "Backspace" && !inputEl.value && list.length) {
+          list.pop();
+          renderFormGenreChips();
+        }
+      });
+      inputEl.addEventListener("blur", () => {
+        if (inputEl.value.trim()) commitVal(inputEl.value);
+      });
+    };
+    bindSimpleTagInput(singleSceneText, formScenes);
+    bindSimpleTagInput(singleMovementText, formMovements);
+
+    if (singleDescriptorText && singleDescriptorsDropdown) {
     let descAcIndex = -1;
     const commitDescriptors = (raw) => {
       const parts = String(raw || "")
@@ -2407,6 +2464,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         formDescriptors.length = 0;
         formDescriptors.push(...mapped.descriptors);
       }
+      if (Array.isArray(mapped.scenes) && mapped.scenes.length) {
+        formScenes.length = 0;
+        formScenes.push(...mapped.scenes);
+      }
+      if (Array.isArray(mapped.movements) && mapped.movements.length) {
+        formMovements.length = 0;
+        formMovements.push(...mapped.movements);
+      }
       if (mapped.rym_rating !== null && mapped.rym_rating !== undefined && singleRymRatingInput) {
         singleRymRatingInput.value = String(mapped.rym_rating);
       }
@@ -2523,6 +2588,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     singleBSideTitleInput.value = isEdit ? existing.b_side_title || "" : "";
     singleBSideAudioUrlInput.value = isEdit ? existing.b_side_audio_url || "" : "";
     if (singleDescriptorText) singleDescriptorText.value = "";
+    if (singleSceneText) singleSceneText.value = "";
+    if (singleMovementText) singleMovementText.value = "";
     if (singleRymRatingInput) {
       singleRymRatingInput.value =
         isEdit && existing.rym_rating !== null && existing.rym_rating !== undefined && Number(existing.rym_rating) > 0
@@ -2543,6 +2610,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     formDescriptors.length = 0;
     if (isEdit) formDescriptors.push(...Core.toStringArray(existing.descriptors));
+    formScenes.length = 0;
+    if (isEdit) formScenes.push(...Core.toStringArray(existing.scenes));
+    formMovements.length = 0;
+    if (isEdit) formMovements.push(...Core.toStringArray(existing.movements));
     renderFormGenreChips();
 
     formStatusValue = isEdit ? Core.normalizeTriageStatus(existing.status) : "unplayed";
@@ -2629,6 +2700,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       singleDescriptorText.value = "";
     }
+    const flushSimpleTagInput = (inputEl, list) => {
+      if (inputEl && inputEl.value.trim()) {
+        const extras = inputEl.value.split(",").map((s) => s.trim()).filter(Boolean);
+        for (const extra of extras) {
+          if (!list.some((d) => Core.normalizeGenreKey(d) === Core.normalizeGenreKey(extra))) {
+            list.push(extra);
+          }
+        }
+        inputEl.value = "";
+      }
+    };
+    flushSimpleTagInput(singleSceneText, formScenes);
+    flushSimpleTagInput(singleMovementText, formMovements);
 
     const artist = String(singleArtistInput.value || "").trim();
     const title = String(singleTitleInput.value || "").trim();
@@ -2690,6 +2774,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         genres: formPrimaryGenres.slice(),
         secondary_genres: formSecondaryGenres.slice(),
         descriptors: descriptorsArr,
+        scenes: formScenes.slice(),
+        movements: formMovements.slice(),
         rym_rating: rymRating,
         status: Core.normalizeTriageStatus(formStatusValue),
         label_color: formLabelColor || null,
@@ -3256,6 +3342,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           cover_url: normalizeCoverUrl(single.cover_url || ""),
           genres: Core.toStringArray(single.genres).join(", "),
           secondary_genres: Core.toStringArray(single.secondary_genres).join(", "),
+          descriptors: Core.toStringArray(single.descriptors).join(", "),
+          scenes: Core.toStringArray(single.scenes).join(", "),
+          movements: Core.toStringArray(single.movements).join(", "),
+          rym_rating: single.rym_rating ?? "",
           runtime: single.runtime || "",
           audio_url: audioA,
           b_side_title: bSideTitle,
