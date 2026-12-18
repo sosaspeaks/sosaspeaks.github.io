@@ -467,7 +467,7 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
   function getCanonicalArtist(rawArtist) {
     if (!rawArtist) return "";
     const trimmed = String(rawArtist).trim();
-    const match = activeArtistAliases.find(group =>
+    const match = activeArtistAliases.find(group => 
       group.primary.toLowerCase() === trimmed.toLowerCase() ||
       group.aliases.some(a => a.toLowerCase() === trimmed.toLowerCase())
     );
@@ -1149,7 +1149,6 @@ function getDominantColorFromImg(imgUrl) {
 
   function updateAdminVisibility() {
     document.body.classList.toggle("is-admin", isAdmin);
-    if (typeof renderTimelineBanner === "function") renderTimelineBanner();
     if (isAdmin && !allCommentsFullyLoaded && !document.getElementById("top100DedicatedPage")) {
       loadComments(true);
     }
@@ -4702,7 +4701,6 @@ function getDominantColorFromImg(imgUrl) {
       top100SpinsLoaded = true;
       await prefetchReviewPreviews(allEntries);
       buildActiveRecalibrateMap();
-      refreshTimelineBanner();
       buildSidebarWidgets(allEntries);
       loadSotdSidebarWidget();
       populatePathSuggestions();
@@ -5608,7 +5606,6 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
     isSpinsCoverFlow = active;
     document.body.classList.toggle("coverflow-active", isSpinsCoverFlow);
-    syncTimelineBannerVisibility();
     syncCoverFlowToggleBtn(isSpinsCoverFlow);
 
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -12312,28 +12309,6 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   window.ensureSpinRendered = ensureSpinRendered;
   window.setSidebarFilter = setSidebarFilter;
 
-  // ============================================================
-  // ISSUE #113 — TIMELINE HIGHLIGHT BANNER (CONCEPT B: MOMENT CAPSULE)
-  // State is declared before the top-level `await loadSpins()` below so
-  // refreshTimelineBanner() never hits these bindings in the TDZ.
-  // ============================================================
-  const TIMELINE_BANNER_MONTHS = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-  ];
-  const TIMELINE_BANNER_SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const TIMELINE_BANNER_ICON = (cls) => `<i class='bx ${cls}' aria-hidden="true"></i>`;
-
-  let timelineBannerMode = 1;
-  let timelineBannerCapsule = null;
-  let timelineBannerBacklog = null;
-  let timelineBannerBacklogOrder = [];
-  let timelineBannerBacklogPointer = 0;
-  let timelineBannerShuffleRot = 0;
-  let timelineBannerSwapTimer = null;
-  let timelineBannerEventsBound = false;
-  let timelineBannerExpanded = false;
-
   if (document.getElementById("top100DedicatedPage")) {
     initTop100Controller();
     await loadSpins();
@@ -12651,452 +12626,331 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
   }
 
   // ============================================================
-  // ISSUE #113 — TIMELINE HIGHLIGHT BANNER (CONCEPT B: MOMENT CAPSULE)
+  // MOMENT CAPSULE (Concept B — Win7 Moment Capsule Module)
   // ============================================================
-  function timelineBannerPrefersReducedMotion() {
-    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  function getMomentMonthNames() {
+    return [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
   }
 
-  function timelineBannerKey(artist, title) {
-    const a = String(artist || "").trim().toLowerCase();
-    const t = String(title || "").trim().toLowerCase();
-    return a && t ? `${a}::${t}` : "";
-  }
-
-  function timelineBannerYearAgoLabel(yearsAgo) {
-    const n = Math.max(1, Number(yearsAgo) || 1);
-    return `${n} ${n === 1 ? "year" : "years"} ago`;
-  }
-
-  function timelineBannerDayNumber(monthIdx, day) {
-    return Date.UTC(2000, monthIdx, day) / 86400000;
-  }
-
-  function computeTimelineBannerCapsule() {
-    const now = new Date();
-    const todayYear = now.getFullYear();
-    const todayMonth = now.getMonth();
-    const todayDay = now.getDate();
-    const todayNum = timelineBannerDayNumber(todayMonth, todayDay);
-    const candidates = [];
-    (Array.isArray(allEntries) ? allEntries : []).forEach((spin) => {
-      if (!spin || !spin.artist || !spin.title) return;
-      if (spin.rating === null || spin.rating === undefined || spin.rating === "") return;
-      const ratingNum = Number(spin.rating);
-      if (!Number.isFinite(ratingNum)) return;
-      const ts = parseLogDate(spin.log_date);
-      if (!ts) return;
-      const d = new Date(ts);
-      if (!Number.isFinite(d.getTime())) return;
-      if (d.getFullYear() >= todayYear) return;
-      candidates.push({
-        spin,
-        time: d.getTime(),
-        year: d.getFullYear(),
-        month: d.getMonth(),
-        day: d.getDate(),
-        rating: ratingNum
-      });
-    });
-    if (!candidates.length) return null;
-    const exact = candidates
-      .filter((c) => c.month === todayMonth && c.day === todayDay)
-      .sort((a, b) => b.time - a.time)[0];
-    if (exact) {
-      return { ...exact, exact: true, daysAway: 0 };
-    }
-    let nearest = null;
-    candidates.forEach((c) => {
-      const cNum = timelineBannerDayNumber(c.month, c.day);
-      const rawDiff = Math.abs(cNum - todayNum);
-      const diff = Math.min(rawDiff, 366 - rawDiff);
-      if (!nearest || diff < nearest.daysAway || (diff === nearest.daysAway && c.time > nearest.time)) {
-        nearest = { ...c, daysAway: diff };
-      }
-    });
-    return nearest ? { ...nearest, exact: false } : null;
-  }
-
-  function buildTimelineBannerBacklogPool() {
-    const now = new Date();
-    const monthIdx = now.getMonth();
-    const currentYear = now.getFullYear();
-    const monthName = TIMELINE_BANNER_MONTHS[monthIdx];
-    const monthKey = monthName.toLowerCase();
-    const completedKeys = new Set();
-    const relistenKeys = new Set();
-    (Array.isArray(allEntries) ? allEntries : []).forEach((spin) => {
-      if (!spin || !spin.artist || !spin.title) return;
-      const key = timelineBannerKey(spin.artist, spin.title);
-      if (!key) return;
-      const hasRating = spin.rating !== null && spin.rating !== undefined && spin.rating !== "";
-      const isPendingStub = spin.relisten_pending === true || (spin.relisten === true && !hasRating);
-      if (isPendingStub) return;
-      completedKeys.add(key);
-      if (spin.relisten === true || spin.relisten === "true" || spin.rating_shift) {
-        relistenKeys.add(key);
-      }
-    });
-    const entries = (Array.isArray(backlogTagEntries) ? backlogTagEntries : [])
-      .filter((row) => {
-        if (!row || !row.artist || !row.title) return false;
-        const rawMonth = String(row.month || "").trim().toLowerCase();
-        const monthSuffixMatch = rawMonth.match(/^([a-z]+)[-_ ](?:'|20)?(\d{2,4})$/);
-        const baseMonth = monthSuffixMatch ? monthSuffixMatch[1] : rawMonth;
-        if (baseMonth !== monthKey) return false;
-        let rowYear = null;
-        if (monthSuffixMatch) {
-          const parsedSuffixYear = parseInt(monthSuffixMatch[2], 10);
-          rowYear = parsedSuffixYear < 100 ? 2000 + parsedSuffixYear : parsedSuffixYear;
-        } else if (row.year !== null && row.year !== undefined && row.year !== "") {
-          const parsedYear = parseInt(row.year, 10);
-          if (Number.isFinite(parsedYear)) rowYear = parsedYear;
-        }
-        if (rowYear !== null && rowYear !== currentYear) return false;
-        const key = timelineBannerKey(row.artist, row.title);
-        if (!key) return false;
-        if (row.relisten_reason) return !relistenKeys.has(key);
-        return !completedKeys.has(key);
-      })
-      .sort((a, b) => {
-        const posA = a.position !== null && a.position !== undefined ? Number(a.position) : (Number(a.id) || 0);
-        const posB = b.position !== null && b.position !== undefined ? Number(b.position) : (Number(b.id) || 0);
-        if (posA !== posB) return posA - posB;
-        return (Number(a.id) || 0) - (Number(b.id) || 0);
-      });
-    return { monthIdx, monthName, monthKey, entries };
-  }
-
-  function shuffleTimelineBannerIndices(length) {
-    const order = Array.from({ length }, (_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    return order;
-  }
-
-  function getTimelineBannerAvailableModes() {
-    const modes = [];
-    if (timelineBannerCapsule) modes.push(1);
-    modes.push(2);
-    return modes;
-  }
-
-  function timelineBannerCoverHtml(rawCoverUrl, titleText) {
-    const fullSrc = rawCoverUrl || "assets/images/spins/placeholder.png";
-    const thumbSrc = getCoverThumbUrl(fullSrc) || fullSrc;
-    const crossAttr = typeof window.SosaShared?.r2CrossOriginAttr === "function"
-      ? window.SosaShared.r2CrossOriginAttr(thumbSrc)
-      : "";
-    const fallback = "window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');";
-    return `<div class="ban-b-sleeve-wrap">
-      <img class="ban-b-cover" src="${escapeHtml(thumbSrc)}" data-full-src="${escapeHtml(fullSrc)}" alt="${escapeHtml(titleText || "")} cover" loading="lazy" decoding="async"${crossAttr} onerror="${fallback}">
-      <img class="ban-b-reflection" src="${escapeHtml(thumbSrc)}" data-full-src="${escapeHtml(fullSrc)}" alt="" aria-hidden="true" loading="lazy" decoding="async"${crossAttr} onerror="${fallback}">
-    </div>`;
-  }
-
-  function buildTimelineBannerMode1Parts(cap) {
-    const spin = cap.spin || {};
-    const todayYear = new Date().getFullYear();
-    const yearsAgo = todayYear - cap.year;
-    const dateLabel = `${TIMELINE_BANNER_SHORT_MONTHS[cap.month] || ""} ${cap.day}`.trim();
-    const adminView = !!isAdmin;
-    const promptLead = adminView
-      ? (cap.exact ? "On this day you gave" : `On ${escapeHtml(dateLabel)} you gave`)
-      : (cap.exact ? "On this day, Sosa gave" : `On ${escapeHtml(dateLabel)}, Sosa gave`);
-    const promptTail = adminView
-      ? `; <span class="ban-b-q">ready to revisit?</span>`
-      : `.`;
-    const copyHtml = `<p class="ban-b-prompt">${promptLead} <strong>${escapeHtml(spin.title || "this album")}</strong> a <span class="ban-b-rating">${cap.rating.toFixed(1)} ${TIMELINE_BANNER_ICON("bxs-star")}</span>${promptTail}</p>
-      <div class="ban-b-meta">${escapeHtml(spin.artist || "")} · ${escapeHtml(String(cap.year))} · ${escapeHtml(timelineBannerYearAgoLabel(yearsAgo))}</div>`;
-    return {
-      stampDay: String(cap.day),
-      stampMonth: TIMELINE_BANNER_MONTHS[cap.month] || "",
-      stampMeta: cap.exact ? "Time Capsule" : "Closest",
-      coverHtml: timelineBannerCoverHtml(spin.cover_url, spin.title),
-      copyHtml,
-      actionsHtml: `<button type="button" class="ban-b-cta" data-banner-revisit="${escapeHtml(String(spin.id ?? ""))}">${TIMELINE_BANNER_ICON("bx-radio-circle-marked")} ${adminView ? "Revisit Spin" : "View Spin"}</button>`
-    };
-  }
-
-  function buildTimelineBannerMode2Parts(backlog) {
-    const total = backlog.entries.length;
-    const pickedIdx = timelineBannerBacklogOrder[timelineBannerBacklogPointer];
-    const picked = total && pickedIdx !== undefined ? backlog.entries[pickedIdx] : null;
-    const challengeHref = pageUrl(`/challenge#${backlog.monthKey}`);
-    const adminView = !!isAdmin;
-    const base = {
-      stampDay: String(total),
-      stampMonth: backlog.monthName,
-      stampMeta: adminView ? "Unplayed left" : "In queue"
-    };
-    if (!picked) {
-      return {
-        ...base,
-        coverHtml: `<div class="ban-b-sleeve-wrap ban-b-sleeve-empty" aria-hidden="true"><span class="ban-b-sleeve-empty-mark">${TIMELINE_BANNER_ICON("bx-check")}</span></div>`,
-        copyHtml: `<p class="ban-b-prompt">${escapeHtml(backlog.monthName)} backlog is clear — <span class="ban-b-q">nothing left unplayed.</span></p>
-          <div class="ban-b-meta">${adminView ? "Open Challenge to review the month or queue what is next." : "Check out the Monthly Challenge archive."}</div>`,
-        actionsHtml: `<a class="ban-b-cta is-secondary" href="${escapeHtml(challengeHref)}">${TIMELINE_BANNER_ICON("bx-right-arrow-alt")} Challenge</a>`
+  function getMomentCapsuleState() {
+    if (!window.__sosaMomentCapsuleState) {
+      window.__sosaMomentCapsuleState = {
+        mode: "capsule", // "capsule" | "backlog"
+        capsuleOrder: [],
+        capsuleCursor: 0,
+        capsuleSignature: "",
+        backlogOrder: [],
+        backlogCursor: 0,
+        backlogSignature: ""
       };
     }
-    const genreList = Array.isArray(picked.genres)
-      ? picked.genres
-      : (typeof picked.genres === "string" ? picked.genres.split(",") : []);
-    const primaryGenre = genreList.map((g) => String(g || "").trim()).filter(Boolean)[0] || "";
-    const metaParts = [
-      picked.artist || "",
-      picked.release_year || picked.year || "",
-      picked.runtime || "",
-      primaryGenre,
-      `Pick ${timelineBannerBacklogPointer + 1} of ${total}`
-    ].filter(Boolean);
-    const shuffleDisabled = total <= 1 ? " disabled" : "";
-    const shuffleLabel = total <= 1
-      ? `Only one unplayed pick left in ${backlog.monthName}`
-      : `Shuffle ${backlog.monthName} backlog pick`;
-    const promptLead = adminView
-      ? "Still unplayed this month:"
-      : `Up next on Sosa's ${escapeHtml(backlog.monthName)} queue:`;
+    return window.__sosaMomentCapsuleState;
+  }
+
+  function parseSpinLogYmd(logDate) {
+    if (!logDate) return null;
+    if (typeof parseLogDate === "function") {
+      const ts = parseLogDate(logDate);
+      if (ts && Number.isFinite(ts)) {
+        const d = new Date(ts);
+        if (!Number.isNaN(d.getTime())) {
+          return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate() };
+        }
+      }
+    }
+    const raw = String(logDate).trim();
+    const slash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (slash) {
+      let y = Number(slash[3]);
+      if (y < 100) y += 2000;
+      const month = Number(slash[1]) - 1;
+      const day = Number(slash[2]);
+      if (month >= 0 && month <= 11 && day >= 1 && day <= 31) return { year: y, month, day };
+    }
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      const year = Number(iso[1]);
+      const month = Number(iso[2]) - 1;
+      const day = Number(iso[3]);
+      if (Number.isFinite(year) && month >= 0 && month <= 11 && day >= 1 && day <= 31) return { year, month, day };
+    }
+    return null;
+  }
+
+  function getDayOfYearIndex(month, day) {
+    const d = new Date(2024, month, day); // leap-year reference for stable 0..365 index
+    const start = new Date(2024, 0, 1);
+    return Math.round((d - start) / 86400000);
+  }
+
+  function getMomentCapsuleData() {
+    const monthNames = getMomentMonthNames();
+    const mcState = getMomentCapsuleState();
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    const curDay = now.getDate();
+    const curMonthName = monthNames[curMonth];
+    const curMonthKey = curMonthName.toLowerCase();
+    const todayDoy = getDayOfYearIndex(curMonth, curDay);
+
+    // Mode 1: Time Capsule across all years (closest spins date-wise, shuffleable pool)
+    const candidateSpins = [];
+    (allEntries || []).forEach((s) => {
+      const ymd = parseSpinLogYmd(s && s.log_date);
+      if (!ymd) return;
+      const doy = getDayOfYearIndex(ymd.month, ymd.day);
+      const rawDiff = Math.abs(doy - todayDoy);
+      const dist = Math.min(rawDiff, 366 - rawDiff);
+      candidateSpins.push({
+        spin: s,
+        ymd,
+        dist,
+        isExact: dist === 0,
+        yearsAgo: Math.max(0, curYear - ymd.year)
+      });
+    });
+
+    let capsuleItems = [];
+    if (candidateSpins.length > 0) {
+      candidateSpins.sort((a, b) => {
+        if (a.dist !== b.dist) return a.dist - b.dist;
+        const rA = Number(a.spin.rating) || 0;
+        const rB = Number(b.spin.rating) || 0;
+        if (rB !== rA) return rB - rA;
+        return b.ymd.year - a.ymd.year;
+      });
+      const withinWindow = candidateSpins.filter((p) => p.dist <= 14);
+      capsuleItems = (withinWindow.length >= 6 ? withinWindow : candidateSpins).slice(0, 12);
+    }
+
+    const capSig = capsuleItems.map((p) => p.spin.id || `${p.spin.artist}|${p.spin.title}`).join(",");
+    if (capSig !== mcState.capsuleSignature) {
+      mcState.capsuleSignature = capSig;
+      const rest = capsuleItems.slice(1).map((_, idx) => idx + 1);
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = rest[i];
+        rest[i] = rest[j];
+        rest[j] = tmp;
+      }
+      mcState.capsuleOrder = capsuleItems.length > 0 ? [0, ...rest] : [];
+      mcState.capsuleCursor = 0;
+    }
+
+    // Mode 2: Current calendar month unplayed challenge_backlog rows
+    const backlogItems = (backlogTagEntries || []).filter((b) => {
+      if (!b || !b.title) return false;
+      const m = String(b.month || "").trim().toLowerCase();
+      if (m !== curMonthKey) return false;
+      if (b.year && Number(b.year) !== curYear) return false;
+      return true;
+    });
+
+    const sig = backlogItems.map((b) => b.id || `${b.artist}|${b.title}`).join(",");
+    if (sig !== mcState.backlogSignature) {
+      mcState.backlogSignature = sig;
+      const indices = backlogItems.map((_, idx) => idx);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = indices[i];
+        indices[i] = indices[j];
+        indices[j] = tmp;
+      }
+      mcState.backlogOrder = indices;
+      mcState.backlogCursor = 0;
+    }
+
     return {
-      ...base,
-      coverHtml: timelineBannerCoverHtml(picked.cover_url, picked.title),
-      copyHtml: `<p class="ban-b-prompt">${promptLead} <strong>${escapeHtml(picked.title || "Untitled")}</strong>.</p>
-        <div class="ban-b-meta">${escapeHtml(metaParts.join(" · "))}</div>`,
-      actionsHtml: `<button type="button" class="ban-b-shuffle" data-banner-shuffle aria-label="${escapeHtml(shuffleLabel)}"${shuffleDisabled}><i class='bx bx-shuffle' aria-hidden="true" style="transform: rotate(${timelineBannerShuffleRot}deg)"></i><span class="ban-b-tip" role="tooltip">${total <= 1 ? "No other picks to shuffle" : "Shuffle backlog pick"}</span></button>
-        <a class="ban-b-cta is-secondary" href="${escapeHtml(challengeHref)}">${TIMELINE_BANNER_ICON("bx-right-arrow-alt")} Challenge</a>`
+      curYear,
+      curMonth,
+      curDay,
+      curMonthName,
+      curMonthKey,
+      capsuleItems,
+      backlogItems
     };
   }
 
-  function updateTimelineBannerTrigger() {
-    const trigger = document.getElementById("timelineBannerTrigger");
-    const mount = document.getElementById("timelineBannerMount");
-    if (!trigger) return;
-    const backlogCount = timelineBannerBacklog && Array.isArray(timelineBannerBacklog.entries)
-      ? timelineBannerBacklog.entries.length
-      : 0;
-    const hasCapsule = !!timelineBannerCapsule;
-    const parts = [];
-    if (hasCapsule) parts.push("On This Day");
-    if (backlogCount > 0) parts.push(`${backlogCount} ${isAdmin ? "Unplayed" : "Queued"}`);
-    if (!parts.length) parts.push("Moment Capsule");
-    trigger.innerHTML = `<i class='bx bx-sparkles' aria-hidden="true"></i><span>${escapeHtml(parts.join(" · "))}</span><i class='bx bx-chevron-down mct-chev' aria-hidden="true"></i>`;
-    trigger.style.display = "inline-flex";
-    trigger.setAttribute("aria-expanded", String(!!timelineBannerExpanded));
-    trigger.classList.toggle("is-open", !!timelineBannerExpanded);
-    if (mount) {
-      mount.classList.toggle("is-collapsed", !timelineBannerExpanded);
-    }
-  }
-
-  function buildTimelineBannerBodyHtml(animateIn = false) {
-    const modes = getTimelineBannerAvailableModes();
-    if (!modes.includes(timelineBannerMode)) timelineBannerMode = modes[0];
-    const m1 = timelineBannerMode === 1 && !!timelineBannerCapsule;
-    const fallbackMonth = TIMELINE_BANNER_MONTHS[new Date().getMonth()];
-    const backlog = timelineBannerBacklog || {
-      monthName: fallbackMonth,
-      monthKey: fallbackMonth.toLowerCase(),
-      entries: []
-    };
-    let tabsHtml = "";
-    let arrowsHtml = "";
-    if (modes.length > 1) {
-      tabsHtml = `<div class="ban-b-tabs" role="tablist" aria-label="Banner modes">
-        <button type="button" class="ban-b-tab${m1 ? " is-active" : ""}" role="tab" aria-selected="${m1}" data-banner-mode="1">${TIMELINE_BANNER_ICON("bx-history")} This Day</button>
-        <button type="button" class="ban-b-tab${m1 ? "" : " is-active"}" role="tab" aria-selected="${!m1}" data-banner-mode="2">${TIMELINE_BANNER_ICON("bx-shuffle")} Backlog</button>
-      </div>`;
-      arrowsHtml = `<button type="button" class="ban-b-arrow is-prev" data-banner-arrow="prev" aria-label="Previous banner mode">${TIMELINE_BANNER_ICON("bx-chevron-left")}</button>
-        <button type="button" class="ban-b-arrow is-next" data-banner-arrow="next" aria-label="Next banner mode">${TIMELINE_BANNER_ICON("bx-chevron-right")}</button>`;
-    }
-    const parts = m1
-      ? buildTimelineBannerMode1Parts(timelineBannerCapsule)
-      : buildTimelineBannerMode2Parts(backlog);
-    const bodyClass = `ban-b-body${animateIn && !timelineBannerPrefersReducedMotion() ? " is-swapping" : ""}`;
-    return `<div class="feed-banner banner-b" role="region" aria-roledescription="carousel" aria-label="Moment Capsule">
-      <div class="ban-b-titlebar">
-        <div class="ban-b-title"><span class="ban-b-title-dot" aria-hidden="true"></span> SosaSpins · Moment Capsule</div>
-        <div class="ban-b-controls">
-          ${tabsHtml}
-          ${arrowsHtml}
-          <button type="button" class="ban-b-close" data-banner-close aria-label="Collapse Moment Capsule">${TIMELINE_BANNER_ICON("bx-x")}</button>
-        </div>
+  function renderMomentCoverHtml(coverUrl, altText) {
+    const safeAlt = (window.SosaShared ? window.SosaShared.escapeHtml(altText) : String(altText || ""));
+    const rawUrl = coverUrl || "assets/images/spins/placeholder.png";
+    const thumbUrl = window.SosaShared && typeof window.SosaShared.getCoverThumbUrl === "function"
+      ? window.SosaShared.getCoverThumbUrl(rawUrl)
+      : rawUrl;
+    const corsAttr = window.SosaShared && typeof window.SosaShared.r2CrossOriginAttr === "function"
+      ? window.SosaShared.r2CrossOriginAttr(thumbUrl)
+      : "";
+    const safeThumb = window.SosaShared ? window.SosaShared.escapeHtml(thumbUrl) : thumbUrl;
+    const safeFull = window.SosaShared ? window.SosaShared.escapeHtml(rawUrl) : rawUrl;
+    const imgTag = `<img src="${safeThumb}" data-full-src="${safeFull}" alt="${safeAlt}" loading="lazy" decoding="async"${corsAttr} onerror="if(window.sosaCoverFallback){window.sosaCoverFallback(this);}else{this.onerror=null;this.src='assets/images/spins/placeholder.png';}">`;
+    return `
+      <div class="mc-sleeve-wrap">
+        <div class="mc-cover">${imgTag}</div>
+        <div class="mc-sleeve-reflection" aria-hidden="true">${imgTag}</div>
       </div>
-      <div class="${bodyClass}">
-        <div class="ban-b-stamp">
-          <span class="ban-b-stamp-day">${escapeHtml(parts.stampDay)}</span>
-          <span class="ban-b-stamp-month">${escapeHtml(parts.stampMonth)}</span>
-          <span class="ban-b-stamp-meta">${escapeHtml(parts.stampMeta)}</span>
+    `;
+  }
+
+  function renderMomentCapsule() {
+    const host = document.getElementById("spinsMomentCapsuleHost");
+    if (!host) return;
+
+    const monthNames = getMomentMonthNames();
+    const mcState = getMomentCapsuleState();
+    const data = getMomentCapsuleData();
+    const hasCapsule = data.capsuleItems.length > 0;
+    if (!hasCapsule && mcState.mode === "capsule") {
+      mcState.mode = "backlog";
+    }
+
+    const isCapsule = mcState.mode === "capsule" && hasCapsule;
+    const esc = (v) => (window.SosaShared ? window.SosaShared.escapeHtml(String(v ?? "")) : String(v ?? ""));
+
+    let stampDay = String(data.curDay);
+    let stampMonth = data.curMonthName;
+    let stampMeta = "Time Capsule";
+    let coverHtml = "";
+    let promptHtml = "";
+    let metaText = "";
+    let actionsHtml = "";
+
+    if (isCapsule) {
+      const capTotal = data.capsuleItems.length;
+      const capOrderIdx = mcState.capsuleOrder[mcState.capsuleCursor % capTotal] ?? 0;
+      const { spin, ymd, isExact, yearsAgo } = data.capsuleItems[capOrderIdx] || data.capsuleItems[0];
+      const capPosition = (mcState.capsuleCursor % capTotal) + 1;
+      stampDay = String(ymd.day);
+      stampMonth = monthNames[ymd.month];
+      stampMeta = isExact ? "Time Capsule" : "Closest";
+      const ratingNum = Number(spin.rating);
+      const ratingPart = Number.isFinite(ratingNum) && ratingNum > 0
+        ? ` a <span class="mc-rating">${esc(ratingNum % 1 === 0 ? ratingNum.toFixed(1) : ratingNum)}<i class="bx bxs-star" aria-hidden="true"></i></span>`
+        : "";
+      const lead = isExact ? "On this day you gave" : `Around this time (${esc(monthNames[ymd.month])} ${ymd.day}) you gave`;
+      promptHtml = `${lead} <strong>${esc(spin.title || "Untitled")}</strong>${ratingPart}; <em>ready to revisit?</em>`;
+      const whenLabel = yearsAgo >= 1
+        ? `${yearsAgo} ${yearsAgo === 1 ? "year" : "years"} ago`
+        : `${monthNames[ymd.month]} ${ymd.day}, ${ymd.year}`;
+      const metaBits = [
+        spin.artist,
+        spin.year,
+        whenLabel,
+        capTotal > 1 ? `Pick ${capPosition} of ${capTotal}` : ""
+      ].filter(Boolean);
+      metaText = metaBits.map(esc).join(" \u00b7 ");
+      coverHtml = renderMomentCoverHtml(spin.cover_url, `${spin.artist || ""} - ${spin.title || ""}`);
+      actionsHtml = `
+        ${capTotal > 1 ? `<button type="button" class="mc-shuffle-orb" data-mc-action="shuffle-capsule" aria-label="Shuffle close throwback spin"><i class="bx bx-shuffle" aria-hidden="true"></i><span class="mc-tip">Shuffle throwback</span></button>` : ""}
+        <button type="button" class="mc-aero-pill is-primary" data-mc-action="revisit" data-spin-id="${Number(spin.id)}"><i class="bx bx-history" aria-hidden="true"></i> Revisit Spin</button>
+      `;
+    } else {
+      const total = data.backlogItems.length;
+      stampDay = String(total);
+      stampMonth = data.curMonthName;
+      stampMeta = total > 0 ? "Unplayed Left" : "Month Cleared";
+      const challengeHref = `/challenge#${encodeURIComponent(data.curMonthKey)}`;
+
+      if (total > 0) {
+        const orderIdx = mcState.backlogOrder[mcState.backlogCursor % total] ?? 0;
+        const pick = data.backlogItems[orderIdx] || data.backlogItems[0];
+        const primaryGenre = Array.isArray(pick.genres) && pick.genres.length ? pick.genres[0] : "";
+        const pickPosition = (mcState.backlogCursor % total) + 1;
+        promptHtml = `Still unplayed this month: <strong>${esc(pick.title || "Untitled")}.</strong>`;
+        const metaBits = [
+          pick.artist,
+          pick.release_year,
+          pick.runtime,
+          primaryGenre,
+          `Pick ${pickPosition} of ${total}`
+        ].filter(Boolean);
+        metaText = metaBits.map(esc).join(" \u00b7 ");
+        coverHtml = renderMomentCoverHtml(pick.cover_url, `${pick.artist || ""} - ${pick.title || ""}`);
+        actionsHtml = `
+          ${total > 1 ? `<button type="button" class="mc-shuffle-orb" data-mc-action="shuffle" aria-label="Shuffle backlog pick"><i class="bx bx-shuffle" aria-hidden="true"></i><span class="mc-tip">Shuffle pick</span></button>` : ""}
+          <a href="${challengeHref}" class="mc-aero-pill"><i class="bx bx-right-arrow-alt" aria-hidden="true"></i> Challenge</a>
+        `;
+      } else {
+        promptHtml = `All picks for <strong>${esc(data.curMonthName)}</strong> have been logged.`;
+        metaText = `${esc(data.curMonthName)} ${data.curYear} \u00b7 Listening Challenge`;
+        coverHtml = "";
+        actionsHtml = `<a href="${challengeHref}" class="mc-aero-pill is-primary"><i class="bx bx-right-arrow-alt" aria-hidden="true"></i> Open ${esc(data.curMonthName)}</a>`;
+      }
+    }
+
+    const tabsHtml = hasCapsule
+      ? `
+        <div class="mc-tabs" role="tablist" aria-label="Moment Capsule mode">
+          <button type="button" class="mc-tab${isCapsule ? " is-active" : ""}" role="tab" aria-selected="${isCapsule}" data-mc-mode="capsule"><i class="bx bx-history" aria-hidden="true"></i>This Day</button>
+          <button type="button" class="mc-tab${!isCapsule ? " is-active" : ""}" role="tab" aria-selected="${!isCapsule}" data-mc-mode="backlog"><i class="bx bx-shuffle" aria-hidden="true"></i>Backlog</button>
         </div>
-        ${parts.coverHtml}
-        <div class="ban-b-copy" aria-live="polite">${parts.copyHtml}</div>
-        <div class="ban-b-actions">${parts.actionsHtml}</div>
-      </div>
-    </div>`;
-  }
+        <button type="button" class="mc-arrow" data-mc-action="toggle-mode" aria-label="Previous mode"><i class="bx bx-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="mc-arrow" data-mc-action="toggle-mode" aria-label="Next mode"><i class="bx bx-chevron-right" aria-hidden="true"></i></button>
+      `
+      : `
+        <div class="mc-tabs" role="tablist" aria-label="Moment Capsule mode">
+          <button type="button" class="mc-tab is-active" role="tab" aria-selected="true" data-mc-mode="backlog"><i class="bx bx-shuffle" aria-hidden="true"></i>Backlog</button>
+        </div>
+      `;
 
-  function renderTimelineBanner(opts = {}) {
-    const mount = document.getElementById("timelineBannerMount");
-    if (!mount) return;
-    if (!timelineBannerBacklog) timelineBannerBacklog = buildTimelineBannerBacklogPool();
-    updateTimelineBannerTrigger();
-    let restoreSelector = "";
-    const activeEl = document.activeElement;
-    if (activeEl && mount.contains(activeEl)) {
-      if (activeEl.hasAttribute("data-banner-mode")) {
-        restoreSelector = `[data-banner-mode="${activeEl.getAttribute("data-banner-mode")}"]`;
-      } else if (activeEl.hasAttribute("data-banner-arrow")) {
-        restoreSelector = `[data-banner-arrow="${activeEl.getAttribute("data-banner-arrow")}"]`;
-      } else if (activeEl.hasAttribute("data-banner-shuffle")) {
-        restoreSelector = "[data-banner-shuffle]";
-      } else if (activeEl.hasAttribute("data-banner-revisit")) {
-        restoreSelector = "[data-banner-revisit]";
-      }
-    }
-    mount.innerHTML = buildTimelineBannerBodyHtml(!!opts.animateIn);
-    if (restoreSelector) {
-      const nextFocus = mount.querySelector(restoreSelector);
-      if (nextFocus && typeof nextFocus.focus === "function") {
-        nextFocus.focus({ preventScroll: true });
-      }
-    }
-    if (opts.animateIn && !timelineBannerPrefersReducedMotion()) {
-      const body = mount.querySelector(".ban-b-body");
-      if (body) {
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => body.classList.remove("is-swapping"));
-        });
-      }
-    }
-  }
+    host.innerHTML = `
+      <aside class="spins-moment-capsule" aria-label="SosaSpins Moment Capsule">
+        <div class="mc-titlebar">
+          <div class="mc-title"><span class="mc-title-dot" aria-hidden="true"></span>SosaSpins &middot; Moment Capsule</div>
+          <div class="mc-controls">${tabsHtml}</div>
+        </div>
+        <div class="mc-body">
+          <div class="mc-stamp">
+            <div class="mc-stamp-day">${esc(stampDay)}</div>
+            <div class="mc-stamp-month">${esc(stampMonth)}</div>
+            <div class="mc-stamp-meta">${esc(stampMeta)}</div>
+          </div>
+          ${coverHtml}
+          <div class="mc-copy">
+            <p class="mc-prompt">${promptHtml}</p>
+            <div class="mc-meta">${metaText}</div>
+          </div>
+          <div class="mc-actions">${actionsHtml}</div>
+        </div>
+      </aside>
+    `;
 
-  function setTimelineBannerMode(mode) {
-    const next = Number(mode);
-    const modes = getTimelineBannerAvailableModes();
-    if (!modes.includes(next) || next === timelineBannerMode) return;
-    timelineBannerMode = next;
-    renderTimelineBanner({ animateIn: true });
-  }
-
-  function cycleTimelineBannerMode(direction) {
-    const modes = getTimelineBannerAvailableModes();
-    if (modes.length < 2) return;
-    const idx = modes.indexOf(timelineBannerMode);
-    const nextIdx = (Math.max(0, idx) + (direction < 0 ? -1 : 1) + modes.length) % modes.length;
-    setTimelineBannerMode(modes[nextIdx]);
-  }
-
-  function shuffleTimelineBannerPick(btn) {
-    if (!timelineBannerBacklog || timelineBannerBacklog.entries.length <= 1) return;
-    if (timelineBannerSwapTimer) {
-      clearTimeout(timelineBannerSwapTimer);
-      timelineBannerSwapTimer = null;
-    }
-    timelineBannerShuffleRot = (timelineBannerShuffleRot + 180) % 360;
-    const icon = btn ? btn.querySelector("i.bx") : null;
-    if (icon) icon.style.transform = `rotate(${timelineBannerShuffleRot}deg)`;
-    const mount = document.getElementById("timelineBannerMount");
-    const body = mount ? mount.querySelector(".ban-b-body") : null;
-    const advance = () => {
-      const total = timelineBannerBacklogOrder.length;
-      if (total > 1) {
-        timelineBannerBacklogPointer = (timelineBannerBacklogPointer + 1) % total;
-      }
-      renderTimelineBanner({ animateIn: true });
-    };
-    if (!body || timelineBannerPrefersReducedMotion()) {
-      advance();
-      return;
-    }
-    body.classList.add("is-swapping");
-    timelineBannerSwapTimer = setTimeout(() => {
-      timelineBannerSwapTimer = null;
-      advance();
-    }, 140);
-  }
-
-  function handleTimelineBannerRevisit(spinId) {
-    if (!spinId) return;
-    const idStr = String(spinId);
-    const targetSpin = (Array.isArray(allEntries) ? allEntries : []).find((e) => e && String(e.id) === idStr);
-    if (targetSpin && typeof window.openEmbeddedRecordModal === "function") {
-      window.openEmbeddedRecordModal(targetSpin.artist, targetSpin.title);
-      return;
-    }
-    if (typeof window.jumpToSpinInTimeline === "function") {
-      window.jumpToSpinInTimeline(spinId);
-    }
-  }
-
-  function bindTimelineBannerEvents() {
-    const mount = document.getElementById("timelineBannerMount");
-    const trigger = document.getElementById("timelineBannerTrigger");
-    if (!mount || timelineBannerEventsBound) return;
-    timelineBannerEventsBound = true;
-    if (trigger) {
-      trigger.addEventListener("click", () => {
-        timelineBannerExpanded = !timelineBannerExpanded;
-        updateTimelineBannerTrigger();
+    if (!host.dataset.mcBound) {
+      host.dataset.mcBound = "1";
+      host.addEventListener("click", (e) => {
+        const stateRef = getMomentCapsuleState();
+        const modeBtn = e.target.closest("[data-mc-mode]");
+        if (modeBtn) {
+          const nextMode = modeBtn.dataset.mcMode;
+          if (nextMode && nextMode !== stateRef.mode) {
+            stateRef.mode = nextMode;
+            renderMomentCapsule();
+          }
+          return;
+        }
+        const actionBtn = e.target.closest("[data-mc-action]");
+        if (!actionBtn) return;
+        const action = actionBtn.dataset.mcAction;
+        if (action === "toggle-mode") {
+          stateRef.mode = stateRef.mode === "capsule" ? "backlog" : "capsule";
+          renderMomentCapsule();
+        } else if (action === "shuffle-capsule") {
+          stateRef.capsuleCursor += 1;
+          renderMomentCapsule();
+        } else if (action === "shuffle") {
+          stateRef.backlogCursor += 1;
+          renderMomentCapsule();
+        } else if (action === "revisit") {
+          const spinId = Number(actionBtn.dataset.spinId);
+          if (spinId && typeof window.jumpToSpinInTimeline === "function") {
+            window.jumpToSpinInTimeline(spinId);
+          }
+        }
       });
     }
-    mount.addEventListener("click", (e) => {
-      const closeBtn = e.target.closest("[data-banner-close]");
-      if (closeBtn) {
-        timelineBannerExpanded = false;
-        updateTimelineBannerTrigger();
-        return;
-      }
-      const modeBtn = e.target.closest("[data-banner-mode]");
-      if (modeBtn) {
-        setTimelineBannerMode(parseInt(modeBtn.getAttribute("data-banner-mode"), 10));
-        return;
-      }
-      const arrowBtn = e.target.closest("[data-banner-arrow]");
-      if (arrowBtn) {
-        cycleTimelineBannerMode(arrowBtn.getAttribute("data-banner-arrow") === "prev" ? -1 : 1);
-        return;
-      }
-      const shuffleBtn = e.target.closest("[data-banner-shuffle]");
-      if (shuffleBtn) {
-        shuffleTimelineBannerPick(shuffleBtn);
-        return;
-      }
-      const revisitBtn = e.target.closest("[data-banner-revisit]");
-      if (revisitBtn) {
-        handleTimelineBannerRevisit(revisitBtn.getAttribute("data-banner-revisit"));
-      }
-    });
-    mount.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      const tag = (e.target && e.target.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (getTimelineBannerAvailableModes().length < 2) return;
-      e.preventDefault();
-      cycleTimelineBannerMode(e.key === "ArrowLeft" ? -1 : 1);
-    });
-  }
-
-  function syncTimelineBannerVisibility() {
-    // Ribbon sits above both columns, so it remains visible in Cover Flow as well.
-  }
-
-  function refreshTimelineBanner() {
-    const mount = document.getElementById("timelineBannerMount");
-    if (!mount) return;
-    if (timelineBannerSwapTimer) {
-      clearTimeout(timelineBannerSwapTimer);
-      timelineBannerSwapTimer = null;
-    }
-    timelineBannerCapsule = computeTimelineBannerCapsule();
-    timelineBannerBacklog = buildTimelineBannerBacklogPool();
-    timelineBannerBacklogOrder = shuffleTimelineBannerIndices(timelineBannerBacklog.entries.length);
-    timelineBannerBacklogPointer = 0;
-    timelineBannerShuffleRot = 0;
-    const modes = getTimelineBannerAvailableModes();
-    if (!modes.includes(timelineBannerMode)) timelineBannerMode = modes[0];
-    bindTimelineBannerEvents();
-    renderTimelineBanner();
-    syncTimelineBannerVisibility();
   }
 
   // ============================================================
@@ -13127,7 +12981,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       } else {
         const initialCount = Math.min(FEED_PAGE_SIZE, currentFeedEntries.length);
         renderedFeedCount = initialCount;
-        feed.innerHTML = currentFeedEntries.slice(0, initialCount).map(renderSpinRowHtml).join("");
+        const rowsHtml = currentFeedEntries.slice(0, initialCount).map(renderSpinRowHtml);
+        if (rowsHtml.length >= 2) {
+          rowsHtml.splice(2, 0, `<div id="spinsMomentCapsuleHost" class="spins-moment-capsule-host"></div>`);
+        }
+        feed.innerHTML = rowsHtml.join("");
+        renderMomentCapsule();
         setupFeedSentinel();
       }
 
