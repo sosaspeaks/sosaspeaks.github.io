@@ -12697,11 +12697,11 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     const curMonthKey = curMonthName.toLowerCase();
     const todayDoy = getDayOfYearIndex(curMonth, curDay);
 
-    // Mode 1: Time Capsule across all years (closest spins date-wise, shuffleable pool)
+    // Mode 1: Time Capsule across past years (closest spins date-wise, shuffleable pool)
     const candidateSpins = [];
     (allEntries || []).forEach((s) => {
       const ymd = parseSpinLogYmd(s && s.log_date);
-      if (!ymd) return;
+      if (!ymd || ymd.year >= curYear) return;
       const doy = getDayOfYearIndex(ymd.month, ymd.day);
       const rawDiff = Math.abs(doy - todayDoy);
       const dist = Math.min(rawDiff, 366 - rawDiff);
