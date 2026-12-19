@@ -1211,3 +1211,307 @@ body.dark-mode .aero-select-portal-menu::-webkit-scrollbar-thumb,
     transition: none;
   }
 }
+
+/* ==========================================================================
+   READING PROGRESS HAIRLINE (Global Top-Edge Scroll Indicator)
+   ========================================================================== */
+.sosa-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  z-index: 2147482000;
+  pointer-events: none;
+  background: transparent;
+}
+
+.sosa-scroll-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #38bdf8 0%, #10b981 55%, #34d399 100%);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.sosa-scroll-progress.is-active .sosa-scroll-progress-fill {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   GLOBAL AERO FOOTER (Logo 1 + Horizon Bar — All Portals)
+   ========================================================================== */
+footer.footer.sosa-global-footer {
+  display: block !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100%;
+  margin-top: 3.5rem;
+  margin-bottom: 2.25rem;
+  padding: 0 !important;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(241, 247, 253, 0.9) 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  position: relative;
+  overflow: hidden;
+  text-align: left !important;
+  color: #0f172a;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+footer.footer.sosa-global-footer::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #38bdf8 0%, #10b981 50%, #34d399 100%);
+  pointer-events: none;
+}
+
+.sosa-footer-main {
+  display: grid;
+  grid-template-columns: 1.35fr 1.65fr 1fr;
+  gap: 28px;
+  padding: 24px 28px 20px;
+  align-items: start;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sosa-footer-brand-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.sosa-footer-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+  object-fit: contain;
+}
+
+.sosa-footer-logo.is-dark {
+  display: none;
+}
+
+.sosa-footer-bio {
+  margin: 10px 0 0;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #475569;
+  max-width: 34ch;
+}
+
+.sosa-footer-col-title {
+  font-family: 'Noto Sans Mono', monospace;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  margin: 0 0 10px;
+}
+
+.sosa-footer-portals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 18px;
+}
+
+.sosa-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1e293b;
+  text-decoration: none;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.sosa-footer-link:hover {
+  color: #059669;
+}
+
+.sosa-footer-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #10b981;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.sosa-footer-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.sosa-footer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #065f46;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(236, 253, 245, 0.9) 48%,
+    rgba(209, 250, 229, 0.86) 52%,
+    rgba(236, 253, 245, 0.94) 100%
+  );
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 1px 3px rgba(15, 23, 42, 0.08);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.sosa-footer-pill:hover {
+  border-color: #10b981;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 10px rgba(16, 185, 129, 0.28);
+  transform: translateY(-1px);
+}
+
+.sosa-footer-statusbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 28px 13px;
+  background: linear-gradient(180deg, rgba(226, 238, 249, 0.72) 0%, rgba(214, 231, 245, 0.8) 100%);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #475569;
+}
+
+.sosa-footer-status-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Noto Sans Mono', monospace;
+  font-size: 0.7rem;
+  color: #475569;
+}
+
+.sosa-footer-status-meta a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sosa-footer-status-meta a:hover {
+  color: #059669;
+}
+
+/* Dark Mode Parity */
+body.dark-mode footer.footer.sosa-global-footer,
+.dark-mode footer.footer.sosa-global-footer {
+  background: linear-gradient(180deg, rgba(24, 36, 56, 0.94) 0%, rgba(13, 21, 36, 0.96) 100%) !important;
+  border-color: rgba(148, 195, 255, 0.2) !important;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0;
+}
+
+body.dark-mode .sosa-footer-logo.is-light,
+.dark-mode .sosa-footer-logo.is-light {
+  display: none;
+}
+
+body.dark-mode .sosa-footer-logo.is-dark,
+.dark-mode .sosa-footer-logo.is-dark {
+  display: block;
+}
+
+body.dark-mode .sosa-footer-bio,
+.dark-mode .sosa-footer-bio,
+body.dark-mode .sosa-footer-col-title,
+.dark-mode .sosa-footer-col-title {
+  color: #94a3b8;
+}
+
+body.dark-mode .sosa-footer-link,
+.dark-mode .sosa-footer-link {
+  color: #cbd5e1;
+}
+
+body.dark-mode .sosa-footer-link:hover,
+.dark-mode .sosa-footer-link:hover,
+body.dark-mode .sosa-footer-status-meta a:hover,
+.dark-mode .sosa-footer-status-meta a:hover {
+  color: #34d399;
+}
+
+body.dark-mode .sosa-footer-pill,
+.dark-mode .sosa-footer-pill {
+  color: #a7f3d0;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.28) 0%,
+    rgba(5, 150, 105, 0.22) 48%,
+    rgba(6, 78, 59, 0.38) 52%,
+    rgba(16, 185, 129, 0.24) 100%
+  );
+  border-color: rgba(52, 211, 153, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+body.dark-mode .sosa-footer-statusbar,
+.dark-mode .sosa-footer-statusbar {
+  background: rgba(9, 15, 28, 0.68);
+  border-top-color: rgba(148, 195, 255, 0.14);
+  color: #94a3b8;
+}
+
+body.dark-mode .sosa-footer-status-meta,
+.dark-mode .sosa-footer-status-meta {
+  color: #94a3b8;
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .sosa-footer-main {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 20px 18px 18px;
+  }
+  .sosa-footer-statusbar {
+    padding: 10px 18px 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sosa-scroll-progress-fill,
+  .sosa-footer-link,
+  .sosa-footer-pill {
+    transition: none;
+  }
+}

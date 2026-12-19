@@ -181,11 +181,52 @@
     }
   }
 
+  function initReadingProgressHairline() {
+    if (!document.body || document.querySelector(".sosa-scroll-progress")) return;
+    const bar = document.createElement("div");
+    bar.className = "sosa-scroll-progress";
+    bar.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("div");
+    fill.className = "sosa-scroll-progress-fill";
+    bar.appendChild(fill);
+    document.body.appendChild(bar);
+
+    let scrollRaf = null;
+    function updateProgress() {
+      scrollRaf = null;
+      const doc = document.documentElement;
+      const scrollTop = window.scrollY || doc.scrollTop || 0;
+      const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
+      if (maxScroll < 120 || scrollTop <= 4) {
+        bar.classList.remove("is-active");
+        fill.style.transform = "scaleX(0)";
+        return;
+      }
+      const ratio = Math.min(1, Math.max(0, scrollTop / maxScroll));
+      bar.classList.add("is-active");
+      fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+
+    function scheduleProgress() {
+      if (scrollRaf !== null) return;
+      scrollRaf = requestAnimationFrame(updateProgress);
+    }
+
+    window.addEventListener("scroll", scheduleProgress, { passive: true });
+    window.addEventListener("resize", scheduleProgress, { passive: true });
+    updateProgress();
+  }
+
   window.refreshAeroCapsules = scanCapsules;
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAeroCapsules);
-  } else {
+  function boot() {
     initAeroCapsules();
+    initReadingProgressHairline();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
 })();
