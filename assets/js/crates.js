@@ -1416,14 +1416,6 @@ document.addEventListener("DOMContentLoaded", async () => {
               ? `<a href="/challenge" class="turntable-source-link" style="color:#059669;"><i class='bx bx-check-circle'></i> Queued in Challenge Backlog →</a>`
               : ""
           }
-          ${
-            (() => {
-              const effId = resolveLinkedSpinId(single);
-              return effId
-                ? `<button type="button" data-open-spin-id="${escapeHtml(effId)}" class="turntable-source-link turntable-logged-link" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;"><i class='bx bx-disc'></i> ${loggedSelf ? "View Linked Spin" : "View Parent LP"}</button>`
-                : "";
-            })()
-          }
         </div>
       </div>
 
