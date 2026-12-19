@@ -10026,25 +10026,31 @@ document.addEventListener("DOMContentLoaded", async () => {
       const thumbCover = typeof getCoverThumbUrl === "function" ? getCoverThumbUrl(fullCover) : fullCover;
       const lblColor = single.label_color || "#f59e0b";
       const hasAudio = !!(single.audio_url && /^https?:\/\//i.test(single.audio_url));
-      const ratingBadge = linkedSpin && linkedSpin.rating ? ` (${Number(linkedSpin.rating).toFixed(1)}★)` : "";
+      const ratingNum = linkedSpin && linkedSpin.rating !== null && linkedSpin.rating !== undefined && Number(linkedSpin.rating) > 0
+        ? Number(linkedSpin.rating)
+        : null;
+      const ratingBadge = ratingNum !== null ? ` (${ratingNum.toFixed(1)}★)` : "";
+      const stickerHtml = `<span class="crate-ledge-sticker-spun" aria-hidden="true"><span class="crate-ledge-spun-val">${ratingNum !== null ? `${ratingNum.toFixed(1)}<span class="crate-ledge-spun-star">★</span>` : `<i class='bx bx-check'></i>`}</span></span>`;
       return `
         <button type="button" class="crate-strip-sleeve-item" data-crate-spun-idx="${idx}" title="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}${escapeHtml(ratingBadge)}">
           <div class="crate-strip-art-wrap">
             <span class="crate-strip-vinyl-peek" style="--vinyl-lbl:${escapeHtml(lblColor)};" aria-hidden="true"></span>
             <img src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="${escapeHtml(single.title)}" class="crate-strip-cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+            ${stickerHtml}
             ${hasAudio ? `<span class="crate-strip-play-chip" aria-hidden="true"><i class='bx bx-play'></i></span>` : ""}
           </div>
           <span class="crate-strip-title">${escapeHtml(single.title)}</span>
           <span class="crate-strip-artist">${escapeHtml(single.artist)}</span>
         </button>
       `;
-    }).join("");
+    });
 
+    const itemCards = Array.isArray(html) ? html : [];
     const remainingSlots = Math.max(0, quota - spunCount);
     const maxGhostRender = Math.min(remainingSlots, 12);
     for (let i = 0; i < maxGhostRender; i++) {
       const slotNum = spunCount + i + 1;
-      html += `
+      itemCards.push(`
         <div class="crate-strip-ghost-slot" aria-hidden="true">
           <div class="crate-strip-ghost-box">
             <i class='bx bx-disc' style="font-size:1.1rem; opacity:0.65;"></i>
@@ -10052,10 +10058,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <span class="crate-strip-ghost-label">Open slot</span>
         </div>
-      `;
+      `);
     }
     if (remainingSlots > maxGhostRender) {
-      html += `
+      itemCards.push(`
         <div class="crate-strip-ghost-slot" aria-hidden="true">
           <div class="crate-strip-ghost-box">
             <span>+${remainingSlots - maxGhostRender}</span>
@@ -10063,10 +10069,22 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <span class="crate-strip-ghost-label">Quota</span>
         </div>
-      `;
+      `);
     }
 
-    challengeCratesSleevesRow.innerHTML = html;
+    const ROW_SIZE = 10;
+    const rowsHtml = [];
+    for (let i = 0; i < itemCards.length; i += ROW_SIZE) {
+      const slice = itemCards.slice(i, i + ROW_SIZE);
+      rowsHtml.push(`
+        <div class="crate-strip-wall-row">
+          <div class="crate-strip-oak-ledge" aria-hidden="true"></div>
+          <div class="crate-strip-wall-items">${slice.join("")}</div>
+        </div>
+      `);
+    }
+
+    challengeCratesSleevesRow.innerHTML = rowsHtml.join("");
     challengeCratesSleevesRow._spunEntries = spunEntries;
   }
 

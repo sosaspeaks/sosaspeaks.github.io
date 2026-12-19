@@ -12401,3 +12401,168 @@ body.dark-mode .chal-crate-modal-memo {
     text-align: center;
   }
 }
+
+
+/* ============================================================
+   7" SINGLES COMPACT (68px) OAK-LEDGE SHELF & SPUN SPLIT STICKER
+   ============================================================ */
+#challengeCratesSleevesRow {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px !important;
+  padding-top: 4px;
+}
+
+.crate-strip-wall-row {
+  position: relative;
+  width: 100%;
+  padding: 0 8px;
+}
+
+.crate-strip-wall-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  align-items: flex-start;
+  position: relative;
+  z-index: 4;
+}
+
+/* Slim dark oak wall ledge tucked directly beneath the 82px 7" sleeves */
+.crate-strip-oak-ledge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 81px;
+  height: 12px;
+  z-index: 6;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      transparent 2px,
+      rgba(40, 20, 6, 0.12) 4px
+    ),
+    linear-gradient(180deg, #9a6939 0%, #7a4e24 46%, #593514 100%);
+  border: 1px solid rgba(255, 226, 190, 0.34);
+  box-shadow:
+    0 6px 14px rgba(48, 28, 10, 0.24),
+    inset 0 1px 0 rgba(255, 238, 210, 0.48),
+    inset 0 -1.5px 2px rgba(38, 18, 4, 0.45);
+  pointer-events: none;
+}
+
+body.dark-mode .crate-strip-oak-ledge {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 235, 210, 0.05) 0px,
+      transparent 2px,
+      rgba(0, 0, 0, 0.22) 4px
+    ),
+    linear-gradient(180deg, #6d4724 0%, #523318 48%, #38210d 100%);
+  border-color: rgba(255, 224, 184, 0.16);
+  box-shadow:
+    0 7px 16px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 230, 196, 0.2);
+}
+
+.crate-strip-wall-items .crate-strip-sleeve-item,
+.crate-strip-wall-items .crate-strip-ghost-slot {
+  width: 92px;
+}
+
+.crate-strip-wall-items .crate-strip-art-wrap,
+.crate-strip-wall-items .crate-strip-cover,
+.crate-strip-wall-items .crate-strip-ghost-box {
+  width: 82px;
+  height: 82px;
+}
+
+.crate-strip-wall-items .crate-strip-vinyl-peek {
+  width: 74px;
+  height: 74px;
+  top: 4px;
+  right: -12px;
+}
+
+.crate-strip-wall-items .crate-strip-art-wrap,
+.crate-strip-wall-items .crate-strip-ghost-box {
+  margin-bottom: 15px;
+}
+
+.crate-strip-wall-items .crate-strip-art-wrap {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crate-strip-wall-items .crate-strip-sleeve-item:hover .crate-strip-art-wrap,
+.crate-strip-wall-items .crate-strip-sleeve-item:focus-visible .crate-strip-art-wrap {
+  transform: translateY(-3px);
+}
+
+/* Micro Crates.html SPUN Split Rating Sticker for 68px 7" sleeves */
+.crate-ledge-sticker-spun {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.32);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.crate-ledge-spun-tag {
+  background: #059669;
+  color: #ffffff;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.44rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.crate-ledge-spun-val {
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.52rem;
+  font-weight: 700;
+  padding: 2px 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.crate-ledge-spun-star {
+  color: #f59e0b;
+  font-size: 0.46rem;
+}
+
+body.dark-mode .crate-ledge-sticker-spun {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48);
+}
+
+body.dark-mode .crate-ledge-spun-val {
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
+}
+
+@media (max-width: 768px) {
+  .crate-strip-oak-ledge {
+    display: none;
+  }
+  .crate-strip-wall-items .crate-strip-art-wrap,
+  .crate-strip-wall-items .crate-strip-ghost-box {
+    margin-bottom: 4px;
+  }
+}
