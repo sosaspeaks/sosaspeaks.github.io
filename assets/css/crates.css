@@ -1914,21 +1914,6 @@ body.dark-mode .turntable-logged-pill {
   font-weight: 700;
 }
 
-.record-45-logged-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 800;
-  color: #047857;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.32);
-  vertical-align: middle;
-}
-
 body.dark-mode .record-45-logged-badge {
   color: #6ee7b7;
   background: rgba(16, 185, 129, 0.2);

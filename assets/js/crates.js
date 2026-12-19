@@ -1274,7 +1274,6 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span class="record-45-artist-name">${escapeHtml(single.artist)}${single.release_year ? ` · ${escapeHtml(single.release_year)}` : ""}</span>
               <span class="record-45-artist-tags">
                 ${hasBSide ? `<span class="ledge-ab-tag" title="B-Side: ${escapeHtml(single.b_side_title)}">A/B</span>` : ""}
-                ${effectiveSpinId ? `<button type="button" data-open-spin-id="${escapeHtml(effectiveSpinId)}" class="record-45-logged-badge" title="${loggedSelf ? "View linked spin" : "View parent release spin"}">${loggedSelf ? "Spin" : "LP"}</button>` : ""}
               </span>
             </div>
             ${subMetaLine ? `<div class="record-45-descriptors" title="${escapeHtml(subMetaLine)}">${escapeHtml(subMetaLine)}</div>` : ""}
