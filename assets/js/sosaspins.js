@@ -8257,6 +8257,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
   }
 
+  let sotdWidgetLoaded = false;
+
   function renderSotdSidebarWidget() {
     const widgetEl = document.getElementById("sotdSidebarWidget");
     if (!widgetEl) return;
@@ -8269,6 +8271,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       || null;
 
     if (!activeEntry) {
+      // Keep the first-paint shimmer skeleton visible until loadSotdSidebarWidget() settles
+      if (!sotdWidgetLoaded) return;
+      widgetEl.removeAttribute("aria-busy");
       if (isAdmin) {
         widgetEl.style.display = "flex";
         widgetEl.innerHTML = `
@@ -8289,6 +8294,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
 
     sotdWidgetSelectedDate = activeEntry.entry_date;
+    widgetEl.removeAttribute("aria-busy");
     const coverSrc = normalizeLegacyStorageUrl(activeEntry.cover_url) || "assets/images/spins/placeholder.png";
     const hasAudio = !!(activeEntry.audio_url && activeEntry.audio_url.trim());
     const dowLetters = ["S", "M", "T", "W", "T", "F", "S"];
@@ -8393,11 +8399,13 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         .order("entry_date", { ascending: false })
         .limit(14);
       if (error || !Array.isArray(data)) {
+        sotdWidgetLoaded = true;
         sotdWidgetEntriesByDate = new Map();
         sotdWidgetLatestList = [];
         renderSotdSidebarWidget();
         return;
       }
+      sotdWidgetLoaded = true;
       sotdWidgetLatestList = data.map(row => ({
         ...row,
         entry_date: String(row.entry_date || "").slice(0, 10)
@@ -8405,6 +8413,8 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       sotdWidgetEntriesByDate = new Map(sotdWidgetLatestList.map(r => [r.entry_date, r]));
       renderSotdSidebarWidget();
     } catch (_) {
+      sotdWidgetLoaded = true;
+      widgetEl.removeAttribute("aria-busy");
       widgetEl.style.display = "none";
     }
   }

@@ -30,7 +30,7 @@
     <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
-    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220b">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220d">
     <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261218a">
     <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261216a">
     <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
@@ -355,7 +355,30 @@
       </div>
 
       <!-- Song of the Day Sidebar Widget (Widget 3: Today + 7-Day Mini Strip) -->
-      <div class="sidebar-card aero-card sotd-sidebar-widget" id="sotdSidebarWidget" style="display: none;"></div>
+      <div class="sidebar-card aero-card sotd-sidebar-widget" id="sotdSidebarWidget" aria-busy="true">
+        <div class="sotd-w-head">
+          <h3 class="sidebar-heading"><i class='bx bxs-music' style="color:#10b981;"></i> Song of the Day</h3>
+          <a href="/sotd" class="sotd-w-cal-link">Full Calendar ↗</a>
+        </div>
+        <div class="sotd-w-row" role="status" aria-label="Loading Song of the Day">
+          <div class="sotd-skel-art portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sotd-w-meta sotd-skel-meta" aria-hidden="true">
+            <div class="sotd-skel-bar is-date portal-skel-shimmer"></div>
+            <div class="sotd-skel-bar is-title portal-skel-shimmer"></div>
+            <div class="sotd-skel-bar is-artist portal-skel-shimmer"></div>
+          </div>
+          <div class="sotd-skel-orb portal-skel-shimmer" aria-hidden="true"></div>
+        </div>
+        <div class="sotd-w-strip sotd-skel-strip" aria-hidden="true">
+          <div class="sotd-skel-day"><span class="sotd-w-dow">S</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">M</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">T</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">W</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">T</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">F</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">S</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+        </div>
+      </div>
       <div class="sidebar-card aero-card">
         <div class="top-artists-header">
           <h3 class="sidebar-heading">Top Artists</h3>
@@ -365,20 +388,39 @@
           </div>
         </div>
         <div id="topArtistsList" class="top-artists-container">
+          <div class="sidebar-skel-stack" aria-hidden="true">
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+          </div>
         </div>
       </div>
             <!-- Artist Cloud Widget -->
       <div class="sidebar-card aero-card">
         <h3 class="sidebar-heading">Artists</h3>
         <div id="artistCloud" class="cloud-container">
-          <!-- Artist Cloud (Content) -->
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 96px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 74px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 82px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 68px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 90px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 78px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 64px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 86px;" aria-hidden="true"></span>
         </div>
       </div>
       <!-- Rating Scale & Distribution Widget -->
       <div class="sidebar-card aero-card">
         <h3 class="sidebar-heading"><i class='bx bxs-star-half'></i> Rating Scale</h3>
         <div id="ratingDistributionWidget" class="rating-dist-list">
-          <!-- rating distribution rows injected here -->
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
         </div>
       </div>
       <div class="sidebar-card aero-card">
@@ -388,15 +430,36 @@
             <i class='bx bx-git-branch' aria-hidden="true"></i> Atlas ↗
           </a>
         </div>
-        <div class="cloud-container" id="genreCloud"></div>
+        <div class="cloud-container" id="genreCloud">
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 88px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 112px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 66px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 76px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 94px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 84px;" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="sidebar-card aero-card">
         <h3 class="sidebar-heading">Descriptors</h3>
-        <div class="cloud-container" id="descriptorCloud"></div>
+        <div class="cloud-container" id="descriptorCloud">
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 78px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 92px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 70px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 84px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 68px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 96px;" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="sidebar-card">
         <h3 class="sidebar-heading">Release Years</h3>
-        <div class="category-group" id="yearCloud"></div>
+        <div class="category-group" id="yearCloud">
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+        </div>
       </div>
     </aside>
   </section>
@@ -1223,7 +1286,7 @@
 
   <script src="assets/js/crates-core.js?v=20261219a"></script>
   <script src="assets/js/genre-hierarchy-modal.js?v=20261219a"></script>
-  <script src="assets/js/sosaspins.js?v=20261220b"></script>
+  <script src="assets/js/sosaspins.js?v=20261220c"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261219a"></script>
   <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>

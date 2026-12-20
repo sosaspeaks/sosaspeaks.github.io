@@ -2295,6 +2295,91 @@ body .spins-sidebar-column .sotd-w-strip {
   padding-top: 0 !important;
 }
 
+/* Song of the Day first-paint loading skeleton (matches exact 56px art + 7-day strip) */
+.sotd-skel-art {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.sotd-skel-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sotd-skel-bar {
+  height: 10px;
+  border-radius: 999px;
+}
+
+.sotd-skel-bar.is-date {
+  width: 56%;
+  height: 8px;
+}
+
+.sotd-skel-bar.is-title {
+  width: 82%;
+  height: 12px;
+}
+
+.sotd-skel-bar.is-artist {
+  width: 64%;
+  height: 10px;
+}
+
+.sotd-skel-orb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sotd-skel-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.sotd-skel-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+}
+
+/* First-paint skeletons for Top Artists, Clouds, Rating Scale, and Years */
+.sidebar-skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.sidebar-skel-row {
+  width: 100%;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.sidebar-skel-rating {
+  width: 100%;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.sidebar-skel-chip {
+  display: inline-block;
+  height: 26px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.sidebar-skel-chip.is-year {
+  width: 56px;
+}
+
 /* Right-aligned tabular figures on sidebar counts & rating distribution */
 .spins-sidebar-column .rating-dist-count,
 .spins-sidebar-column .top-artist-score,
