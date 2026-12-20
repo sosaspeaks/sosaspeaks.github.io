@@ -599,7 +599,11 @@ body.dark-mode .taskbar-tooltip::after {
 
 /* Reserve comfortable bottom space for floating corners & align .to-top opposite the dock */
 body {
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+footer.footer.sosa-global-footer {
+  margin-bottom: 1.5rem !important;
 }
 
 .to-top.active {

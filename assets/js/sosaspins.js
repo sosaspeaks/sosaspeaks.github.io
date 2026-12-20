@@ -809,6 +809,7 @@ const batchFetchRuntimesBtn = document.getElementById("batchFetchRuntimesBtn");
   const coverDatalist = document.getElementById("coverPathSuggestions");
 
   let allEntries = [];
+  let hasLoadedSpins = false;
   let _entryIndexMap = null;
   let _entryIndexRef = null;
   let _entryIndexLen = -1;
@@ -1008,8 +1009,10 @@ function getDominantColorFromImg(imgUrl) {
   sb.auth.onAuthStateChange((_event, newSession) => {
     isAdmin = isFullAdminSession(newSession);
     updateAdminVisibility();
-    if (typeof applyFilters === "function") applyFilters(false);
-    else if (typeof renderFeed === "function") renderFeed(allEntries);
+    if (hasLoadedSpins) {
+      if (typeof applyFilters === "function") applyFilters(false);
+      else if (typeof renderFeed === "function") renderFeed(allEntries);
+    }
     if (typeof renderGrid === "function") renderGrid();
     if (typeof renderTopArtistsView === "function" && activeTop100Tab === "artists") renderTopArtistsView();
   });
@@ -4717,6 +4720,7 @@ function getDominantColorFromImg(imgUrl) {
 
       allEntriesById = null;
       top100SpinsLoaded = true;
+      hasLoadedSpins = true;
       await prefetchReviewPreviews(allEntries);
       buildActiveRecalibrateMap();
       buildSidebarWidgets(allEntries);
@@ -12993,8 +12997,58 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       currentFeedEntries = entries || [];
       renderedFeedCount = 0;
 
+      feed.removeAttribute("aria-busy");
       if (currentFeedEntries.length === 0) {
-        feed.innerHTML = `<div style="padding: 2rem; text-align: center; color: var(--text-color); opacity: 0.7;">No spins match your filter.</div>`;
+        const searchTerm = searchInput ? searchInput.value.trim() : "";
+        const hasSidebarFilter = Boolean(activeFilter && activeFilter.type && activeFilter.value);
+        const hasFormatFilter = Boolean(currentFormat && String(currentFormat).toLowerCase() !== "all");
+        const hasAnyFilter = Boolean(searchTerm || hasSidebarFilter || hasFormatFilter);
+        const safeEsc = (str) =>
+          typeof escapeHtml === "function"
+            ? escapeHtml(str)
+            : (SOSA_SHARED.escapeHtml ? SOSA_SHARED.escapeHtml(str) : String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
+        const activeParts = [];
+        if (searchTerm) activeParts.push(`“${safeEsc(searchTerm)}”`);
+        if (hasSidebarFilter) activeParts.push(`${safeEsc(activeFilter.type)}: ${safeEsc(activeFilter.value)}`);
+        if (hasFormatFilter) activeParts.push(safeEsc(currentFormat));
+        const emptyTitle = hasAnyFilter
+          ? `No spins match ${activeParts.join(" in ")}`
+          : "No spins logged yet";
+        const emptyCopy = hasAnyFilter
+          ? "Try widening your format filter to All, or clear active filters to return to the full listening diary."
+          : "Spins added to the archive will appear here with cover art, ratings, and listening notes.";
+        const emptyAction = hasAnyFilter
+          ? `<div class="spins-empty-actions">
+               <button type="button" class="spins-empty-cta" id="spinsEmptyClearBtn">
+                 <i class="bx bx-reset" aria-hidden="true"></i> Clear filters
+               </button>
+             </div>`
+          : "";
+        feed.innerHTML = `
+          <div class="spins-empty-state" role="status">
+            <div class="spins-empty-icon" aria-hidden="true"><i class="bx bx-disc"></i></div>
+            <h3 class="spins-empty-title">${emptyTitle}</h3>
+            <p class="spins-empty-copy">${emptyCopy}</p>
+            ${emptyAction}
+          </div>
+        `;
+        const clearBtn = document.getElementById("spinsEmptyClearBtn");
+        if (clearBtn) {
+          clearBtn.addEventListener("click", () => {
+            if (searchInput) searchInput.value = "";
+            if (hasFormatFilter) {
+              currentFormat = "all";
+              filterPills.forEach((p) => {
+                p.classList.toggle("active-filter", (p.getAttribute("data-filter") || "").toLowerCase() === "all");
+              });
+            }
+            if (typeof clearActiveFilter === "function") {
+              clearActiveFilter();
+            } else {
+              applyFilters(true);
+            }
+          });
+        }
         teardownFeedSentinel();
       } else {
         const initialCount = Math.min(FEED_PAGE_SIZE, currentFeedEntries.length);
@@ -14101,6 +14155,7 @@ if (addTrackRatingRowBtn && trackRatingsList) {
 
   function applyFilters(animateFade = false) {
     if (document.getElementById("top100DedicatedPage")) return;
+    if (!hasLoadedSpins) return;
     const val = searchInput ? searchInput.value.toLowerCase() : "";
     const activeFormat = (currentFormat || "all").toLowerCase();
 

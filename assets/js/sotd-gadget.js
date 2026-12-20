@@ -583,11 +583,12 @@
   }
 
   async function boot() {
-    // Initial state: desktop starts expanded (unless user minimized), mobile starts collapsed as pill
+    // Initial state: collapsed as compact Aero pill on both desktop & mobile so it never
+    // occludes essay cards; desktop auto-expands only if the user explicitly expanded it ("0").
     if (isMobileViewport()) {
       isMinimized = true;
     } else {
-      isMinimized = safeStorageGet(localStorage, MIN_PREF_KEY) === "1";
+      isMinimized = safeStorageGet(localStorage, MIN_PREF_KEY) !== "0";
     }
 
     await Promise.all([fetchRecentSotd().catch(() => {}), detectAdminState()]);
@@ -602,7 +603,7 @@
         if (nowMobile) {
           isMinimized = true;
         } else {
-          isMinimized = safeStorageGet(localStorage, MIN_PREF_KEY) === "1";
+          isMinimized = safeStorageGet(localStorage, MIN_PREF_KEY) !== "0";
         }
         if (gadgetEl) renderWidget();
       }
