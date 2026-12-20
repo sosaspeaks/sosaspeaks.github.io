@@ -3195,11 +3195,21 @@ function getDominantColorFromImg(imgUrl) {
 
     // 1. Normalize, sanitize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
     cleanText = cleanText.replace(/<(bilingual|blockquote)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
-      let blockHtml = match;
+      let processedInner = inner;
+      if (tag.toLowerCase() === "blockquote") {
+        // Convert plain Enter line breaks inside <blockquote> into <br>, while avoiding double-<br> on legacy manual <br>\n
+        processedInner = inner
+          .replace(/^[ \t]*\r?\n/, "")
+          .replace(/\r?\n[ \t]*$/, "")
+          .replace(/(<br\s*\/?>|<\/?(?:p|div|cite)\b[^>]*>)[ \t]*\r?\n/gi, "$1")
+          .replace(/\r?\n[ \t]*(<\/?(?:p|div|cite)\b[^>]*>)/gi, "$1")
+          .replace(/\r?\n/g, "<br>");
+      }
+      let blockHtml = `<${tag}${attrs}>${processedInner}</${tag}>`;
       if (!/data-(song|track|from)/i.test(attrs)) {
-        const childMatch = inner.match(/data-(song|track|from)=["']([^"']+)["']/i);
+        const childMatch = processedInner.match(/data-(song|track|from)=["']([^"']+)["']/i);
         if (childMatch) {
-          blockHtml = `<${tag}${attrs} data-song="${escapeHtml(childMatch[2])}">${inner}</${tag}>`;
+          blockHtml = `<${tag}${attrs} data-song="${escapeHtml(childMatch[2])}">${processedInner}</${tag}>`;
         }
       }
       let safeBlock = sanitizeMemoBlockHtml(blockHtml);
