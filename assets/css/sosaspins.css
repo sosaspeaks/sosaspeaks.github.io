@@ -17568,6 +17568,52 @@ body.dark-mode #logMemo.is-drop-target {
   max-width: 100%;
 }
 
+.memo-embed-media-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0.65rem 0;
+  max-width: 100%;
+}
+
+.memo-embed-media-row > .memo-embed-media {
+  margin: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.memo-embed-media-row > .memo-embed-media.is-size-xs {
+  max-width: min(100%, 150px);
+}
+
+.memo-embed-media-row > .memo-embed-media.is-size-sm {
+  max-width: min(100%, 220px);
+}
+
+.memo-embed-media-row > .memo-embed-media.is-size-md {
+  max-width: min(100%, 310px);
+}
+
+.memo-embed-media-row > .memo-embed-media.is-size-custom {
+  max-width: min(100%, var(--memo-img-w, 310px));
+}
+
+.memo-embed-media-row > .memo-embed-media.is-size-md .memo-embed-img-wrap,
+.memo-embed-media-row > .memo-embed-media .memo-embed-caption {
+  max-width: 100%;
+}
+
+.memo-embed-media-row > .memo-embed-media.is-size-full {
+  flex: 1 0 100%;
+  max-width: 100%;
+}
+
+.coverflow-wrapper .cf-memo-preview .memo-embed-media-row {
+  justify-content: center;
+  margin: 0.45rem 0;
+}
+
 .memo-embed-img-wrap {
   position: relative;
   display: inline-block;

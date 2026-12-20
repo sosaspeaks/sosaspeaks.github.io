@@ -3352,6 +3352,7 @@ function getDominantColorFromImg(imgUrl) {
       .replace(/<\/(blockquote|bilingual)>\s*(?:<br\s*\/?>\s*)+<(blockquote|bilingual)\b/gi, "</$1><$2")
       .replace(/(?:<br\s*\/?>\s*)+(<figure class="memo-embed-media")/gi, "$1")
       .replace(/(<\/figure>)(?:\s*<br\s*\/?>)+/gi, "$1")
+      .replace(/((?:<figure class="memo-embed-media\b[\s\S]*?<\/figure>\s*){2,})/gi, '<div class="memo-embed-media-row">$1</div>')
       .replace(/<(div|p)([^>]*)>(?:\s*<br\s*\/?>\s*)+/gi, "<$1$2>")
       .replace(/(?:\s*<br\s*\/?>\s*)+<\/(div|p)>/gi, "</$1>")
       .replace(/<\/(div|p)>\s*(?:<br\s*\/?>\s*)+<(div|p)/gi, "</$1><$2");
