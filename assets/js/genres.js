@@ -39,7 +39,7 @@
     sb: null,
     isAdmin: false,
     remoteRows: [],
-    remapFilter: "all", // "all" | "other" | "custom"
+    remapFilter: "unmapped", // "unmapped" | "all" | "custom"
     remapSelected: new Set(),
     remapTargetParent: "",
     entries: [],
@@ -248,8 +248,29 @@
     const totalGenres = state.knownGenres.length;
     const html = [];
 
+    const totalUnmapped = state.knownGenres.filter((g) => isUnmappedGenre(g)).length;
+    const remapBtn = getEl("genresModeRemapBtn");
+    if (remapBtn) {
+      remapBtn.innerHTML =
+        totalUnmapped > 0
+          ? `<i class="bx bx-transfer-alt" aria-hidden="true"></i> Remap <span class="genres-remap-badge">${totalUnmapped}</span>`
+          : `<i class="bx bx-transfer-alt" aria-hidden="true"></i> Remap`;
+    }
+
+    if (state.isAdmin && totalUnmapped > 0) {
+      html.push(`
+        <button type="button" class="genres-crate-btn is-unmapped-queue ${state.viewMode === "remap" && state.remapFilter === "unmapped" ? "is-active" : ""}" data-crate="__UNMAPPED__">
+          <span class="genres-crate-left">
+            <span class="genres-crate-dot" style="background:#f59e0b;"></span>
+            <span>Needs Mapping</span>
+          </span>
+          <span class="genres-crate-cnt">${totalUnmapped}</span>
+        </button>
+      `);
+    }
+
     html.push(`
-      <button type="button" class="genres-crate-btn ${state.selectedCrate === "__ALL__" ? "is-active" : ""}" data-crate="__ALL__">
+      <button type="button" class="genres-crate-btn ${state.selectedCrate === "__ALL__" && !(state.viewMode === "remap" && state.remapFilter === "unmapped") ? "is-active" : ""}" data-crate="__ALL__">
         <span class="genres-crate-left">
           <span class="genres-crate-dot" style="background:#059669;"></span>
           <span>All Crates</span>
@@ -275,6 +296,16 @@
     listEl.querySelectorAll(".genres-crate-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const picked = btn.getAttribute("data-crate") || "__ALL__";
+        if (picked === "__UNMAPPED__") {
+          state.selectedCrate = "__ALL__";
+          state.remapFilter = "unmapped";
+          state.viewMode = "remap";
+          getEl("genresModeTreeBtn")?.classList.remove("is-active");
+          getEl("genresModeColsBtn")?.classList.remove("is-active");
+          getEl("genresModeRemapBtn")?.classList.add("is-active");
+          renderAll();
+          return;
+        }
         state.selectedCrate = picked;
         if (picked !== "__ALL__") {
           state.selectedGenre = picked;
@@ -879,6 +910,13 @@
     ensureParentDatalist();
   }
 
+  function isUnmappedGenre(genreName) {
+    const clean = String(genreName || "").trim();
+    if (!clean) return false;
+    const root = Core.getParentCrateForGenre(clean, state.genreParentMap);
+    return !root || root === "Other";
+  }
+
   function isCustomOverride(genreName) {
     const key = Core.normalizeGenreKey(genreName);
     return (state.remoteRows || []).some((r) => Core.normalizeGenreKey(r.genre) === key);
@@ -1008,23 +1046,29 @@
     const q = state.searchQuery.trim().toLowerCase();
     const rootSet = new Set(Core.RYM_PARENT_CRATES.map((c) => c.id.toLowerCase()));
 
-    // Scope by selected crate unless __ALL__
-    const baseGenres = (
+    const allNonRoot = state.knownGenres.filter((g) => !rootSet.has(g.toLowerCase()));
+    const scopedGenres = (
       state.selectedCrate === "__ALL__"
         ? state.knownGenres
         : state.crateGenreLists.get(state.selectedCrate) || []
     ).filter((g) => !rootSet.has(g.toLowerCase()));
 
-    const otherCount = baseGenres.filter((g) => Core.getParentCrateForGenre(g, state.genreParentMap) === "Other").length;
-    const customCount = baseGenres.filter((g) => isCustomOverride(g)).length;
+    const unmappedAll = allNonRoot.filter((g) => isUnmappedGenre(g));
+    const customAll = allNonRoot.filter((g) => isCustomOverride(g));
 
-    const filtered = baseGenres.filter((g) => {
-      if (state.remapFilter === "other" && Core.getParentCrateForGenre(g, state.genreParentMap) !== "Other") {
-        return false;
-      }
-      if (state.remapFilter === "custom" && !isCustomOverride(g)) {
-        return false;
-      }
+    // If user lands on unmapped filter with 0 unmapped genres, auto-fall back to "all"
+    const activeFilter =
+      state.remapFilter === "unmapped" && unmappedAll.length === 0 ? "all" : state.remapFilter;
+
+    // "Needs Mapping" and "Custom" always scan the entire library so unmapped genres are never hidden by crate selection
+    const pool =
+      activeFilter === "unmapped"
+        ? unmappedAll
+        : activeFilter === "custom"
+        ? customAll
+        : scopedGenres;
+
+    const filtered = pool.filter((g) => {
       if (q) {
         const lin = (Core.resolveGenreLineage(g, state.genreParentMap) || []).join(" ").toLowerCase();
         if (!g.toLowerCase().includes(q) && !lin.includes(q)) return false;
@@ -1032,15 +1076,20 @@
       return true;
     });
 
+    // Sort Needs Mapping by most-used genres first so high-impact unmapped genres sit at the top
+    if (activeFilter === "unmapped") {
+      filtered.sort((a, b) => (state.usageCounts.get(b) || 0) - (state.usageCounts.get(a) || 0) || a.localeCompare(b));
+    }
+
     const selectedCount = state.remapSelected.size;
     const fb = state.lastAdminFeedback;
 
     remapEl.innerHTML = `
       <div class="genres-remap-toolbar">
         <div class="genres-remap-filters" role="group" aria-label="Remap queue filters">
-          <button type="button" class="genres-d-mini-btn ${state.remapFilter === "all" ? "is-active" : ""}" data-rfilter="all">All (${baseGenres.length})</button>
-          <button type="button" class="genres-d-mini-btn ${state.remapFilter === "other" ? "is-active" : ""}" data-rfilter="other">Other / Unsorted (${otherCount})</button>
-          <button type="button" class="genres-d-mini-btn ${state.remapFilter === "custom" ? "is-active" : ""}" data-rfilter="custom">Custom (${customCount})</button>
+          <button type="button" class="genres-d-mini-btn ${activeFilter === "unmapped" ? "is-active" : ""}" data-rfilter="unmapped">Needs Mapping (${unmappedAll.length})</button>
+          <button type="button" class="genres-d-mini-btn ${activeFilter === "all" ? "is-active" : ""}" data-rfilter="all">${state.selectedCrate === "__ALL__" ? "All Genres" : state.selectedCrate} (${scopedGenres.length})</button>
+          <button type="button" class="genres-d-mini-btn ${activeFilter === "custom" ? "is-active" : ""}" data-rfilter="custom">Custom (${customAll.length})</button>
         </div>
         <div class="genres-remap-bulk">
           <button type="button" class="genres-d-mini-btn" id="genresRemapSelectAllBtn">Select Visible (${filtered.length})</button>
@@ -1067,7 +1116,8 @@
                 .map((g) => {
                   const checked = state.remapSelected.has(g);
                   const count = state.usageCounts.get(g) || 0;
-                  const parent = Core.getImmediateParent(g, state.genreParentMap) || "Other";
+                  const parent = Core.getImmediateParent(g, state.genreParentMap);
+                  const unmapped = isUnmappedGenre(g);
                   const custom = isCustomOverride(g);
                   return `
                     <div class="genres-remap-row ${checked ? "is-checked" : ""}" data-rgenre="${escapeHtml(g)}">
@@ -1080,7 +1130,7 @@
                       </button>
                       <div class="genres-remap-parent-cell">
                         <span class="genres-remap-arrow" aria-hidden="true">↳</span>
-                        <span class="genres-remap-parent-tag">${escapeHtml(parent)}</span>
+                        <span class="genres-remap-parent-tag ${unmapped ? "is-unmapped" : ""}">${escapeHtml(parent || "Unmapped")}</span>
                         ${custom ? `<span class="genres-remap-custom-tag">Custom</span>` : ""}
                       </div>
                       <div class="genres-remap-row-actions">
@@ -1369,27 +1419,10 @@
 
     const releasesHtml = sortedItems.map(renderReleaseItem).join("");
 
-    // Child or sibling subgenres
-    const crateGenres = state.crateGenreLists.get(rootCrate) || [];
-    const directChildren = crateGenres.filter((g) => {
-      const p = Core.getImmediateParent(g, state.genreParentMap);
-      return p && p.toLowerCase() === genre.toLowerCase() && g.toLowerCase() !== genre.toLowerCase();
-    });
-
-    const parentOfGenre = Core.getImmediateParent(genre, state.genreParentMap);
-    const siblings = parentOfGenre
-      ? crateGenres.filter((g) => {
-          const p = Core.getImmediateParent(g, state.genreParentMap);
-          return p && p.toLowerCase() === parentOfGenre.toLowerCase() && g.toLowerCase() !== genre.toLowerCase();
-        })
-      : [];
-
-    const relatedTitle = directChildren.length ? "Child Subgenres" : "Sibling Subgenres";
-    const relatedList = (directChildren.length ? directChildren : siblings).slice(0, 12);
-
     const filterHref = pageUrl(`/sosaspins?genre=${encodeURIComponent(genre)}`);
     const countLabel = backlogItems.length > 0 ? `${spinItems.length}S · ${backlogItems.length}B` : "Releases";
     const isRootCrate = Core.RYM_PARENT_CRATES.some((c) => c.id.toLowerCase() === genre.toLowerCase());
+    const parentOfGenre = Core.getImmediateParent(genre, state.genreParentMap);
     const isCustom = isCustomOverride(genre);
     if (state.isAdmin) ensureParentDatalist();
 
@@ -1453,19 +1486,6 @@
         releasesHtml
           ? `<div class="${state.dossierView === "grid" ? "genres-d-covers genres-d-scroll-body" : "genres-d-release-list genres-d-scroll-body"}">${releasesHtml}</div>`
           : `<p class="genres-d-empty">No spins or backlog albums tagged under ${escapeHtml(genre)} yet.</p>`
-      }
-
-      ${
-        relatedList.length
-          ? `
-            <div class="genres-d-label">${relatedTitle}</div>
-            <div class="genres-d-chips">
-              ${relatedList
-                .map((g) => `<button type="button" class="genres-d-chip" data-genre="${escapeHtml(g)}">${escapeHtml(g)}</button>`)
-                .join("")}
-            </div>
-          `
-          : ""
       }
 
       <a href="${escapeHtml(filterHref)}" class="genres-d-cta">
@@ -1730,6 +1750,7 @@
         getEl("genresModeRemapBtn")?.classList.remove("is-active");
       }
       if (state.genreParentMap) {
+        renderCrateRail();
         renderStage();
         renderDossier();
       }

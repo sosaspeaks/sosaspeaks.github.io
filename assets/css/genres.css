@@ -632,7 +632,8 @@
 }
 
 .genres-d-scroll-body {
-  max-height: 280px;
+  flex: 1 1 0;
+  min-height: 180px;
   overflow-y: auto;
   padding-right: 3px;
 }
@@ -1274,6 +1275,46 @@ body.dark-mode .genres-d-admin-feedback.is-error {
   border: 1px solid rgba(16, 185, 129, 0.28);
   padding: 2px 8px;
   border-radius: 999px;
+}
+
+.genres-remap-parent-tag.is-unmapped {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.genres-remap-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: #f59e0b;
+  color: #ffffff;
+  text-shadow: none;
+}
+
+.genres-crate-btn.is-unmapped-queue:not(.is-active) {
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.85) 0%, rgba(253, 230, 138, 0.55) 100%);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #78350f;
+}
+
+body.dark-mode .genres-remap-parent-tag.is-unmapped {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+body.dark-mode .genres-crate-btn.is-unmapped-queue:not(.is-active) {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
 }
 
 .genres-remap-custom-tag {
