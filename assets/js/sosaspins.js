@@ -8257,7 +8257,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     }
   }
 
-  let sotdWidgetLoaded = false;
+  var sotdWidgetLoaded = false;
 
   function renderSotdSidebarWidget() {
     const widgetEl = document.getElementById("sotdSidebarWidget");

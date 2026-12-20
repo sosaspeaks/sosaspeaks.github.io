@@ -181,46 +181,6 @@ header.shadow .bx-moon{
 }
 
 
-.loader{
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 99;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100vw;
-    height: 100vh;
-    background: var(--second-color);
-    transition: opacity 1s, visibility 1s;
-}
-
-.loader::after {
-        width: 80px;
-        height: 70px;
-        padding: 0 8px;
-        background:
-        linear-gradient(#fff 0 0) 0    0/8px 20px,
-        linear-gradient(#fff 0 0) 100% 0/8px 20px,
-        radial-gradient(farthest-side,#fff 90%,#0000) 0 5px/8px 8px content-box,
-        #000;
-        border: 5px solid #000;
-        animation: l3 2s infinite linear;
-        content: "";
-        box-sizing: border-box;
-        background-repeat: no-repeat;
-        }
-    @keyframes l3{
-            25% {background-position: 0 0   ,100% 100%,100% calc(100% - 5px);}
-            50% {background-position: 0 100%,100% 100%,0    calc(100% - 5px);}
-            75% {background-position: 0 100%,100%    0,100% 5px;}
-    }
-.loader--hidden {
-    opacity: 0;
-    visibility: hidden;
-}
-
-
 .main-home{
     position: relative;
     display: grid;

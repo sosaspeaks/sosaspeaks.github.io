@@ -2380,6 +2380,25 @@ body .spins-sidebar-column .sotd-w-strip {
   width: 56px;
 }
 
+/* Top 100 first-paint podium & grid skeletons */
+.top100-skel-podium-card {
+  width: 220px;
+  max-width: 100%;
+  height: 270px;
+  border-radius: 10px;
+}
+
+.top100-skel-podium-card.is-gold {
+  width: 250px;
+  height: 305px;
+}
+
+.top100-skel-tile {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+}
+
 /* Right-aligned tabular figures on sidebar counts & rating distribution */
 .spins-sidebar-column .rating-dist-count,
 .spins-sidebar-column .top-artist-score,
