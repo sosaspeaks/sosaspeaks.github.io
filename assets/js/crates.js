@@ -653,10 +653,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       updateAdminVisibility();
 
       sb.auth.onAuthStateChange((_event, session) => {
-        isAdmin =
+        const nextAdmin =
           typeof window.sosaIsFullAdminSession === "function"
             ? window.sosaIsFullAdminSession(session)
             : !!session;
+        if (nextAdmin === isAdmin) return;
+        isAdmin = nextAdmin;
         updateAdminVisibility();
       });
     } catch (_) {}

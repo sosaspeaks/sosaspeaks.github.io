@@ -2817,3 +2817,133 @@ body {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   CONCEPT 2C — HOLOGRAPHIC 3D WHIP-SPIN CD ACTION SPINNER
+   Pure CSS optical CD sheen (prismatic conic diffraction + polycarbonate core)
+   Upgrades .w7-spinner, .aero-loader-ring, .feed-sentinel-spinner, & .aero-cd-spinner
+   ========================================================================== */
+@keyframes sosaCdWhip3D {
+  0% {
+    transform: perspective(120px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  25% {
+    transform: perspective(120px) rotateX(18deg) rotateY(-12deg) rotateZ(95deg);
+  }
+  50% {
+    transform: perspective(120px) rotateX(0deg) rotateY(16deg) rotateZ(195deg);
+  }
+  75% {
+    transform: perspective(120px) rotateX(-16deg) rotateY(-10deg) rotateZ(295deg);
+  }
+  100% {
+    transform: perspective(120px) rotateX(0deg) rotateY(0deg) rotateZ(360deg);
+  }
+}
+
+.w7-spinner,
+.aero-cd-spinner,
+.aero-loader-ring,
+.feed-sentinel-spinner {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: none !important;
+  border-radius: 50% !important;
+  vertical-align: -3px;
+  flex-shrink: 0;
+  background:
+    conic-gradient(
+      from 18deg,
+      #eef4f8 0deg,
+      #c6d8e6 22deg,
+      #7dd3fc 38deg,
+      #6ee7b7 54deg,
+      #fde68a 68deg,
+      #f0abfc 82deg,
+      #ffffff 96deg,
+      #d4e1ec 126deg,
+      #b9ccd9 156deg,
+      #eef4f8 180deg,
+      #c6d8e6 202deg,
+      #7dd3fc 218deg,
+      #34d399 234deg,
+      #fde68a 248deg,
+      #c4b5fd 262deg,
+      #ffffff 278deg,
+      #d4e1ec 310deg,
+      #eef4f8 360deg
+    ) !important;
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.62),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.78),
+    0 2px 6px rgba(15, 23, 42, 0.18) !important;
+  animation: sosaCdWhip3D 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite !important;
+  will-change: transform;
+}
+
+.aero-loader-ring,
+.aero-cd-spinner.is-lg {
+  width: 34px;
+  height: 34px;
+  vertical-align: middle;
+}
+
+.feed-sentinel-spinner {
+  width: 24px;
+  height: 24px;
+}
+
+/* Clear polycarbonate clamping ring + spindle hole */
+.w7-spinner::before,
+.aero-cd-spinner::before,
+.aero-loader-ring::before,
+.feed-sentinel-spinner::before {
+  content: "";
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #ffffff 44%,
+    rgba(218, 244, 236, 0.92) 48%,
+    rgba(255, 255, 255, 0.88) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+}
+
+body.dark-mode .w7-spinner,
+body.dark-mode .aero-cd-spinner,
+body.dark-mode .aero-loader-ring,
+body.dark-mode .feed-sentinel-spinner {
+  box-shadow:
+    0 0 0 1px rgba(110, 231, 183, 0.65),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 2px 10px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.dark-mode .w7-spinner::before,
+body.dark-mode .aero-cd-spinner::before,
+body.dark-mode .aero-loader-ring::before,
+body.dark-mode .feed-sentinel-spinner::before {
+  background: radial-gradient(
+    circle,
+    #0f172a 0%,
+    #0f172a 44%,
+    rgba(45, 72, 95, 0.92) 48%,
+    rgba(148, 195, 255, 0.55) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w7-spinner,
+  .aero-cd-spinner,
+  .aero-loader-ring,
+  .feed-sentinel-spinner {
+    animation-duration: 3.6s !important;
+  }
+}

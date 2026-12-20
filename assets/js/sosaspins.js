@@ -1007,7 +1007,9 @@ function getDominantColorFromImg(imgUrl) {
   }
 
   sb.auth.onAuthStateChange((_event, newSession) => {
-    isAdmin = isFullAdminSession(newSession);
+    const nextAdmin = isFullAdminSession(newSession);
+    if (nextAdmin === isAdmin) return;
+    isAdmin = nextAdmin;
     updateAdminVisibility();
     if (hasLoadedSpins) {
       if (typeof applyFilters === "function") applyFilters(false);

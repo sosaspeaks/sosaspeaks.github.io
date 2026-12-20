@@ -1780,11 +1780,13 @@
         : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     state.sb = sb;
 
-    const applyAdminState = (session) => {
-      state.isAdmin =
+    const applyAdminState = (session, force = false) => {
+      const nextAdmin =
         typeof window.sosaIsFullAdminSession === "function"
           ? window.sosaIsFullAdminSession(session)
           : Boolean(session);
+      if (!force && nextAdmin === state.isAdmin) return;
+      state.isAdmin = nextAdmin;
       document.querySelectorAll(".genres-admin-only").forEach((el) => {
         el.style.display = state.isAdmin ? "" : "none";
       });
@@ -1802,8 +1804,8 @@
 
     try {
       const { data: sessData } = await sb.auth.getSession();
-      applyAdminState(sessData && sessData.session);
-      sb.auth.onAuthStateChange((_ev, session) => applyAdminState(session));
+      applyAdminState(sessData && sessData.session, true);
+      sb.auth.onAuthStateChange((_ev, session) => applyAdminState(session, false));
     } catch (_) {}
 
     const cacheApi = window.SosaDataCache;

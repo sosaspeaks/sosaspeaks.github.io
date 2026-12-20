@@ -95,7 +95,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     sb.auth.onAuthStateChange((_event, newSession) => {
-      isAdmin = isFullAdminSession(newSession);
+      const nextAdmin = isFullAdminSession(newSession);
+      if (nextAdmin === isAdmin) return;
+      isAdmin = nextAdmin;
       updateAdminVisibility();
       if (isDataLoaded && typeof renderGrid === "function") renderGrid();
     });
