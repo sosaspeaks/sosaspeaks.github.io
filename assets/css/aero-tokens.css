@@ -2097,9 +2097,10 @@ body .spins-sidebar-column .sidebar-heading {
   -webkit-text-fill-color: #065f46 !important;
   color: #065f46 !important;
   filter: none !important;
-  font-size: 0.92rem;
+  font-size: 1.12rem;
   font-weight: 800;
-  letter-spacing: -0.005em;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 body.dark-mode .spins-sidebar-column .sidebar-heading {
@@ -2362,5 +2363,61 @@ body.dark-mode .portal-skel-day-tile {
 @media (prefers-reduced-motion: reduce) {
   .portal-skel-shimmer {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT #4 — TYPOGRAPHY HIERARCHY, TABULAR NUMBERS & MICRO-POLISH
+   ========================================================================== */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tighter heading line-height & balanced rag across portals */
+.post-title,
+.spin-title,
+.status-heading,
+.sotd-today-title,
+.spins-empty-title {
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.post-description,
+.sosa-footer-bio,
+.spins-empty-copy {
+  text-wrap: pretty;
+}
+
+/* Tabular figures so counts, dates, runtimes, and ratings align cleanly */
+.post-date,
+.read-time,
+.spin-date,
+.spin-year,
+.spin-runtime,
+.rating-val,
+.status-bar-field,
+.sosa-footer-status-meta,
+.kpi-value,
+.stat-value,
+.crates-count-badge,
+.crate-count-pill,
+.sotd-day-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp tactile press feedback on Aero controls (disabled under reduced motion) */
+.aero-command-btn:active,
+.sosa-footer-pill:active,
+.aero-filter-capsule button.filter-item:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-command-btn:active,
+  .sosa-footer-pill:active,
+  .aero-filter-capsule button.filter-item:active {
+    transform: none;
   }
 }
