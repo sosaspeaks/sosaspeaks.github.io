@@ -1515,3 +1515,88 @@ body.dark-mode .sosa-footer-status-meta,
     transition: none;
   }
 }
+
+/* ==========================================================================
+   RETRO COLLECTIBLE STAR FLOAT — TOP-LEFT NAVBAR LOGO (All Portals)
+   ========================================================================== */
+.nav-logo-link {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  perspective: 260px;
+}
+
+.nav-logo-link .logo-icon {
+  transform-style: preserve-3d;
+  animation: sosaCollectibleFloat 4.2s linear infinite;
+  will-change: transform;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.22));
+}
+
+.nav-logo-link:hover .logo-icon {
+  animation-duration: 2.2s;
+}
+
+body.dark-mode .nav-logo-link .logo-icon,
+.dark-mode .nav-logo-link .logo-icon {
+  filter: drop-shadow(0 3px 8px rgba(52, 211, 153, 0.36));
+}
+
+.nav-coin-shadow {
+  display: block;
+  width: 26px;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0) 74%);
+  animation: sosaCollectibleShadow 4.2s linear infinite;
+  will-change: transform, opacity;
+}
+
+.nav-logo-link:hover .nav-coin-shadow {
+  animation-duration: 2.2s;
+}
+
+body.dark-mode .nav-coin-shadow,
+.dark-mode .nav-coin-shadow {
+  background: radial-gradient(ellipse at center, rgba(52, 211, 153, 0.44) 0%, rgba(0, 0, 0, 0) 74%);
+}
+
+@keyframes sosaCollectibleFloat {
+  0% {
+    transform: translateY(1.5px) rotateZ(-10deg) rotateY(0deg);
+  }
+  25% {
+    transform: translateY(-2.5px) rotateZ(-10deg) rotateY(90deg);
+  }
+  50% {
+    transform: translateY(1.5px) rotateZ(-10deg) rotateY(180deg);
+  }
+  75% {
+    transform: translateY(-2.5px) rotateZ(-10deg) rotateY(270deg);
+  }
+  100% {
+    transform: translateY(1.5px) rotateZ(-10deg) rotateY(360deg);
+  }
+}
+
+@keyframes sosaCollectibleShadow {
+  0%, 50%, 100% {
+    transform: scaleX(1);
+    opacity: 0.92;
+  }
+  25%, 75% {
+    transform: scaleX(0.3);
+    opacity: 0.36;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-logo-link .logo-icon,
+  .nav-coin-shadow {
+    animation: none !important;
+  }
+}

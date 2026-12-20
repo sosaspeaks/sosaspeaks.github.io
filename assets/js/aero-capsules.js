@@ -217,11 +217,22 @@
     updateProgress();
   }
 
+  function initNavCoinShadow() {
+    document.querySelectorAll(".nav-logo-link").forEach((link) => {
+      if (!link.querySelector(".logo-icon") || link.querySelector(".nav-coin-shadow")) return;
+      const shadow = document.createElement("span");
+      shadow.className = "nav-coin-shadow";
+      shadow.setAttribute("aria-hidden", "true");
+      link.appendChild(shadow);
+    });
+  }
+
   window.refreshAeroCapsules = scanCapsules;
 
   function boot() {
     initAeroCapsules();
     initReadingProgressHairline();
+    initNavCoinShadow();
   }
 
   if (document.readyState === "loading") {
