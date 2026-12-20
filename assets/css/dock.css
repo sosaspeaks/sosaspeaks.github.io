@@ -624,13 +624,13 @@ body.dark-mode .taskbar-tooltip::after {
   }
 }
 
-/* Reserve comfortable bottom space for floating corners & align .to-top opposite the dock */
+/* Reserve clean bottom space for floating corners without excess dead void */
 body {
-  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 footer.footer.sosa-global-footer {
-  margin-bottom: 1.5rem !important;
+  margin-bottom: 0.45rem !important;
 }
 
 .to-top.active {

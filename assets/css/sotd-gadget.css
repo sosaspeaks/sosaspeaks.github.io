@@ -660,6 +660,11 @@ body.dark-mode .sotd-pill-expand {
   color: #d1fae5;
 }
 
+/* Reserve bottom clearance so the floating SOTD pill never obscures the footer */
+body {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
 /* ---------- Mobile Responsive (<= 680px) ---------- */
 @media (max-width: 680px) {
   .sotd-pill,

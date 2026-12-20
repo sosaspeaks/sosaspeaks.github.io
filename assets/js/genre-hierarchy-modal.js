@@ -92,7 +92,7 @@
         <div class="title-bar">
           <div class="title-bar-text" id="genreDirTitle">
             <i class='bx bx-git-branch' style="color: #10b981; vertical-align: middle; margin-right: 6px; font-size: 1rem;"></i>
-            <span>Genre Hierarchy &amp; Multi-Level RYM Lineage Chart</span>
+            <span>Genre Hierarchy &amp; Lineage Chart</span>
           </div>
           <div class="title-bar-controls">
             <button type="button" id="closeGenreDirBtn" aria-label="Close" class="is-close"></button>
