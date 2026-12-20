@@ -1532,6 +1532,8 @@ body.dark-mode .sosa-footer-status-meta,
 
 /* ==========================================================================
    RETRO COLLECTIBLE STAR FLOAT — TOP-LEFT NAVBAR LOGO (All Portals)
+   Hybrid Aero Specular Glint + Caustic Aura + Subtle Vista Specular Orbit Ring
+   Constant spin period (zero jump on hover); smooth GPU-composited hover bloom
    ========================================================================== */
 .nav-logo-link {
   position: relative;
@@ -1539,61 +1541,169 @@ body.dark-mode .sosa-footer-status-meta,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  perspective: 260px;
+  perspective: 280px;
+  isolation: isolate;
+  transition: transform 0.22s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.nav-logo-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  margin-top: -31px;
+  margin-left: -29px;
+  border-radius: 50%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(125, 211, 252, 0.28) 38%,
+    rgba(52, 211, 153, 0.28) 58%,
+    transparent 74%
+  );
+  animation: sosaCollectibleAura 3.0s ease-in-out infinite;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+
+.nav-logo-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  margin-top: -28px;
+  margin-left: -26px;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(125, 211, 252, 0.5) 55deg,
+    rgba(255, 255, 255, 0.78) 90deg,
+    rgba(52, 211, 153, 0.54) 128deg,
+    transparent 195deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.4px));
+  filter: drop-shadow(0 0 3px rgba(125, 211, 252, 0.42));
+  opacity: 0.48;
+  animation: sosaCollectibleOrbit 3.0s linear infinite;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
 }
 
 .nav-logo-link .logo-icon {
+  position: relative;
+  z-index: 2;
   transform-style: preserve-3d;
-  animation: sosaCollectibleFloat 4.2s linear infinite;
+  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.28)) drop-shadow(0 0 2px rgba(125, 211, 252, 0.48));
+  animation: sosaCollectibleFloat 3.0s linear infinite;
   will-change: transform;
-  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.22));
-}
-
-.nav-logo-link:hover .logo-icon {
-  animation-duration: 2.2s;
-}
-
-body.dark-mode .nav-logo-link .logo-icon,
-.dark-mode .nav-logo-link .logo-icon {
-  filter: drop-shadow(0 3px 8px rgba(52, 211, 153, 0.36));
 }
 
 .nav-coin-shadow {
+  position: relative;
+  z-index: 1;
   display: block;
-  width: 26px;
+  width: 28px;
   height: 5px;
   margin-top: 2px;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0) 74%);
-  animation: sosaCollectibleShadow 4.2s linear infinite;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(52, 211, 153, 0.56) 0%,
+    rgba(56, 189, 248, 0.22) 55%,
+    rgba(15, 23, 42, 0) 76%
+  );
+  animation: sosaCollectibleShadow 3.0s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
-.nav-logo-link:hover .nav-coin-shadow {
-  animation-duration: 2.2s;
+/* Smooth, interruptible hover & press (constant spin period = zero angle jump!) */
+@media (hover: hover) and (pointer: fine) {
+  .nav-logo-link:hover {
+    transform: scale(1.07);
+  }
+
+  .nav-logo-link:hover .nav-logo-aura {
+    filter: brightness(1.22);
+  }
+
+  .nav-logo-link:hover .nav-logo-orbit {
+    opacity: 0.86;
+    filter: drop-shadow(0 0 7px rgba(110, 231, 183, 0.72));
+  }
+}
+
+.nav-logo-link:active {
+  transform: scale(0.97);
+  transition-duration: 90ms;
+}
+
+/* Slightly calmer aura over light scrolled header glass */
+header.shadow:not(.dark-mode) .nav-logo-aura,
+body:not(.dark-mode) header.shadow .nav-logo-aura {
+  opacity: 0.42;
+}
+
+header.shadow:not(.dark-mode) .nav-logo-orbit,
+body:not(.dark-mode) header.shadow .nav-logo-orbit {
+  filter: drop-shadow(0 0 3px rgba(5, 150, 105, 0.35));
 }
 
 body.dark-mode .nav-coin-shadow,
 .dark-mode .nav-coin-shadow {
-  background: radial-gradient(ellipse at center, rgba(52, 211, 153, 0.44) 0%, rgba(0, 0, 0, 0) 74%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(52, 211, 153, 0.62) 0%,
+    rgba(56, 189, 248, 0.28) 55%,
+    rgba(0, 0, 0, 0) 76%
+  );
 }
 
+/* Pure GPU-composited transform-only spin (zero per-frame drop-shadow rasterization) */
 @keyframes sosaCollectibleFloat {
   0% {
-    transform: translateY(1.5px) rotateZ(-10deg) rotateY(0deg);
+    transform: translate3d(0, 1px, 0) rotateZ(-10deg) rotateY(0deg);
   }
   25% {
-    transform: translateY(-2.5px) rotateZ(-10deg) rotateY(90deg);
+    transform: translate3d(0, -2.5px, 0) rotateZ(-10deg) rotateY(90deg);
   }
   50% {
-    transform: translateY(1.5px) rotateZ(-10deg) rotateY(180deg);
+    transform: translate3d(0, 1px, 0) rotateZ(-10deg) rotateY(180deg);
   }
   75% {
-    transform: translateY(-2.5px) rotateZ(-10deg) rotateY(270deg);
+    transform: translate3d(0, -2.5px, 0) rotateZ(-10deg) rotateY(270deg);
   }
   100% {
-    transform: translateY(1.5px) rotateZ(-10deg) rotateY(360deg);
+    transform: translate3d(0, 1px, 0) rotateZ(-10deg) rotateY(360deg);
+  }
+}
+
+@keyframes sosaCollectibleAura {
+  0%, 50%, 100% {
+    transform: scale(0.94);
+    opacity: 0.52;
+  }
+  25%, 75% {
+    transform: scale(1.08);
+    opacity: 0.84;
+  }
+}
+
+@keyframes sosaCollectibleOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
   }
 }
 
@@ -1603,15 +1713,23 @@ body.dark-mode .nav-coin-shadow,
     opacity: 0.92;
   }
   25%, 75% {
-    transform: scaleX(0.3);
-    opacity: 0.36;
+    transform: scaleX(0.32);
+    opacity: 0.38;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nav-logo-link,
   .nav-logo-link .logo-icon,
+  .nav-logo-aura,
+  .nav-logo-orbit,
   .nav-coin-shadow {
     animation: none !important;
+    transition: none !important;
+  }
+  .nav-logo-link:hover,
+  .nav-logo-link:active {
+    transform: none !important;
   }
 }
 

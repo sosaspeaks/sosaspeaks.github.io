@@ -219,11 +219,25 @@
 
   function initNavCoinShadow() {
     document.querySelectorAll(".nav-logo-link").forEach((link) => {
-      if (!link.querySelector(".logo-icon") || link.querySelector(".nav-coin-shadow")) return;
-      const shadow = document.createElement("span");
-      shadow.className = "nav-coin-shadow";
-      shadow.setAttribute("aria-hidden", "true");
-      link.appendChild(shadow);
+      if (!link.querySelector(".logo-icon")) return;
+      if (!link.querySelector(".nav-logo-aura")) {
+        const aura = document.createElement("span");
+        aura.className = "nav-logo-aura";
+        aura.setAttribute("aria-hidden", "true");
+        link.insertBefore(aura, link.firstChild);
+      }
+      if (!link.querySelector(".nav-logo-orbit")) {
+        const orbit = document.createElement("span");
+        orbit.className = "nav-logo-orbit";
+        orbit.setAttribute("aria-hidden", "true");
+        link.insertBefore(orbit, link.firstChild);
+      }
+      if (!link.querySelector(".nav-coin-shadow")) {
+        const shadow = document.createElement("span");
+        shadow.className = "nav-coin-shadow";
+        shadow.setAttribute("aria-hidden", "true");
+        link.appendChild(shadow);
+      }
     });
   }
 
