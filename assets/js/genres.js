@@ -192,9 +192,10 @@
       }
     }
 
-    // Also include mapped subgenres from remoteRows so custom hierarchy nodes appear
+    // Also include mapped subgenres AND custom root parent crates from remoteRows
     for (const r of remoteRows || []) {
       if (r && r.genre) registerGenre(r.genre);
+      if (r && r.parent_crate) registerGenre(r.parent_crate);
     }
 
     state.usageCounts = counts;
@@ -226,16 +227,38 @@
   function getCrateOrder() {
     const q = state.searchQuery.trim().toLowerCase();
     const items = [];
+    const seenKeys = new Set();
+    const metaByKey = new Map();
     for (const c of Core.RYM_PARENT_CRATES) {
-      const list = state.crateGenreLists.get(c.id) || [];
-      if (!list.length) continue;
+      metaByKey.set(Core.normalizeGenreKey(c.id), c);
+    }
+
+    // Include both built-in RYM_PARENT_CRATES and any custom root crates from genre_parents
+    for (const [rootId, list] of state.crateGenreLists.entries()) {
+      if (!rootId || rootId === "Other") continue;
+      const key = Core.normalizeGenreKey(rootId);
+      if (!key || seenKeys.has(key)) continue;
+      if (!Array.isArray(list) || !list.length) continue;
+      // Skip if this crate was reparented under another root (e.g. Noise -> Experimental)
+      const resolvedRoot = Core.getParentCrateForGenre(rootId, state.genreParentMap);
+      if (resolvedRoot && Core.normalizeGenreKey(resolvedRoot) !== key) continue;
+      seenKeys.add(key);
+
+      const meta = metaByKey.get(key) || {
+        id: rootId,
+        slug: rootId.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        accent: "#10b981",
+        isCustomRoot: true
+      };
+
       if (q) {
-        const matchesSelf = c.id.toLowerCase().includes(q);
+        const matchesSelf = meta.id.toLowerCase().includes(q);
         const matchesChild = list.some((g) => g.toLowerCase().includes(q));
         if (!matchesSelf && !matchesChild) continue;
       }
-      items.push({ meta: c, count: list.length });
+      items.push({ meta, count: list.length });
     }
+
     items.sort((a, b) => b.count - a.count || a.meta.id.localeCompare(b.meta.id));
     return items;
   }
@@ -696,23 +719,45 @@
   function renderColumnsView() {
     const colsEl = getEl("genresColumnsView");
     if (!colsEl) return;
+
+    const orderedCrates = getCrateOrder();
+    const fallbackRoot = orderedCrates.length ? orderedCrates[0].meta.id : "Hip Hop";
+    const resolvedFromSelected = Core.getParentCrateForGenre(state.selectedGenre, state.genreParentMap);
     const rootCrate =
       state.selectedCrate === "__ALL__"
-        ? Core.getParentCrateForGenre(state.selectedGenre, state.genreParentMap)
+        ? resolvedFromSelected || fallbackRoot
         : state.selectedCrate;
+
     const normalizeNode = (n) => ({
       name: n.genre || n.name || "",
       children: (n.children || []).map(normalizeNode)
     });
-    const treeRoot = normalizeNode(Core.buildGenreSubtree(rootCrate, state.genreParentMap, state.usageCountsByKey || new Map()));
+    const treeRoot = normalizeNode(
+      Core.buildGenreSubtree(rootCrate, state.genreParentMap, state.usageCountsByKey || new Map())
+    );
 
-    const lineage = Core.resolveGenreLineage(state.selectedGenre, state.genreParentMap) || [rootCrate];
+    const lineage = Core.resolveGenreLineage(state.selectedGenre, state.genreParentMap);
+    const activeLineage = lineage && lineage.length ? lineage : [rootCrate];
     const columns = [];
+
+    // When "All Crates" is active, Column 1 lists all Root Crates for true Miller-column drilling
+    if (state.selectedCrate === "__ALL__") {
+      columns.push({
+        title: `Root Crates (${orderedCrates.length})`,
+        items: orderedCrates.map(({ meta, count }) => ({
+          name: meta.id,
+          displayCount: count,
+          children: (state.crateGenreLists.get(meta.id) || []).length > 1 ? [{}] : []
+        })),
+        activeName: rootCrate
+      });
+    }
+
     let current = treeRoot;
     let depth = 1;
 
     while (current && (current.children || []).length > 0 && depth <= 5) {
-      const targetName = lineage[depth] || "";
+      const targetName = activeLineage[depth] || "";
       columns.push({
         title: depth === 1 ? `${rootCrate} Subgenres` : `Depth ${depth + 1}`,
         items: current.children,
@@ -736,9 +781,10 @@
             <div class="genres-col-list">
               ${col.items
                 .map((item) => {
-                  const cnt = state.usageCounts.get(item.name) || 0;
-                  const isAct = item.name.toLowerCase() === String(state.selectedGenre || "").toLowerCase() ||
-                                item.name.toLowerCase() === String(col.activeName || "").toLowerCase();
+                  const cnt = item.displayCount != null ? item.displayCount : (state.usageCounts.get(item.name) || 0);
+                  const isAct =
+                    item.name.toLowerCase() === String(state.selectedGenre || "").toLowerCase() ||
+                    item.name.toLowerCase() === String(col.activeName || "").toLowerCase();
                   const hasKids = (item.children || []).length > 0;
                   return `
                     <button type="button" class="genres-col-item ${isAct ? "is-active" : ""}" data-genre="${escapeHtml(item.name)}">
@@ -1044,17 +1090,15 @@
 
     ensureParentDatalist();
     const q = state.searchQuery.trim().toLowerCase();
-    const rootSet = new Set(Core.RYM_PARENT_CRATES.map((c) => c.id.toLowerCase()));
 
-    const allNonRoot = state.knownGenres.filter((g) => !rootSet.has(g.toLowerCase()));
-    const scopedGenres = (
+    const allGenres = state.knownGenres;
+    const scopedGenres =
       state.selectedCrate === "__ALL__"
         ? state.knownGenres
-        : state.crateGenreLists.get(state.selectedCrate) || []
-    ).filter((g) => !rootSet.has(g.toLowerCase()));
+        : state.crateGenreLists.get(state.selectedCrate) || [];
 
-    const unmappedAll = allNonRoot.filter((g) => isUnmappedGenre(g));
-    const customAll = allNonRoot.filter((g) => isCustomOverride(g));
+    const unmappedAll = allGenres.filter((g) => isUnmappedGenre(g));
+    const customAll = allGenres.filter((g) => isCustomOverride(g));
 
     // If user lands on unmapped filter with 0 unmapped genres, auto-fall back to "all"
     const activeFilter =
@@ -1428,7 +1472,7 @@
 
     const fb = state.lastAdminFeedback;
     const adminRemapBoxHtml =
-      state.isAdmin && !isRootCrate
+      state.isAdmin
         ? `
           <div class="genres-d-admin-box">
             <div class="genres-d-admin-head">
@@ -1437,7 +1481,7 @@
             </div>
             <div class="genres-d-admin-row">
               <div class="genres-picker-wrap">
-                <input type="text" id="genresDossierParentInput" class="genres-remap-input" value="${escapeHtml(parentOfGenre || "")}" placeholder="Search parent (e.g. EDM, Dance)…" autocomplete="off">
+                <input type="text" id="genresDossierParentInput" class="genres-remap-input" value="${escapeHtml(parentOfGenre && parentOfGenre.toLowerCase() !== genre.toLowerCase() ? parentOfGenre : "")}" placeholder="Search parent (e.g. Experimental, EDM)…" autocomplete="off">
                 <div class="genres-picker-dropdown" id="genresDossierParentDropdown" style="display: none;"></div>
               </div>
               <button type="button" id="genresDossierSaveParentBtn" class="genres-d-mini-btn is-active">Move</button>

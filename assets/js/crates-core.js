@@ -701,8 +701,7 @@
       const displayName = parentEntry ? parentEntry.genre : currParent;
       chain.unshift(displayName);
 
-      // Stop once we reach a canonical top-level RYM crate root or a self-parenting root
-      if (ROOT_CRATE_KEY_SET.has(pKey)) break;
+      // Stop once we reach a true root (no parent entry or self-parenting root)
       if (!parentEntry || normalizeGenreKey(parentEntry.parent_crate) === pKey) break;
       currParent = parentEntry.parent_crate;
     }
@@ -736,7 +735,6 @@
       if (!k) return false;
       if (visited.has(k)) return true;
       visited.add(k);
-      if (ROOT_CRATE_KEY_SET.has(k)) return false;
       const entry = getMapEntry(curr, genreParentMap);
       if (!entry || normalizeGenreKey(entry.parent_crate) === k) return false;
       curr = entry.parent_crate;
