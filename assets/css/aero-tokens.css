@@ -2325,6 +2325,95 @@ body:not(.dark-mode) .spins-sidebar-column .top-artists-tabs {
   border-color: rgba(16, 185, 129, 0.22) !important;
 }
 
+/* Dark-mode Top Artists active tab pill + calmer cloud chip borders */
+body.dark-mode .spins-sidebar-column .top-artists-tabs {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border-color: rgba(148, 195, 255, 0.16) !important;
+}
+
+body.dark-mode .spins-sidebar-column .top-artists-tab-btn.active {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.30) 0%, rgba(5, 150, 105, 0.20) 100%) !important;
+  color: #6ee7b7 !important;
+  border: 1px solid rgba(52, 211, 153, 0.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 4px rgba(0, 0, 0, 0.35) !important;
+}
+
+body.dark-mode .spins-sidebar-column .cloud-tag {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(148, 195, 255, 0.14) !important;
+  color: #dbe7f5 !important;
+  box-shadow: none !important;
+}
+
+body.dark-mode .spins-sidebar-column .cloud-tag:hover {
+  background: rgba(52, 211, 153, 0.12) !important;
+  border-color: rgba(52, 211, 153, 0.36) !important;
+}
+
+body.dark-mode .spins-sidebar-column .cloud-tag .cloud-count {
+  color: #8ca0b8 !important;
+}
+
+/* Rating Scale light-mode contrast + softer mint progress bar */
+body:not(.dark-mode) .spins-sidebar-column .rating-score {
+  color: #b45309 !important;
+}
+
+body:not(.dark-mode) .spins-sidebar-column .rating-bg-bar {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.13) 0%, rgba(16, 185, 129, 0.22) 100%) !important;
+  border-right: 2px solid rgba(16, 185, 129, 0.36) !important;
+}
+
+/* Top Genres "Atlas ↗" unified soft emerald Aero pill (After A) */
+body .spins-sidebar-column .top-artists-header a.aero-command-btn {
+  border-radius: 999px !important;
+  padding: 3px 11px !important;
+  font-weight: 700 !important;
+  color: #065f46 !important;
+  background: #edf7f2 !important;
+  border: 1px solid rgba(16, 185, 129, 0.32) !important;
+  box-shadow: none !important;
+  transition: transform 140ms var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)), background-color 140ms ease, border-color 140ms ease !important;
+}
+
+body .spins-sidebar-column .top-artists-header a.aero-command-btn:hover {
+  background: #dff3ea !important;
+  border-color: rgba(16, 185, 129, 0.56) !important;
+}
+
+body.dark-mode .spins-sidebar-column .top-artists-header a.aero-command-btn {
+  color: #6ee7b7 !important;
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.36) !important;
+}
+
+body.dark-mode .spins-sidebar-column .top-artists-header a.aero-command-btn:hover {
+  background: rgba(16, 185, 129, 0.26) !important;
+  border-color: rgba(52, 211, 153, 0.58) !important;
+}
+
+/* Tactile press feedback + explicit non-"all" transitions on sidebar controls */
+body .spins-sidebar-column .top-artist-row,
+body .spins-sidebar-column .rating-dist-row,
+body .spins-sidebar-column .cloud-tag,
+body .spins-sidebar-column .top-artists-tab-btn {
+  transition:
+    transform 140ms var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease !important;
+}
+
+body .spins-sidebar-column .top-artist-row:active,
+body .spins-sidebar-column .rating-dist-row:active,
+body .spins-sidebar-column .cloud-tag:active,
+body .spins-sidebar-column .top-artists-tab-btn:active,
+body .spins-sidebar-column .top-artists-header a.aero-command-btn:active {
+  transform: scale(0.98) !important;
+}
+
 /* Desktop (> 980px): Concept 1 — Bright Frosted White Aero Rail */
 @media (min-width: 981px) {
   body .spins-sidebar-column {
