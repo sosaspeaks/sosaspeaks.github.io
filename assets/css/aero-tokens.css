@@ -2215,15 +2215,89 @@ body .spins-sidebar-column .sidebar-heading {
   -webkit-text-fill-color: #065f46 !important;
   color: #065f46 !important;
   filter: none !important;
-  font-size: 1.12rem;
+  font-size: 1.06rem;
   font-weight: 800;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
+  margin-bottom: 10px;
 }
 
 body.dark-mode .spins-sidebar-column .sidebar-heading {
   -webkit-text-fill-color: #6ed3ad !important;
   color: #6ed3ad !important;
+}
+
+/* Baseline-locked section headers (Top Artists + switcher, Top Genres + Atlas) */
+body .spins-sidebar-column .top-artists-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+body .spins-sidebar-column .top-artists-header .sidebar-heading {
+  margin-bottom: 0 !important;
+}
+
+/* Compact Top Search Input with Magnifier Icon (Concept 1) */
+.sidebar-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.sidebar-search-icon {
+  position: absolute;
+  left: 11px;
+  font-size: 1.02rem;
+  color: #059669;
+  pointer-events: none;
+  z-index: 1;
+}
+
+body.dark-mode .sidebar-search-icon {
+  color: #6ed3ad;
+}
+
+body .spins-sidebar-column .sidebar-search-field .sosa-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px !important;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  background: #f4faf7 !important;
+  border: 1px solid rgba(16, 185, 129, 0.28) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  color: #0f172a;
+}
+
+body .spins-sidebar-column .sidebar-search-field .sosa-search-input:focus {
+  background: #ffffff !important;
+  border-color: #10b981 !important;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+}
+
+body.dark-mode .spins-sidebar-column .sidebar-search-field .sosa-search-input {
+  background: rgba(15, 23, 42, 0.65) !important;
+  border-color: rgba(148, 195, 255, 0.24) !important;
+  color: #eef4fb !important;
+}
+
+body.dark-mode .spins-sidebar-column .sidebar-search-field .sosa-search-input:focus {
+  background: rgba(15, 23, 42, 0.88) !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18) !important;
+}
+
+/* Remove internal SOTD divider so Song of the Day reads as one cohesive unit */
+body .spins-sidebar-column .sotd-w-strip {
+  border-top: none !important;
+  margin-top: 10px !important;
+  padding-top: 0 !important;
 }
 
 /* Right-aligned tabular figures on sidebar counts & rating distribution */
@@ -2234,42 +2308,58 @@ body.dark-mode .spins-sidebar-column .sidebar-heading {
   font-variant-numeric: tabular-nums;
 }
 
-/* Desktop (> 980px): Light Aero Green Win7 Explorer Utility Pane keeping all 8 widgets intact */
+/* Softly recessed rows inside white Aero rail (prevents "pasted sticker" contrast clash) */
+body:not(.dark-mode) .spins-sidebar-column .top-artist-row {
+  background: #f2faf6 !important;
+  border-color: rgba(16, 185, 129, 0.16) !important;
+  box-shadow: none !important;
+}
+
+body:not(.dark-mode) .spins-sidebar-column .top-artist-row:hover {
+  background: #e6f6ee !important;
+  border-color: rgba(16, 185, 129, 0.36) !important;
+}
+
+body:not(.dark-mode) .spins-sidebar-column .top-artists-tabs {
+  background: #edf7f2 !important;
+  border-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+/* Desktop (> 980px): Concept 1 — Bright Frosted White Aero Rail */
 @media (min-width: 981px) {
   body .spins-sidebar-column {
     position: relative;
     overflow: hidden;
     gap: 0 !important;
-    padding: 12px 18px 14px !important;
-    border-radius: 13px;
+    padding: 16px 18px 16px !important;
+    border-radius: 14px;
     background: linear-gradient(
       180deg,
-      #ebf7f1 0%,
-      #e2f3eb 54%,
-      #e7f6ef 100%
+      rgba(255, 255, 255, 0.98) 0%,
+      #f9fdfb 100%
     );
-    border: 1px solid rgba(16, 185, 129, 0.28);
+    border: 1px solid rgba(16, 185, 129, 0.22);
     box-shadow:
       0 0 0 1px rgba(15, 23, 42, 0.03),
-      0 2px 6px rgba(4, 120, 87, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      0 2px 6px rgba(15, 23, 42, 0.05),
+      0 14px 30px -10px rgba(4, 120, 87, 0.12),
+      inset 0 1px 0 #ffffff;
   }
 
   body .spins-sidebar-column > .sidebar-card {
     background: transparent !important;
     border: none !important;
-    border-bottom: 1px solid rgba(6, 95, 70, 0.14) !important;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.14) !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    padding: 13px 0 !important;
+    padding: 18px 0 16px !important;
   }
 
-  /* Cut extra empty space at top of rail (covers both visible SOTD and hidden SOTD -> Search) */
-  body .spins-sidebar-column > #sotdSidebarWidget,
-  body .spins-sidebar-column > #sotdSidebarWidget[style*="display: none"] + .sidebar-card {
-    padding-top: 2px !important;
+  /* Compact top search card sits snugly at top of rail */
+  body .spins-sidebar-column > .sidebar-search-card {
+    padding: 0 0 14px !important;
   }
 
   body .spins-sidebar-column > .sidebar-card:last-child {
@@ -2277,7 +2367,7 @@ body.dark-mode .spins-sidebar-column .sidebar-heading {
     padding-bottom: 2px !important;
   }
 
-  /* Dark Mode Unified Aero Rail */
+  /* Dark Mode Frosted Aero Slate Rail */
   body.dark-mode .spins-sidebar-column {
     background: linear-gradient(180deg, #152033 0%, #101929 100%) !important;
     border-color: rgba(148, 195, 255, 0.22) !important;
@@ -2292,14 +2382,14 @@ body.dark-mode .spins-sidebar-column .sidebar-heading {
   }
 }
 
-/* Tablet/Mobile (<= 980px): Soft light Aero green cards inside 2-col grid / sliding drawer */
+/* Tablet/Mobile (<= 980px): Crisp white Aero cards inside 2-col grid / sliding drawer */
 @media (max-width: 980px) {
   body:not(.dark-mode) .spins-sidebar-column > .sidebar-card {
-    background: linear-gradient(180deg, #eef9f3 0%, #e4f4ec 100%) !important;
-    border: 1px solid rgba(16, 185, 129, 0.26) !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fdfb 100%) !important;
+    border: 1px solid rgba(16, 185, 129, 0.22) !important;
     box-shadow:
-      0 1px 3px rgba(4, 120, 87, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+      0 2px 6px rgba(4, 120, 87, 0.06),
+      inset 0 1px 0 #ffffff !important;
   }
 
   body.dark-mode .spins-sidebar-column > .sidebar-card {

@@ -4729,6 +4729,7 @@ function getDominantColorFromImg(imgUrl) {
       if (!document.getElementById("top100DedicatedPage")) {
         const urlParams = new URLSearchParams(window.location.search);
         const artistParam = urlParams.get("artist");
+        const genreParam = urlParams.get("genre");
         const sceneParam = urlParams.get("scene");
         const movementParam = urlParams.get("movement");
         const recordArtistParam = urlParams.get("recordArtist");
@@ -4739,6 +4740,8 @@ function getDominantColorFromImg(imgUrl) {
         }
         if (artistParam) {
           setSidebarFilter("artist", artistParam);
+        } else if (genreParam) {
+          setSidebarFilter("genre", genreParam);
         } else if (sceneParam) {
           setSidebarFilter("scene", sceneParam);
         } else if (movementParam) {

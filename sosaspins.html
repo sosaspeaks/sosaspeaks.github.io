@@ -30,14 +30,14 @@
     <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
-    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219o">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219p">
     <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261218a">
     <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261216a">
     <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
-    <link rel="stylesheet" href="assets/css/dock.css?v=20261219a">
+    <link rel="stylesheet" href="assets/css/dock.css?v=20261219b">
     <!-- Box icons -->
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
-    <script src="assets/js/clean-urls.js?v=20261212a"></script>
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body>
     <!-- Header -->
@@ -346,13 +346,16 @@
         </button>
       </div>
 
+      <!-- Compact Top Search Bar (Concept 1 Aero Rail) -->
+      <div class="sidebar-card sidebar-search-card">
+        <div class="sidebar-search-field">
+          <i class='bx bx-search sidebar-search-icon' aria-hidden="true"></i>
+          <input type="text" id="searchInput" placeholder="Search spins, artists, genres..." aria-label="Search spins, artists, genres" class="sosa-search-input">
+        </div>
+      </div>
+
       <!-- Song of the Day Sidebar Widget (Widget 3: Today + 7-Day Mini Strip) -->
       <div class="sidebar-card aero-card sotd-sidebar-widget" id="sotdSidebarWidget" style="display: none;"></div>
-
-      <div class="sidebar-card">
-        <h3 class="sidebar-heading">Search</h3>
-        <input type="text" id="searchInput" placeholder="Search spins..." class="sosa-search-input">
-      </div>
       <div class="sidebar-card aero-card">
         <div class="top-artists-header">
           <h3 class="sidebar-heading">Top Artists</h3>
@@ -379,7 +382,12 @@
         </div>
       </div>
       <div class="sidebar-card aero-card">
-        <h3 class="sidebar-heading">Top Genres</h3>
+        <div class="top-artists-header">
+          <h3 class="sidebar-heading">Top Genres</h3>
+          <a href="/genres" class="aero-command-btn" style="padding: 3px 10px; font-size: 0.72rem; text-decoration: none;" title="Open interactive RYM Genre Hierarchy Atlas">
+            <i class='bx bx-git-branch' aria-hidden="true"></i> Atlas ↗
+          </a>
+        </div>
         <div class="cloud-container" id="genreCloud"></div>
       </div>
       <div class="sidebar-card aero-card">
@@ -1203,15 +1211,21 @@
             <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
           </div>
         </a>
+        <a href="/genres" class="taskbar-app-btn" data-portal="genres" aria-label="Genre Atlas">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
+          </div>
+        </a>
       </div>
     </div>
   </nav>
 
   <script src="assets/js/crates-core.js?v=20261212e"></script>
-  <script src="assets/js/genre-hierarchy-modal.js?v=20261212m"></script>
-  <script src="assets/js/sosaspins.js?v=20261219b"></script>
+  <script src="assets/js/genre-hierarchy-modal.js?v=20261219a"></script>
+  <script src="assets/js/sosaspins.js?v=20261219c"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
-  <script src="assets/js/dock.js?v=20261212a"></script>
+  <script src="assets/js/dock.js?v=20261219a"></script>
   <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>
 </body>
 </html>

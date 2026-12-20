@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SosaSpins — Genre Hierarchy Atlas</title>
+  <meta name="description" content="Explore SosaSpins' interactive multi-level RYM genre hierarchy tree, lineage breadcrumbs, and logged album dossiers.">
+  <meta property="og:title" content="SosaSpins — Genre Hierarchy Atlas">
+  <meta property="og:description" content="Interactive Windows 7 Aero Glass RYM genre lineage tree and listening archive atlas.">
+  <meta property="og:image" content="https://sosaspeaks.org/assets/images/homepics/Sosa-Icon-V3.png">
+  <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/homepics/apple-touch-icon.png?v=20260527" />
+  <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
+  <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+
+  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219p">
+  <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
+  <link rel="stylesheet" href="assets/css/genres.css?v=20261219e">
+  <link rel="stylesheet" href="assets/css/dock.css?v=20261219b">
+  <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+  <script src="assets/js/clean-urls.js?v=20261219a"></script>
+</head>
+<body>
+  <!-- Header -->
+  <header>
+    <div class="nav container">
+      <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
+        <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
+      </a>
+      <div class="nav-right-group">
+        <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+          <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
+        </a>
+        <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+          <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
+        </a>
+        <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
+          <span class="aero-theme-glider" aria-hidden="true"></span>
+          <span class="aero-theme-opt is-sun" aria-hidden="true"><i class="bx bxs-sun"></i></span>
+          <span class="aero-theme-opt is-moon" aria-hidden="true"><i class="bx bxs-moon"></i></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="main-home" id="home">
+    <div class="home-text container">
+      <h1 class="home-title">SosaSpins: Genres</h1>
+      <span class="home-subtitle">RYM Genre Hierarchy &amp; Lineage Atlas</span>
+    </div>
+  </section>
+
+  <!-- Main Win7 Aero Glass Genre Atlas Window -->
+  <main class="genres-portal-main">
+    <div class="grid-window-frame genres-atlas-window">
+      <div class="title-bar">
+        <div class="genres-title-left">
+          <img src="assets/icons/aero/shell32_271.png" alt="" class="genres-title-icon" aria-hidden="true">
+          <span>SosaSpins — RYM Genre Hierarchy Atlas</span>
+        </div>
+        <span class="genres-telemetry-pill" id="genresTelemetryPill">Loading taxonomy…</span>
+      </div>
+
+      <!-- Win7 Explorer Address & Command Ribbon -->
+      <div class="genres-ribbon">
+        <div class="genres-address-bar" id="genresAddressBar" aria-label="Genre lineage breadcrumb">
+          <i class="bx bx-git-branch" style="color: #059669;" aria-hidden="true"></i>
+          <span>Genre Atlas</span>
+        </div>
+        <div class="genres-ribbon-actions">
+          <button type="button" id="genresModeTreeBtn" class="genres-pill-btn is-active">
+            <i class="bx bx-sitemap" aria-hidden="true"></i> Tree Chart
+          </button>
+          <button type="button" id="genresModeColsBtn" class="genres-pill-btn">
+            <i class="bx bx-columns" aria-hidden="true"></i> Columns
+          </button>
+          <button type="button" id="genresModeRemapBtn" class="genres-pill-btn genres-admin-only" style="display: none;" title="Admin Bulk Genre Remapper">
+            <i class="bx bx-transfer-alt" aria-hidden="true"></i> Remap
+          </button>
+          <button type="button" id="genresExportSvgBtn" class="genres-pill-btn" title="Download vector SVG of this lineage tree">
+            <i class="bx bx-download" aria-hidden="true"></i> SVG
+          </button>
+          <button type="button" id="genresExportPngBtn" class="genres-pill-btn" title="Download high-DPI PNG of this lineage tree">
+            <i class="bx bx-image" aria-hidden="true"></i> PNG
+          </button>
+        </div>
+      </div>
+
+      <!-- 3-Pane Split -->
+      <div class="genres-split">
+        <!-- Left Pane: Root Crates Rail -->
+        <aside class="genres-rail" aria-label="RYM Parent Crates">
+          <div class="genres-search-wrap">
+            <i class="bx bx-search" aria-hidden="true"></i>
+            <input type="search" id="genresSearchInput" class="genres-search-input" placeholder="Search genre or lineage…" autocomplete="off">
+          </div>
+          <div class="genres-rail-kicker">Root Crates</div>
+          <div class="genres-crate-list" id="genresCrateList">
+            <div class="portal-skel-line portal-skel-shimmer" style="height: 30px; border-radius: 7px;"></div>
+            <div class="portal-skel-line portal-skel-shimmer" style="height: 30px; border-radius: 7px;"></div>
+            <div class="portal-skel-line portal-skel-shimmer" style="height: 30px; border-radius: 7px;"></div>
+            <div class="portal-skel-line portal-skel-shimmer" style="height: 30px; border-radius: 7px;"></div>
+          </div>
+        </aside>
+
+        <!-- Center Pane: Interactive Aero Vector Tree & Columns Stage -->
+        <section class="genres-canvas-pane" aria-label="Genre Lineage Explorer">
+          <div class="genres-tree-viewport" id="genresTreeViewport">
+            <div class="genres-tree-stage" id="genresTreeStage">
+              <div class="portal-skel-wrap" role="status" aria-label="Building genre lineage tree">
+                <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Building RYM genre lineage tree…</div>
+                <div class="portal-skel-stats-charts" aria-hidden="true">
+                  <div class="portal-skel-chart portal-skel-shimmer"></div>
+                  <div class="portal-skel-chart portal-skel-shimmer"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="genres-columns-view" id="genresColumnsView" style="display: none;"></div>
+          <div class="genres-remap-view" id="genresRemapView" style="display: none;"></div>
+
+          <div class="genres-zoom-hud" id="genresZoomHud" role="group" aria-label="Tree zoom controls">
+            <button type="button" id="genresLayoutToggleBtn" class="genres-hud-btn" title="Switch between Top-Down and Horizontal tree">↓ Top-Down</button>
+            <span class="genres-hud-sep" aria-hidden="true">|</span>
+            <button type="button" id="genresZoomOutBtn" class="genres-hud-btn" aria-label="Zoom out">−</button>
+            <span id="genresZoomReadout" class="genres-hud-readout">100%</span>
+            <button type="button" id="genresZoomInBtn" class="genres-hud-btn" aria-label="Zoom in">+</button>
+            <span class="genres-hud-sep" aria-hidden="true">|</span>
+            <button type="button" id="genresZoomFitBtn" class="genres-hud-btn">Fit</button>
+          </div>
+        </section>
+
+        <!-- Right Pane: Live Genre Dossier -->
+        <aside class="genres-dossier" id="genresDossier" aria-label="Selected Genre Dossier">
+          <div class="portal-skel-line portal-skel-shimmer" style="width: 68%; height: 22px; border-radius: 999px;"></div>
+          <div class="portal-skel-line portal-skel-shimmer" style="width: 55%; height: 26px;"></div>
+          <div class="portal-skel-stats-kpis" style="grid-template-columns: repeat(3, 1fr);" aria-hidden="true">
+            <div class="portal-skel-kpi portal-skel-shimmer" style="height: 54px;"></div>
+            <div class="portal-skel-kpi portal-skel-shimmer" style="height: 54px;"></div>
+            <div class="portal-skel-kpi portal-skel-shimmer" style="height: 54px;"></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Win7 Status Bar -->
+      <div class="status-bar">
+        <div class="status-bar-field" id="genresStatusLeft">Loading genre hierarchy…</div>
+        <div class="status-bar-field" id="genresStatusRight" style="text-align: right; max-width: 160px;">Connecting…</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="footer container sosa-global-footer">
+    <div class="sosa-footer-main">
+      <div class="sosa-footer-brand">
+        <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+          <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+          <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+        </a>
+        <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+      </div>
+      <div>
+        <div class="sosa-footer-col-title">Portals</div>
+        <nav class="sosa-footer-portals" aria-label="Footer portals">
+          <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+          <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+          <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+          <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+          <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+          <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+          <a href="/genres" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Genre Atlas</a>
+        </nav>
+      </div>
+      <div class="sosa-footer-connect">
+        <div class="sosa-footer-col-title">Connect</div>
+        <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+          <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+        </a>
+        <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+          <i class="bx bxl-github"></i> Source on GitHub
+        </a>
+      </div>
+    </div>
+    <div class="sosa-footer-statusbar">
+      <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+      <span class="sosa-footer-status-meta">
+        <a href="/sotd">SOTD</a>
+        <span>&middot;</span>
+        <a href="/about">About</a>
+        <span>&middot;</span>
+        <span>sosaspeaks.org</span>
+      </span>
+    </div>
+  </footer>
+
+  <!-- Windows 7 Aero Taskbar ("Superbar") -->
+  <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
+    <div class="taskbar-inner">
+      <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
+        <span class="taskbar-tooltip">Timeline Feed</span>
+        <div class="start-orb-glass">
+          <div class="start-orb-reflection"></div>
+          <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
+        </div>
+      </a>
+
+      <div class="taskbar-apps" role="toolbar" aria-label="Running Portals">
+        <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
+          <span class="taskbar-tooltip">Challenge Grid</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+          </div>
+        </a>
+        <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
+          <span class="taskbar-tooltip">Top 100 Showcase</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
+          </div>
+        </a>
+        <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
+          <span class="taskbar-tooltip">Listening Stats</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/stats.png" alt="Listening Stats" class="win7-app-icon stats-icon">
+          </div>
+        </a>
+        <a href="/sotd" class="taskbar-app-btn" data-portal="sotd" aria-label="Song of the Day">
+          <span class="taskbar-tooltip">Song of the Day</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/calendar.png" alt="Song of the Day" class="win7-app-icon sotd-icon">
+          </div>
+        </a>
+        <a href="/crates" class="taskbar-app-btn" data-portal="crates" aria-label="7&quot; Crates">
+          <span class="taskbar-tooltip">7&quot; Crates</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
+          </div>
+        </a>
+        <a href="/genres" class="taskbar-app-btn is-active" data-portal="genres" aria-label="Genre Atlas" aria-current="page">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
+          </div>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <button type="button" class="to-top" aria-label="Scroll to top"><i class="bx bx-up-arrow-alt" style="scale: 250%;"></i></button>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
+  <script src="assets/js/sosa-auth.js?v=20261208e"></script>
+  <script src="assets/js/sosa-shared.js?v=20261212a"></script>
+  <script src="assets/js/crates-core.js?v=20261218a"></script>
+  <script src="assets/js/genres.js?v=20261219f"></script>
+  <script src="assets/js/dock.js?v=20261219a"></script>
+  <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>
+  <script src="assets/js/main.js?v=20261207i"></script>
+</body>
+</html>

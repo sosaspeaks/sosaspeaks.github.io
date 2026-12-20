@@ -13,6 +13,7 @@
   --taskbar-stats-glow: #a855f7;
   --taskbar-sotd-glow: #ec4899;
   --taskbar-crates-glow: #f97316;
+  --taskbar-genres-glow: #06b6d4;
 }
 
 /* ============================================================
@@ -309,6 +310,20 @@ body.dark-mode .aero-taskbar-container::before {
     0 3px 10px rgba(249, 115, 22, 0.28);
 }
 
+/* Genre Atlas Hover (Aero Cyan-Teal) */
+.taskbar-app-btn[data-portal="genres"]:hover .app-btn-plate {
+  background: radial-gradient(
+    circle at 38% 30%,
+    rgba(165, 243, 252, 0.68) 0%,
+    rgba(6, 182, 212, 0.28) 65%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 10px rgba(6, 182, 212, 0.35),
+    0 3px 10px rgba(6, 182, 212, 0.28);
+}
+
 /* ============================================================
    Active Running Portal State + Bottom Glowing Indicator Pip
    ============================================================ */
@@ -387,6 +402,11 @@ body.dark-mode .taskbar-app-btn.is-active .app-btn-plate {
   box-shadow: 0 0 8px rgba(249, 115, 22, 0.88);
 }
 
+.taskbar-app-btn.is-active[data-portal="genres"]::after {
+  background: var(--taskbar-genres-glow);
+  box-shadow: 0 0 8px rgba(6, 182, 212, 0.88);
+}
+
 .taskbar-start-orb.is-active .start-orb-glass {
   box-shadow:
     inset 0 1px 0 #ffffff,
@@ -427,6 +447,13 @@ body.dark-mode .taskbar-app-btn.is-active .app-btn-plate {
     inset 0 1px 0 #ffffff,
     0 0 0 1px rgba(249, 115, 22, 0.28),
     0 2px 8px rgba(249, 115, 22, 0.26);
+}
+
+.taskbar-app-btn.is-active[data-portal="genres"] .app-btn-plate {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(6, 182, 212, 0.28),
+    0 2px 8px rgba(6, 182, 212, 0.26);
 }
 
 /* ============================================================

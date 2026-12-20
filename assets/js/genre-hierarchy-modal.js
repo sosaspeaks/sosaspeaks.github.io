@@ -780,6 +780,13 @@
   }
 
   function openChartInNewTab() {
+    const parent = state.selectedParent && state.selectedParent !== "__ALL__" ? state.selectedParent : "";
+    const rawTarget = parent ? `/genres?parent=${encodeURIComponent(parent)}` : "/genres";
+    const resolved = typeof global.sosaPageUrl === "function" ? global.sosaPageUrl(rawTarget) : rawTarget;
+    global.open(resolved, "_blank", "noopener");
+  }
+
+  function _legacyOpenChartBlobUnused() {
     const { svg, title } = buildHierarchyChartSvg();
     if (!svg) return;
     const isDark = document.body && document.body.classList.contains("dark-mode");

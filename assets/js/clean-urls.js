@@ -27,6 +27,7 @@
     "article",
     "challenge",
     "crates",
+    "genres",
     "sosaspins",
     "sotd",
     "stats",
