@@ -194,7 +194,13 @@
   };
 
   window.sosaIsFullAdminSession = function sosaIsFullAdminSession(session) {
-    return !!session && !window.sosaIsInvoiceOnlySession(session);
+    if (!session || !session.user) return false;
+    const role = window.sosaGetSessionRole(session);
+    // Explicitly deny any non-admin assigned role (e.g. "invoice", "viewer", "user").
+    // Legacy single-owner accounts with no app_metadata.role set yet still pass here
+    // and remain enforced server-side by private.is_admin() + Worker ADMIN_EMAIL.
+    if (role && role !== "admin") return false;
+    return true;
   };
 
   window.sosaHasStoredAuthToken = function sosaHasStoredAuthToken() {

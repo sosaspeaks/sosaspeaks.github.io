@@ -1129,10 +1129,20 @@ function getDominantColorFromImg(imgUrl) {
             winEl.classList.add("w7-shake");
           }
         } else {
-          isAdmin = !!(data && data.session);
+          isAdmin = isFullAdminSession(data && data.session);
           updateAdminVisibility();
           if (adminAuthForm) adminAuthForm.reset();
-          closeAuthDialog(true);
+          if (!isAdmin && data && data.session) {
+            if (authErrorMessage) {
+              const msg = "This account does not have full admin access for SosaSpins.";
+              const errSpan = authErrorMessage.querySelector(".auth-error-text");
+              if (errSpan) errSpan.textContent = msg;
+              else authErrorMessage.textContent = msg;
+              authErrorMessage.style.display = "flex";
+            }
+          } else {
+            closeAuthDialog(true);
+          }
         }
       } catch (err) {
         if (authErrorMessage) {
