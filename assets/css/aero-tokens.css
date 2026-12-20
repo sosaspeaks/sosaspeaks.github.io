@@ -1930,3 +1930,125 @@ body.dark-mode .spins-empty-copy {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   DESIGN AUDIT #1 — HERO SMOOTHSTEP SCRIM & OPTION B SMOKED WIN7 AERO NAV CAPSULE
+   (Pill-free Collectible Star Float logo on left; smoked glass capsule on right at scrollY = 0)
+   ========================================================================== */
+body section.main-home {
+  position: relative;
+  isolation: isolate;
+}
+
+body section.main-home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 18, 32, 0.52) 0%,
+    rgba(8, 18, 32, 0.34) 18%,
+    rgba(8, 18, 32, 0.22) 34%,
+    rgba(8, 18, 32, 0.16) 54%,
+    rgba(8, 18, 32, 0.34) 76%,
+    rgba(8, 18, 32, 0.58) 92%,
+    rgba(8, 18, 32, 0.70) 100%
+  );
+}
+
+body section.main-home > * {
+  position: relative;
+  z-index: 1;
+}
+
+body section.main-home .home-subtitle {
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.72),
+    0 0 10px rgba(16, 185, 129, 0.32);
+}
+
+/* Option B: Smoked Win7 Aero Glass Capsule on .nav-right-group at top of page (scrollY = 0)
+   Constant geometry (zero padding/gap reflow on scroll); only ::before glass layer fades via opacity */
+body header .nav-right-group {
+  position: relative;
+  z-index: 1;
+  gap: 1.5rem !important;
+  padding: 6px 10px 6px 16px;
+  border-radius: 9999px;
+}
+
+body header .nav-right-group::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(186, 230, 253, 0.26) 0%,
+    rgba(30, 58, 92, 0.42) 48%,
+    rgba(12, 24, 44, 0.62) 51%,
+    rgba(22, 42, 68, 0.56) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.44);
+  box-shadow:
+    0 8px 24px rgba(2, 6, 23, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.2);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  opacity: 1;
+  transition: opacity 0.24s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1));
+  will-change: opacity;
+}
+
+body.dark-mode header .nav-right-group::before,
+.dark-mode header .nav-right-group::before {
+  background: linear-gradient(
+    180deg,
+    rgba(148, 195, 255, 0.2) 0%,
+    rgba(22, 36, 58, 0.52) 48%,
+    rgba(10, 18, 32, 0.72) 51%,
+    rgba(16, 28, 46, 0.66) 100%
+  );
+  border-color: rgba(148, 195, 255, 0.34);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.16);
+}
+
+/* Dissolve capsule seamlessly into the scrolled Aero header glass bar (pure opacity, zero icon shift) */
+body header.shadow .nav-right-group::before {
+  opacity: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 768px) {
+  body header .nav-right-group {
+    padding: 4px 8px 4px 12px !important;
+    gap: clamp(0.6rem, 2.8vw, 1.1rem) !important;
+  }
+
+  body header .nav-right-group::before {
+    background: linear-gradient(
+      180deg,
+      rgba(36, 62, 94, 0.82) 0%,
+      rgba(22, 42, 68, 0.84) 48%,
+      rgba(12, 24, 44, 0.9) 51%,
+      rgba(18, 34, 56, 0.88) 100%
+    );
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body header .nav-right-group::before {
+    transition: none;
+  }
+}
