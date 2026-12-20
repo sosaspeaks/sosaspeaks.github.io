@@ -2188,3 +2188,179 @@ body.dark-mode .spins-sidebar-column .sidebar-heading {
     border-color: rgba(148, 195, 255, 0.2) !important;
   }
 }
+
+/* ==========================================================================
+   DESIGN AUDIT #3 — PORTAL LOADING SKELETONS & HONEST STATUS BARS
+   (Challenge 6×2 covers, Crates 3×2 shelf, Stats KPI+charts, SOTD 7×2 calendar)
+   ========================================================================== */
+.grid-window-frame .status-bar {
+  align-items: center;
+  min-height: 28px;
+}
+
+.grid-window-frame .status-bar-field {
+  line-height: 1.35;
+  padding: 5px 10px;
+}
+
+.portal-skel-wrap {
+  grid-column: 1 / -1 !important;
+  width: 100%;
+  padding: 10px 6px 14px;
+  box-sizing: border-box;
+}
+
+.portal-skel-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.portal-skel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.portal-skel-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(218, 232, 240, 0.85) 25%,
+    rgba(238, 246, 250, 0.96) 50%,
+    rgba(218, 232, 240, 0.85) 75%
+  );
+  background-size: 200% 100%;
+  animation: sosaSkeletonShimmer 1.5s ease-in-out infinite;
+}
+
+/* Challenge 6-col 90° album cover skeleton grid */
+.portal-skel-challenge-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.portal-skel-cover-tile {
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+  border: 1px solid rgba(140, 175, 210, 0.28);
+}
+
+/* Crates 3-col shelf skeleton grid */
+.portal-skel-crates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.portal-skel-crate-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(140, 175, 210, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.portal-skel-crate-art {
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+}
+
+.portal-skel-line {
+  height: 12px;
+  border-radius: 4px;
+}
+
+/* Stats KPI + 2-col chart skeletons */
+.portal-skel-stats-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.portal-skel-kpi {
+  height: 76px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 175, 210, 0.3);
+}
+
+.portal-skel-stats-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.portal-skel-chart {
+  height: 196px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 175, 210, 0.3);
+}
+
+/* SOTD 7-col calendar skeleton grid */
+.portal-skel-sotd-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.portal-skel-day-tile {
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  border: 1px solid rgba(140, 175, 210, 0.28);
+}
+
+/* Dark Mode Parity */
+body.dark-mode .portal-skel-caption {
+  color: var(--dark-muted-text, #a6b6cb);
+}
+
+body.dark-mode .portal-skel-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 44, 68, 0.85) 25%,
+    rgba(46, 65, 96, 0.94) 50%,
+    rgba(30, 44, 68, 0.85) 75%
+  );
+  background-size: 200% 100%;
+}
+
+body.dark-mode .portal-skel-crate-card {
+  background: rgba(21, 32, 51, 0.85);
+  border-color: rgba(148, 195, 255, 0.18);
+}
+
+body.dark-mode .portal-skel-cover-tile,
+body.dark-mode .portal-skel-kpi,
+body.dark-mode .portal-skel-chart,
+body.dark-mode .portal-skel-day-tile {
+  border-color: rgba(148, 195, 255, 0.16);
+}
+
+@media (max-width: 768px) {
+  .portal-skel-challenge-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .portal-skel-crates-grid,
+  .portal-skel-stats-charts {
+    grid-template-columns: 1fr;
+  }
+  .portal-skel-stats-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-skel-shimmer {
+    animation: none !important;
+  }
+}

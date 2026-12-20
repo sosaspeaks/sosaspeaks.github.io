@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
   <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
-  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219j">
+  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219k">
   <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/crates.css?v=20261219a">
   <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261216a">
@@ -198,9 +198,16 @@
         <!-- VIEW 1: Aero Glass Record Crate Shelf -->
         <section id="crateShelfSection" class="crate-shelf-section" aria-label="Top-Level Genre Crates">
           <div id="crateShelfGrid" class="crate-shelf-grid">
-            <div class="w7-loading-wrapper" style="grid-column: 1 / -1;">
-              <span class="w7-loading-text">Opening 7&quot; crates from SosaSpins database...</span>
-              <div class="progress-bar-track marquee" role="progressbar"></div>
+            <div class="portal-skel-wrap" role="status" aria-label="Opening 7-inch crates">
+              <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Opening 7&quot; crates...</div>
+              <div class="portal-skel-crates-grid" aria-hidden="true">
+                <div class="portal-skel-crate-card"><div class="portal-skel-crate-art portal-skel-shimmer"></div><div class="portal-skel-line portal-skel-shimmer" style="width: 58%;"></div></div>
+                <div class="portal-skel-crate-card"><div class="portal-skel-crate-art portal-skel-shimmer"></div><div class="portal-skel-line portal-skel-shimmer" style="width: 48%;"></div></div>
+                <div class="portal-skel-crate-card"><div class="portal-skel-crate-art portal-skel-shimmer"></div><div class="portal-skel-line portal-skel-shimmer" style="width: 64%;"></div></div>
+                <div class="portal-skel-crate-card"><div class="portal-skel-crate-art portal-skel-shimmer"></div><div class="portal-skel-line portal-skel-shimmer" style="width: 52%;"></div></div>
+                <div class="portal-skel-crate-card"><div class="portal-skel-crate-art portal-skel-shimmer"></div><div class="portal-skel-line portal-skel-shimmer" style="width: 60%;"></div></div>
+                <div class="portal-skel-crate-card"><div class="portal-skel-crate-art portal-skel-shimmer"></div><div class="portal-skel-line portal-skel-shimmer" style="width: 44%;"></div></div>
+              </div>
             </div>
           </div>
         </section>
@@ -215,8 +222,8 @@
 
       <!-- Status Bar -->
       <div class="status-bar">
-        <div class="status-bar-field" id="cratesStatusLeft">Loading 7&quot; Crates...</div>
-        <div class="status-bar-field crates-status-right" id="cratesStatusRight">Ready</div>
+        <div class="status-bar-field" id="cratesStatusLeft">Loading 7&quot; crates...</div>
+        <div class="status-bar-field crates-status-right" id="cratesStatusRight">Connecting...</div>
       </div>
     </div>
   </main>

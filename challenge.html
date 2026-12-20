@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219j">
+  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261219k">
   <link rel="stylesheet" href="assets/css/challenge.css?v=20261219d">
   <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
@@ -305,10 +305,22 @@
       <div class="window-body grid-window-body">
         <div id="exportWrapper" class="export-capture-zone">
           <div class="topster-grid size-standard" id="topsterGrid">
-            <!-- Indeterminate Marquee Loader -->
-            <div class="w7-loading-wrapper">
-              <span class="w7-loading-text">Connecting to SosaSpins database...</span>
-              <div class="progress-bar-track marquee" role="progressbar"></div>
+            <div class="portal-skel-wrap" role="status" aria-label="Loading listening challenge">
+              <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Loading monthly challenge grid...</div>
+              <div class="portal-skel-challenge-grid" aria-hidden="true">
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+              </div>
             </div>
           </div>
           <!-- Dedicated Centered Monthly Recalibrate Row (Counts inside the 36) -->
@@ -372,9 +384,9 @@
 
       <!-- Window Status Bar Footer -->
       <div class="status-bar">
-        <div class="status-bar-field" id="statusBarSelection">36 items</div>
+        <div class="status-bar-field" id="statusBarSelection">Loading backlog...</div>
         <div class="status-bar-field status-bar-duration" id="statusBarDuration" style="display: none;"></div>
-        <div class="status-bar-field" style="text-align: right; max-width: 140px;">Ready</div>
+        <div class="status-bar-field" style="text-align: right; max-width: 140px;">Connecting...</div>
       </div>
 
     </div>
