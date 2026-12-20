@@ -10134,11 +10134,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (challengeCrateSpinCache.has(k)) {
         fullSpin = challengeCrateSpinCache.get(k);
       } else {
-        challengeCrateSpinBody.innerHTML = `<div style="padding: 18px; text-align: center; font-size: 0.84rem; color: #64748b;"><i class='bx bx-loader-alt bx-spin'></i> Loading spin details...</div>`;
+        challengeCrateSpinBody.innerHTML = `<div style="padding: 24px; text-align: center; font-size: 0.84rem; color: #64748b; display: flex; align-items: center; justify-content: center; gap: 9px;"><span class="w7-spinner"></span><span>Loading spin details…</span></div>`;
         try {
           const { data } = await sb
             .from("spins")
-            .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,memo,relisten")
+            .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,scenes,movements,memo,relisten")
             .eq("id", Number(spinIdToFetch))
             .single();
           if (data) {
@@ -10152,8 +10152,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cover = single.cover_url || (fullSpin && fullSpin.cover_url) || "assets/images/spins/placeholder.png";
     const year = single.release_year || (fullSpin && fullSpin.year) || "";
     const ratingVal = fullSpin && fullSpin.rating ? Number(fullSpin.rating).toFixed(1) : "";
-    const rymVal = fullSpin && fullSpin.rym_rating ? Number(fullSpin.rym_rating).toFixed(2) : "";
-    const rawMemo = (fullSpin && fullSpin.memo) ? String(fullSpin.memo).replace(/<[^>]+>/g, "").trim() : String(single.notes || "").trim();
+    const rymVal = (fullSpin && fullSpin.rym_rating) || single.rym_rating ? Number((fullSpin && fullSpin.rym_rating) || single.rym_rating).toFixed(2) : "";
+    const primGenres = safeToArray((fullSpin && fullSpin.genres && fullSpin.genres.length) ? fullSpin.genres : single.genres);
+    const secGenres = safeToArray((fullSpin && fullSpin.secondary_genres && fullSpin.secondary_genres.length) ? fullSpin.secondary_genres : single.secondary_genres);
+    const descs = safeToArray((fullSpin && fullSpin.descriptors && fullSpin.descriptors.length) ? fullSpin.descriptors : single.descriptors);
+    const scenes = safeToArray((fullSpin && fullSpin.scenes && fullSpin.scenes.length) ? fullSpin.scenes : single.scenes);
+    const movements = safeToArray((fullSpin && fullSpin.movements && fullSpin.movements.length) ? fullSpin.movements : single.movements);
+    const rawMemo = (fullSpin && fullSpin.memo) ? String(fullSpin.memo).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim() : String(single.notes || "").trim();
     const hasAudio = !!(single.audio_url && /^https?:\/\//i.test(single.audio_url));
 
     challengeCrateSpinBody.innerHTML = `
@@ -10167,14 +10172,37 @@ document.addEventListener("DOMContentLoaded", async () => {
             <span>7&quot; Single</span>
             ${single.b_side_title ? `<span>B-Side: ${escapeHtml(single.b_side_title)}</span>` : ""}
             ${fullSpin && fullSpin.log_date ? `<span>Logged ${escapeHtml(fullSpin.log_date)}</span>` : ""}
-            ${ratingVal ? `<span style="color:#d97706;font-weight:800;">★ ${escapeHtml(ratingVal)}</span>` : ""}
-            ${rymVal ? `<span>RYM ${escapeHtml(rymVal)}</span>` : ""}
           </div>
+          ${(ratingVal || rymVal) ? `
+            <div class="chal-crate-modal-rating-row">
+              ${ratingVal ? `<span class="chal-crate-modal-stars">★ ${escapeHtml(ratingVal)}</span>` : ""}
+              ${rymVal ? `<span class="chal-crate-modal-rym">RYM ★ ${escapeHtml(rymVal)}</span>` : ""}
+            </div>
+          ` : ""}
+          ${(primGenres.length || secGenres.length) ? `
+            <div class="chal-crate-modal-pills">
+              ${primGenres.map(g => `<span class="chal-crate-pill is-primary">${escapeHtml(g)}</span>`).join("")}
+              ${secGenres.map(g => `<span class="chal-crate-pill is-secondary">${escapeHtml(g)}</span>`).join("")}
+            </div>
+          ` : ""}
+          ${descs.length ? `
+            <div class="chal-crate-modal-pills is-meta-line">
+              <span class="chal-crate-kicker">descriptors:</span>
+              ${descs.slice(0, 8).map(d => `<span class="chal-crate-pill is-desc">${escapeHtml(d)}</span>`).join("")}
+            </div>
+          ` : ""}
+          ${(scenes.length || movements.length) ? `
+            <div class="chal-crate-modal-pills is-meta-line">
+              ${scenes.length ? `<span class="chal-crate-kicker">scene:</span>${scenes.map(s => `<span class="chal-crate-pill is-scene">${escapeHtml(s)}</span>`).join("")}` : ""}
+              ${movements.length ? `<span class="chal-crate-kicker">movement:</span>${movements.map(m => `<span class="chal-crate-pill is-movement">${escapeHtml(m)}</span>`).join("")}` : ""}
+            </div>
+          ` : ""}
         </div>
       </div>
       ${rawMemo ? `<div class="chal-crate-modal-memo">${escapeHtml(rawMemo)}</div>` : ""}
       <div class="chal-crate-modal-footer">
         ${hasAudio ? `<button type="button" class="aero-command-btn crates-strip-amber-btn" id="chalCrateModalPlayBtn"><i class='bx bx-play'></i> Play 7&quot;</button>` : ""}
+        ${fullSpin && fullSpin.id ? `<a href="/sosaspins#spin-row-${encodeURIComponent(fullSpin.id)}" class="aero-command-btn"><i class='bx bx-disc'></i> View Spin</a>` : ""}
         <a href="/crates" class="aero-command-btn"><i class='bx bx-link-external'></i> Open in Crates</a>
         <button type="button" class="aero-command-btn" id="chalCrateModalCloseBtn">Close</button>
       </div>

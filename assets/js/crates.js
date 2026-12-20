@@ -401,14 +401,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const key = String(spinId);
     linkedSpinModal.style.display = "flex";
     syncModalBodyClass();
-    linkedSpinModalBody.innerHTML = `<div style="padding: 20px; text-align: center; font-size: 0.84rem; color: #64748b;"><i class='bx bx-loader-alt bx-spin'></i> Loading spin details...</div>`;
+    linkedSpinModalBody.innerHTML = `<div style="padding: 24px; text-align: center; font-size: 0.84rem; color: #64748b; display: flex; align-items: center; justify-content: center; gap: 9px;"><span class="w7-spinner"></span><span>Loading spin details…</span></div>`;
 
     let spin = linkedSpinDetailCache.get(key) || null;
     if (!spin && sb) {
       try {
         const { data, error } = await sb
           .from("spins")
-          .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,fav_tracks,memo,relisten")
+          .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,scenes,movements,fav_tracks,memo,relisten")
           .eq("id", Number(spinId))
           .single();
         if (error) throw error;
@@ -433,12 +433,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const cover = spin.cover_url || FALLBACK_PLACEHOLDER;
-    const genres = [...Core.toStringArray(spin.genres), ...Core.toStringArray(spin.secondary_genres)];
+    const primGenres = Core.toStringArray(spin.genres);
+    const secGenres = Core.toStringArray(spin.secondary_genres);
     const descs = Core.toStringArray(spin.descriptors);
+    const scenes = Core.toStringArray(spin.scenes);
+    const movements = Core.toStringArray(spin.movements);
     const starsStr = renderSpinStarsPlain(spin.rating);
     const rymNum = Number(spin.rym_rating);
     const hasRym = Number.isFinite(rymNum) && rymNum > 0;
-    const cleanMemo = String(spin.memo || "").replace(/<[^>]+>/g, "").trim();
+    const cleanMemo = String(spin.memo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
 
     linkedSpinModalBody.innerHTML = `
       <div class="linked-spin-header">
@@ -451,22 +454,37 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${spin.type ? `<span>${escapeHtml(spin.type)}</span>` : ""}
             ${spin.runtime ? `<span>${escapeHtml(spin.runtime)}</span>` : ""}
             ${spin.log_date ? `<span>Logged ${escapeHtml(spin.log_date)}</span>` : ""}
-            ${spin.relisten ? `<span>Relisten</span>` : ""}
+            ${spin.relisten ? `<span class="linked-spin-relisten">↻ Relisten</span>` : ""}
           </div>
-          <div class="linked-spin-rating-row">
-            ${starsStr ? `<span class="linked-spin-stars">${escapeHtml(starsStr)}</span>` : ""}
-            ${hasRym ? `<span class="linked-spin-rym">RYM ★ ${rymNum.toFixed(2)}</span>` : ""}
-          </div>
-          ${(genres.length || descs.length) ? `
+          ${(starsStr || hasRym) ? `
+            <div class="linked-spin-rating-row">
+              ${starsStr ? `<span class="linked-spin-stars">${escapeHtml(starsStr)}</span>` : ""}
+              ${hasRym ? `<span class="linked-spin-rym">RYM ★ ${rymNum.toFixed(2)}</span>` : ""}
+            </div>
+          ` : ""}
+          ${(primGenres.length || secGenres.length) ? `
             <div class="linked-spin-pills">
-              ${genres.slice(0, 6).map(g => `<span class="linked-spin-pill">${escapeHtml(g)}</span>`).join("")}
-              ${descs.slice(0, 6).map(d => `<span class="linked-spin-pill is-desc">${escapeHtml(d)}</span>`).join("")}
+              ${primGenres.map(g => `<span class="linked-spin-pill is-primary">${escapeHtml(g)}</span>`).join("")}
+              ${secGenres.map(g => `<span class="linked-spin-pill is-secondary">${escapeHtml(g)}</span>`).join("")}
+            </div>
+          ` : ""}
+          ${descs.length ? `
+            <div class="linked-spin-pills is-meta-line">
+              <span class="linked-spin-kicker">descriptors:</span>
+              ${descs.slice(0, 8).map(d => `<span class="linked-spin-pill is-desc">${escapeHtml(d)}</span>`).join("")}
+            </div>
+          ` : ""}
+          ${(scenes.length || movements.length) ? `
+            <div class="linked-spin-pills is-meta-line">
+              ${scenes.length ? `<span class="linked-spin-kicker">scene:</span>${scenes.map(s => `<span class="linked-spin-pill is-scene">${escapeHtml(s)}</span>`).join("")}` : ""}
+              ${movements.length ? `<span class="linked-spin-kicker">movement:</span>${movements.map(m => `<span class="linked-spin-pill is-movement">${escapeHtml(m)}</span>`).join("")}` : ""}
             </div>
           ` : ""}
         </div>
       </div>
       ${cleanMemo ? `<div class="linked-spin-memo">${escapeHtml(cleanMemo)}</div>` : ""}
       <div class="linked-spin-footer">
+        <a href="/sosaspins#spin-row-${encodeURIComponent(spin.id)}" class="aero-command-btn"><i class='bx bx-link-external'></i> View in SosaSpins</a>
         <button type="button" class="aero-command-btn" id="linkedSpinModalDoneBtn">Close</button>
       </div>
     `;

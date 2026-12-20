@@ -2877,7 +2877,52 @@ body.dark-mode .rating-shift-box .new-rating i.bx-star {
 
 .context-meta-wrapper.in-cf {
   justify-content: center;
-  margin-top: 0.1rem;
+  margin-top: 0.12rem;
+  gap: 0.45rem;
+}
+
+/* Cover Flow stage is always obsidian-dark even in Light Mode — force dark-glass scene/movement pills */
+.coverflow-info-panel .context-meta-label,
+.context-meta-wrapper.in-cf .context-meta-label {
+  color: rgba(148, 163, 184, 0.88) !important;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.coverflow-info-panel .context-meta-pill,
+.context-meta-wrapper.in-cf .context-meta-pill {
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.71rem;
+  font-weight: 700;
+}
+
+.coverflow-info-panel .context-meta-pill.is-scene,
+.context-meta-wrapper.in-cf .context-meta-pill.is-scene {
+  color: #7dd3fc !important;
+  background: rgba(14, 116, 144, 0.3) !important;
+  border: 1px solid rgba(56, 189, 248, 0.46) !important;
+}
+
+.coverflow-info-panel .context-meta-pill.is-scene:hover,
+.context-meta-wrapper.in-cf .context-meta-pill.is-scene:hover {
+  background: rgba(14, 116, 144, 0.48) !important;
+  border-color: rgba(56, 189, 248, 0.78) !important;
+  color: #e0f2fe !important;
+}
+
+.coverflow-info-panel .context-meta-pill.is-movement,
+.context-meta-wrapper.in-cf .context-meta-pill.is-movement {
+  color: #c4b5fd !important;
+  background: rgba(91, 33, 182, 0.3) !important;
+  border: 1px solid rgba(167, 139, 250, 0.46) !important;
+}
+
+.coverflow-info-panel .context-meta-pill.is-movement:hover,
+.context-meta-wrapper.in-cf .context-meta-pill.is-movement:hover {
+  background: rgba(91, 33, 182, 0.48) !important;
+  border-color: rgba(167, 139, 250, 0.78) !important;
+  color: #ede9fe !important;
 }
 
 .context-meta-wrapper.in-top100 {
