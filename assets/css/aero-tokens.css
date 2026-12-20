@@ -31,18 +31,18 @@
     rgba(240, 247, 254, 0.95) 100%
   );
 
-  /* Aero Emerald Signature Gloss (OKLCH H 163° — WCAG 5.4:1 / APCA Lc -74+ for white text) */
+  /* Aero Emerald Signature Gloss (Luminous Win7 Aero green in switchers/pills) */
   --aero-emerald-gloss: linear-gradient(
     180deg,
-    #10b981 0%,
-    #059669 48%,
-    #047857 52%,
-    #065f46 100%
+    #26cc92 0%,
+    #10b981 48%,
+    #059669 52%,
+    #047857 100%
   );
-  --aero-emerald-border: #064e3b;
+  --aero-emerald-border: #059669;
   --aero-emerald-shadow:
-    0 2px 8px rgba(4, 120, 87, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.44);
+    0 2px 8px rgba(16, 185, 129, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.54);
   --read-time-color: #047857;
 
   /* Blur Radii */
@@ -2050,5 +2050,141 @@ body header.shadow .nav-right-group::before {
 @media (prefers-reduced-motion: reduce) {
   body header .nav-right-group::before {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT #2 — BALANCED AERO GREEN LIGHT SURFACE, 3-LAYER CARD SHADOWS,
+   & UNIFIED FROSTED SOSASPINS SIDEBAR RAIL (LIGHT & DARK PARITY)
+   ========================================================================== */
+
+/* Fresh light Aero green canvas (soft figure-ground contrast behind white cards) */
+body:not(.dark-mode) {
+  background-color: #eff7f3;
+}
+
+body:not(.dark-mode)::before {
+  background-image:
+    radial-gradient(
+      ellipse 72% 48% at 84% 16%,
+      rgba(16, 185, 129, 0.18) 0%,
+      rgba(110, 231, 183, 0.12) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 56% 42% at 14% 78%,
+      rgba(16, 185, 129, 0.09) 0%,
+      transparent 66%
+    );
+}
+
+/* Crisp 3-layer shadows on Homepage essay cards (light & dark) */
+body:not(.dark-mode) .post-box {
+  background: linear-gradient(180deg, #ffffff 0%, #f9fdfb 100%);
+  border-color: rgba(16, 185, 129, 0.24);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.04),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 12px 26px -8px rgba(4, 120, 87, 0.11),
+    inset 0 1px 0 #ffffff;
+}
+
+/* Crisp solid emerald sidebar headings (replaces blurry drop-shadow gradient text) */
+body .spins-sidebar-column .sidebar-heading {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: #065f46 !important;
+  color: #065f46 !important;
+  filter: none !important;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: -0.005em;
+}
+
+body.dark-mode .spins-sidebar-column .sidebar-heading {
+  -webkit-text-fill-color: #6ed3ad !important;
+  color: #6ed3ad !important;
+}
+
+/* Right-aligned tabular figures on sidebar counts & rating distribution */
+.spins-sidebar-column .rating-dist-count,
+.spins-sidebar-column .top-artist-score,
+.spins-sidebar-column .top-artist-count,
+.spins-sidebar-column .cloud-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Desktop (> 980px): Light Aero Green Win7 Explorer Utility Pane keeping all 8 widgets intact */
+@media (min-width: 981px) {
+  body .spins-sidebar-column {
+    position: relative;
+    overflow: hidden;
+    gap: 0 !important;
+    padding: 12px 18px 14px !important;
+    border-radius: 13px;
+    background: linear-gradient(
+      180deg,
+      #ebf7f1 0%,
+      #e2f3eb 54%,
+      #e7f6ef 100%
+    );
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    box-shadow:
+      0 0 0 1px rgba(15, 23, 42, 0.03),
+      0 2px 6px rgba(4, 120, 87, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  body .spins-sidebar-column > .sidebar-card {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(6, 95, 70, 0.14) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 13px 0 !important;
+  }
+
+  /* Cut extra empty space at top of rail (covers both visible SOTD and hidden SOTD -> Search) */
+  body .spins-sidebar-column > #sotdSidebarWidget,
+  body .spins-sidebar-column > #sotdSidebarWidget[style*="display: none"] + .sidebar-card {
+    padding-top: 2px !important;
+  }
+
+  body .spins-sidebar-column > .sidebar-card:last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  /* Dark Mode Unified Aero Rail */
+  body.dark-mode .spins-sidebar-column {
+    background: linear-gradient(180deg, #152033 0%, #101929 100%) !important;
+    border-color: rgba(148, 195, 255, 0.22) !important;
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.44),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+
+  body.dark-mode .spins-sidebar-column > .sidebar-card {
+    background: transparent !important;
+    border-bottom-color: rgba(148, 195, 255, 0.14) !important;
+  }
+}
+
+/* Tablet/Mobile (<= 980px): Soft light Aero green cards inside 2-col grid / sliding drawer */
+@media (max-width: 980px) {
+  body:not(.dark-mode) .spins-sidebar-column > .sidebar-card {
+    background: linear-gradient(180deg, #eef9f3 0%, #e4f4ec 100%) !important;
+    border: 1px solid rgba(16, 185, 129, 0.26) !important;
+    box-shadow:
+      0 1px 3px rgba(4, 120, 87, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+  }
+
+  body.dark-mode .spins-sidebar-column > .sidebar-card {
+    background: linear-gradient(180deg, #152033 0%, #101929 100%) !important;
+    border-color: rgba(148, 195, 255, 0.2) !important;
   }
 }
