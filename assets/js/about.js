@@ -97,6 +97,115 @@
     return link;
   }
 
+  function wireWorkShowcaseCarousel() {
+    const shelf = document.getElementById("aboutWorkShelf");
+    const prevBtn = document.getElementById("workPrevBtn");
+    const nextBtn = document.getElementById("workNextBtn");
+    const dotsWrap = document.getElementById("workShelfDots");
+    if (!shelf) return;
+
+    const slides = Array.from(shelf.querySelectorAll(":scope > .aero-project-card"));
+    if (slides.length <= 1) return;
+
+    const dots = dotsWrap ? Array.from(dotsWrap.querySelectorAll(".about-work-dot")) : [];
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const getActiveIndex = () => {
+      const w = shelf.clientWidth || 1;
+      return Math.max(0, Math.min(slides.length - 1, Math.round(shelf.scrollLeft / w)));
+    };
+
+    const syncControls = () => {
+      const idx = getActiveIndex();
+      if (prevBtn) prevBtn.disabled = idx <= 0;
+      if (nextBtn) nextBtn.disabled = idx >= slides.length - 1;
+      dots.forEach((dot, i) => {
+        const active = i === idx;
+        dot.classList.toggle("is-active", active);
+        dot.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    };
+
+    const goToSlide = (targetIdx) => {
+      const clamped = Math.max(0, Math.min(slides.length - 1, targetIdx));
+      const targetEl = slides[clamped];
+      if (!targetEl) return;
+      shelf.scrollTo({
+        left: targetEl.offsetLeft - shelf.offsetLeft,
+        behavior: reduced ? "auto" : "smooth",
+      });
+    };
+
+    prevBtn?.addEventListener("click", () => goToSlide(getActiveIndex() - 1));
+    nextBtn?.addEventListener("click", () => goToSlide(getActiveIndex() + 1));
+    dots.forEach((dot, i) => {
+      dot.addEventListener("click", () => goToSlide(i));
+    });
+
+    shelf.addEventListener("scroll", syncControls, { passive: true });
+    window.addEventListener("resize", syncControls, { passive: true });
+    syncControls();
+    wireProjectBrowserTabs(shelf);
+  }
+
+  function wireProjectBrowserTabs(root) {
+    const browsers = Array.from(root.querySelectorAll(".aero-project-browser"));
+    browsers.forEach((browser) => {
+      const tabs = Array.from(browser.querySelectorAll(".aero-project-tab"));
+      if (tabs.length <= 1) return;
+
+      const shotLink = browser.querySelector(".aero-project-shot");
+      const img = shotLink ? shotLink.querySelector("img") : null;
+      const urlEl = browser.querySelector(".aero-project-url");
+      const countEl = browser.querySelector(".aero-project-page-count");
+
+      const activateTab = (tab, idx) => {
+        if (!tab || tab.classList.contains("is-active")) return;
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.classList.toggle("is-active", on);
+          t.setAttribute("aria-selected", on ? "true" : "false");
+        });
+
+        const nextSrc = tab.dataset.src;
+        const nextUrl = tab.dataset.url;
+        const nextHref = tab.dataset.href;
+        const nextAlt = tab.dataset.alt;
+
+        if (urlEl && nextUrl) urlEl.textContent = nextUrl;
+        if (countEl) countEl.textContent = `${idx + 1} / ${tabs.length}`;
+        if (shotLink && nextHref) {
+          shotLink.setAttribute("href", nextHref);
+          if (nextUrl) shotLink.setAttribute("aria-label", `Open ${nextUrl}`);
+        }
+        if (img && nextSrc) {
+          if (shotLink) shotLink.classList.add("is-swapping");
+          const finishSwap = () => {
+            if (shotLink) shotLink.classList.remove("is-swapping");
+          };
+          img.addEventListener("load", finishSwap, { once: true });
+          img.addEventListener("error", finishSwap, { once: true });
+          img.src = nextSrc;
+          if (nextAlt) img.alt = nextAlt;
+          if (img.complete) finishSwap();
+        }
+      };
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener("click", () => activateTab(tab, idx));
+        tab.addEventListener("keydown", (e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          e.preventDefault();
+          const nextIdx = (idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          tabs[nextIdx].focus();
+          activateTab(tabs[nextIdx], nextIdx);
+        });
+      });
+    });
+  }
+
   function wireCarouselArrows(carousel, prevBtn, nextBtn) {
     if (!carousel || (!prevBtn && !nextBtn)) return;
 
@@ -184,9 +293,14 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initTop10Carousel);
-  } else {
+  function bootAboutPage() {
+    wireWorkShowcaseCarousel();
     initTop10Carousel();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootAboutPage);
+  } else {
+    bootAboutPage();
   }
 })();

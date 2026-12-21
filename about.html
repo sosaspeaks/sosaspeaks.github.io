@@ -28,7 +28,7 @@
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220f">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261220a">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261220d">
     <!-- Box icons -->
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
@@ -117,31 +117,107 @@
 
                 <div class="about-subtitle-row">
                     <h3 class="about-subtitle">Selected Web Design &amp; Development</h3>
-                    <a href="mailto:sosa@sosaspeaks.org?subject=Web%20Design%20Inquiry" class="about-inquire-link">
-                        <span>Start a project</span>
-                        <i class='bx bx-right-arrow-alt' aria-hidden="true"></i>
-                    </a>
+                    <div class="about-carousel-controls">
+                        <a href="mailto:sosa@sosaspeaks.org?subject=Web%20Design%20Inquiry" class="about-inquire-link">
+                            <span>Start a project</span>
+                            <i class='bx bx-right-arrow-alt' aria-hidden="true"></i>
+                        </a>
+                        <div class="about-work-dots" id="workShelfDots" role="tablist" aria-label="Project slides">
+                            <button type="button" class="about-work-dot is-active" data-slide="0" role="tab" aria-selected="true" aria-label="Project 1: By Rachel Lauren"></button>
+                            <button type="button" class="about-work-dot" data-slide="1" role="tab" aria-selected="false" aria-label="Project 2: SosaSpeaks"></button>
+                        </div>
+                        <button type="button" id="workPrevBtn" class="about-carousel-btn" aria-label="Previous project" disabled>
+                            <i class='bx bx-chevron-left' aria-hidden="true"></i>
+                        </button>
+                        <button type="button" id="workNextBtn" class="about-carousel-btn" aria-label="Next project">
+                            <i class='bx bx-chevron-right' aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
-                <!-- Remove `is-featured-single` when adding additional client cards below -->
-                <div class="about-work-shelf is-featured-single">
+                <div class="about-work-shelf is-featured-single is-carousel" id="aboutWorkShelf" role="region" aria-label="Selected Web Design and Development projects">
                     <article class="aero-project-card">
-                        <a href="/" class="aero-project-browser" aria-label="Preview of SosaSpeaks.org">
-                            <div class="aero-project-bar">
-                                <span class="aero-project-url">sosaspeaks.org</span>
+                        <div class="aero-project-browser">
+                            <div class="aero-project-tabs" role="tablist" aria-label="By Rachel Lauren pages">
+                                <button type="button" class="aero-project-tab is-active" role="tab" aria-selected="true"
+                                    data-src="assets/images/projects/byrachellauren-preview.jpg?v=20261220b"
+                                    data-url="byrachellauren.com"
+                                    data-href="https://www.byrachellauren.com"
+                                    data-alt="By Rachel Lauren homepage preview">Home</button>
+                                <span class="aero-project-tab-spacer" aria-hidden="true"></span>
                                 <span class="aero-project-dots" aria-hidden="true">
                                     <span class="aero-project-dot"></span>
                                     <span class="aero-project-dot"></span>
                                     <span class="aero-project-dot is-close"></span>
                                 </span>
                             </div>
-                            <div class="aero-project-shot">
-                                <img src="assets/images/projects/sosaspeaks-preview.jpg" alt="SosaSpeaks homepage rendered in Windows 7 Aero Glass style" loading="lazy">
+                            <div class="aero-project-bar is-address">
+                                <span class="aero-project-url">byrachellauren.com</span>
                             </div>
-                        </a>
+                            <a href="https://www.byrachellauren.com" target="_blank" rel="noopener" class="aero-project-shot" aria-label="Open byrachellauren.com">
+                                <img src="assets/images/projects/byrachellauren-preview.jpg?v=20261220b" alt="By Rachel Lauren homepage preview" loading="lazy">
+                            </a>
+                        </div>
+                        <div class="aero-project-body">
+                            <span class="aero-project-eyebrow">Client Website &middot; 2026</span>
+                            <h4 class="aero-project-title">By Rachel Lauren</h4>
+                            <p class="aero-project-desc">Custom editorial website for Houston hair artist, educator, and creator Rachel Lauren&mdash;highlighting her braiding studio, brand partnerships, online courses, gallery, and shop.</p>
+                            <div class="aero-project-tags">
+                                <span class="aero-project-tag">Client Work</span>
+                                <span class="aero-project-tag">Editorial UI</span>
+                                <span class="aero-project-tag">Responsive</span>
+                                <span class="aero-project-tag">Cloudflare</span>
+                            </div>
+                            <div class="aero-project-actions">
+                                <a href="https://www.byrachellauren.com" target="_blank" rel="noopener" class="aero-project-btn is-primary">
+                                    <span>Visit Site</span>
+                                    <i class='bx bx-link-external' aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="aero-project-card">
+                        <div class="aero-project-browser">
+                            <div class="aero-project-tabs" role="tablist" aria-label="SosaSpeaks pages">
+                                <button type="button" class="aero-project-tab is-active" role="tab" aria-selected="true"
+                                    data-src="assets/images/projects/sosaspeaks-preview.jpg?v=20261220c"
+                                    data-url="sosaspeaks.org"
+                                    data-href="/"
+                                    data-alt="SosaSpeaks homepage preview">Home</button>
+                                <button type="button" class="aero-project-tab" role="tab" aria-selected="false"
+                                    data-src="assets/images/projects/sosaspeaks-spins.jpg?v=20261220c"
+                                    data-url="sosaspeaks.org/sosaspins"
+                                    data-href="/sosaspins"
+                                    data-alt="SosaSpins music listening diary preview">SosaSpins</button>
+                                <button type="button" class="aero-project-tab" role="tab" aria-selected="false"
+                                    data-src="assets/images/projects/sosaspeaks-genres.jpg?v=20261220c"
+                                    data-url="sosaspeaks.org/genres"
+                                    data-href="/genres"
+                                    data-alt="SosaSpins Genre Atlas preview">Genres</button>
+                                <button type="button" class="aero-project-tab" role="tab" aria-selected="false"
+                                    data-src="assets/images/projects/sosaspeaks-top100.jpg?v=20261220c"
+                                    data-url="sosaspeaks.org/top100"
+                                    data-href="/top100"
+                                    data-alt="SosaSpins Top 100 albums preview">Top 100</button>
+                                <span class="aero-project-tab-spacer" aria-hidden="true"></span>
+                                <span class="aero-project-dots" aria-hidden="true">
+                                    <span class="aero-project-dot"></span>
+                                    <span class="aero-project-dot"></span>
+                                    <span class="aero-project-dot is-close"></span>
+                                </span>
+                            </div>
+                            <div class="aero-project-bar is-address">
+                                <span class="aero-project-url">sosaspeaks.org</span>
+                                <span class="aero-project-page-count">1 / 4</span>
+                            </div>
+                            <a href="/" class="aero-project-shot" aria-label="Open SosaSpeaks.org">
+                                <img src="assets/images/projects/sosaspeaks-preview.jpg?v=20261220c" alt="SosaSpeaks homepage preview" loading="lazy">
+                            </a>
+                        </div>
                         <div class="aero-project-body">
                             <span class="aero-project-eyebrow">Flagship Platform &middot; 2024 &ndash; Present</span>
                             <h4 class="aero-project-title">SosaSpeaks &amp; SosaSpins</h4>
-                            <p class="aero-project-desc">Independent publication, music listening diary, 3D Cover Flow, and Top 100 studio&mdash;hand-built with zero frameworks, Windows 7 Aero Glass CSS, Supabase, and a custom Cloudflare R2 media worker.</p>
+                            <p class="aero-project-desc">Independent publication, music listening diary, 3D Cover Flow, Genre Atlas, and Top 100 studio&mdash;hand-built with zero frameworks, Windows 7 Aero Glass CSS, Supabase, and a custom Cloudflare R2 media worker.</p>
                             <div class="aero-project-tags">
                                 <span class="aero-project-tag">Design &amp; UI</span>
                                 <span class="aero-project-tag">Vanilla JS</span>
@@ -307,7 +383,7 @@
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/main.js?v=20261220a"></script>
     <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
-    <script src="assets/js/about.js?v=20261208e"></script>
+    <script src="assets/js/about.js?v=20261220b"></script>
     <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>
 </body>
 </html>
