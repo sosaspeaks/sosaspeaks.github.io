@@ -29,6 +29,7 @@
       badgeBg: "rgba(15, 23, 42, 0.86)",
       badgeText: "#ffffff",
       displayFont: '"Instrument Serif", Georgia, "Times New Roman", serif',
+      serifFont: '"Newsreader", Georgia, "Times New Roman", serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       chrome: "aero"
@@ -53,6 +54,7 @@
       badgeBg: "rgba(4, 15, 9, 0.92)",
       badgeText: "#33ff99",
       displayFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
+      serifFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       bodyFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       chrome: "dos"
@@ -77,6 +79,7 @@
       badgeBg: "rgba(20, 20, 19, 0.88)",
       badgeText: "#fbf9f4",
       displayFont: '"Instrument Serif", Georgia, "Times New Roman", serif',
+      serifFont: '"Newsreader", Georgia, "Times New Roman", serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       chrome: "editorial"
@@ -101,6 +104,7 @@
       badgeBg: "rgba(9, 10, 13, 0.88)",
       badgeText: "#f4f4f5",
       displayFont: '"Instrument Serif", Georgia, "Times New Roman", serif',
+      serifFont: '"Newsreader", Georgia, "Times New Roman", serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       chrome: "obsidian"
@@ -165,9 +169,10 @@
     try {
       await Promise.race([
         Promise.allSettled([
-          document.fonts.load('400 44px "Instrument Serif"'),
-          document.fonts.load('700 14px "Plus Jakarta Sans"'),
-          document.fonts.load('600 12px "IBM Plex Mono"')
+          document.fonts.load('400 84px "Instrument Serif"'),
+          document.fonts.load('italic 400 30px "Newsreader"'),
+          document.fonts.load('700 36px "Plus Jakarta Sans"'),
+          document.fonts.load('600 24px "IBM Plex Mono"')
         ]),
         new Promise((r) => setTimeout(r, 900))
       ]);
@@ -864,372 +869,834 @@
   }
 
   // ==========================================================================
-  // DAY FORMAT 1: SQUARE 1:1 (1080 x 1080 @2x)
+  // UNIFIED MODERN HELPERS (Ambient Wash, Clean Aero Status-Bar Window, Pills)
+  // ==========================================================================
+  function drawCoverAmbientWash(ctx, W, H, coverImg, theme) {
+    if (theme.id === "obsidian") {
+      ctx.save();
+      if (coverImg && coverImg.naturalWidth > 0) {
+        try {
+          ctx.globalAlpha = 0.34;
+          ctx.filter = "blur(68px) saturate(1.35)";
+          const sz = Math.max(W, H) * 0.92;
+          ctx.drawImage(coverImg, (W - sz) / 2, H * 0.04, sz, sz);
+          ctx.filter = "none";
+          ctx.globalAlpha = 1;
+        } catch (_) {
+          ctx.filter = "none";
+          ctx.globalAlpha = 1;
+        }
+      }
+      // Smoothstep-style dark scrim for guaranteed text legibility
+      const scrim = ctx.createLinearGradient(0, 0, 0, H);
+      scrim.addColorStop(0, "rgba(10, 12, 16, 0.56)");
+      scrim.addColorStop(0.36, "rgba(10, 12, 16, 0.42)");
+      scrim.addColorStop(0.62, "rgba(10, 12, 16, 0.86)");
+      scrim.addColorStop(0.84, "rgba(9, 10, 14, 0.96)");
+      scrim.addColorStop(1, "rgba(9, 10, 14, 0.99)");
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (theme.id === "aero") {
+      ctx.save();
+      const g1 = ctx.createRadialGradient(W * 0.18, H * 0.14, 20, W * 0.18, H * 0.14, W * 0.8);
+      g1.addColorStop(0, "rgba(16, 185, 129, 0.32)");
+      g1.addColorStop(1, "rgba(16, 185, 129, 0)");
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, W, H);
+
+      const g2 = ctx.createRadialGradient(W * 0.84, H * 0.86, 20, W * 0.84, H * 0.86, W * 0.78);
+      g2.addColorStop(0, "rgba(56, 189, 248, 0.30)");
+      g2.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = g2;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+
+  function drawAeroUnifiedWindow(ctx, x, y, w, h, titleText, footerLeft, footerRight, theme, opts = {}) {
+    const tbH = opts.tbH || 62;
+    const sbH = opts.sbH || 54;
+    const rad = opts.radius || 16;
+    const framePad = opts.framePad || 10;
+
+    ctx.save();
+    // Outer drop shadow
+    ctx.shadowColor = "rgba(15, 23, 42, 0.24)";
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 18;
+    roundRect(ctx, x, y, w, h, rad);
+    const frameGrad = ctx.createLinearGradient(0, y, 0, y + h);
+    frameGrad.addColorStop(0, "rgba(255, 255, 255, 0.88)");
+    frameGrad.addColorStop(1, "rgba(218, 236, 251, 0.94)");
+    ctx.fillStyle = frameGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, x, y, w, h, rad);
+    ctx.clip();
+
+    // Top Titlebar (glossy Win7 split-horizon)
+    const tbGrad = ctx.createLinearGradient(0, y, 0, y + tbH);
+    tbGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+    tbGrad.addColorStop(0.49, "rgba(232, 246, 255, 0.78)");
+    tbGrad.addColorStop(0.50, "rgba(196, 224, 246, 0.82)");
+    tbGrad.addColorStop(1, "rgba(220, 239, 253, 0.92)");
+    ctx.fillStyle = tbGrad;
+    ctx.fillRect(x, y, w, tbH);
+
+    // Emerald Aero orb
+    const orbR = Math.round(tbH * 0.2);
+    const orbX = x + 28;
+    const orbY = y + tbH / 2;
+    const og = ctx.createRadialGradient(orbX - 3, orbY - 3, 1, orbX, orbY, orbR);
+    og.addColorStop(0, "#6ee7b7");
+    og.addColorStop(0.55, "#10b981");
+    og.addColorStop(1, "#047857");
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR, 0, Math.PI * 2);
+    ctx.fillStyle = og;
+    ctx.fill();
+
+    // Joined Win7 Min / Max / Close controls
+    const bwH = Math.round(tbH * 0.48);
+    const bwY = y + Math.round((tbH - bwH) / 2);
+    const wMin = 38;
+    const wMax = 38;
+    const wClose = 56;
+    const totalBW = wMin + wMax + wClose;
+    const bwX = x + w - 18 - totalBW;
+
+    ctx.save();
+    roundRect(ctx, bwX, bwY, totalBW, bwH, 6);
+    ctx.clip();
+    const stdG = ctx.createLinearGradient(0, bwY, 0, bwY + bwH);
+    stdG.addColorStop(0, "rgba(255,255,255,0.94)");
+    stdG.addColorStop(0.48, "rgba(214,234,248,0.78)");
+    stdG.addColorStop(0.52, "rgba(178,212,236,0.82)");
+    stdG.addColorStop(1, "rgba(210,234,248,0.90)");
+    ctx.fillStyle = stdG;
+    ctx.fillRect(bwX, bwY, wMin + wMax, bwH);
+
+    const clG = ctx.createLinearGradient(0, bwY, 0, bwY + bwH);
+    clG.addColorStop(0, "#f5a69d");
+    clG.addColorStop(0.48, "#e16557");
+    clG.addColorStop(0.52, "#c73526");
+    clG.addColorStop(1, "#e26d61");
+    ctx.fillStyle = clG;
+    ctx.fillRect(bwX + wMin + wMax, bwY, wClose, bwH);
+
+    ctx.strokeStyle = "rgba(46, 94, 136, 0.42)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(bwX + wMin + 0.5, bwY);
+    ctx.lineTo(bwX + wMin + 0.5, bwY + bwH);
+    ctx.moveTo(bwX + wMin + wMax + 0.5, bwY);
+    ctx.lineTo(bwX + wMin + wMax + 0.5, bwY + bwH);
+    ctx.stroke();
+
+    // Glyphs
+    ctx.strokeStyle = "#103252";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(bwX + 12, bwY + bwH - 9);
+    ctx.lineTo(bwX + 26, bwY + bwH - 9);
+    ctx.stroke();
+    ctx.strokeRect(bwX + wMin + 12, bwY + 9, 13, bwH - 18);
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.4;
+    const clX = bwX + wMin + wMax + wClose / 2;
+    const clY = bwY + bwH / 2;
+    ctx.beginPath();
+    ctx.moveTo(clX - 6, clY - 6);
+    ctx.lineTo(clX + 6, clY + 6);
+    ctx.moveTo(clX + 6, clY - 6);
+    ctx.lineTo(clX - 6, clY + 6);
+    ctx.stroke();
+    ctx.restore();
+
+    roundRect(ctx, bwX, bwY, totalBW, bwH, 6);
+    ctx.strokeStyle = "rgba(46, 94, 136, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Titlebar label
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `700 ${opts.titlePx || 21}px ${theme.bodyFont}`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillText(truncate(ctx, titleText, bwX - (orbX + orbR + 28)), orbX + orbR + 14, orbY + 1);
+
+    // Titlebar bottom rule
+    ctx.strokeStyle = "rgba(116, 166, 212, 0.58)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y + tbH + 0.5);
+    ctx.lineTo(x + w, y + tbH + 0.5);
+    ctx.stroke();
+
+    // Inner clean white content surface (flush into bottom Aero Status Bar — no double border gap!)
+    const innerX = x + framePad;
+    const innerY = y + tbH;
+    const innerW = w - framePad * 2;
+    const innerH = h - tbH - sbH;
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.97)";
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+    ctx.strokeStyle = "rgba(130, 168, 202, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(innerX + 0.5, innerY);
+    ctx.lineTo(innerX + 0.5, innerY + innerH);
+    ctx.moveTo(innerX + innerW - 0.5, innerY);
+    ctx.lineTo(innerX + innerW - 0.5, innerY + innerH);
+    ctx.stroke();
+
+    // Clean, solid Win7 Aero Status Bar flush at bottom of window
+    const sbY = y + h - sbH;
+    const sbGrad = ctx.createLinearGradient(0, sbY, 0, y + h);
+    sbGrad.addColorStop(0, "rgba(226, 241, 253, 0.96)");
+    sbGrad.addColorStop(0.5, "rgba(206, 229, 248, 0.96)");
+    sbGrad.addColorStop(1, "rgba(196, 222, 244, 0.98)");
+    ctx.fillStyle = sbGrad;
+    ctx.fillRect(x, sbY, w, sbH);
+
+    // Crisp specular top highlight on status bar
+    ctx.fillStyle = "rgba(116, 166, 212, 0.62)";
+    ctx.fillRect(x, sbY, w, 1.2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.fillRect(x, sbY + 1.2, w, 1.2);
+
+    ctx.font = `600 ${opts.statusPx || 20}px ${theme.monoFont}`;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#047857";
+    ctx.textAlign = "left";
+    ctx.fillText(footerLeft, x + 26, sbY + sbH / 2 + 1);
+
+    ctx.fillStyle = "#334155";
+    ctx.textAlign = "right";
+    ctx.fillText(footerRight, x + w - 26, sbY + sbH / 2 + 1);
+    ctx.textAlign = "left";
+    ctx.restore();
+
+    // Crisp outer window border + inner white glass rim
+    ctx.save();
+    roundRect(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, rad);
+    ctx.strokeStyle = "rgba(96, 142, 184, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    roundRect(ctx, x + 2, y + 2, w - 4, h - 4, Math.max(4, rad - 1));
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    return { x: innerX, y: innerY, w: innerW, h: innerH };
+  }
+
+  function drawDosUnifiedWindow(ctx, x, y, w, h, titleText, footerLeft, footerRight, theme, opts = {}) {
+    const tbH = opts.tbH || 48;
+    const sbH = opts.sbH || 46;
+
+    ctx.save();
+    ctx.fillStyle = theme.cardBg;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = theme.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(x, y, w, tbH);
+    ctx.fillStyle = "#041009";
+    ctx.font = `700 ${opts.titlePx || 20}px ${theme.monoFont}`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillText(truncate(ctx, titleText, w - 190), x + 22, y + tbH / 2 + 1);
+    ctx.textAlign = "right";
+    ctx.fillText("[ _ ][ □ ][ X ]", x + w - 20, y + tbH / 2 + 1);
+
+    const sbY = y + h - sbH;
+    ctx.fillStyle = "rgba(51, 255, 153, 0.1)";
+    ctx.fillRect(x + 1, sbY, w - 2, sbH - 1);
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, sbY);
+    ctx.lineTo(x + w, sbY);
+    ctx.stroke();
+
+    ctx.fillStyle = theme.accent;
+    ctx.font = `600 ${opts.statusPx || 19}px ${theme.monoFont}`;
+    ctx.textAlign = "left";
+    ctx.fillText(footerLeft, x + 22, sbY + sbH / 2 + 1);
+    ctx.fillStyle = theme.inkMuted;
+    ctx.textAlign = "right";
+    ctx.fillText(footerRight, x + w - 22, sbY + sbH / 2 + 1);
+    ctx.textAlign = "left";
+    ctx.restore();
+
+    return { x: x + 2, y: y + tbH, w: w - 4, h: h - tbH - sbH };
+  }
+
+  function drawLargeGenrePills(ctx, x, y, maxW, entry, theme, opts = {}) {
+    const m = entry && entry.spinMeta;
+    if (!m) return 0;
+    const genres = Array.isArray(m.genres) ? m.genres.slice(0, opts.maxPrimary || 3) : [];
+    const secGenres = Array.isArray(m.secondary_genres) ? m.secondary_genres.slice(0, opts.maxSecondary || 1) : [];
+    const allTags = [
+      ...genres.map((g) => ({ text: g, sec: false })),
+      ...secGenres.map((g) => ({ text: g, sec: true }))
+    ];
+    if (!allTags.length) return 0;
+
+    const fontSize = opts.fontSize || 23;
+    const pillH = opts.pillH || 44;
+    const padX = opts.padX || 20;
+    const gap = opts.gap || 12;
+    let px = x;
+    const maxX = x + maxW;
+
+    ctx.save();
+    for (const tag of allTags) {
+      ctx.font = `${tag.sec ? "italic 600" : "700"} ${fontSize}px ${theme.bodyFont}`;
+      const tw = Math.ceil(ctx.measureText(tag.text).width);
+      const pw = tw + padX * 2;
+      if (px + pw > maxX) break;
+
+      if (theme.id === "terminal") {
+        ctx.fillStyle = tag.sec ? "transparent" : "rgba(51, 255, 153, 0.12)";
+        ctx.fillRect(px, y, pw, pillH);
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 1.5;
+        if (tag.sec) ctx.setLineDash([5, 4]);
+        ctx.strokeRect(px + 0.75, y + 0.75, pw - 1.5, pillH - 1.5);
+        ctx.setLineDash([]);
+        ctx.fillStyle = tag.sec ? theme.inkMuted : theme.ink;
+      } else if (theme.id === "obsidian") {
+        roundRect(ctx, px, y, pw, pillH, 999);
+        ctx.fillStyle = tag.sec ? "transparent" : "rgba(255, 255, 255, 0.11)";
+        ctx.fill();
+        ctx.strokeStyle = tag.sec ? "rgba(255, 255, 255, 0.24)" : "rgba(255, 255, 255, 0.2)";
+        ctx.lineWidth = 1.4;
+        if (tag.sec) ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = tag.sec ? "#cbd5e1" : "#f8fafc";
+      } else if (theme.id === "editorial") {
+        roundRect(ctx, px, y, pw, pillH, 6);
+        ctx.fillStyle = tag.sec ? "rgba(20, 20, 19, 0.08)" : "#141413";
+        ctx.fill();
+        ctx.fillStyle = tag.sec ? "#292524" : "#f7f4ec";
+      } else {
+        // Aero Glass glossy pill
+        roundRect(ctx, px, y, pw, pillH, 999);
+        const pg = ctx.createLinearGradient(0, y, 0, y + pillH);
+        pg.addColorStop(0, tag.sec ? "#ffffff" : "#ffffff");
+        pg.addColorStop(1, tag.sec ? "#eef6fc" : "#d1fae5");
+        ctx.fillStyle = pg;
+        ctx.fill();
+        ctx.strokeStyle = tag.sec ? "rgba(100, 145, 186, 0.45)" : "rgba(16, 185, 129, 0.5)";
+        ctx.lineWidth = 1.4;
+        if (tag.sec) ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = tag.sec ? "#334155" : "#065f46";
+      }
+
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillText(tag.text, px + padX, y + pillH / 2 + 1);
+      px += pw + gap;
+    }
+    ctx.restore();
+    return pillH;
+  }
+
+  // ==========================================================================
+  // DAY FORMAT 1: SQUARE 1:1 (1080 x 1080 @2x — Tight High-Scale Layout)
   // ==========================================================================
   function layoutDaySquare(payload, theme, options) {
     const W = 1080;
     const H = 1080;
-    const pad = 40;
-    const innerW = W - pad * 2;
     const entry = payload.entry;
     const iso = payload.dateIso || (entry && entry.entry_date) || "";
-    const meta = buildDayMeta(entry, iso);
+    const dateShort = formatShortDate(iso).toUpperCase();
+    const m = entry && entry.spinMeta;
+    const ratingVal = options.showAlbumInfo && m && Number(m.rating) > 0 ? Number(m.rating) : 0;
+    const footRight = [
+      ratingVal ? `${ratingVal.toFixed(1)} / 5.0` : "",
+      entry && entry.release_year ? String(entry.release_year) : dateShort
+    ].filter(Boolean).join("  ·  ");
 
     return {
       width: W,
       height: H,
       draw(ctx, images) {
+        const coverImg = entry ? images.get(entry.cover_url) : null;
         drawBackground(ctx, W, H, theme);
-        let cy = pad;
-        cy += drawHeader(ctx, pad, cy, innerW, meta, theme, { compact: true });
-        cy += 24;
+        drawCoverAmbientWash(ctx, W, H, coverImg, theme);
 
-        const footerH = 26;
-        const cardH = H - cy - pad - footerH - 14;
-        roundRect(ctx, pad, cy, innerW, cardH, theme.id === "terminal" ? 2 : 10);
-        ctx.fillStyle = theme.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = theme.cardBorder;
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        let box = { x: 52, y: 46, w: W - 104, h: H - 92 };
+        const isFramed = theme.chrome === "aero" || theme.chrome === "dos";
 
-        const hasNote = options.showNotes && entry && entry.note && entry.note.trim();
-        const richMeta = hasRichSpinMeta(entry, options);
-
-        if (entry && richMeta) {
-          // Top Split (Cover Left + Typography Right) + Full-Width Album Dossier Below
-          const innerPad = 34;
-          const dossierH = 128;
-          const topAvailH = cardH - innerPad * 2 - dossierH - 26;
-          const coverSize = Math.min(460, topAvailH);
-          const coverX = pad + innerPad;
-          const coverY = cy + innerPad + Math.max(0, Math.floor((topAvailH - coverSize) / 2));
-
-          drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
-
-          const rx = coverX + coverSize + 34;
-          const rw = pad + innerW - rx - innerPad;
-          let ty = coverY + 12;
-
-          ctx.save();
-          ctx.textBaseline = "top";
-          ctx.fillStyle = theme.accent;
-          ctx.font = `700 12px ${theme.monoFont}`;
-          ctx.fillText(formatFullDate(iso).toUpperCase(), rx, ty);
-          ty += 28;
-
-          ctx.fillStyle = theme.ink;
-          const songPx = theme.id === "terminal" ? 30 : 48;
-          ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songPx}px ${theme.displayFont}`;
-          const titleLines = wrapLines(ctx, entry.title || "Untitled", rw, 2);
-          titleLines.forEach((ln) => {
-            ctx.fillText(ln, rx, ty);
-            ty += songPx + 4;
-          });
-          ty += 8;
-
-          ctx.fillStyle = theme.inkMuted;
-          ctx.font = `700 20px ${theme.bodyFont}`;
-          ctx.fillText(truncate(ctx, entry.artist || "", rw), rx, ty);
-          ty += 30;
-
-          const albumLine = entry.album
-            ? `${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`
-            : (entry.release_year ? String(entry.release_year) : "");
-          if (albumLine) {
-            ctx.fillStyle = theme.inkFaint;
-            ctx.font = `600 13.5px ${theme.monoFont}`;
-            ctx.fillText(truncate(ctx, albumLine, rw), rx, ty);
-            ty += 28;
-          }
-
-          if (hasNote) {
-            ty += 8;
-            ctx.fillStyle = theme.inkMuted;
-            ctx.font = `italic 500 16px ${theme.bodyFont}`;
-            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, rw, 4);
-            noteLines.forEach((ln) => {
-              ctx.fillText(ln, rx, ty);
-              ty += 23;
-            });
-          }
-          ctx.restore();
-
-          drawAlbumDossierBox(
-            ctx,
-            pad + innerPad,
-            cy + cardH - innerPad - dossierH,
-            innerW - innerPad * 2,
-            dossierH,
-            entry,
-            theme
+        if (theme.chrome === "aero") {
+          const inner = drawAeroUnifiedWindow(
+            ctx, 36, 36, W - 72, H - 72,
+            `Song of the Day — ${formatShortDate(iso)}`,
+            "sosaspeaks.org/sotd",
+            footRight,
+            theme,
+            { tbH: 52, sbH: 48, titlePx: 19, statusPx: 17 }
           );
-        } else if (entry) {
-          const coverSize = hasNote ? 486 : 540;
-          const coverX = pad + Math.floor((innerW - coverSize) / 2);
-          const coverY = cy + 32;
-          drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
-
-          const textY = coverY + coverSize + 24;
-          const textW = innerW - 72;
-          const centerX = pad + innerW / 2;
-
-          ctx.save();
-          ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-
-          ctx.fillStyle = theme.accent;
-          ctx.font = `700 11px ${theme.monoFont}`;
-          ctx.fillText(formatFullDate(iso).toUpperCase(), centerX, textY);
-
-          ctx.fillStyle = theme.ink;
-          const songFontSize = theme.id === "terminal" ? 30 : 44;
-          ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songFontSize}px ${theme.displayFont}`;
-          ctx.fillText(truncate(ctx, entry.title || "Untitled", textW), centerX, textY + 20);
-
-          ctx.fillStyle = theme.inkMuted;
-          ctx.font = `700 17px ${theme.bodyFont}`;
-          const subLine = [
-            entry.artist || "",
-            entry.album ? `${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}` : (entry.release_year ? String(entry.release_year) : "")
-          ].filter(Boolean).join("  ·  ");
-          ctx.fillText(truncate(ctx, subLine, textW), centerX, textY + (theme.id === "terminal" ? 62 : 72));
-
-          if (hasNote) {
-            ctx.fillStyle = theme.inkFaint;
-            ctx.font = `italic 500 14.5px ${theme.bodyFont}`;
-            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, textW - 24, 3);
-            const noteStartY = textY + (theme.id === "terminal" ? 96 : 106);
-            noteLines.forEach((ln, idx) => {
-              ctx.fillText(ln, centerX, noteStartY + idx * 21);
-            });
-          }
-          ctx.restore();
-        } else {
-          const coverSize = 520;
-          const coverX = pad + Math.floor((innerW - coverSize) / 2);
-          drawEmptySlot(ctx, coverX, cy + 32, coverSize, formatShortDate(iso).toUpperCase(), theme);
+          box = { x: inner.x + 30, y: inner.y + 26, w: inner.w - 60, h: inner.h - 46 };
+        } else if (theme.chrome === "dos") {
+          const inner = drawDosUnifiedWindow(
+            ctx, 36, 36, W - 72, H - 72,
+            `> SOTD // ${dateShort}`,
+            "SOSASPEAKS.ORG/SOTD",
+            footRight,
+            theme,
+            { tbH: 44, sbH: 42, titlePx: 17, statusPx: 16 }
+          );
+          box = { x: inner.x + 28, y: inner.y + 24, w: inner.w - 56, h: inner.h - 42 };
         }
 
-        drawFooter(ctx, pad, H - pad - footerH + 4, innerW, meta, theme);
+        let cy = box.y;
+        if (!isFramed) {
+          ctx.save();
+          ctx.font = `700 20px ${theme.monoFont}`;
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.accent;
+          ctx.textAlign = "left";
+          ctx.fillText("SONG OF THE DAY", box.x, cy);
+          ctx.fillStyle = theme.inkMuted;
+          ctx.textAlign = "right";
+          ctx.fillText(dateShort, box.x + box.w, cy);
+          ctx.textAlign = "left";
+          if (theme.chrome === "editorial") {
+            ctx.fillStyle = theme.ink;
+            ctx.fillRect(box.x, cy + 32, box.w, 2.5);
+            cy += 48;
+          } else {
+            cy += 38;
+          }
+          ctx.restore();
+        }
+
+        if (entry) {
+          const hasNote = options.showNotes && entry.note && entry.note.trim();
+          const hasPills = options.showAlbumInfo && m && ((m.genres && m.genres.length) || (m.secondary_genres && m.secondary_genres.length));
+          const footReserve = isFramed ? 10 : 46;
+          const coverSize = Math.min(480, Math.round(box.h * 0.56));
+          drawCover(ctx, coverImg, box.x, cy, coverSize, theme);
+
+          // Right side of cover: big song title, artist, album, stars
+          const rx = box.x + coverSize + 36;
+          const rw = box.x + box.w - rx;
+          let ty = cy + 6;
+
+          ctx.save();
+          ctx.textBaseline = "top";
+          const songPx = theme.id === "terminal" ? 40 : 64;
+          ctx.fillStyle = theme.ink;
+          ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songPx}px ${theme.displayFont}`;
+          const tLines = wrapLines(ctx, entry.title || "Untitled", rw, 3);
+          for (const ln of tLines) {
+            ctx.fillText(ln, rx, ty);
+            ty += Math.round(songPx * 1.02);
+          }
+
+          ty += 14;
+          ctx.fillStyle = theme.inkMuted;
+          ctx.font = `700 30px ${theme.bodyFont}`;
+          ctx.fillText(truncate(ctx, entry.artist || "", rw), rx, ty);
+          ty += 42;
+
+          const albumParts = [];
+          if (entry.album) albumParts.push(`${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`);
+          else if (entry.release_year) albumParts.push(String(entry.release_year));
+          if (options.showAlbumInfo && m && m.runtime) albumParts.push(String(m.runtime).trim());
+          if (albumParts.length) {
+            ctx.fillStyle = theme.inkFaint;
+            ctx.font = `600 20px ${theme.monoFont}`;
+            for (const al of wrapLines(ctx, albumParts.join(" · "), rw, 2)) {
+              ctx.fillText(al, rx, ty);
+              ty += 28;
+            }
+          }
+
+          if (ratingVal) {
+            ty += 16;
+            const sw = drawStarsRow(ctx, rx, ty, ratingVal, 26, theme, "left");
+            ctx.fillStyle = theme.inkFaint;
+            ctx.font = `700 20px ${theme.monoFont}`;
+            ctx.fillText(`${ratingVal.toFixed(1)}`, rx + sw + 14, ty + 3);
+          }
+          ctx.restore();
+
+          // Below cover: full-width chunky genre pills + pull note
+          let by = cy + coverSize + 28;
+          if (hasPills) {
+            by += drawLargeGenrePills(ctx, box.x, by, box.w, entry, theme, {
+              fontSize: 20, pillH: 38, padX: 16, gap: 10, maxPrimary: 4, maxSecondary: 2
+            }) + 20;
+          }
+
+          if (hasNote && by < box.y + box.h - footReserve - 36) {
+            const availNoteH = (box.y + box.h - footReserve) - by;
+            const notePx = 25;
+            const noteLH = 35;
+            const maxLines = Math.max(1, Math.min(3, Math.floor(availNoteH / noteLH)));
+            ctx.save();
+            ctx.font = `italic 400 ${notePx}px ${theme.serifFont || theme.bodyFont}`;
+            ctx.textBaseline = "top";
+            const nLines = wrapLines(ctx, `“${entry.note.trim()}”`, box.w - 26, maxLines);
+            if (nLines.length) {
+              ctx.fillStyle = theme.accent;
+              ctx.fillRect(box.x, by + 4, 4, nLines.length * noteLH - 8);
+              ctx.fillStyle = theme.inkMuted;
+              nLines.forEach((nl, idx) => {
+                ctx.fillText(nl, box.x + 20, by + idx * noteLH);
+              });
+            }
+            ctx.restore();
+          }
+        } else {
+          const cs = Math.min(540, box.h - 80);
+          drawEmptySlot(ctx, box.x + Math.floor((box.w - cs) / 2), cy + 20, cs, dateShort, theme);
+        }
+
+        if (!isFramed) {
+          const fy = box.y + box.h - 20;
+          ctx.save();
+          ctx.fillStyle = theme.rule;
+          ctx.fillRect(box.x, fy - 18, box.w, 1.5);
+          ctx.font = `600 19px ${theme.monoFont}`;
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = theme.inkFaint;
+          ctx.textAlign = "left";
+          ctx.fillText("SOSASPEAKS.ORG/SOTD", box.x, fy + 6);
+          ctx.textAlign = "right";
+          ctx.fillText(footRight, box.x + box.w, fy + 6);
+          ctx.restore();
+        }
       }
     };
   }
 
   // ==========================================================================
-  // DAY FORMAT 2: STORY 9:16 (1080 x 1920 @2x — IG Safe Zones)
+  // DAY FORMAT 2: STORY 9:16 (1080 x 1920 @2x — Concept 1 Full-Bleed Liner Notes)
+  // Zero dead space · 2.4x larger metadata · Edge-commanding 90° cover art
   // ==========================================================================
   function layoutDayStory(payload, theme, options) {
     const W = 1080;
     const H = 1920;
-    const sidePad = 48;
-    const topSafe = 220;
-    const bottomSafe = 210;
-    const innerW = W - sidePad * 2;
     const entry = payload.entry;
     const iso = payload.dateIso || (entry && entry.entry_date) || "";
-    const meta = buildDayMeta(entry, iso);
+    const dateShort = formatShortDate(iso).toUpperCase();
+    const m = entry && entry.spinMeta;
+    const ratingVal = options.showAlbumInfo && m && Number(m.rating) > 0 ? Number(m.rating) : 0;
+    const footRight = [
+      ratingVal ? `${ratingVal.toFixed(1)} / 5.0` : "",
+      entry && entry.release_year ? String(entry.release_year) : dateShort
+    ].filter(Boolean).join("  ·  ");
 
     return {
       width: W,
       height: H,
       draw(ctx, images) {
+        const coverImg = entry ? images.get(entry.cover_url) : null;
         drawBackground(ctx, W, H, theme);
-        let cy = topSafe;
-        cy += drawHeader(ctx, sidePad, cy, innerW, meta, theme, { storyHero: true });
-        cy += 28;
+        drawCoverAmbientWash(ctx, W, H, coverImg, theme);
 
-        const footerH = 26;
-        const safeBottomY = H - bottomSafe;
-        const cardH = safeBottomY - footerH - 16 - cy;
+        const isFramed = theme.chrome === "aero" || theme.chrome === "dos";
+        let box = { x: 60, y: 158, w: W - 120, h: H - 158 - 186 };
 
-        roundRect(ctx, sidePad, cy, innerW, cardH, theme.id === "terminal" ? 2 : 12);
-        ctx.fillStyle = theme.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = theme.cardBorder;
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        if (theme.chrome === "aero") {
+          const inner = drawAeroUnifiedWindow(
+            ctx, 40, 152, W - 80, H - 152 - 182,
+            `Song of the Day — ${formatShortDate(iso)}`,
+            "sosaspeaks.org/sotd",
+            footRight,
+            theme,
+            { tbH: 62, sbH: 56, titlePx: 22, statusPx: 21 }
+          );
+          box = { x: inner.x + 34, y: inner.y + 30, w: inner.w - 68, h: inner.h - 54 };
+        } else if (theme.chrome === "dos") {
+          const inner = drawDosUnifiedWindow(
+            ctx, 40, 152, W - 80, H - 152 - 182,
+            `> SONG OF THE DAY // ${dateShort}`,
+            "SOSASPEAKS.ORG/SOTD",
+            footRight,
+            theme,
+            { tbH: 52, sbH: 50, titlePx: 20, statusPx: 19 }
+          );
+          box = { x: inner.x + 34, y: inner.y + 28, w: inner.w - 68, h: inner.h - 52 };
+        }
 
-        const richMeta = hasRichSpinMeta(entry, options);
-        const dossierH = richMeta ? 132 : 0;
-        const coverSize = Math.min(richMeta ? 640 : 760, innerW - 88);
-        const coverX = sidePad + Math.floor((innerW - coverSize) / 2);
-        const coverY = cy + 38;
+        let cy = box.y;
+
+        // Sleek single-line top masthead (Obsidian & Editorial)
+        if (!isFramed) {
+          ctx.save();
+          ctx.font = `700 24px ${theme.monoFont}`;
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.accent;
+          ctx.textAlign = "left";
+          ctx.fillText("SONG OF THE DAY", box.x, cy);
+          ctx.fillStyle = theme.inkMuted;
+          ctx.textAlign = "right";
+          ctx.fillText(dateShort, box.x + box.w, cy);
+          ctx.textAlign = "left";
+          if (theme.chrome === "editorial") {
+            ctx.fillStyle = theme.ink;
+            ctx.fillRect(box.x, cy + 38, box.w, 3);
+            cy += 58;
+          } else {
+            cy += 46;
+          }
+          ctx.restore();
+        }
+
+        const coverSize = Math.min(box.w, isFramed ? 840 : 920);
+        const coverX = box.x + Math.floor((box.w - coverSize) / 2);
 
         if (entry) {
-          drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
+          drawCover(ctx, coverImg, coverX, cy, coverSize, theme);
+          cy += coverSize + (isFramed ? 32 : 38);
 
-          const infoY = coverY + coverSize + 30;
-          const textW = innerW - 88;
-          const centerX = sidePad + innerW / 2;
-
+          // Huge Song Title (left-aligned, tight editorial leading)
+          const songPx = theme.id === "terminal" ? 50 : 86;
+          const songLH = Math.round(songPx * 1.0);
           ctx.save();
-          ctx.textAlign = "center";
           ctx.textBaseline = "top";
-
-          ctx.fillStyle = theme.accent;
-          ctx.font = `700 13px ${theme.monoFont}`;
-          ctx.fillText(formatFullDate(iso).toUpperCase(), centerX, infoY);
-
+          ctx.textAlign = "left";
           ctx.fillStyle = theme.ink;
-          const songPx = theme.id === "terminal" ? 36 : 54;
           ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songPx}px ${theme.displayFont}`;
-          const titleLines = wrapLines(ctx, entry.title || "Untitled", textW, 2);
-          titleLines.forEach((ln, i) => {
-            ctx.fillText(ln, centerX, infoY + 24 + i * (songPx + 4));
-          });
-
-          const afterTitleY = infoY + 24 + titleLines.length * (songPx + 4) + 10;
-          ctx.fillStyle = theme.inkMuted;
-          ctx.font = `700 22px ${theme.bodyFont}`;
-          ctx.fillText(truncate(ctx, entry.artist || "", textW), centerX, afterTitleY);
-
-          const albumLine = entry.album
-            ? `${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`
-            : (entry.release_year ? String(entry.release_year) : "");
-          if (albumLine) {
-            ctx.fillStyle = theme.inkFaint;
-            ctx.font = `600 15px ${theme.monoFont}`;
-            ctx.fillText(truncate(ctx, albumLine, textW), centerX, afterTitleY + 32);
+          const titleLines = wrapLines(ctx, entry.title || "Untitled", box.w, 2);
+          for (const ln of titleLines) {
+            ctx.fillText(ln, box.x, cy);
+            cy += songLH;
           }
 
-          if (options.showNotes && entry.note && entry.note.trim()) {
-            const noteY = afterTitleY + (albumLine ? 68 : 44);
-            ctx.fillStyle = theme.rule;
-            ctx.fillRect(centerX - 60, noteY - 12, 120, 1);
+          // Artist (left) + Vector Stars (right)
+          cy += 14;
+          const starW = ratingVal
+            ? drawStarsRow(ctx, box.x + box.w, cy + 4, ratingVal, 32, theme, "right") + 24
+            : 0;
+          ctx.fillStyle = theme.inkMuted;
+          ctx.font = `700 38px ${theme.bodyFont}`;
+          ctx.fillText(truncate(ctx, entry.artist || "", box.w - starW), box.x, cy);
+          cy += 50;
 
-            ctx.fillStyle = theme.inkMuted;
-            ctx.font = `italic 500 17.5px ${theme.bodyFont}`;
-            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, textW - 20, richMeta ? 3 : 4);
-            noteLines.forEach((ln, idx) => {
-              ctx.fillText(ln, centerX, noteY + idx * 25);
-            });
+          // Album (Year) · Runtime
+          const metaParts = [];
+          if (entry.album) metaParts.push(`${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`);
+          else if (entry.release_year) metaParts.push(String(entry.release_year));
+          if (options.showAlbumInfo && m && m.runtime) metaParts.push(String(m.runtime).trim());
+          if (options.showAlbumInfo && m && m.type && m.type.toLowerCase() !== "album") {
+            metaParts.push(String(m.type).toUpperCase());
+          }
+          if (metaParts.length) {
+            ctx.fillStyle = theme.inkFaint;
+            ctx.font = `600 24px ${theme.monoFont}`;
+            ctx.fillText(truncate(ctx, metaParts.join("  ·  "), box.w), box.x, cy);
+            cy += 42;
+          } else {
+            cy += 12;
           }
           ctx.restore();
 
-          if (richMeta) {
-            drawAlbumDossierBox(
-              ctx,
-              sidePad + 36,
-              cy + cardH - 30 - dossierH,
-              innerW - 72,
-              dossierH,
-              entry,
-              theme
-            );
+          // Chunky Genre Pills
+          const hasPills = options.showAlbumInfo && m && ((m.genres && m.genres.length) || (m.secondary_genres && m.secondary_genres.length));
+          if (hasPills) {
+            cy += drawLargeGenrePills(ctx, box.x, cy, box.w, entry, theme, {
+              fontSize: 23, pillH: 46, padX: 20, gap: 12, maxPrimary: 3, maxSecondary: 1
+            }) + 26;
+          }
+
+          // Editorial Pull-Note
+          const footReserve = isFramed ? 8 : 58;
+          const availNoteH = (box.y + box.h - footReserve) - cy;
+          if (options.showNotes && entry.note && entry.note.trim() && availNoteH >= 44) {
+            const notePx = 30;
+            const noteLH = 42;
+            const maxLines = Math.max(1, Math.min(3, Math.floor(availNoteH / noteLH)));
+            ctx.save();
+            ctx.font = `italic 400 ${notePx}px ${theme.serifFont || theme.bodyFont}`;
+            ctx.textBaseline = "top";
+            const nLines = wrapLines(ctx, `“${entry.note.trim()}”`, box.w - 30, maxLines);
+            if (nLines.length) {
+              ctx.fillStyle = theme.accent;
+              ctx.fillRect(box.x, cy + 5, 4.5, nLines.length * noteLH - 10);
+              ctx.fillStyle = theme.inkMuted;
+              nLines.forEach((nl, idx) => {
+                ctx.fillText(nl, box.x + 24, cy + idx * noteLH);
+              });
+            }
+            ctx.restore();
           }
         } else {
-          drawEmptySlot(ctx, coverX, coverY, coverSize, formatShortDate(iso).toUpperCase(), theme);
+          drawEmptySlot(ctx, coverX, cy, coverSize, dateShort, theme);
         }
 
-        drawFooter(ctx, sidePad, safeBottomY - footerH + 4, innerW, meta, theme);
+        // Bottom Colophon (Obsidian & Editorial; Aero/CRT use their built-in window status bar)
+        if (!isFramed) {
+          const fy = box.y + box.h - 22;
+          ctx.save();
+          ctx.fillStyle = theme.rule;
+          ctx.fillRect(box.x, fy - 22, box.w, 1.5);
+          ctx.font = `600 22px ${theme.monoFont}`;
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = theme.inkFaint;
+          ctx.textAlign = "left";
+          ctx.fillText("SOSASPEAKS.ORG/SOTD", box.x, fy + 8);
+          ctx.textAlign = "right";
+          ctx.fillText(footRight, box.x + box.w, fy + 8);
+          ctx.restore();
+        }
       }
     };
   }
 
   // ==========================================================================
-  // DAY FORMAT 3: WIDESCREEN LINER CARD 16:9 (1600 x 900 @2x)
+  // DAY FORMAT 3: WIDESCREEN LINER CARD 16:9 (1600 x 900 @2x — High-Scale)
   // ==========================================================================
   function layoutDayCard(payload, theme, options) {
     const W = 1600;
     const H = 900;
-    const pad = 46;
-    const innerW = W - pad * 2;
     const entry = payload.entry;
     const iso = payload.dateIso || (entry && entry.entry_date) || "";
-    const meta = buildDayMeta(entry, iso);
+    const dateShort = formatShortDate(iso).toUpperCase();
+    const m = entry && entry.spinMeta;
+    const ratingVal = options.showAlbumInfo && m && Number(m.rating) > 0 ? Number(m.rating) : 0;
+    const footRight = [
+      ratingVal ? `${ratingVal.toFixed(1)} / 5.0` : "",
+      entry && entry.release_year ? String(entry.release_year) : dateShort
+    ].filter(Boolean).join("  ·  ");
 
     return {
       width: W,
       height: H,
       draw(ctx, images) {
+        const coverImg = entry ? images.get(entry.cover_url) : null;
         drawBackground(ctx, W, H, theme);
-        let cy = pad;
-        cy += drawHeader(ctx, pad, cy, innerW, meta, theme, { compact: true });
-        cy += 24;
+        drawCoverAmbientWash(ctx, W, H, coverImg, theme);
 
-        const footerH = 26;
-        const cardH = H - cy - pad - footerH - 14;
-        roundRect(ctx, pad, cy, innerW, cardH, theme.id === "terminal" ? 2 : 10);
-        ctx.fillStyle = theme.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = theme.cardBorder;
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        const isFramed = theme.chrome === "aero" || theme.chrome === "dos";
+        let box = { x: 64, y: 54, w: W - 128, h: H - 108 };
 
-        const coverPad = 34;
-        const coverSize = cardH - coverPad * 2;
-        const coverX = pad + coverPad;
-        const coverY = cy + coverPad;
+        if (theme.chrome === "aero") {
+          const inner = drawAeroUnifiedWindow(
+            ctx, 44, 40, W - 88, H - 80,
+            `Song of the Day — ${formatShortDate(iso)}`,
+            "sosaspeaks.org/sotd",
+            footRight,
+            theme,
+            { tbH: 52, sbH: 48, titlePx: 19, statusPx: 18 }
+          );
+          box = { x: inner.x + 36, y: inner.y + 30, w: inner.w - 72, h: inner.h - 56 };
+        } else if (theme.chrome === "dos") {
+          const inner = drawDosUnifiedWindow(
+            ctx, 44, 40, W - 88, H - 80,
+            `> SONG OF THE DAY // ${dateShort}`,
+            "SOSASPEAKS.ORG/SOTD",
+            footRight,
+            theme,
+            { tbH: 44, sbH: 42, titlePx: 18, statusPx: 17 }
+          );
+          box = { x: inner.x + 34, y: inner.y + 28, w: inner.w - 68, h: inner.h - 52 };
+        }
+
+        const coverSize = Math.min(box.h - (isFramed ? 8 : 56), 680);
+        const coverX = box.x;
+        const coverY = box.y + Math.floor((box.h - (isFramed ? 0 : 48) - coverSize) / 2);
 
         if (entry) {
-          drawCover(ctx, images.get(entry.cover_url), coverX, coverY, coverSize, theme);
+          drawCover(ctx, coverImg, coverX, coverY, coverSize, theme);
 
-          const rx = coverX + coverSize + 44;
-          const rw = pad + innerW - rx - 38;
-          let ty = coverY + 18;
+          const rx = coverX + coverSize + 52;
+          const rw = box.x + box.w - rx;
+          let ty = coverY + 6;
 
           ctx.save();
           ctx.textBaseline = "top";
           ctx.fillStyle = theme.accent;
-          ctx.font = `700 13px ${theme.monoFont}`;
-          ctx.fillText(formatFullDate(iso).toUpperCase(), rx, ty);
-          ty += 32;
+          ctx.font = `700 22px ${theme.monoFont}`;
+          ctx.fillText(`SONG OF THE DAY  ·  ${dateShort}`, rx, ty);
+          ty += 42;
 
+          const songPx = theme.id === "terminal" ? 48 : 80;
           ctx.fillStyle = theme.ink;
-          const songPx = theme.id === "terminal" ? 38 : 62;
           ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${songPx}px ${theme.displayFont}`;
-          const titleLines = wrapLines(ctx, entry.title || "Untitled", rw, 2);
-          titleLines.forEach((ln) => {
+          for (const ln of wrapLines(ctx, entry.title || "Untitled", rw, 2)) {
             ctx.fillText(ln, rx, ty);
-            ty += songPx + 6;
-          });
-          ty += 12;
-
-          ctx.fillStyle = theme.inkMuted;
-          ctx.font = `700 24px ${theme.bodyFont}`;
-          ctx.fillText(truncate(ctx, entry.artist || "", rw), rx, ty);
-          ty += 38;
-
-          const albumLine = entry.album
-            ? `${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`
-            : (entry.release_year ? `Released ${entry.release_year}` : "");
-          if (albumLine) {
-            ctx.fillStyle = theme.inkFaint;
-            ctx.font = `600 15px ${theme.monoFont}`;
-            ctx.fillText(truncate(ctx, albumLine, rw), rx, ty);
-            ty += 36;
+            ty += Math.round(songPx * 1.02);
           }
 
-          const richMeta = hasRichSpinMeta(entry, options);
-          if (options.showNotes && entry.note && entry.note.trim()) {
-            ty += 8;
-            ctx.fillStyle = theme.rule;
-            ctx.fillRect(rx, ty, Math.min(220, rw), 1);
-            ty += 18;
+          ty += 16;
+          const starW = ratingVal ? drawStarsRow(ctx, rx + rw, ty + 4, ratingVal, 28, theme, "right") + 20 : 0;
+          ctx.fillStyle = theme.inkMuted;
+          ctx.font = `700 34px ${theme.bodyFont}`;
+          ctx.fillText(truncate(ctx, entry.artist || "", rw - starW), rx, ty);
+          ty += 48;
 
-            ctx.fillStyle = theme.inkMuted;
-            ctx.font = `italic 500 18px ${theme.bodyFont}`;
-            const noteLines = wrapLines(ctx, `“${entry.note.trim()}”`, rw, richMeta ? 3 : 5);
-            noteLines.forEach((ln) => {
-              ctx.fillText(ln, rx, ty);
-              ty += 26;
-            });
+          const metaParts = [];
+          if (entry.album) metaParts.push(`${entry.album}${entry.release_year ? ` (${entry.release_year})` : ""}`);
+          else if (entry.release_year) metaParts.push(String(entry.release_year));
+          if (options.showAlbumInfo && m && m.runtime) metaParts.push(String(m.runtime).trim());
+          if (metaParts.length) {
+            ctx.fillStyle = theme.inkFaint;
+            ctx.font = `600 22px ${theme.monoFont}`;
+            ctx.fillText(truncate(ctx, metaParts.join("  ·  "), rw), rx, ty);
+            ty += 40;
           }
           ctx.restore();
 
-          if (richMeta) {
-            const dossierH = 122;
-            const dossierY = Math.max(ty + 14, coverY + coverSize - dossierH);
-            if (dossierY + dossierH <= cy + cardH - 18) {
-              drawAlbumDossierBox(ctx, rx, dossierY, rw, dossierH, entry, theme);
+          const hasPills = options.showAlbumInfo && m && ((m.genres && m.genres.length) || (m.secondary_genres && m.secondary_genres.length));
+          if (hasPills) {
+            ty += drawLargeGenrePills(ctx, rx, ty, rw, entry, theme, {
+              fontSize: 21, pillH: 42, padX: 18, gap: 10, maxPrimary: 3, maxSecondary: 1
+            }) + 24;
+          }
+
+          const maxBottom = coverY + coverSize;
+          if (options.showNotes && entry.note && entry.note.trim() && maxBottom - ty >= 40) {
+            const notePx = 26;
+            const noteLH = 36;
+            const maxL = Math.max(1, Math.min(3, Math.floor((maxBottom - ty) / noteLH)));
+            ctx.save();
+            ctx.font = `italic 400 ${notePx}px ${theme.serifFont || theme.bodyFont}`;
+            ctx.textBaseline = "top";
+            const nLines = wrapLines(ctx, `“${entry.note.trim()}”`, rw - 24, maxL);
+            if (nLines.length) {
+              ctx.fillStyle = theme.accent;
+              ctx.fillRect(rx, ty + 4, 4, nLines.length * noteLH - 8);
+              ctx.fillStyle = theme.inkMuted;
+              nLines.forEach((nl, idx) => ctx.fillText(nl, rx + 20, ty + idx * noteLH));
             }
+            ctx.restore();
           }
         } else {
-          drawEmptySlot(ctx, coverX, coverY, coverSize, formatShortDate(iso).toUpperCase(), theme);
+          drawEmptySlot(ctx, coverX, coverY, coverSize, dateShort, theme);
         }
 
-        drawFooter(ctx, pad, H - pad - footerH + 4, innerW, meta, theme);
+        if (!isFramed) {
+          const fy = box.y + box.h - 14;
+          ctx.save();
+          ctx.fillStyle = theme.rule;
+          ctx.fillRect(box.x, fy - 18, box.w, 1.5);
+          ctx.font = `600 20px ${theme.monoFont}`;
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = theme.inkFaint;
+          ctx.textAlign = "left";
+          ctx.fillText("SOSASPEAKS.ORG/SOTD", box.x, fy + 6);
+          ctx.textAlign = "right";
+          ctx.fillText(footRight, box.x + box.w, fy + 6);
+          ctx.restore();
+        }
       }
     };
   }
@@ -1470,106 +1937,178 @@
   }
 
   // ==========================================================================
-  // WEEK FORMAT 3: STORY 9:16 (1080 x 1920 @2x — IG Safe Zones)
-  // 7 crisp horizontal agenda rows inside IG top/bottom safe zones
+  // WEEK FORMAT 3: STORY 9:16 (1080 x 1920 @2x — Dense "7-Day Tape Log")
   // ==========================================================================
   function layoutWeekStory(payload, theme, options) {
     const W = 1080;
     const H = 1920;
-    const sidePad = 42;
-    const topSafe = 220;
-    const bottomSafe = 210;
-    const innerW = W - sidePad * 2;
     const days = payload.days || [];
     const meta = buildWeekMeta(days);
+    const logged = days.filter((d) => !!d.entry);
+    const rangeStr = formatWeekRange(days).toUpperCase();
 
     return {
       width: W,
       height: H,
       draw(ctx, images) {
         drawBackground(ctx, W, H, theme);
-        let cy = topSafe;
-        cy += drawHeader(ctx, sidePad, cy, innerW, meta, theme, { storyHero: true });
-        cy += 22;
+        const firstImg = logged[0] ? images.get(logged[0].entry.cover_url) : null;
+        drawCoverAmbientWash(ctx, W, H, firstImg, theme);
 
-        const footerH = 26;
-        const safeBottomY = H - bottomSafe;
-        const cardH = safeBottomY - footerH - 16 - cy;
+        const isFramed = theme.chrome === "aero" || theme.chrome === "dos";
+        let box = { x: 54, y: 152, w: W - 108, h: H - 152 - 184 };
 
-        roundRect(ctx, sidePad, cy, innerW, cardH, theme.id === "terminal" ? 2 : 12);
-        ctx.fillStyle = theme.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = theme.cardBorder;
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        if (theme.chrome === "aero") {
+          const inner = drawAeroUnifiedWindow(
+            ctx, 38, 148, W - 76, H - 148 - 178,
+            `Songs of the Week — ${formatWeekRange(days)}`,
+            "sosaspeaks.org/sotd",
+            `${logged.length}/7 LOGGED`,
+            theme,
+            { tbH: 60, sbH: 54, titlePx: 21, statusPx: 20 }
+          );
+          box = { x: inner.x + 26, y: inner.y + 22, w: inner.w - 52, h: inner.h - 40 };
+        } else if (theme.chrome === "dos") {
+          const inner = drawDosUnifiedWindow(
+            ctx, 38, 148, W - 76, H - 148 - 178,
+            `> SONGS OF THE WEEK // ${rangeStr}`,
+            "SOSASPEAKS.ORG/SOTD",
+            `${logged.length}/7 LOGGED`,
+            theme,
+            { tbH: 50, sbH: 48, titlePx: 19, statusPx: 18 }
+          );
+          box = { x: inner.x + 26, y: inner.y + 20, w: inner.w - 52, h: inner.h - 36 };
+        }
 
-        const padIn = 18;
-        const rowH = Math.floor((cardH - padIn * 2) / 7);
-        const thumbS = Math.min(138, rowH - 22);
+        let cy = box.y;
+
+        // Compact single-line header for Obsidian & Editorial
+        if (!isFramed) {
+          ctx.save();
+          const titlePx = theme.id === "terminal" ? 44 : 74;
+          ctx.font = `${theme.id === "terminal" ? "700" : "400"} ${titlePx}px ${theme.displayFont}`;
+          ctx.fillStyle = theme.ink;
+          ctx.textBaseline = "alphabetic";
+          ctx.textAlign = "left";
+          ctx.fillText("Songs of the Week", box.x, cy + titlePx - 8);
+
+          ctx.font = `700 22px ${theme.monoFont}`;
+          ctx.fillStyle = theme.accent;
+          ctx.textAlign = "right";
+          ctx.fillText(`${rangeStr}  ·  ${logged.length}/7`, box.x + box.w, cy + titlePx - 12);
+          ctx.textAlign = "left";
+
+          ctx.fillStyle = theme.chrome === "editorial" ? theme.ink : theme.rule;
+          ctx.fillRect(box.x, cy + titlePx + 10, box.w, theme.chrome === "editorial" ? 2.5 : 1.5);
+          ctx.restore();
+          cy += titlePx + 28;
+        }
+
+        const footReserve = isFramed ? 4 : 52;
+        const listH = (box.y + box.h - footReserve) - cy;
+        const rowGap = 16;
+        const rowH = Math.floor((listH - rowGap * 6) / 7);
+        const thumbS = Math.min(150, rowH - 22);
 
         days.forEach((d, idx) => {
-          const ry = cy + padIn + idx * rowH;
-          if (idx > 0) {
-            ctx.fillStyle = theme.rule;
-            ctx.fillRect(sidePad + 18, ry, innerW - 36, 1);
-          }
-          const imgY = ry + Math.floor((rowH - thumbS) / 2);
-          const imgX = sidePad + 20;
+          const ry = cy + idx * (rowH + rowGap);
 
+          // Row surface card
+          ctx.save();
+          roundRect(ctx, box.x, ry, box.w, rowH, theme.id === "terminal" ? 2 : 10);
+          ctx.fillStyle = theme.id === "obsidian"
+            ? "rgba(255, 255, 255, 0.055)"
+            : theme.id === "editorial"
+            ? "#fbf9f4"
+            : theme.id === "aero"
+            ? "rgba(241, 248, 254, 0.92)"
+            : "rgba(51, 255, 153, 0.05)";
+          ctx.fill();
+          ctx.strokeStyle = theme.id === "obsidian"
+            ? "rgba(255, 255, 255, 0.1)"
+            : theme.rule;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Left day label column (MON–SUN)
+          const dayColW = 84;
+          ctx.font = `700 22px ${theme.monoFont}`;
+          ctx.fillStyle = d.entry ? theme.accent : theme.inkFaint;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(SHORT_DAYS[d.dayOfWeek], box.x + dayColW / 2 + 4, ry + rowH / 2);
+          ctx.textAlign = "left";
+
+          // Crisp 90° cover art
+          const imgX = box.x + dayColW + 8;
+          const imgY = ry + Math.floor((rowH - thumbS) / 2);
           if (d.entry) {
             drawCover(ctx, images.get(d.entry.cover_url), imgX, imgY, thumbS, theme);
           } else {
             drawEmptySlot(ctx, imgX, imgY, thumbS, SHORT_DAYS[d.dayOfWeek], theme);
           }
 
-          const tx = imgX + thumbS + 20;
-          const tw = innerW - (thumbS + 60);
-          ctx.save();
-          ctx.textBaseline = "top";
-          ctx.fillStyle = d.entry ? theme.accent : theme.inkFaint;
-          ctx.font = `700 12px ${theme.monoFont}`;
-          ctx.fillText(`${FULL_DAYS[d.dayOfWeek].toUpperCase()}  ·  ${formatMonthDay(d.iso).toUpperCase()}`, tx, imgY + 6);
+          // Track text column
+          const tx = imgX + thumbS + 26;
+          const tw = box.x + box.w - tx - 24;
 
           if (d.entry) {
             const sm = options.showAlbumInfo ? d.entry.spinMeta : null;
-            if (sm && sm.rating) {
-              drawStarsRow(ctx, sidePad + innerW - 22, imgY + 5, sm.rating, 13, theme, "right");
-            }
+            const hasRating = sm && Number(sm.rating) > 0;
+            const hasNote = options.showNotes && d.entry.note && d.entry.note.trim();
+
+            const blockH = hasNote ? 106 : 74;
+            let ty = ry + Math.floor((rowH - blockH) / 2);
+
+            ctx.textBaseline = "top";
+            const starW = hasRating
+              ? drawStarsRow(ctx, box.x + box.w - 22, ty + 6, sm.rating, 20, theme, "right") + 16
+              : 0;
+
             ctx.fillStyle = theme.ink;
-            ctx.font = `700 24px ${theme.bodyFont}`;
-            ctx.fillText(truncate(ctx, d.entry.title || "Untitled", tw), tx, imgY + 28);
+            ctx.font = `700 33px ${theme.bodyFont}`;
+            ctx.fillText(truncate(ctx, d.entry.title || "Untitled", tw - starW), tx, ty);
+            ty += 42;
 
-            ctx.fillStyle = theme.inkMuted;
-            ctx.font = `600 16px ${theme.bodyFont}`;
-            ctx.fillText(truncate(ctx, d.entry.artist || "", tw), tx, imgY + 60);
-
-            const gStr = sm && Array.isArray(sm.genres) && sm.genres.length ? sm.genres.slice(0, 2).join(" / ") : "";
-            const albumStr = [
+            const artistAlbum = [
+              d.entry.artist || "",
               d.entry.album
                 ? `${d.entry.album}${d.entry.release_year ? ` (${d.entry.release_year})` : ""}`
-                : (d.entry.release_year ? String(d.entry.release_year) : ""),
-              gStr
+                : (d.entry.release_year ? String(d.entry.release_year) : "")
             ].filter(Boolean).join("  ·  ");
-            if (albumStr) {
-              ctx.fillStyle = theme.inkFaint;
-              ctx.font = `600 12.5px ${theme.monoFont}`;
-              ctx.fillText(truncate(ctx, albumStr, tw), tx, imgY + 86);
-            }
+            ctx.fillStyle = theme.inkMuted;
+            ctx.font = `600 24px ${theme.bodyFont}`;
+            ctx.fillText(truncate(ctx, artistAlbum, tw), tx, ty);
 
-            if (options.showNotes && d.entry.note && d.entry.note.trim()) {
+            if (hasNote) {
+              ty += 34;
               ctx.fillStyle = theme.inkFaint;
-              ctx.font = `italic 500 13px ${theme.bodyFont}`;
-              ctx.fillText(truncate(ctx, `“${d.entry.note.trim()}”`, tw), tx, imgY + (albumStr ? 108 : 88));
+              ctx.font = `italic 400 21px ${theme.serifFont || theme.bodyFont}`;
+              ctx.fillText(truncate(ctx, `“${d.entry.note.trim()}”`, tw), tx, ty);
             }
           } else {
             ctx.fillStyle = theme.inkFaint;
-            ctx.font = `500 16px ${theme.monoFont}`;
-            ctx.fillText("No song logged", tx, imgY + 38);
+            ctx.font = `600 24px ${theme.monoFont}`;
+            ctx.textBaseline = "middle";
+            ctx.fillText("No song logged", tx, ry + rowH / 2);
           }
           ctx.restore();
         });
 
-        drawFooter(ctx, sidePad, safeBottomY - footerH + 4, innerW, meta, theme);
+        if (!isFramed) {
+          const fy = box.y + box.h - 18;
+          ctx.save();
+          ctx.fillStyle = theme.rule;
+          ctx.fillRect(box.x, fy - 20, box.w, 1.5);
+          ctx.font = `600 21px ${theme.monoFont}`;
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = theme.inkFaint;
+          ctx.textAlign = "left";
+          ctx.fillText("SOSASPEAKS.ORG/SOTD", box.x, fy + 8);
+          ctx.textAlign = "right";
+          ctx.fillText(meta.statsLine, box.x + box.w, fy + 8);
+          ctx.restore();
+        }
       }
     };
   }
