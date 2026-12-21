@@ -22,10 +22,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220f">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261215a">
+    <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261221a">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -171,6 +172,9 @@
                     <a id="viewLiveBtn" href="/article" target="_blank" rel="noopener" class="aero-command-btn" style="display: none;" title="Open in Dynamic Reader">
                         <i class="bx bx-link-external"></i> View Reader
                     </a>
+                    <button type="button" id="openExportStudioBtn" class="aero-command-btn is-export-trigger" title="Open Instagram Story & Social Export Studio">
+                        <i class="bx bx-image"></i> Export story
+                    </button>
                     <button type="button" id="deleteEssayBtn" class="aero-command-btn is-danger" style="display: none;" title="Delete Essay">
                         <img src="assets/icons/aero/delete-empty.png" alt=""> Delete
                     </button>
@@ -847,12 +851,188 @@
         </div>
     </div>
 
+    <!-- Article Export Studio Modal (Instagram Story / Feed / Square) -->
+    <div id="articleExportModal" class="studio-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="articleExportModalTitle">
+        <div class="w7-window export-studio-window article-export-window">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <i class="bx bx-image" aria-hidden="true" style="color:#059669;font-size:1.05rem;"></i>
+                    <span id="articleExportModalTitle">Article Export Studio</span>
+                    <span id="articleExportSubtitle" class="article-export-title-sub">unsaved-essay · Standard essay</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeArticleExportBtn" class="is-close" aria-label="Close Article Export Studio"></button>
+                </div>
+            </div>
+
+            <div class="window-body article-export-body">
+                <div class="article-export-workspace">
+                    <!-- Left Inspector Rail -->
+                    <aside class="article-export-inspector" aria-label="Export controls">
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <span class="ae-label">Aspect format</span>
+                                <span id="aeFormatDimHint" class="ae-hint">1080 × 1920 px</span>
+                            </div>
+                            <div class="export-segmented ae-seg-3" role="group" aria-label="Aspect format">
+                                <button type="button" class="export-seg-btn is-active" data-ae-format="story">Story 9:16</button>
+                                <button type="button" class="export-seg-btn" data-ae-format="post">Post 4:5</button>
+                                <button type="button" class="export-seg-btn" data-ae-format="square">Square 1:1</button>
+                            </div>
+                        </div>
+
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <span class="ae-label">Visual theme</span>
+                                <span class="ae-hint">5 themes</span>
+                            </div>
+                            <div class="ae-theme-grid" role="group" aria-label="Visual theme">
+                                <button type="button" class="ae-theme-card is-active" data-ae-theme="editorial">
+                                    <span class="ae-swatch is-editorial" aria-hidden="true"></span>
+                                    <span>Editorial Print</span>
+                                </button>
+                                <button type="button" class="ae-theme-card" data-ae-theme="aero">
+                                    <span class="ae-swatch is-aero" aria-hidden="true"></span>
+                                    <span>Aero Glass</span>
+                                </button>
+                                <button type="button" class="ae-theme-card" data-ae-theme="chapbook">
+                                    <span class="ae-swatch is-chapbook" aria-hidden="true"></span>
+                                    <span>Chapbook</span>
+                                </button>
+                                <button type="button" class="ae-theme-card" data-ae-theme="obsidian">
+                                    <span class="ae-swatch is-obsidian" aria-hidden="true"></span>
+                                    <span>Obsidian</span>
+                                </button>
+                                <button type="button" class="ae-theme-card is-full-row" data-ae-theme="terminal">
+                                    <span class="ae-swatch is-terminal" aria-hidden="true"></span>
+                                    <span>Retro CRT</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <span class="ae-label">Card layout</span>
+                                <span class="ae-hint">Auto from post type</span>
+                            </div>
+                            <div class="export-segmented ae-seg-4" role="group" aria-label="Card layout">
+                                <button type="button" class="export-seg-btn is-active" data-ae-layout="essay">Essay</button>
+                                <button type="button" class="export-seg-btn" data-ae-layout="poetry">Poetry</button>
+                                <button type="button" class="export-seg-btn" data-ae-layout="study">Study</button>
+                                <button type="button" class="export-seg-btn" data-ae-layout="minimal">Minimal</button>
+                            </div>
+                        </div>
+
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <label class="ae-label" for="aeExcerptInput">Featured excerpt</label>
+                                <span class="ae-hint">Auto-extracted</span>
+                            </div>
+                            <div class="ae-chip-row" role="group" aria-label="Excerpt source">
+                                <button type="button" class="ae-source-chip is-active" data-ae-excerpt-src="subtitle">Subtitle</button>
+                                <button type="button" class="ae-source-chip" data-ae-excerpt-src="quote1">Quote #1</button>
+                                <button type="button" class="ae-source-chip" data-ae-excerpt-src="opening">Opening lines</button>
+                                <button type="button" class="ae-source-chip" data-ae-excerpt-src="none">None</button>
+                            </div>
+                            <textarea id="aeExcerptInput" class="ae-excerpt-input" rows="4" placeholder="Write or paste a pull-quote or stanza..."></textarea>
+                        </div>
+
+                        <div class="ae-toggle-list">
+                            <label class="ae-toggle-row" for="aeUseHeroTint">
+                                <span>Use article hero tint</span>
+                                <input type="checkbox" id="aeUseHeroTint" class="ae-switch-input" checked>
+                            </label>
+                            <label class="ae-toggle-row" for="aeShowSafeZone">
+                                <span>Show Instagram safe-zone guide</span>
+                                <input type="checkbox" id="aeShowSafeZone" class="ae-switch-input" checked>
+                            </label>
+                            <label class="ae-toggle-row" for="aeShowMeta">
+                                <span>Show read time &amp; date</span>
+                                <input type="checkbox" id="aeShowMeta" class="ae-switch-input" checked>
+                            </label>
+                        </div>
+
+                        <details class="ae-more-details">
+                            <summary class="ae-more-summary">
+                                <span>More options (kicker, CTA, crop)</span>
+                                <i class="bx bx-chevron-down" aria-hidden="true"></i>
+                            </summary>
+                            <div class="ae-more-body">
+                                <div class="ae-more-field">
+                                    <label class="ae-sub-label" for="aeCustomKicker">Custom kicker</label>
+                                    <input type="text" id="aeCustomKicker" class="studio-input" placeholder="Auto (e.g. NEW ESSAY · ETHICS)">
+                                </div>
+                                <div class="ae-more-field">
+                                    <label class="ae-sub-label" for="aeCustomCta">Footer CTA line</label>
+                                    <input type="text" id="aeCustomCta" class="studio-input" placeholder="Auto (e.g. READ AT SOSASPEAKS.ORG →)">
+                                </div>
+                                <div class="ae-more-field">
+                                    <span class="ae-sub-label">Photo vertical crop</span>
+                                    <div class="export-segmented ae-seg-3" role="group" aria-label="Photo vertical crop">
+                                        <button type="button" class="export-seg-btn" data-ae-focal="top">Top</button>
+                                        <button type="button" class="export-seg-btn is-active" data-ae-focal="center">Center</button>
+                                        <button type="button" class="export-seg-btn" data-ae-focal="bottom">Bottom</button>
+                                    </div>
+                                </div>
+                                <label class="ae-toggle-row" for="aeShowRating">
+                                    <span>Show star rating (when set)</span>
+                                    <input type="checkbox" id="aeShowRating" class="ae-switch-input" checked>
+                                </label>
+                            </div>
+                        </details>
+                    </aside>
+
+                    <!-- Right Live Canvas Preview Stage -->
+                    <section class="article-export-stage-wrap" aria-label="Live export preview">
+                        <div id="articleExportStage" class="export-canvas-stage article-export-stage">
+                            <div class="article-export-canvas-box">
+                                <canvas id="articleExportCanvas" class="export-preview-canvas"></canvas>
+                                <div id="aeSafeZoneOverlay" class="ae-safe-zone-overlay" aria-hidden="true">
+                                    <div class="ae-safe-top"><span>IG header safe zone</span></div>
+                                    <div class="ae-safe-bottom"><span class="ae-sticker-pill">IG LINK STICKER ZONE</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="export-zoom-hud" role="toolbar" aria-label="Preview zoom controls">
+                            <button type="button" id="aeZoomFitBtn" class="export-zoom-btn is-active">Fit</button>
+                            <button type="button" id="aeZoom100Btn" class="export-zoom-btn">100%</button>
+                            <span class="export-zoom-sep" aria-hidden="true"></span>
+                            <button type="button" id="aeZoomOutBtn" class="export-zoom-btn" aria-label="Zoom out">−</button>
+                            <span id="aeZoomReadout" class="export-zoom-readout">Fit</span>
+                            <button type="button" id="aeZoomInBtn" class="export-zoom-btn" aria-label="Zoom in">+</button>
+                            <span class="export-zoom-sep" aria-hidden="true"></span>
+                            <span id="aeResolutionReadout" class="ae-res-readout">1080 × 1920 PNG</span>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="article-export-footer">
+                    <span id="aeStatusText" class="ae-footer-meta">Rendered client-side via Canvas 2D · Zero server upload</span>
+                    <div class="ae-footer-actions">
+                        <button type="button" id="aeOpenTabBtn" class="aero-command-btn">
+                            <i class="bx bx-link-external" aria-hidden="true"></i> Open in tab
+                        </button>
+                        <button type="button" id="aeCopyBtn" class="aero-command-btn">
+                            <i class="bx bx-copy" aria-hidden="true"></i> Copy image
+                        </button>
+                        <button type="button" id="aeDownloadBtn" class="aero-command-btn is-primary">
+                            <i class="bx bx-download" aria-hidden="true"></i> Download PNG
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
-    <script src="assets/js/studio.js?v=20261208c"></script>
+    <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
+    <script src="assets/js/studio.js?v=20261221a"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>

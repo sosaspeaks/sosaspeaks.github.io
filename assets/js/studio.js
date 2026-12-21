@@ -3266,6 +3266,305 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // --- ARTICLE EXPORT STUDIO (IG STORY / FEED / SQUARE) ---
+  const openExportStudioBtn = document.getElementById("openExportStudioBtn");
+  const articleExportModal = document.getElementById("articleExportModal");
+  const closeArticleExportBtn = document.getElementById("closeArticleExportBtn");
+  const articleExportSubtitle = document.getElementById("articleExportSubtitle");
+  const articleExportStage = document.getElementById("articleExportStage");
+  const articleExportCanvas = document.getElementById("articleExportCanvas");
+  const aeSafeZoneOverlay = document.getElementById("aeSafeZoneOverlay");
+  const aeFormatDimHint = document.getElementById("aeFormatDimHint");
+  const aeResolutionReadout = document.getElementById("aeResolutionReadout");
+  const aeStatusText = document.getElementById("aeStatusText");
+  const aeExcerptInput = document.getElementById("aeExcerptInput");
+  const aeUseHeroTint = document.getElementById("aeUseHeroTint");
+  const aeShowSafeZone = document.getElementById("aeShowSafeZone");
+  const aeShowMeta = document.getElementById("aeShowMeta");
+  const aeShowRating = document.getElementById("aeShowRating");
+  const aeCustomKicker = document.getElementById("aeCustomKicker");
+  const aeCustomCta = document.getElementById("aeCustomCta");
+
+  let articleExportLoaderPromise = null;
+  let articleExportViewer = null;
+  let aeRenderTimer = null;
+  let aeRenderSeq = 0;
+  let aeCachedExcerpts = { subtitle: "", quote1: "", opening: "" };
+
+  const aeState = {
+    format: "story",
+    theme: "editorial",
+    layout: "essay",
+    excerptSource: "subtitle",
+    photoFocal: "center"
+  };
+
+  function ensureArticleExportScript() {
+    if (window.SosaArticleExport) return Promise.resolve(window.SosaArticleExport);
+    if (articleExportLoaderPromise) return articleExportLoaderPromise;
+    articleExportLoaderPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "assets/js/article-export.js?v=20261221a";
+      s.async = true;
+      s.onload = () => resolve(window.SosaArticleExport);
+      s.onerror = () => {
+        articleExportLoaderPromise = null;
+        reject(new Error("Could not load article-export.js"));
+      };
+      document.head.appendChild(s);
+    });
+    return articleExportLoaderPromise;
+  }
+
+  function getActiveArticleForExport() {
+    return {
+      title: metaTitle ? metaTitle.value : "",
+      slug: metaSlug ? metaSlug.value : "",
+      post_type: metaPostType ? metaPostType.value : "standard",
+      subtitle: metaSubtitle ? metaSubtitle.value : "",
+      study_artist: metaStudyArtist ? metaStudyArtist.value : "",
+      study_album: metaStudyAlbum ? metaStudyAlbum.value : "",
+      study_year: metaStudyYear ? metaStudyYear.value : "",
+      categories: Array.isArray(currentCategories) ? [...currentCategories] : [],
+      authors: Array.isArray(currentAuthors) ? [...currentAuthors] : [{ name: "Sosa" }],
+      read_time: metaReadTime ? metaReadTime.value : "",
+      published_at: metaPublishedAt ? metaPublishedAt.value : "",
+      review_rating: metaReviewRating ? metaReviewRating.value : "",
+      hero_image: metaHeroUrl ? metaHeroUrl.value.trim() : "",
+      hero_caption: metaHeroCaption ? metaHeroCaption.value.trim() : "",
+      hero_tint_enabled: Boolean(metaHeroTintEnabled && metaHeroTintEnabled.checked),
+      hero_tint_color: metaHeroTintColor ? metaHeroTintColor.value : "#10b981",
+      body_html: bodyHtmlEditor ? bodyHtmlEditor.value : ""
+    };
+  }
+
+  function syncExportStudioControlsUI() {
+    if (!articleExportModal) return;
+    articleExportModal.querySelectorAll("[data-ae-format]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-format") === aeState.format);
+    });
+    articleExportModal.querySelectorAll("[data-ae-theme]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-theme") === aeState.theme);
+    });
+    articleExportModal.querySelectorAll("[data-ae-layout]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-layout") === aeState.layout);
+    });
+    articleExportModal.querySelectorAll("[data-ae-excerpt-src]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-excerpt-src") === aeState.excerptSource);
+    });
+    articleExportModal.querySelectorAll("[data-ae-focal]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-focal") === aeState.photoFocal);
+    });
+
+    const dims = aeState.format === "square"
+      ? "1080 × 1080"
+      : aeState.format === "post"
+        ? "1080 × 1350"
+        : "1080 × 1920";
+    if (aeFormatDimHint) aeFormatDimHint.textContent = `${dims} px`;
+    if (aeResolutionReadout) aeResolutionReadout.textContent = `${dims} PNG`;
+
+    if (aeSafeZoneOverlay) {
+      const showGuide = aeState.format === "story" && Boolean(aeShowSafeZone && aeShowSafeZone.checked);
+      aeSafeZoneOverlay.classList.toggle("is-hidden", !showGuide);
+    }
+  }
+
+  async function renderArticleExportPreview() {
+    if (!articleExportCanvas || !window.SosaArticleExport) return;
+    const seq = ++aeRenderSeq;
+    const article = getActiveArticleForExport();
+    if (aeStatusText) aeStatusText.textContent = "Rendering Canvas 2D preview…";
+    try {
+      await window.SosaArticleExport.renderArticleCard(articleExportCanvas, article, {
+        format: aeState.format,
+        theme: aeState.theme,
+        layout: aeState.layout,
+        excerpt: aeExcerptInput ? aeExcerptInput.value : "",
+        useHeroTint: Boolean(aeUseHeroTint && aeUseHeroTint.checked),
+        showMeta: Boolean(aeShowMeta && aeShowMeta.checked),
+        showRating: Boolean(aeShowRating && aeShowRating.checked),
+        customKicker: aeCustomKicker ? aeCustomKicker.value : "",
+        customCta: aeCustomCta ? aeCustomCta.value : "",
+        photoFocal: aeState.photoFocal
+      });
+      if (seq !== aeRenderSeq) return;
+      if (articleExportViewer) articleExportViewer.refresh();
+      if (aeStatusText) aeStatusText.textContent = "Rendered client-side via Canvas 2D · Zero server upload";
+    } catch (err) {
+      console.error("Article Export Studio render failed:", err);
+      if (aeStatusText) aeStatusText.textContent = "Render error — check image URL or try again";
+    }
+  }
+
+  function scheduleArticleExportRender(delayMs = 90) {
+    if (aeRenderTimer) clearTimeout(aeRenderTimer);
+    aeRenderTimer = setTimeout(() => {
+      aeRenderTimer = null;
+      renderArticleExportPreview();
+    }, delayMs);
+  }
+
+  async function openArticleExportStudio() {
+    if (!articleExportModal) return;
+    try {
+      const exporter = await ensureArticleExportScript();
+      const article = getActiveArticleForExport();
+      const typeLabel = article.post_type === "poetry"
+        ? "Poetry piece"
+        : article.post_type === "sosa-study"
+          ? "A Sosa Study"
+          : "Standard essay";
+      if (articleExportSubtitle) {
+        articleExportSubtitle.textContent = `${article.slug || "unsaved-essay"} · ${typeLabel}`;
+      }
+
+      // Smart defaults from active article (Tesler's Law)
+      if (article.post_type === "poetry") {
+        aeState.layout = "poetry";
+        aeState.theme = "chapbook";
+      } else if (article.post_type === "sosa-study") {
+        aeState.layout = "study";
+        aeState.theme = "obsidian";
+      } else {
+        aeState.layout = "essay";
+        aeState.theme = "editorial";
+      }
+
+      aeCachedExcerpts = exporter.extractExcerpts(article);
+      if (article.post_type === "poetry" && aeCachedExcerpts.opening) {
+        aeState.excerptSource = "opening";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.opening;
+      } else if (aeCachedExcerpts.subtitle) {
+        aeState.excerptSource = "subtitle";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.subtitle;
+      } else if (aeCachedExcerpts.quote1) {
+        aeState.excerptSource = "quote1";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.quote1;
+      } else if (aeCachedExcerpts.opening) {
+        aeState.excerptSource = "opening";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.opening;
+      } else {
+        aeState.excerptSource = "none";
+        if (aeExcerptInput) aeExcerptInput.value = "";
+      }
+
+      if (aeUseHeroTint) {
+        aeUseHeroTint.checked = Boolean(article.hero_tint_enabled);
+      }
+
+      syncExportStudioControlsUI();
+      openAeroModal(articleExportModal);
+
+      if (!articleExportViewer && window.SosaExportStudioUI) {
+        articleExportViewer = window.SosaExportStudioUI.attachViewer({
+          stageEl: articleExportStage,
+          canvasEl: articleExportCanvas,
+          zoomOutBtn: document.getElementById("aeZoomOutBtn"),
+          zoomInBtn: document.getElementById("aeZoomInBtn"),
+          zoomFitBtn: document.getElementById("aeZoomFitBtn"),
+          zoom100Btn: document.getElementById("aeZoom100Btn"),
+          zoomReadoutEl: document.getElementById("aeZoomReadout"),
+          openTabBtn: document.getElementById("aeOpenTabBtn"),
+          copyBtn: document.getElementById("aeCopyBtn"),
+          downloadBtn: document.getElementById("aeDownloadBtn"),
+          getFilename: () => {
+            const slug = (metaSlug && metaSlug.value.trim()) || "sosaspeaks-article";
+            return `sosaspeaks-${slug}-${aeState.format}.png`;
+          }
+        });
+      }
+
+      await renderArticleExportPreview();
+      if (articleExportViewer) articleExportViewer.setFit();
+    } catch (err) {
+      showToast("Could not open Export Studio: " + err.message, true);
+    }
+  }
+
+  function closeArticleExportStudio() {
+    if (!articleExportModal) return;
+    closeAeroModal(articleExportModal);
+    if (articleExportViewer) articleExportViewer.cleanup();
+  }
+
+  if (openExportStudioBtn) {
+    openExportStudioBtn.addEventListener("click", openArticleExportStudio);
+  }
+  if (closeArticleExportBtn) {
+    closeArticleExportBtn.addEventListener("click", closeArticleExportStudio);
+  }
+  if (articleExportModal) {
+    articleExportModal.addEventListener("click", (e) => {
+      if (e.target === articleExportModal) closeArticleExportStudio();
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-format]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.format = btn.getAttribute("data-ae-format") || "story";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview().then(() => {
+          if (articleExportViewer) articleExportViewer.setFit();
+        });
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.theme = btn.getAttribute("data-ae-theme") || "editorial";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-layout]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.layout = btn.getAttribute("data-ae-layout") || "essay";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-focal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.photoFocal = btn.getAttribute("data-ae-focal") || "center";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-excerpt-src]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const src = btn.getAttribute("data-ae-excerpt-src") || "none";
+        aeState.excerptSource = src;
+        if (aeExcerptInput) {
+          if (src === "none") aeExcerptInput.value = "";
+          else aeExcerptInput.value = aeCachedExcerpts[src] || "";
+        }
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    [aeExcerptInput, aeCustomKicker, aeCustomCta].forEach((el) => {
+      if (el) el.addEventListener("input", () => scheduleArticleExportRender(90));
+    });
+
+    [aeUseHeroTint, aeShowMeta, aeShowRating].forEach((el) => {
+      if (el) el.addEventListener("change", () => renderArticleExportPreview());
+    });
+
+    if (aeShowSafeZone) {
+      aeShowSafeZone.addEventListener("change", () => syncExportStudioControlsUI());
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && articleExportModal.style.display !== "none") {
+        closeArticleExportStudio();
+      }
+    });
+  }
+
   // --- BOOT AUTH ---
   if (!sb) {
     showToast("Supabase SDK failed to load", true);
