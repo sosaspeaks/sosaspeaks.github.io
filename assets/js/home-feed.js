@@ -350,12 +350,24 @@
       `;
     } else {
       const plainTitle = stripHtml(article.title || "");
-      const titleClass = plainTitle.length >= 50 ? "post-title is-long" : "post-title";
-      titleHtml = `
-        <a href="${articleUrl}" class="${titleClass}">
-          ${sanitizeInlineRichText(article.title || "Untitled Essay")}
-        </a>
-      `;
+      const titleSubHtml = article.title_subtitle
+        ? sanitizeInlineRichText(article.title_subtitle)
+        : "";
+      if (titleSubHtml) {
+        titleHtml = `
+          <a href="${articleUrl}" class="post-title has-title-subtitle">
+            <span class="post-title-main">${sanitizeInlineRichText(article.title || "Untitled Essay")}</span>
+            <span class="post-title-sub">${titleSubHtml}</span>
+          </a>
+        `;
+      } else {
+        const titleClass = plainTitle.length >= 50 ? "post-title is-long" : "post-title";
+        titleHtml = `
+          <a href="${articleUrl}" class="${titleClass}">
+            ${sanitizeInlineRichText(article.title || "Untitled Essay")}
+          </a>
+        `;
+      }
     }
 
     const dateStr = formatDisplayDate(article.published_at || article.created_at);
@@ -470,7 +482,7 @@
       const { data, error } = await sb
         .from("articles")
         .select(
-          "slug, title, subtitle, hero_image_url, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, published_at, created_at"
+          "slug, title, title_subtitle, subtitle, hero_image_url, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, published_at, created_at"
         )
         .eq("published", true)
         .eq("unlisted", false)

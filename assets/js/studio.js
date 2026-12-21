@@ -74,6 +74,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const metadataFormBody = document.getElementById("metadataFormBody");
 
   const metaTitle = document.getElementById("metaTitle");
+  const metaTitleSubtitle = document.getElementById("metaTitleSubtitle");
   const metaSlug = document.getElementById("metaSlug");
   const toggleSlugLockBtn = document.getElementById("toggleSlugLockBtn");
   const metaPostType = document.getElementById("metaPostType");
@@ -169,7 +170,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261208b";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261221a";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -724,7 +725,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // --- DATA LOADING ---
   const STUDIO_SIDEBAR_COLS =
-    "id, slug, title, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
+    "id, slug, title, title_subtitle, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
 
   async function loadArticlesFromSupabase() {
     if (!sb || !isAdmin) return;
@@ -1034,7 +1035,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261208b";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261221a";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -1080,6 +1081,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (metaVisibility) metaVisibility.value = "draft";
     if (metaUnlistedPasscode) metaUnlistedPasscode.value = "";
     metaTitle.value = "";
+    if (metaTitleSubtitle) metaTitleSubtitle.value = "";
     metaSlug.value = presetSlug;
     setSlugLock(!presetSlug);
     metaPostType.value = "standard";
@@ -1130,6 +1132,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (metaUnlistedPasscode) metaUnlistedPasscode.value = "";
     metaTitle.value = article.title || "";
+    if (metaTitleSubtitle) metaTitleSubtitle.value = article.title_subtitle || "";
     metaSlug.value = article.slug || "";
     setSlugLock(false); // Lock existing slug by default to prevent accidental URL breaks
     metaPostType.value = article.post_type || "standard";
@@ -1251,6 +1254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {
       slug: slugVal,
       title: titleVal || "Untitled Essay",
+      title_subtitle: metaTitleSubtitle ? metaTitleSubtitle.value.trim() || null : null,
       subtitle: metaSubtitle.value.trim() || null,
       hero_image_url: metaHeroUrl.value.trim() || null,
       hero_image_caption: metaHeroCaption.value.trim() || null,
@@ -2248,6 +2252,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function buildPreviewHeaderHtml() {
     const isStudy = metaPostType.value === "sosa-study";
     const titleHtml = sanitizeInlineTitle(metaTitle.value.trim() || "Untitled Essay");
+    const titleSubHtml = metaTitleSubtitle ? sanitizeInlineTitle(metaTitleSubtitle.value.trim()) : "";
     const subtitle = sanitizeInlineRichText(metaSubtitle.value.trim());
     const readTime = escapeHtml(metaReadTime.value.trim() || estimateReadTime(calculateWordCount(bodyHtmlEditor.value)));
     const dateVal = metaPublishedAt.value
@@ -2391,7 +2396,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     return `
       <div class="header-content post-container">
-        <h1 class="header-title">${titleHtml}</h1>
+        <h1 class="header-title${titleSubHtml ? " has-title-subtitle" : ""}">
+          <span class="header-title-main">${titleHtml}</span>
+          ${titleSubHtml ? `<span class="header-title-sub">${titleSubHtml}</span>` : ""}
+        </h1>
         <h2 class="post-date">${escapeHtml(dateVal)}</h2>
         ${subtitle ? `<h2 class="post-description2">${subtitle}</h2>` : ""}
         <div class="article-metadata-row">
@@ -3147,6 +3155,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   [
+    metaTitleSubtitle,
     metaSubtitle,
     metaStudyArtist,
     metaStudyAlbum,
@@ -3304,7 +3313,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20261221a";
+      s.src = "assets/js/article-export.js?v=20261221b";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {
@@ -3319,6 +3328,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getActiveArticleForExport() {
     return {
       title: metaTitle ? metaTitle.value : "",
+      title_subtitle: metaTitleSubtitle ? metaTitleSubtitle.value.trim() : "",
       slug: metaSlug ? metaSlug.value : "",
       post_type: metaPostType ? metaPostType.value : "standard",
       subtitle: metaSubtitle ? metaSubtitle.value : "",

@@ -506,10 +506,17 @@
       `
       : "";
 
+    const titleSubHtml = article.title_subtitle
+      ? sanitizeInlineTitle(article.title_subtitle)
+      : "";
+
     headerSection.innerHTML = `
       <div class="header-content post-container">
         <a href="/" class="back-home">Back To Home</a>
-        <h1 class="header-title">${sanitizeInlineTitle(article.title)}</h1>
+        <h1 class="header-title${titleSubHtml ? " has-title-subtitle" : ""}">
+          <span class="header-title-main">${sanitizeInlineTitle(article.title)}</span>
+          ${titleSubHtml ? `<span class="header-title-sub">${titleSubHtml}</span>` : ""}
+        </h1>
         ${dateStr ? `<h2 class="post-date">${escapeHtml(dateStr)}</h2>` : ""}
         ${
           article.subtitle

@@ -778,6 +778,7 @@
     }
 
     const titleText = normalizeInlineText(article.title || "") || "Untitled Essay";
+    const titleSubText = normalizeInlineText(article.title_subtitle || "");
     const kickerText = (options.customKicker && options.customKicker.trim())
       ? options.customKicker.trim().toUpperCase()
       : buildDefaultKicker(article, layout);
@@ -861,6 +862,23 @@
         curY += titleLH;
       }
       ctx.restore();
+
+      // Optional Italicized Title Subtitle (Line 2)
+      if (titleSubText) {
+        curY += 6;
+        const subTitleSize = theme.chrome === "dos" ? 14.5 : (isSquare ? 18 : 21);
+        const subTitleLH = Math.round(subTitleSize * 1.28);
+        ctx.save();
+        ctx.font = `italic 500 ${subTitleSize}px ${theme.serifFont}`;
+        ctx.fillStyle = theme.accent;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        for (const sl of wrapLines(ctx, titleSubText, box.w, 2)) {
+          ctx.fillText(sl, box.x, curY);
+          curY += subTitleLH;
+        }
+        ctx.restore();
+      }
 
       // Byline
       if (showMeta) {
@@ -960,6 +978,21 @@
         curY += pTitleLH;
       }
       ctx.restore();
+
+      if (titleSubText) {
+        curY += 5;
+        const pSubSize = theme.chrome === "dos" ? 14 : (isSquare ? 17 : 20);
+        const pSubLH = Math.round(pSubSize * 1.28);
+        ctx.save();
+        ctx.font = `italic 400 ${pSubSize}px ${theme.serifFont}`;
+        ctx.fillStyle = theme.accent;
+        ctx.textBaseline = "top";
+        for (const sl of wrapLines(ctx, titleSubText, box.w, 2)) {
+          ctx.fillText(sl, box.x, curY);
+          curY += pSubLH;
+        }
+        ctx.restore();
+      }
 
       // Poet byline
       if (showMeta) {
@@ -1084,6 +1117,21 @@
       }
       ctx.restore();
 
+      if (titleSubText) {
+        curY += 5;
+        const stSubSize = theme.chrome === "dos" ? 14 : (isSquare ? 16 : 19);
+        const stSubLH = Math.round(stSubSize * 1.28);
+        ctx.save();
+        ctx.font = `italic 500 ${stSubSize}px ${theme.serifFont}`;
+        ctx.fillStyle = theme.accent;
+        ctx.textBaseline = "top";
+        for (const ssl of wrapLines(ctx, titleSubText, box.w, 2)) {
+          ctx.fillText(ssl, box.x, curY);
+          curY += stSubLH;
+        }
+        ctx.restore();
+      }
+
       // Excerpt / Thesis
       if (excerptText) {
         curY += 10;
@@ -1143,6 +1191,21 @@
         curY += mTitleLH;
       }
       ctx.restore();
+
+      if (titleSubText) {
+        curY += 8;
+        const mSubSize = theme.chrome === "dos" ? 16 : (isSquare ? 21 : 25);
+        const mSubLH = Math.round(mSubSize * 1.28);
+        ctx.save();
+        ctx.font = `italic 500 ${mSubSize}px ${theme.serifFont}`;
+        ctx.fillStyle = theme.accent;
+        ctx.textBaseline = "top";
+        for (const msl of wrapLines(ctx, titleSubText, box.w, 2)) {
+          ctx.fillText(msl, box.x, curY);
+          curY += mSubLH;
+        }
+        ctx.restore();
+      }
 
       // Excerpt
       if (excerptText) {
