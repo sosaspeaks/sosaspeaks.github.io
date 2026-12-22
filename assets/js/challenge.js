@@ -1217,11 +1217,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     return `${before}<mark class="ac-match-hl">${match}</mark>${after}`;
   }
 
-  // Issue #119: Backlog Search Bar Autocomplete Pool (Artists, Genres & Descriptors from Challenge Backlog)
+  // Issue #119: Backlog Search Bar Autocomplete Pool (Artists, Genres, Descriptors, Scenes & Movements from Challenge Backlog)
   function getBacklogSearchAutocompletePool() {
     const artistMap = new Map();
     const genreMap = new Map();
     const descriptorMap = new Map();
+    const sceneMap = new Map();
+    const movementMap = new Map();
     const addMapCount = (map, rawVal, kind) => {
       const label = String(rawVal || "").trim();
       if (!label) return;
@@ -1231,7 +1233,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       map.get(key).total += 1;
     };
-    backlogEntries.forEach(entry => {
+    const entries = typeof getAllSearchableBacklogEntries === "function"
+      ? getAllSearchableBacklogEntries()
+      : backlogEntries;
+    entries.forEach(entry => {
       addMapCount(artistMap, entry.artist, "Artist");
       const seenGenres = new Set();
       [...safeToArray(entry.genres), ...safeToArray(entry.secondary_genres)].forEach(g => {
@@ -1251,8 +1256,32 @@ document.addEventListener("DOMContentLoaded", async () => {
           addMapCount(descriptorMap, clean, "Descriptor");
         }
       });
+      const seenScenes = new Set();
+      safeToArray(entry.scenes).forEach(s => {
+        const clean = String(s || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenScenes.has(k)) {
+          seenScenes.add(k);
+          addMapCount(sceneMap, clean, "Scene");
+        }
+      });
+      const seenMovements = new Set();
+      safeToArray(entry.movements).forEach(m => {
+        const clean = String(m || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenMovements.has(k)) {
+          seenMovements.add(k);
+          addMapCount(movementMap, clean, "Movement");
+        }
+      });
     });
-    return [...artistMap.values(), ...genreMap.values(), ...descriptorMap.values()].sort(
+    return [
+      ...artistMap.values(),
+      ...genreMap.values(),
+      ...descriptorMap.values(),
+      ...sceneMap.values(),
+      ...movementMap.values()
+    ].sort(
       (a, b) => (b.total - a.total) || a.label.localeCompare(b.label)
     );
   }
@@ -1788,12 +1817,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const genres = safeToArray(album.genres);
     const secondaryGenres = safeToArray(album.secondary_genres);
     const descriptors = safeToArray(album.descriptors);
-    const sig = `${monthMeta.label}|${album.artist || ""}|${album.title || ""}|${album.month || ""}|${album.relisten_reason || ""}|${genres.join(",")}|${secondaryGenres.join(",")}|${descriptors.join(",")}`;
+    const scenes = safeToArray(album.scenes);
+    const movements = safeToArray(album.movements);
+    const sig = `${monthMeta.label}|${album.artist || ""}|${album.title || ""}|${album.month || ""}|${album.relisten_reason || ""}|${genres.join(",")}|${secondaryGenres.join(",")}|${descriptors.join(",")}|${scenes.join(",")}|${movements.join(",")}`;
     const cached = _albumSearchHaystackCache.get(album);
     if (cached && cached.sig === sig) return cached.haystack;
 
-    const scenes = safeToArray(album.scenes);
-    const movements = safeToArray(album.movements);
     const haystack = normalizeSearchText([
       album.artist,
       album.title,
@@ -1873,6 +1902,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getBacklogSearchKindClass(kind) {
     if (kind === "Genre") return "is-genre";
     if (kind === "Descriptor") return "is-descriptor";
+    if (kind === "Scene") return "is-scene";
+    if (kind === "Movement") return "is-movement";
     return "is-artist";
   }
 
@@ -1978,7 +2009,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!backlogSearchInput) return;
     const cleanVal = String(val || "").trim();
     if (!cleanVal) return;
-    const cleanKind = kind === "Genre" ? "Genre" : (kind === "Descriptor" ? "Descriptor" : "Artist");
+    const cleanKind =
+      kind === "Genre"
+        ? "Genre"
+        : kind === "Descriptor"
+          ? "Descriptor"
+          : kind === "Scene"
+            ? "Scene"
+            : kind === "Movement"
+              ? "Movement"
+              : "Artist";
     const exists = backlogSearchPills.some(
       p => p.kind === cleanKind && p.value.toLowerCase() === cleanVal.toLowerCase()
     );
@@ -4224,9 +4264,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rawReleaseType = resolveChallengeReleaseType(album, match, priorSpin);
     const formatInlineHtml = `<span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(rawReleaseType)}</span>`;
 
-    const rymScore = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || null);
-    const rymHoverText = (rymScore !== null && rymScore !== undefined && rymScore !== "")
-      ? `RYM Avg: ${parseFloat(rymScore).toFixed(2)}`
+    const rawRymScore =
+      (album.rym_rating !== null && album.rym_rating !== undefined && album.rym_rating !== "")
+        ? album.rym_rating
+        : (match && match.rym_rating !== null && match.rym_rating !== undefined && match.rym_rating !== "")
+          ? match.rym_rating
+          : (priorSpin && priorSpin.rym_rating !== null && priorSpin.rym_rating !== undefined && priorSpin.rym_rating !== "")
+            ? priorSpin.rym_rating
+            : (getLocalRymRatings()[album.id] || null);
+    const parsedRym = rawRymScore !== null && rawRymScore !== undefined && rawRymScore !== ""
+      ? parseFloat(rawRymScore)
+      : NaN;
+    const rymFormatted = Number.isFinite(parsedRym) && parsedRym > 0 ? parsedRym.toFixed(2) : "";
+    const rymHoverText = rymFormatted ? `RYM Avg: ${rymFormatted}` : "";
+    const rymBadgeHtml = rymFormatted
+      ? `<span class="modal-rym-pill" title="RateYourMusic average rating"><i class='bx bxs-star' aria-hidden="true"></i> RYM ${escapeHtml(rymFormatted)}</span>`
       : "";
 
     try {
@@ -4288,14 +4340,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           const rNum = parseFloat(match.rating);
           const rStr = isNaN(rNum) ? escapeHtml(String(match.rating)) : rNum.toFixed(1);
           ratingInlineHtml = `
-            <div class="modal-rating-inline" ${rymHoverText ? `title="${escapeHtml(rymHoverText)}"` : ""}>
-              ${rymHoverText ? `<span class="rym-rating-tooltip rym-side-tip"><i class='bx bxs-star'></i> ${escapeHtml(rymHoverText)}</span>` : ""}
+            <div class="modal-rating-inline">
               <span class="stars-gold">${getStarString(rNum)}</span>
               <span class="modal-rating-paren">(${rStr})</span>
+              ${rymBadgeHtml}
             </div>
           `;
-        } else if (rymHoverText) {
-          ratingInlineHtml = `<div class="modal-runtime-favfont">${escapeHtml(rymHoverText)}</div>`;
+        } else if (rymBadgeHtml) {
+          ratingInlineHtml = `<div class="modal-rating-inline">${rymBadgeHtml}</div>`;
         }
 
         const matchedTrackRatings = (Array.isArray(match.track_ratings) && match.track_ratings.length)
@@ -4505,6 +4557,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </div>
                 <div class="modal-detail-stats-row">
                   ${statusChipHtml}
+                  ${rymBadgeHtml}
                 </div>
                 ${unloggedGenresHtml}
               </div>
