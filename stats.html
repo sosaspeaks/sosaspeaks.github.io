@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220f">
     <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/stats.css?v=20261216d">
+    <link rel="stylesheet" href="assets/css/stats.css?v=20261221b">
     <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
 
     <!-- Box icons -->
@@ -93,49 +93,32 @@
             <div class="title-bar">
                 <div class="title-bar-text">
                     <img src="assets/icons/aero/stats.png" alt="" class="stats-title-icon">
-                    <span>SosaSpins — Performance &amp; Library Monitor</span>
+                    <span>SosaSpins — Listening Analytics</span>
                 </div>
-                <div class="title-bar-controls"></div>
+                <div class="title-bar-controls stats-titlebar-meta">
+                    <span id="statsBreadcrumbView">Overview</span>
+                    <span aria-hidden="true">·</span>
+                    <strong id="statsBreadcrumbScope">All spins</strong>
+                </div>
             </div>
 
-            <!-- Windows 7 Explorer Address & Command Bar -->
-            <div class="explorer-address-bar">
-                <div class="explorer-breadcrumb" aria-label="Explorer Breadcrumb">
-                    <i class='bx bx-hdd'></i>
-                    <span>SosaSpins Library</span>
-                    <span class="crumb-sep">▸</span>
-                    <span>Analytics</span>
-                    <span class="crumb-sep">▸</span>
-                    <span id="statsBreadcrumbView">Overview</span>
-                    <span class="crumb-sep">▸</span>
-                    <strong id="statsBreadcrumbScope">All Spins</strong>
-                </div>
-
+            <!-- Refined Single-Row Aero Command Bar -->
+            <div class="explorer-address-bar is-refined">
                 <div class="explorer-cmd-controls">
                     <div class="aero-filter-capsule is-compact stats-filter-capsule" role="group" aria-label="Filter Spins">
-                        <button type="button" class="stats-filter-btn active" data-filter="all">
-                            <i class='bx bx-collection'></i> All Spins
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="albums">
-                            <i class='bx bx-disc'></i> Albums
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="singles">
-                            <i class='bx bx-music'></i> Singles &amp; EPs
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="relistens">
-                            <i class='bx bx-revision'></i> Relistens
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="backlog">
-                            <i class='bx bx-trophy'></i> Challenge Backlog
-                        </button>
+                        <button type="button" class="stats-filter-btn active" data-filter="all">All spins</button>
+                        <button type="button" class="stats-filter-btn" data-filter="albums">Albums</button>
+                        <button type="button" class="stats-filter-btn" data-filter="singles">Singles &amp; EPs</button>
+                        <button type="button" class="stats-filter-btn" data-filter="relistens">Relistens</button>
+                        <button type="button" class="stats-filter-btn" data-filter="backlog">Challenge backlog</button>
                     </div>
 
                     <div class="stats-actions-group">
-                        <button type="button" id="statsRefreshBtn" class="aero-command-btn" title="Refresh Live Data">
+                        <button type="button" id="statsRefreshBtn" class="aero-command-btn" title="Refresh live data">
                             <i class='bx bx-refresh'></i> <span>Refresh</span>
                         </button>
-                        <button type="button" id="statsExportBtn" class="aero-command-btn" title="Print / Export Report">
-                            <i class='bx bx-printer'></i> <span>Print</span>
+                        <button type="button" id="statsExportBtn" class="aero-command-btn" title="Print or export report">
+                            <i class='bx bx-printer'></i> <span>Print report</span>
                         </button>
                     </div>
                 </div>
@@ -162,205 +145,175 @@
 
                 <!-- Explorer Shell -->
                 <div id="statsDashboardContent" class="explorer-shell" style="display: none;">
-                    <!-- Left Navigation Pane + Resource Telemetry Monitor -->
-                    <aside class="explorer-nav-pane" aria-label="Analytics Views">
+                    <!-- Left Navigation Pane + Compact Library Summary -->
+                    <aside class="explorer-nav-pane" aria-label="Analytics views">
                         <div class="explorer-nav-section">
-                            <div class="explorer-nav-heading">Explorer Views</div>
-                            <nav class="explorer-nav-list" role="tablist" aria-label="Stats Sections">
+                            <div class="explorer-nav-heading">Views</div>
+                            <nav class="explorer-nav-list" role="tablist" aria-label="Stats sections">
                                 <button type="button" class="explorer-nav-btn active" data-view="overview" role="tab" aria-selected="true">
                                     <span class="nav-btn-left"><i class='bx bx-pulse'></i><span>Overview</span></span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="monthly" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-calendar-star'></i><span>Monthly Recap</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-calendar-star'></i><span>Monthly recap</span></span>
                                     <span class="nav-btn-count" id="navMonthlyBadge">—</span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="clouds" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-cloud'></i><span>Clouds &amp; Tags</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-cloud'></i><span>Clouds &amp; tags</span></span>
                                     <span class="nav-btn-count" id="navCloudsCount">0</span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="years" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-time-five'></i><span>Years &amp; Eras</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-time-five'></i><span>Years &amp; eras</span></span>
                                     <span class="nav-btn-count" id="navYearsCount">0</span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="calendar" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-calendar-check'></i><span>Calendar &amp; Velocity</span></span>
-                                    <span class="nav-btn-count is-flame" id="navStreakCount"><span aria-hidden="true">🔥</span> <span id="navStreakDays">0d</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-calendar-check'></i><span>Calendar &amp; velocity</span></span>
+                                    <span class="nav-btn-count is-flame" id="navStreakCount"><span id="navStreakDays">0d</span></span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="artists" role="tab" aria-selected="false">
                                     <span class="nav-btn-left"><i class='bx bx-user-voice'></i><span>Artists</span></span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="challenge" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-grid-alt'></i><span>Challenge Backlog</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-grid-alt'></i><span>Challenge backlog</span></span>
                                     <span class="nav-btn-count" id="navChallengeCount">—</span>
                                 </button>
                             </nav>
                         </div>
 
-                        <!-- RM-3: Windows 7 PerfMon Aqua LCD Resource Monitor -->
-                        <div class="resource-telemetry-box" id="resourceTelemetryBox" aria-label="Library Telemetry">
-                            <div class="tele-head">
-                                <span class="tele-head-title"><i class='bx bx-tachometer'></i> Resource Monitor</span>
-                                <span class="tele-live-dot" title="Live Supabase Ledger">LIVE</span>
+                        <!-- Compact Library Summary (Secondary Telemetry) -->
+                        <div class="sidebar-ledger-summary" id="resourceTelemetryBox" aria-label="Library summary">
+                            <div class="sls-row">
+                                <span>Top artist</span>
+                                <strong id="snapTopArtist">—</strong>
                             </div>
-
-                            <div class="tele-lcd-screen">
-                                <div class="tele-metric">
-                                    <div class="tele-row">
-                                        <span>SPINS LOGGED</span>
-                                        <strong id="teleSpins">—</strong>
-                                    </div>
-                                    <div class="tele-led-track" id="teleBarSpins" data-led-tone="emerald" aria-hidden="true"></div>
-                                    <div class="tele-sub" id="teleSpinsSub">Loading...</div>
-                                </div>
-
-                                <div class="tele-metric">
-                                    <div class="tele-row">
-                                        <span>TOTAL RUNTIME</span>
-                                        <strong id="teleRuntime">—</strong>
-                                    </div>
-                                    <div class="tele-led-track" id="teleBarRuntime" data-led-tone="sky" aria-hidden="true"></div>
-                                    <div class="tele-sub" id="teleRuntimeSub">Avg runtime: —</div>
-                                </div>
-
-                                <div class="tele-metric">
-                                    <div class="tele-row">
-                                        <span>MEAN RATING</span>
-                                        <strong id="teleRating" class="is-amber">—</strong>
-                                    </div>
-                                    <div class="tele-led-track" id="teleBarRating" data-led-tone="amber" aria-hidden="true"></div>
-                                    <div class="tele-sub" id="teleRatingSub">Std Dev: ±0.00</div>
-                                </div>
-
-                                <div class="tele-metric">
-                                    <div class="tele-row">
-                                        <span>ACTIVE STREAK</span>
-                                        <strong id="teleStreak" class="is-emerald">—</strong>
-                                    </div>
-                                    <div class="tele-led-track" id="teleBarStreak" data-led-tone="teal" aria-hidden="true"></div>
-                                    <div class="tele-sub" id="teleStreakSub">Best: 0 days</div>
-                                </div>
-
-                                <div class="tele-footer-grid">
-                                    <div class="tele-mini-cell">
-                                        <span>ARTISTS / GENRES</span>
-                                        <strong id="teleLibraryMix">— / —</strong>
-                                    </div>
-                                    <div class="tele-mini-cell">
-                                        <span>RE-SPIN RATE</span>
-                                        <strong id="teleRelisten">—</strong>
-                                    </div>
-                                </div>
+                            <div class="sls-row">
+                                <span>Top genre</span>
+                                <strong id="snapTopGenre">—</strong>
+                            </div>
+                            <div class="sls-row">
+                                <span>Artists / genres</span>
+                                <strong id="teleLibraryMix">— / —</strong>
+                            </div>
+                            <div class="sls-row">
+                                <span>Re-spin rate</span>
+                                <strong id="teleRelisten">—</strong>
+                            </div>
+                            <div class="sls-row">
+                                <span>Std deviation</span>
+                                <strong id="teleStdDev">±0.00</strong>
                             </div>
                         </div>
                     </aside>
 
                     <!-- Right Explorer Workspace -->
                     <div class="explorer-workspace">
-                        <!-- VIEW 1: OVERVIEW (CONCEPT A AERO GLASS + 5★ HALL OF FAME) -->
+                        <!-- VIEW 1: OVERVIEW (DESKTOP CONCEPT 1 — REFINED AERO LEDGER) -->
                         <section class="explorer-view-panel active" data-view="overview" aria-label="Overview">
-                            <div class="overview-monitor-strip">
-                                <!-- Rating Distribution (Glossy Aero Vertical Glass Bars) -->
-                                <div class="aero-panel explorer-card">
-                                    <div class="panel-header">
-                                        <div class="panel-title">
-                                            <i class='bx bx-bar-chart-alt-2'></i> Rating Distribution
-                                        </div>
-                                        <span class="panel-badge" id="ratingSpreadBadge">0.5 – 5.0★</span>
+                            <div class="ledger-overview">
+                                <!-- Row 1: 5-Column Tabular KPI Strip -->
+                                <div class="ledger-kpi-strip" aria-label="Headline listening metrics">
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Spins logged</span>
+                                        <strong class="ledger-kpi-val" id="teleSpins">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleSpinsSub">Loading…</span>
                                     </div>
-                                    <div class="aero-rating-bars" id="overviewRatingBars" aria-label="Rating distribution chart"></div>
-                                    <div class="strictness-breakdown">
-                                        <div class="multi-progress-bar" id="strictnessProgressBar" title="Strictness Breakdown">
-                                            <div class="progress-seg seg-5" id="seg5" style="width: 0%;"></div>
-                                            <div class="progress-seg seg-4" id="seg4" style="width: 0%;"></div>
-                                            <div class="progress-seg seg-3" id="seg3" style="width: 0%;"></div>
-                                            <div class="progress-seg seg-sub3" id="segSub3" style="width: 0%;"></div>
-                                        </div>
-                                        <div class="strictness-legend">
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-5"></span>
-                                                <span>5.0★: <strong id="leg5Count">0</strong></span>
-                                            </div>
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-4"></span>
-                                                <span>4.0–4.5★: <strong id="leg4Count">0</strong></span>
-                                            </div>
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-3"></span>
-                                                <span>3.0–3.5★: <strong id="leg3Count">0</strong></span>
-                                            </div>
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-sub3"></span>
-                                                <span>&lt;3.0★: <strong id="legSub3Count">0</strong></span>
-                                            </div>
-                                        </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Total runtime</span>
+                                        <strong class="ledger-kpi-val" id="teleRuntime">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleRuntimeSub">Avg runtime: —</span>
+                                    </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Mean rating</span>
+                                        <strong class="ledger-kpi-val is-amber" id="teleRating">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleRatingSub">Spread: ±0.00</span>
+                                    </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Sosa vs. RYM avg</span>
+                                        <strong class="ledger-kpi-val is-emerald" id="ovRymDeltaVal">—</strong>
+                                        <span class="ledger-kpi-sub" id="ovRymDeltaSub">Comparing rated spins…</span>
+                                    </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Active streak</span>
+                                        <strong class="ledger-kpi-val" id="teleStreak">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleStreakSub">Best: 0 days</span>
                                     </div>
                                 </div>
 
-                                <!-- Library Identity & Pulse (Non-Redundant Compact Stack) -->
-                                <div class="aero-panel explorer-card identity-pulse-panel">
-                                    <div class="panel-header">
-                                        <div class="panel-title">
-                                            <i class='bx bx-disc'></i> Library Identity &amp; Pulse
+                                <!-- Row 2: 3-Column Dense Telemetry Grid -->
+                                <div class="ledger-mid-grid">
+                                    <!-- Col 1: Rating Distribution -->
+                                    <div class="ledger-zone">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">Rating distribution</h3>
+                                            <span class="ledger-sec-meta" id="ratingSpreadBadge">0.5 – 5.0★</span>
                                         </div>
-                                        <span class="panel-badge" id="snapshotEraBadge">Live Snapshot</span>
+                                        <div class="aero-rating-bars is-ledger" id="overviewRatingBars" aria-label="Rating distribution chart"></div>
+                                        <div class="strictness-breakdown is-compact">
+                                            <div class="multi-progress-bar" id="strictnessProgressBar" title="Strictness breakdown">
+                                                <div class="progress-seg seg-5" id="seg5" style="width: 0%;"></div>
+                                                <div class="progress-seg seg-4" id="seg4" style="width: 0%;"></div>
+                                                <div class="progress-seg seg-3" id="seg3" style="width: 0%;"></div>
+                                                <div class="progress-seg seg-sub3" id="segSub3" style="width: 0%;"></div>
+                                            </div>
+                                            <div class="strictness-legend">
+                                                <div class="legend-item"><span class="legend-dot seg-5"></span><span>5.0★: <strong id="leg5Count">0</strong></span></div>
+                                                <div class="legend-item"><span class="legend-dot seg-4"></span><span>4–4.5★: <strong id="leg4Count">0</strong></span></div>
+                                                <div class="legend-item"><span class="legend-dot seg-3"></span><span>3–3.5★: <strong id="leg3Count">0</strong></span></div>
+                                                <div class="legend-item"><span class="legend-dot seg-sub3"></span><span>&lt;3★: <strong id="legSub3Count">0</strong></span></div>
+                                            </div>
+                                        </div>
                                     </div>
 
-                                    <div class="identity-pulse-body">
-                                        <div class="identity-chip-pair">
-                                            <div class="identity-chip">
-                                                <img src="assets/images/spins/placeholder.png" alt="" id="snapTopArtistCover" class="identity-chip-thumb">
-                                                <div class="identity-chip-text">
-                                                    <span class="snapshot-label">Most Spun Artist</span>
-                                                    <strong class="identity-chip-val" id="snapTopArtist">—</strong>
-                                                    <span class="identity-chip-sub" id="snapTopArtistSub">—</span>
-                                                </div>
-                                            </div>
-                                            <div class="identity-chip">
-                                                <span class="identity-chip-icon" aria-hidden="true"><i class='bx bx-equalizer'></i></span>
-                                                <div class="identity-chip-text">
-                                                    <span class="snapshot-label">Dominant Genre</span>
-                                                    <strong class="identity-chip-val" id="snapTopGenre">—</strong>
-                                                    <span class="identity-chip-sub" id="snapTopGenreSub">—</span>
-                                                </div>
-                                            </div>
+                                    <!-- Col 2: Era Gravity & Sonic DNA -->
+                                    <div class="ledger-zone is-bordered-left">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">Era gravity &amp; sonic DNA</h3>
+                                            <span class="ledger-sec-meta" id="overviewEraMedian">Median: —</span>
                                         </div>
+                                        <div class="ledger-era-bars" id="overviewEraBars" aria-label="Decade breakdown"></div>
+                                        <div class="ledger-sonic-dna" id="overviewSonicDna" aria-label="Top genres and descriptors"></div>
+                                    </div>
 
-                                        <div class="identity-sub-block">
-                                            <div class="identity-sub-head">
-                                                <span class="snapshot-label">Format Split</span>
-                                                <span class="identity-sub-meta" id="overviewFormatMeta">—</span>
-                                            </div>
-                                            <div class="overview-format-bar" id="overviewFormatBar" aria-label="Format distribution"></div>
+                                    <!-- Col 3: 12-Week Listening Pulse & Challenge Matrix -->
+                                    <div class="ledger-zone is-bordered-left">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">12-week listening pulse</h3>
+                                            <span class="ledger-sec-meta is-emerald" id="overviewPaceMeta">—</span>
                                         </div>
+                                        <div class="ledger-mini-heatmap" id="overviewMiniHeatmap" aria-label="Recent 12-week activity heatmap"></div>
 
-                                        <div class="identity-sub-block">
-                                            <div class="identity-sub-head">
-                                                <span class="snapshot-label">Challenge Backlog</span>
-                                                <span class="identity-sub-meta is-emerald" id="ovChallengeMeta">—</span>
-                                            </div>
-                                            <div class="identity-chal-inline">
-                                                <strong class="identity-chal-count" id="ovChallengeHeadline">—</strong>
-                                                <div class="multi-progress-bar challenge-progress-track">
-                                                    <div class="progress-seg seg-5" id="ovChallengeBar" style="width: 0%;"></div>
-                                                </div>
-                                                <button type="button" class="explorer-link-btn" id="jumpToChallengeBtn">
-                                                    Open ▸
+                                        <div class="ledger-chal-block">
+                                            <div class="ledger-sec-head" style="margin-bottom:4px;">
+                                                <h3 class="ledger-sec-title">Challenge backlog</h3>
+                                                <button type="button" class="ledger-link-btn" id="jumpToChallengeBtn">
+                                                    <span id="ovChallengeHeadline">—</span> (<span id="ovChallengeMeta">—</span>) →
                                                 </button>
                                             </div>
+                                            <div class="ledger-chal-dots" id="overviewMiniChalDots" aria-label="Challenge completion matrix"></div>
+                                            <div class="multi-progress-bar challenge-progress-track" style="margin-top:6px;height:5px;">
+                                                <div class="progress-seg seg-5" id="ovChallengeBar" style="width: 0%;"></div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <!-- Row 2 Overview: Full-Width 5.0★ Hall of Fame (Recent Perfect Scores) -->
-                            <div class="aero-panel explorer-card hof-panel">
-                                <div class="panel-header">
-                                    <div class="panel-title">
-                                        <i class='bx bxs-star' style="color: #d97706;"></i> 5.0★ Hall of Fame — Recent Perfect Scores
+                                <!-- Row 3: 5.0★ Hall of Fame + Sosa vs. RYM Outliers -->
+                                <div class="ledger-bot-grid">
+                                    <div class="ledger-zone">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">5.0★ hall of fame</h3>
+                                            <span class="ledger-sec-meta" id="overviewHallOfFameBadge">0 perfect records</span>
+                                        </div>
+                                        <div class="overview-hof-grid is-ledger-6" id="overviewHallOfFameGrid"></div>
                                     </div>
-                                    <span class="panel-badge" id="overviewHallOfFameBadge">0 Perfect Records</span>
+
+                                    <div class="ledger-zone is-bordered-left">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">Sosa vs. RYM outliers</h3>
+                                            <span class="ledger-sec-meta">Biggest rating deltas</span>
+                                        </div>
+                                        <div class="ledger-outliers-stack" id="overviewRymOutliers"></div>
+                                    </div>
                                 </div>
-                                <div class="overview-hof-grid" id="overviewHallOfFameGrid"></div>
                             </div>
                         </section>
 
@@ -1286,7 +1239,7 @@
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
 <script src="assets/js/sosa-shared.js?v=20261212a"></script>
 <script src="assets/js/aero-select.js?v=20261219a" defer></script>
-    <script src="assets/js/stats.js?v=20261216i"></script>
+    <script src="assets/js/stats.js?v=20261221b"></script>
     <script src="assets/js/dock.js?v=20261219a"></script>
     <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>
 </body>

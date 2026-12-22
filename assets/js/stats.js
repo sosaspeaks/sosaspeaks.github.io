@@ -1277,7 +1277,11 @@
       return (Number(b.id) || 0) - (Number(a.id) || 0);
     });
 
-    const topPick = sortedByRating[0] || null;
+    const nonRelistenAlbums = sortedByRating.filter(
+      s => s && !s.relisten && String(s.type || "Album").toLowerCase() === "album"
+    );
+    const nonRelistenAny = sortedByRating.filter(s => s && !s.relisten);
+    const topPick = nonRelistenAlbums[0] || nonRelistenAny[0] || sortedByRating[0] || null;
     const topDescriptors = Object.entries(descCounts)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
@@ -1465,6 +1469,7 @@
 
     setText("teleLibraryMix", `${metrics.uniqueArtistsCount} / ${metrics.uniqueGenresCount}`);
     setText("teleRelisten", `${metrics.relistenRate}%`);
+    setText("teleStdDev", `±${metrics.stdDev || "0.00"}`);
     setText("navCloudsCount", String(cloudsTotal));
     setText("navYearsCount", String(metrics.allYears ? metrics.allYears.length : 0));
     setText("navStreakDays", `${curStreak}d`);
@@ -1547,22 +1552,40 @@
       }).join("");
     }
 
-    // Full-Width 5.0★ Hall of Fame — Recent Perfect Scores (Overview Row 2)
+    // Full-Width 5.0★ Hall of Fame — Unique Non-Relisten Perfect Scores (Newest First)
     const hofGrid = document.getElementById("overviewHallOfFameGrid");
     const hofBadge = document.getElementById("overviewHallOfFameBadge");
     if (hofGrid) {
-      const fiveSpins = (filteredSpins || []).filter(s => s && !s.relisten_pending && parseFloat(s.rating) >= 5.0);
+      const seenFive = new Set();
+      const fiveSpins = (filteredSpins || [])
+        .filter(s => s && !s.relisten && !s.relisten_pending && parseFloat(s.rating) >= 5.0)
+        .sort((a, b) => {
+          const da = parseSpinCalendarDay(a) || String(a.log_date || "");
+          const db = parseSpinCalendarDay(b) || String(b.log_date || "");
+          if (db !== da) return db.localeCompare(da);
+          return (Number(b.id) || 0) - (Number(a.id) || 0);
+        })
+        .filter(s => {
+          const key = `${String(s.artist || "").trim().toLowerCase()}::${String(s.title || "").trim().toLowerCase()}`;
+          if (seenFive.has(key)) return false;
+          seenFive.add(key);
+          return true;
+        });
+
       const total5 = fiveSpins.length;
-      const pct5 = metrics.strictness ? metrics.strictness.pct5 : "0.0";
+      const uniqueTotal = Math.max(
+        (filteredSpins || []).filter(s => s && !s.relisten && !s.relisten_pending).length,
+        1
+      );
+      const pct5 = ((total5 / uniqueTotal) * 100).toFixed(1);
       if (hofBadge) {
-        hofBadge.textContent = `${total5} Perfect Record${total5 === 1 ? "" : "s"} (${pct5}%)`;
+        hofBadge.textContent = `${total5} unique 5.0★ record${total5 === 1 ? "" : "s"} (${pct5}%)`;
       }
-      const recentFive = fiveSpins.slice(0, 5);
+      const recentFive = fiveSpins.slice(0, 12);
       hofGrid.innerHTML = recentFive.length
         ? recentFive.map(s => `
-            <a class="overview-hof-tile" href="/sosaspins#spin-row-${encodeURIComponent(s.id)}" title="${escapeHtml(s.title)} — ${escapeHtml(s.artist)} (5.0★)">
+            <a class="overview-hof-tile" href="/sosaspins#spin-row-${encodeURIComponent(s.id)}" title="${escapeHtml(s.title)} — ${escapeHtml(s.artist)} (5.0★${s.log_date ? ` · ${s.log_date}` : ""})">
               <img src="${escapeHtml(s.cover_url || "assets/images/spins/placeholder.png")}" alt="${escapeHtml(s.title)}" loading="lazy" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
-              <span class="overview-hof-badge">5.0★</span>
               <div class="overview-hof-cap">
                 <strong>${escapeHtml(s.title || "Untitled")}</strong>
                 <span>${escapeHtml(s.artist || "Unknown")}</span>
@@ -1570,6 +1593,146 @@
             </a>
           `).join("")
         : `<div style="grid-column:1/-1;padding:1.4rem;text-align:center;color:#64748b;font-size:0.8rem;">No 5.0★ spins match the active filter.</div>`;
+    }
+
+    // ---- NEW REFINED AERO LEDGER OVERVIEW MODULES ----
+    // 1. Sosa vs. RYM Delta KPI + Outliers (Biggest Underrated & Harshest Hot Take)
+    const rymComparable = (filteredSpins || []).filter(s => {
+      if (!s || s.relisten_pending) return false;
+      const sr = parseFloat(s.rating);
+      const rr = parseFloat(s.rym_rating);
+      return Number.isFinite(sr) && sr > 0 && Number.isFinite(rr) && rr > 0;
+    });
+    const rymDeltaValEl = document.getElementById("ovRymDeltaVal");
+    const rymDeltaSubEl = document.getElementById("ovRymDeltaSub");
+    const outliersEl = document.getElementById("overviewRymOutliers");
+
+    if (rymComparable.length > 0) {
+      let sumDelta = 0;
+      let maxPos = null;
+      let maxNeg = null;
+      rymComparable.forEach(s => {
+        const sr = parseFloat(s.rating);
+        const rr = parseFloat(s.rym_rating);
+        const d = sr - rr;
+        sumDelta += d;
+        if (!maxPos || d > maxPos.delta) maxPos = { spin: s, sr, rr, delta: d };
+        if (!maxNeg || d < maxNeg.delta) maxNeg = { spin: s, sr, rr, delta: d };
+      });
+      const avgDelta = sumDelta / rymComparable.length;
+      const sign = avgDelta >= 0 ? "+" : "−";
+      if (rymDeltaValEl) {
+        rymDeltaValEl.textContent = `${sign}${Math.abs(avgDelta).toFixed(2)}★`;
+        rymDeltaValEl.classList.toggle("is-emerald", avgDelta >= 0);
+        rymDeltaValEl.classList.toggle("is-rose", avgDelta < 0);
+      }
+      if (rymDeltaSubEl) {
+        rymDeltaSubEl.textContent = avgDelta >= 0
+          ? `Warmer than RYM (${rymComparable.length} matched)`
+          : `Stricter than RYM (${rymComparable.length} matched)`;
+      }
+      if (outliersEl) {
+        const cards = [];
+        if (maxPos && maxPos.delta > 0) {
+          const s = maxPos.spin;
+          cards.push(`
+            <a class="ledger-outlier-card" href="/sosaspins#spin-row-${encodeURIComponent(s.id)}">
+              <img class="ledger-outlier-art" src="${escapeHtml(s.cover_url || "assets/images/spins/placeholder.png")}" alt="${escapeHtml(s.title)}" loading="lazy" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+              <div class="ledger-outlier-copy">
+                <span class="ledger-outlier-kicker is-pos">Biggest underrated</span>
+                <strong>${escapeHtml(s.title || "Untitled")}</strong>
+                <span>${escapeHtml(s.artist || "Unknown")}</span>
+              </div>
+              <span class="ledger-delta-pill is-pos">${maxPos.sr.toFixed(1)}★ vs ${maxPos.rr.toFixed(2)} (+${maxPos.delta.toFixed(2)})</span>
+            </a>
+          `);
+        }
+        if (maxNeg && maxNeg.delta < 0) {
+          const s = maxNeg.spin;
+          cards.push(`
+            <a class="ledger-outlier-card" href="/sosaspins#spin-row-${encodeURIComponent(s.id)}">
+              <img class="ledger-outlier-art" src="${escapeHtml(s.cover_url || "assets/images/spins/placeholder.png")}" alt="${escapeHtml(s.title)}" loading="lazy" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+              <div class="ledger-outlier-copy">
+                <span class="ledger-outlier-kicker is-neg">Harshest hot take</span>
+                <strong>${escapeHtml(s.title || "Untitled")}</strong>
+                <span>${escapeHtml(s.artist || "Unknown")}</span>
+              </div>
+              <span class="ledger-delta-pill is-neg">${maxNeg.sr.toFixed(1)}★ vs ${maxNeg.rr.toFixed(2)} (−${Math.abs(maxNeg.delta).toFixed(2)})</span>
+            </a>
+          `);
+        }
+        outliersEl.innerHTML = cards.length
+          ? cards.join("")
+          : `<div class="ledger-empty-note">Log RYM ratings on spins to reveal your biggest rating deltas.</div>`;
+      }
+    } else {
+      if (rymDeltaValEl) rymDeltaValEl.textContent = "—";
+      if (rymDeltaSubEl) rymDeltaSubEl.textContent = "No RYM scores in scope";
+      if (outliersEl) {
+        outliersEl.innerHTML = `<div class="ledger-empty-note">No RYM ratings in the active filter.</div>`;
+      }
+    }
+
+    // 2. Era Gravity (60s–20s Decade Skyline + Median Year) & Sonic DNA Pills
+    const eraBarsEl = document.getElementById("overviewEraBars");
+    const eraMedianEl = document.getElementById("overviewEraMedian");
+    if (eraBarsEl) {
+      const validYears = (filteredSpins || [])
+        .map(s => parseInt(s && (s.year || s.release_year), 10))
+        .filter(y => Number.isFinite(y) && y >= 1950 && y <= 2035)
+        .sort((a, b) => a - b);
+
+      if (eraMedianEl) {
+        const medianY = validYears.length ? validYears[Math.floor(validYears.length / 2)] : null;
+        eraMedianEl.textContent = medianY ? `Median: ${medianY}` : "Median: —";
+      }
+
+      const decades = [
+        { key: 1960, lbl: "60s", count: 0 },
+        { key: 1970, lbl: "70s", count: 0 },
+        { key: 1980, lbl: "80s", count: 0 },
+        { key: 1990, lbl: "90s", count: 0 },
+        { key: 2000, lbl: "00s", count: 0 },
+        { key: 2010, lbl: "10s", count: 0 },
+        { key: 2020, lbl: "20s", count: 0 }
+      ];
+      validYears.forEach(y => {
+        const dKey = Math.max(1960, Math.min(2020, Math.floor(y / 10) * 10));
+        const slot = decades.find(d => d.key === dKey);
+        if (slot) slot.count += 1;
+      });
+      const maxEra = Math.max(...decades.map(d => d.count), 1);
+      eraBarsEl.innerHTML = decades.map(d => {
+        const h = d.count > 0 ? Math.max(10, Math.round((d.count / maxEra) * 100)) : 4;
+        const isPeak = d.count > 0 && d.count === maxEra;
+        return `
+          <div class="ledger-era-col${isPeak ? " is-peak" : ""}" title="${d.key}s: ${d.count} spin${d.count === 1 ? "" : "s"}">
+            <div class="ledger-era-track"><div class="ledger-era-fill" style="height:${h}%;"></div></div>
+            <span class="ledger-era-lbl">${d.lbl}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const dnaEl = document.getElementById("overviewSonicDna");
+    if (dnaEl) {
+      const topG = [...(metrics.allPrimaryGenres || [])]
+        .sort((a, b) => (b.count || 0) - (a.count || 0))
+        .slice(0, 3);
+      const topD = [...(metrics.allDescriptors || [])]
+        .sort((a, b) => (b.count || 0) - (a.count || 0))
+        .slice(0, 5);
+      const pills = [
+        ...topG.map(g => {
+          const txt = typeof g === "string" ? g : (g.genre || g.name || g.label || "");
+          return txt ? `<span class="ledger-dna-pill is-genre">${escapeHtml(txt)}</span>` : "";
+        }),
+        ...topD.map(d => {
+          const txt = typeof d === "string" ? d : (d.desc || d.name || d.label || "");
+          return txt ? `<span class="ledger-dna-pill">${escapeHtml(txt)}</span>` : "";
+        })
+      ].filter(Boolean);
+      dnaEl.innerHTML = pills.length ? pills.join("") : `<span class="ledger-empty-note">No tags in scope</span>`;
     }
 
     if (!miniEl) return;
@@ -1582,15 +1745,21 @@
     const endKey = addCalendarDays(anchorKey, satOffset);
     const startKey = addCalendarDays(endKey, -83); // 12 weeks x 7 days
 
+    let spinsIn12w = 0;
     const cells = [];
     for (let i = 0; i < 84; i++) {
       const key = addCalendarDays(startKey, i);
       const count = cal.dayMap && cal.dayMap[key] ? cal.dayMap[key].length : 0;
+      spinsIn12w += count;
       const lvl = getHeatmapLevel(count);
       const label = formatCalendarDayShort(key);
       cells.push(
         `<button type="button" class="cal-day-cell" data-day="${key}" data-level="${lvl}" title="${label}: ${count} spin${count === 1 ? "" : "s"}" aria-label="${label}: ${count} spins"></button>`
       );
+    }
+    const paceMetaEl = document.getElementById("overviewPaceMeta");
+    if (paceMetaEl) {
+      paceMetaEl.textContent = `${(spinsIn12w / 12).toFixed(1)}/wk`;
     }
 
     miniEl.innerHTML = cells.join("");
@@ -1756,6 +1925,16 @@
     setText("ovChallengeRecal", `Recalibrate: ${chalStats.recalDone}/${chalStats.recalTotal} done`);
     setText("navChallengeCount", `${chalStats.completedMonthly}/${chalStats.totalMonthly}`);
     if (barEl) barEl.style.width = `${chalStats.pct}%`;
+
+    const dotsEl = document.getElementById("overviewMiniChalDots");
+    if (dotsEl) {
+      const totalSlots = 36;
+      const pctNum = Math.max(0, Math.min(100, parseFloat(chalStats.pct) || 0));
+      const filledDots = Math.round((pctNum / 100) * totalSlots);
+      dotsEl.innerHTML = Array.from({ length: totalSlots }, (_, idx) =>
+        `<span class="ledger-chal-dot${idx < filledDots ? " is-done" : ""}" aria-hidden="true"></span>`
+      ).join("");
+    }
   }
 
   // ============================================================
