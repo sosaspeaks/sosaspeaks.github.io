@@ -530,6 +530,38 @@
     return payload.url;
   }
 
+  function extractR2CoverKey(url) {
+    const normalized = normalizeLegacyStorageUrl(url);
+    if (!normalized || typeof normalized !== "string") return "";
+    const match = normalized.trim().match(/^https:\/\/assets\.sosaspeaks\.org\/(covers\/[^/?#]+)$/i);
+    return match ? match[1] : "";
+  }
+
+  async function r2DeleteKeys({ endpoint, token, keys }) {
+    const list = Array.isArray(keys) ? keys.map((k) => String(k || "").trim()).filter(Boolean) : [];
+    if (list.length === 0) return { ok: true, deleted: [], skipped: [] };
+    if (!token) throw new Error("Admin authentication required to delete R2 assets.");
+
+    let deleteEndpoint = String(endpoint || "https://upload.sosaspeaks.org/upload").trim();
+    deleteEndpoint = deleteEndpoint.replace(/\/upload\/?$/i, "").replace(/\/+$/, "") + "/delete";
+
+    const res = await fetch(deleteEndpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ keys: list })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.ok) {
+      const err = new Error(payload.error || `R2 delete failed (HTTP ${res.status})`);
+      err.httpStatus = res.status;
+      throw err;
+    }
+    return payload;
+  }
+
   const _loadedScripts = new Map();
   const _loadedStyles = new Map();
 
@@ -601,6 +633,8 @@
     closeMemoMediaLightbox,
     r2UploadBlob,
     r2MirrorUrl,
+    extractR2CoverKey,
+    r2DeleteKeys,
     loadScriptOnce,
     loadStylesheetOnce
   });

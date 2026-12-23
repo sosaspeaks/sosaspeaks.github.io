@@ -2627,6 +2627,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   const syncCountUnfinishedEl = document.getElementById("syncCountUnfinished");
   const syncCountFinishedEl = document.getElementById("syncCountFinished");
   const syncCountFailedEl = document.getElementById("syncCountFailed");
+  const syncCountDuplicatesEl = document.getElementById("syncCountDuplicates");
+
+  const DISMISSED_DUPE_STORAGE_KEY = "sosa_dismissed_dupe_covers_v1";
+
+  function loadDismissedDupeKeys() {
+    try {
+      const raw = localStorage.getItem(DISMISSED_DUPE_STORAGE_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? arr.map(k => String(k || "")).filter(Boolean) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveDismissedDupeKeys(set) {
+    try {
+      localStorage.setItem(DISMISSED_DUPE_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch {}
+  }
 
   const coverSyncState = {
     filter: "unfinished",
@@ -2634,7 +2654,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     openDrawerId: null,
     fileTargetId: null,
     rowStatus: new Map(),
-    sessionSyncedIds: new Set()
+    sessionSyncedIds: new Set(),
+    dupesLoaded: false,
+    dupesLoading: false,
+    dupesError: "",
+    dupeGroups: [],
+    dismissedDupeKeys: loadDismissedDupeKeys(),
+    showDismissedDupes: false,
+    protectedR2Urls: new Set(),
+    globalUrlRefCounts: new Map()
   };
 
   function getSyncHostLabel(url) {
@@ -2700,6 +2728,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (syncCountUnfinishedEl) syncCountUnfinishedEl.textContent = String(unfinishedItems.length);
     if (syncCountFinishedEl) syncCountFinishedEl.textContent = String(finishedItems.length);
     if (syncCountFailedEl) syncCountFailedEl.textContent = String(failedItems.length);
+    if (syncCountDuplicatesEl) {
+      const pendingDupes = coverSyncState.dupeGroups.filter(
+        g => g.status !== "done" && !coverSyncState.dismissedDupeKeys.has(g.key)
+      ).length;
+      syncCountDuplicatesEl.textContent = coverSyncState.dupesLoaded ? String(pendingDupes) : "—";
+    }
 
     if (coverSyncFilterPills) {
       coverSyncFilterPills.querySelectorAll("[data-sync-filter]").forEach(btn => {
@@ -2707,6 +2741,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-selected", active ? "true" : "false");
       });
+    }
+
+    if (coverSyncState.filter === "duplicates") {
+      renderCoverDuplicatesTab();
+      return;
     }
 
     let visible = unfinishedItems;
@@ -2885,6 +2924,383 @@ document.addEventListener("DOMContentLoaded", async () => {
     return saved;
   }
 
+  async function fetchAllTableRowsForAudit(table, selectCols) {
+    const out = [];
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data, error } = await sb
+        .from(table)
+        .select(selectCols)
+        .range(from, from + pageSize - 1);
+      if (error) throw new Error(`${table}: ${error.message || "fetch failed"}`);
+      const batch = Array.isArray(data) ? data : [];
+      out.push(...batch);
+      if (batch.length < pageSize) break;
+      from += pageSize;
+    }
+    return out;
+  }
+
+  async function scanDuplicateR2Covers() {
+    if (coverSyncState.dupesLoading) return;
+    coverSyncState.dupesLoading = true;
+    coverSyncState.dupesError = "";
+    renderCoverSyncModal();
+
+    try {
+      const [backlogRows, spinRows, topAlbumRows, crateRows, sotdRows, snapshotRows, topArtistRows] = await Promise.all([
+        fetchAllTableRowsForAudit("challenge_backlog", "id,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("spins", "id,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("top_albums", "rank,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("crate_singles", "id,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("song_of_the_day", "entry_date,artist,album,cover_url"),
+        fetchAllTableRowsForAudit("top_list_snapshots", "id,items"),
+        fetchAllTableRowsForAudit("top_artists", "rank,top_album_cover,custom_image")
+      ]);
+
+      const protectedUrls = new Set();
+      for (const snap of snapshotRows) {
+        const items = Array.isArray(snap?.items) ? snap.items : [];
+        for (const it of items) {
+          if (!it || typeof it !== "object") continue;
+          const c1 = normalizeLegacyStorageUrl(it.cover_url || "");
+          const c2 = normalizeLegacyStorageUrl(it.top_album_cover || "");
+          if (c1 && isHostedAssetUrl(c1)) protectedUrls.add(c1);
+          if (c2 && isHostedAssetUrl(c2)) protectedUrls.add(c2);
+        }
+      }
+      for (const ta of topArtistRows) {
+        const c1 = normalizeLegacyStorageUrl(ta?.top_album_cover || "");
+        const c2 = normalizeLegacyStorageUrl(ta?.custom_image || "");
+        if (c1 && isHostedAssetUrl(c1)) protectedUrls.add(c1);
+        if (c2 && isHostedAssetUrl(c2)) protectedUrls.add(c2);
+      }
+
+      const globalUrlRefCounts = new Map();
+      const byAlbum = new Map();
+      const register = (table, pkCol, pkVal, artist, title, rawUrl) => {
+        const normUrl = normalizeLegacyStorageUrl(rawUrl || "");
+        if (!normUrl || !/^https:\/\/assets\.sosaspeaks\.org\/covers\/[^/?#]+$/i.test(normUrl)) return;
+        globalUrlRefCounts.set(normUrl, (globalUrlRefCounts.get(normUrl) || 0) + 1);
+        const key = `${String(artist || "").trim().toLowerCase()}::${String(title || "").trim().toLowerCase()}`;
+        if (!key || key === "::") return;
+        let grp = byAlbum.get(key);
+        if (!grp) {
+          grp = {
+            key,
+            artist: String(artist || "").trim(),
+            title: String(title || "").trim(),
+            refs: [],
+            byUrl: new Map()
+          };
+          byAlbum.set(key, grp);
+        }
+        const ref = { table, pkCol, pkVal, url: normUrl };
+        grp.refs.push(ref);
+        let uEntry = grp.byUrl.get(normUrl);
+        if (!uEntry) {
+          uEntry = { url: normUrl, refs: [], tables: new Set(), hasSpin: false };
+          grp.byUrl.set(normUrl, uEntry);
+        }
+        uEntry.refs.push(ref);
+        uEntry.tables.add(table);
+        if (table === "spins") uEntry.hasSpin = true;
+      };
+
+      backlogRows.forEach(r => register("challenge_backlog", "id", r.id, r.artist, r.title, r.cover_url));
+      spinRows.forEach(r => register("spins", "id", r.id, r.artist, r.title, r.cover_url));
+      topAlbumRows.forEach(r => register("top_albums", "rank", r.rank, r.artist, r.title, r.cover_url));
+      crateRows.forEach(r => register("crate_singles", "id", r.id, r.artist, r.title, r.cover_url));
+      sotdRows.forEach(r => register("song_of_the_day", "entry_date", r.entry_date, r.artist, r.album, r.cover_url));
+
+      const groups = [];
+      for (const grp of byAlbum.values()) {
+        if (grp.byUrl.size < 2) continue;
+        const variants = Array.from(grp.byUrl.values()).sort((a, b) => {
+          if (a.hasSpin !== b.hasSpin) return a.hasSpin ? -1 : 1;
+          if (b.refs.length !== a.refs.length) return b.refs.length - a.refs.length;
+          return b.url.localeCompare(a.url);
+        });
+        groups.push({
+          key: grp.key,
+          artist: grp.artist,
+          title: grp.title,
+          refs: grp.refs,
+          variants,
+          selectedUrl: variants[0].url,
+          status: "pending",
+          note: "",
+          error: ""
+        });
+      }
+      groups.sort((a, b) => b.variants.length - a.variants.length || a.artist.localeCompare(b.artist));
+
+      coverSyncState.dupeGroups = groups;
+      coverSyncState.protectedR2Urls = protectedUrls;
+      coverSyncState.globalUrlRefCounts = globalUrlRefCounts;
+      coverSyncState.dupesLoaded = true;
+    } catch (err) {
+      coverSyncState.dupesError = err?.message || "Failed to scan duplicate covers.";
+    } finally {
+      coverSyncState.dupesLoading = false;
+      renderCoverSyncModal();
+    }
+  }
+
+  function formatDupeTableLabel(table) {
+    if (table === "challenge_backlog") return "backlog";
+    if (table === "top_albums") return "top100";
+    if (table === "song_of_the_day") return "sotd";
+    if (table === "crate_singles") return "crates";
+    return table;
+  }
+
+  function renderCoverDuplicatesTab() {
+    if (!coverSyncList) return;
+    const esc = SOSA_SHARED.escapeHtml;
+    const activeGroups = coverSyncState.dupeGroups.filter(g => !coverSyncState.dismissedDupeKeys.has(g.key));
+    const dismissedGroups = coverSyncState.dupeGroups.filter(g => coverSyncState.dismissedDupeKeys.has(g.key));
+    const pendingGroups = activeGroups.filter(g => g.status !== "done");
+
+    if (coverSyncAllBtn) {
+      coverSyncAllBtn.disabled = coverSyncState.busy || coverSyncState.dupesLoading || pendingGroups.length === 0;
+      if (!coverSyncState.busy) {
+        coverSyncAllBtn.innerHTML = `<i class='bx bx-git-merge'></i> Dedupe All${pendingGroups.length > 0 ? ` (${pendingGroups.length})` : ""}`;
+      }
+    }
+    if (coverSyncRescanBtn) {
+      coverSyncRescanBtn.disabled = coverSyncState.busy || coverSyncState.dupesLoading;
+    }
+
+    if (coverSyncState.dupesLoading) {
+      coverSyncList.innerHTML = `
+        <div class="sync-empty-state">
+          <span class="w7-spinner" style="width:22px;height:22px;display:inline-block;margin-bottom:8px;"></span>
+          <div>Scanning backlog, spins, Top 100, SOTD, Crates &amp; snapshots for duplicate R2 covers...</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (coverSyncState.dupesError) {
+      coverSyncList.innerHTML = `
+        <div class="sync-empty-state">
+          <i class='bx bx-error-circle' style="color:#dc2626;"></i>
+          <div>${esc(coverSyncState.dupesError)}</div>
+        </div>
+      `;
+      return;
+    }
+
+    const dismissedBannerHtml = dismissedGroups.length > 0
+      ? `
+        <div class="sync-dismissed-bar">
+          <span><i class='bx bx-hide'></i> <strong>${dismissedGroups.length}</strong> dismissed (ignored by Dedupe All)</span>
+          <div class="sync-row-actions">
+            <button type="button" class="sync-mini-btn" data-dupe-action="toggle-dismissed">${coverSyncState.showDismissedDupes ? "Hide Dismissed" : "Show Dismissed"}</button>
+            <button type="button" class="sync-mini-btn" data-dupe-action="restore-all-dismissed">Restore All</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    const displayed = coverSyncState.showDismissedDupes ? coverSyncState.dupeGroups : activeGroups;
+
+    if (displayed.length === 0) {
+      coverSyncList.innerHTML = `
+        ${dismissedBannerHtml}
+        <div class="sync-empty-state">
+          <i class='bx bx-check-shield'></i>
+          <div>${dismissedGroups.length > 0 ? "All remaining duplicate groups have been dismissed." : "No duplicate R2 album covers found across your tables!"}</div>
+        </div>
+      `;
+      return;
+    }
+
+    coverSyncList.innerHTML = dismissedBannerHtml + displayed.map((grp) => {
+      const idx = coverSyncState.dupeGroups.indexOf(grp);
+      const isDismissed = coverSyncState.dismissedDupeKeys.has(grp.key);
+      const rowClass =
+        isDismissed
+          ? "sync-row is-dismissed"
+          : grp.status === "failed"
+            ? "sync-row is-failed"
+            : grp.status === "done"
+              ? "sync-row is-synced"
+              : "sync-row";
+
+      const disabledAttr = coverSyncState.busy || grp.status === "working" ? " disabled" : "";
+      const hasProtectedDrop = grp.variants.some(v => v.url !== grp.selectedUrl && coverSyncState.protectedR2Urls.has(v.url));
+
+      let rightAction = "";
+      if (isDismissed) {
+        rightAction = `
+          <span class="sync-status-badge is-warn"><i class='bx bx-hide'></i> Dismissed</span>
+          <button type="button" class="sync-mini-btn" data-dupe-action="restore-one" data-dupe-idx="${idx}"${disabledAttr}><i class='bx bx-undo'></i> Restore</button>
+        `;
+      } else if (grp.status === "done") {
+        rightAction = `<span class="sync-status-badge is-ok"><i class='bx bx-check-circle'></i> ${esc(grp.note || "Consolidated")}</span>`;
+      } else if (grp.status === "working") {
+        rightAction = `<span class="sync-status-badge is-spin"><span class="w7-spinner" style="width:11px;height:11px;"></span> Consolidating...</span>`;
+      } else {
+        rightAction = `
+          <button type="button" class="sync-mini-btn is-accent" data-dupe-action="consolidate-one" data-dupe-idx="${idx}"${disabledAttr}><i class='bx bx-git-merge'></i> Dedupe</button>
+          <button type="button" class="sync-mini-btn" data-dupe-action="dismiss-one" data-dupe-idx="${idx}" title="Dismiss — not a duplicate"${disabledAttr}><i class='bx bx-hide'></i> Dismiss</button>
+        `;
+      }
+
+      const optionsHtml = (grp.status === "done" || isDismissed)
+        ? ""
+        : `
+          <div class="sync-dupe-options">
+            ${grp.variants.map((v, vIdx) => {
+              const isKeep = v.url === grp.selectedUrl;
+              const thumb = getCoverThumbUrl(v.url);
+              const tableSummary = Array.from(v.tables).map(formatDupeTableLabel).join(", ");
+              const isSnapProtected = coverSyncState.protectedR2Urls.has(v.url);
+              return `
+                <button type="button" class="sync-dupe-option${isKeep ? " is-keep" : ""}" data-dupe-action="pick-variant" data-dupe-idx="${idx}" data-variant-idx="${vIdx}"${disabledAttr}>
+                  <img class="sync-dupe-thumb" src="${esc(thumb)}" data-full-src="${esc(v.url)}" alt="${esc(grp.title)}" loading="lazy" decoding="async" onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
+                  <div class="sync-dupe-meta">
+                    <div class="sync-dupe-role">
+                      <i class='bx ${isKeep ? "bxs-check-circle" : "bx-trash"}'></i>
+                      <span>${isKeep ? "Keep Canonical" : (isSnapProtected ? "Replace (keep in R2)" : "Replace & Delete")}</span>
+                    </div>
+                    <div class="sync-dupe-tables" title="${esc(v.url)}">${v.refs.length} ref${v.refs.length === 1 ? "" : "s"} · ${esc(tableSummary)}</div>
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+
+      const noteHtml = grp.status === "failed" && grp.error
+        ? `<div class="sync-error-note"><i class='bx bx-info-circle'></i><span>${esc(grp.error)}</span></div>`
+        : (grp.status !== "done" && hasProtectedDrop
+          ? `<div class="sync-dupe-note"><i class='bx bx-shield-alt-2'></i><span>A replaced cover is referenced in a Top 100 snapshot or Top Artists card — DB rows will consolidate, and R2 file will be preserved.</span></div>`
+          : "");
+
+      return `
+        <div class="${rowClass}" data-dupe-row="${idx}">
+          <div class="sync-dupe-header">
+            <div class="sync-info">
+              <div class="sync-title-line">
+                <span class="sync-album-title">${esc(grp.title)}</span>
+                <span class="sync-album-artist">— ${esc(grp.artist)}</span>
+              </div>
+              <div class="sync-meta-line">
+                <span class="sync-month-tag">${grp.variants.length} R2 files</span>
+                <span>${grp.refs.length} total DB refs</span>
+              </div>
+            </div>
+            <div class="sync-row-actions">
+              ${rightAction}
+            </div>
+          </div>
+          ${optionsHtml}
+          ${noteHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function consolidateDuplicateGroup(grp, adminToken = null) {
+    if (!grp || grp.status === "done") return true;
+    const canonicalUrl = grp.selectedUrl;
+    const refsToUpdate = grp.refs.filter(r => r.url !== canonicalUrl);
+    const obsoleteUrls = grp.variants.map(v => v.url).filter(u => u !== canonicalUrl);
+
+    grp.status = "working";
+    grp.error = "";
+    renderCoverSyncModal();
+
+    try {
+      // Group DB updates by table for clean batched writes
+      const byTable = new Map();
+      for (const r of refsToUpdate) {
+        if (!byTable.has(r.table)) byTable.set(r.table, { pkCol: r.pkCol, ids: [] });
+        byTable.get(r.table).ids.push(r.pkVal);
+      }
+
+      for (const [table, spec] of byTable.entries()) {
+        const uniqueIds = Array.from(new Set(spec.ids));
+        if (uniqueIds.length === 0) continue;
+        const { error } = await sb
+          .from(table)
+          .update({ cover_url: canonicalUrl })
+          .in(spec.pkCol, uniqueIds);
+        if (error) {
+          throw new Error(`${table} update failed: ${error.message || "DB error"}`);
+        }
+      }
+
+      // Sync local in-memory arrays for instant UI freshness
+      for (const r of refsToUpdate) {
+        if (r.table === "challenge_backlog") {
+          const item = backlogEntries.find(a => Number(a.id) === Number(r.pkVal));
+          if (item) item.cover_url = canonicalUrl;
+        } else if (r.table === "spins") {
+          const sp = loggedSpins.find(s => Number(s.id) === Number(r.pkVal));
+          if (sp) sp.cover_url = canonicalUrl;
+        }
+      }
+
+      // Update global ref counts and determine which obsolete R2 keys are safe to delete
+      const keysToDelete = [];
+      let preservedCount = 0;
+      for (const oldUrl of obsoleteUrls) {
+        const movedCount = refsToUpdate.filter(r => r.url === oldUrl).length;
+        const prevGlobal = coverSyncState.globalUrlRefCounts.get(oldUrl) || movedCount;
+        const remainingGlobal = Math.max(0, prevGlobal - movedCount);
+        coverSyncState.globalUrlRefCounts.set(oldUrl, remainingGlobal);
+
+        if (remainingGlobal > 0 || coverSyncState.protectedR2Urls.has(oldUrl)) {
+          preservedCount++;
+          continue;
+        }
+        const key = typeof SOSA_SHARED.extractR2CoverKey === "function" ? SOSA_SHARED.extractR2CoverKey(oldUrl) : "";
+        if (key) keysToDelete.push(key);
+      }
+
+      let r2Note = "";
+      if (keysToDelete.length > 0 && typeof SOSA_SHARED.r2DeleteKeys === "function") {
+        let token = adminToken;
+        if (!token) {
+          const { data: sessionData } = await sb.auth.getSession();
+          token = sessionData?.session?.access_token || "";
+        }
+        try {
+          const delRes = await SOSA_SHARED.r2DeleteKeys({
+            endpoint: R2_UPLOAD_ENDPOINT,
+            token,
+            keys: keysToDelete
+          });
+          const deletedCount = Array.isArray(delRes?.deleted) ? delRes.deleted.length : keysToDelete.length;
+          r2Note = ` · purged ${deletedCount} R2 obj${deletedCount === 1 ? "" : "s"}`;
+        } catch (delErr) {
+          if (delErr?.httpStatus === 404) {
+            r2Note = " · deploy Worker for R2 purge";
+          } else {
+            r2Note = ` · R2 purge skipped (${delErr?.message || "error"})`;
+          }
+        }
+      } else if (preservedCount > 0) {
+        r2Note = " · snapshot file preserved";
+      }
+
+      grp.status = "done";
+      grp.note = `Consolidated ${refsToUpdate.length} ref${refsToUpdate.length === 1 ? "" : "s"}${r2Note}`;
+      renderCoverSyncModal();
+      return true;
+    } catch (err) {
+      grp.status = "failed";
+      grp.error = err?.message || "Consolidation failed.";
+      renderCoverSyncModal();
+      return false;
+    }
+  }
+
   function openCoverSyncModal() {
     if (!isAdmin) return alert("Admin authentication required.");
     if (!coverSyncModal) return;
@@ -2893,6 +3309,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
     renderCoverSyncModal();
     coverSyncModal.style.display = "flex";
+    if (coverSyncState.filter === "duplicates" && !coverSyncState.dupesLoaded) {
+      scanDuplicateR2Covers();
+    }
   }
 
   function closeCoverSyncModal() {
@@ -2923,15 +3342,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (coverSyncFilterPills) {
     coverSyncFilterPills.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-sync-filter]");
-      if (!btn) return;
+      if (!btn || coverSyncState.busy) return;
       coverSyncState.filter = btn.getAttribute("data-sync-filter") || "unfinished";
       renderCoverSyncModal();
+      if (coverSyncState.filter === "duplicates" && !coverSyncState.dupesLoaded && !coverSyncState.dupesLoading) {
+        scanDuplicateR2Covers();
+      }
     });
   }
 
   if (coverSyncRescanBtn) {
     coverSyncRescanBtn.addEventListener("click", () => {
       if (coverSyncState.busy) return;
+      if (coverSyncState.filter === "duplicates") {
+        coverSyncState.dupesLoaded = false;
+        if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
+        scanDuplicateR2Covers();
+        return;
+      }
       coverSyncState.sessionSyncedIds.clear();
       coverSyncState.rowStatus.clear();
       coverSyncState.openDrawerId = null;
@@ -2942,6 +3370,46 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (coverSyncList) {
     coverSyncList.addEventListener("click", async (e) => {
+      const dupeBtn = e.target.closest("[data-dupe-action]");
+      if (dupeBtn && !coverSyncState.busy) {
+        const dupeAction = dupeBtn.getAttribute("data-dupe-action");
+        if (dupeAction === "toggle-dismissed") {
+          coverSyncState.showDismissedDupes = !coverSyncState.showDismissedDupes;
+          renderCoverSyncModal();
+          return;
+        }
+        if (dupeAction === "restore-all-dismissed") {
+          coverSyncState.dismissedDupeKeys.clear();
+          coverSyncState.showDismissedDupes = false;
+          saveDismissedDupeKeys(coverSyncState.dismissedDupeKeys);
+          renderCoverSyncModal();
+          return;
+        }
+        const grpIdx = Number(dupeBtn.getAttribute("data-dupe-idx"));
+        const grp = coverSyncState.dupeGroups[grpIdx];
+        if (!grp) return;
+        if (dupeAction === "pick-variant") {
+          const vIdx = Number(dupeBtn.getAttribute("data-variant-idx"));
+          const chosen = grp.variants[vIdx];
+          if (chosen) {
+            grp.selectedUrl = chosen.url;
+            renderCoverSyncModal();
+          }
+        } else if (dupeAction === "dismiss-one") {
+          coverSyncState.dismissedDupeKeys.add(grp.key);
+          saveDismissedDupeKeys(coverSyncState.dismissedDupeKeys);
+          renderCoverSyncModal();
+        } else if (dupeAction === "restore-one") {
+          coverSyncState.dismissedDupeKeys.delete(grp.key);
+          saveDismissedDupeKeys(coverSyncState.dismissedDupeKeys);
+          renderCoverSyncModal();
+        } else if (dupeAction === "consolidate-one") {
+          const ok = await consolidateDuplicateGroup(grp);
+          if (ok) renderGrid();
+        }
+        return;
+      }
+
       const btn = e.target.closest("[data-sync-action]");
       if (!btn || coverSyncState.busy) return;
       const action = btn.getAttribute("data-sync-action");
@@ -2998,6 +3466,53 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (coverSyncAllBtn) {
     coverSyncAllBtn.addEventListener("click", async () => {
       if (!isAdmin || coverSyncState.busy) return;
+
+      if (coverSyncState.filter === "duplicates") {
+        const pendingDupes = coverSyncState.dupeGroups.filter(
+          g => g.status !== "done" && !coverSyncState.dismissedDupeKeys.has(g.key)
+        );
+        if (pendingDupes.length === 0) return;
+
+        coverSyncState.busy = true;
+        let doneCount = 0;
+        let failedCount = 0;
+        const total = pendingDupes.length;
+        const { data: sessionData } = await sb.auth.getSession();
+        const adminToken = sessionData?.session?.access_token || "";
+
+        if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "flex";
+        const updateDupeProgress = (processed, labelText) => {
+          const pct = total > 0 ? Math.round((processed / total) * 100) : 100;
+          if (coverSyncProgressLabel) coverSyncProgressLabel.innerHTML = labelText;
+          if (coverSyncProgressStats) {
+            coverSyncProgressStats.textContent = `${doneCount} / ${total} deduped${failedCount ? ` · ${failedCount} failed` : ""}`;
+          }
+          if (coverSyncProgressFill) coverSyncProgressFill.style.width = `${pct}%`;
+          if (coverSyncAllBtn) {
+            coverSyncAllBtn.innerHTML = `<span class="w7-spinner"></span> Deduping (${processed}/${total})...`;
+          }
+        };
+
+        updateDupeProgress(0, "<strong>Dedupe:</strong> Starting cross-table consolidation...");
+        renderCoverSyncModal();
+
+        try {
+          for (let i = 0; i < pendingDupes.length; i++) {
+            const grp = pendingDupes[i];
+            updateDupeProgress(i, `<strong>Dedupe:</strong> ${SOSA_SHARED.escapeHtml(grp.artist)} — ${SOSA_SHARED.escapeHtml(grp.title)}`);
+            const ok = await consolidateDuplicateGroup(grp, adminToken);
+            if (ok) doneCount++;
+            else failedCount++;
+            updateDupeProgress(i + 1, `<strong>Dedupe:</strong> ${i + 1 === total ? "Complete" : "Consolidating..."}`);
+          }
+        } finally {
+          coverSyncState.busy = false;
+          renderCoverSyncModal();
+          renderGrid();
+        }
+        return;
+      }
+
       const allItems = collectCoverAuditItems();
       const scoped =
         coverSyncState.filter === "finished"

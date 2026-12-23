@@ -13433,8 +13433,163 @@ body.dark-mode .sync-footer-bar {
   .sync-gloss-btn,
   .sync-mini-btn,
   .sync-progress-fill,
-  .sync-filter-pill {
+  .sync-filter-pill,
+  .sync-dupe-option {
     transition: none;
+  }
+}
+
+/* Duplicate R2 Covers Variant Picker */
+.sync-dupe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sync-dupe-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(15, 23, 42, 0.12);
+}
+
+body.dark-mode .sync-dupe-options {
+  border-top-color: rgba(148, 163, 184, 0.18);
+}
+
+.sync-dupe-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(248, 250, 252, 0.85);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.sync-dupe-option:hover {
+  border-color: rgba(5, 150, 105, 0.45);
+}
+
+body.dark-mode .sync-dupe-option {
+  background: rgba(11, 20, 32, 0.85);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.sync-dupe-option.is-keep {
+  border-color: #059669;
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.28) inset;
+}
+
+body.dark-mode .sync-dupe-option.is-keep {
+  border-color: #34d399;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.16) 100%);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.32) inset;
+}
+
+.sync-dupe-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 0;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #1e293b;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+}
+
+.sync-dupe-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.sync-dupe-role {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sync-dupe-option.is-keep .sync-dupe-role {
+  color: #065f46;
+}
+
+body.dark-mode .sync-dupe-role {
+  color: #94a3b8;
+}
+
+body.dark-mode .sync-dupe-option.is-keep .sync-dupe-role {
+  color: #6ee7b7;
+}
+
+.sync-dupe-tables {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .sync-dupe-tables {
+  color: #94a3b8;
+}
+
+.sync-dupe-note {
+  font-size: 0.7rem;
+  color: #b45309;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+body.dark-mode .sync-dupe-note {
+  color: #fcd34d;
+}
+
+.sync-dismissed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.73rem;
+  color: #475569;
+  background: rgba(15, 23, 42, 0.045);
+  border: 1px dashed rgba(15, 23, 42, 0.16);
+}
+
+body.dark-mode .sync-dismissed-bar {
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.sync-row.is-dismissed {
+  opacity: 0.68;
+  border-style: dashed;
+}
+
+@media (max-width: 768px) {
+  .sync-dupe-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sync-dupe-options {
+    grid-template-columns: 1fr;
   }
 }
 

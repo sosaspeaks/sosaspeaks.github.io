@@ -1544,6 +1544,56 @@ async function handleResolveTracks(request, env, corsHeaders) {
   }, 200, corsHeaders);
 }
 
+const MAX_DELETE_KEYS = 100;
+
+async function handleDeleteAssets(request, env, corsHeaders) {
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return jsonResponse({ error: "Invalid JSON payload." }, 400, corsHeaders);
+  }
+  const rawKeys = Array.isArray(payload?.keys) ? payload.keys : [];
+  if (rawKeys.length === 0) {
+    return jsonResponse({ error: "Provide a non-empty keys array." }, 400, corsHeaders);
+  }
+  if (rawKeys.length > MAX_DELETE_KEYS) {
+    return jsonResponse({ error: `Cannot delete more than ${MAX_DELETE_KEYS} cover keys per request.` }, 400, corsHeaders);
+  }
+
+  const publicBase = String(env.R2_PUBLIC_BASE || "https://assets.sosaspeaks.org").replace(/\/+$/, "");
+  const toDelete = new Set();
+  const skipped = [];
+
+  for (const entry of rawKeys) {
+    let key = String(entry || "").trim();
+    if (key.startsWith(publicBase + "/")) {
+      key = key.slice(publicBase.length + 1);
+    }
+    key = key.split("?")[0].split("#")[0].replace(/^\/+/, "");
+    // Strictly allow only top-level covers/<filename> keys (no path traversal or other folders)
+    if (!/^covers\/[a-zA-Z0-9_.-]+$/.test(key) || key.includes("..")) {
+      skipped.push(String(entry || ""));
+      continue;
+    }
+    toDelete.add(key);
+    const baseName = key.slice("covers/".length);
+    const dotIdx = baseName.lastIndexOf(".");
+    const ext = dotIdx > 0 ? baseName.slice(dotIdx + 1).toLowerCase() : "";
+    const stem = dotIdx > 0 ? baseName.slice(0, dotIdx) : baseName;
+    if (stem && ext !== "gif") {
+      toDelete.add(`covers/thumbs/${stem}.webp`);
+    }
+  }
+
+  const deleteList = Array.from(toDelete);
+  if (deleteList.length > 0) {
+    await env.ASSETS_BUCKET.delete(deleteList);
+  }
+
+  return jsonResponse({ ok: true, deleted: deleteList, skipped }, 200, corsHeaders);
+}
+
 export default {
   async fetch(request, env) {
     const { headers: corsHeaders, isAllowedOrigin } = buildCorsHeaders(request, env);
@@ -1563,8 +1613,9 @@ export default {
       const url = new URL(request.url);
       const isUploadRoute = url.pathname === "/" || url.pathname === "/upload";
       const isResolveTracksRoute = url.pathname === "/resolve-tracks";
+      const isDeleteRoute = url.pathname === "/delete";
 
-      if (request.method !== "POST" || (!isUploadRoute && !isResolveTracksRoute)) {
+      if (request.method !== "POST" || (!isUploadRoute && !isResolveTracksRoute && !isDeleteRoute)) {
         return jsonResponse({ error: "Not found." }, 404, corsHeaders);
       }
 
@@ -1575,6 +1626,10 @@ export default {
 
       if (isResolveTracksRoute) {
         return await handleResolveTracks(request, env, corsHeaders);
+      }
+
+      if (isDeleteRoute) {
+        return await handleDeleteAssets(request, env, corsHeaders);
       }
 
       const reqCt = (request.headers.get("Content-Type") || "").toLowerCase();
