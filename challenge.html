@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220f">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261221b">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261223a">
   <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
@@ -247,8 +247,8 @@
           <button type="button" id="exportImageBtn" class="aero-command-btn export-emerald-btn" title="Download Topster image">
             <i class='bx bx-camera'></i> <span class="cmd-text-full">Export Image</span><span class="cmd-text-short">Export</span>
           </button>
-          <!-- Upload Unfinished Backlog Covers to Supabase Storage -->
-          <button type="button" id="syncBacklogCoversBtn" class="aero-command-btn sync-cloud-btn admin-only" style="display: none;" title="Upload all external backlog artwork directly to Supabase storage">
+          <!-- Audit & Sync External Backlog Covers to Cloudflare R2 -->
+          <button type="button" id="syncBacklogCoversBtn" class="aero-command-btn sync-cloud-btn admin-only" style="display: none;" title="Audit and sync external backlog covers to Cloudflare R2">
             <i class='bx bx-cloud-upload'></i> <span class="cmd-text-full">Sync Art to Cloud</span><span class="cmd-text-short">Sync</span>
           </button>
         </div>
@@ -846,6 +846,65 @@
     </div>
   </div>
 
+  <!-- Cloud Cover Sync & Cloudflare R2 Audit Modal (Admin Only) -->
+  <div id="coverSyncModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window cover-sync-window" role="dialog" aria-modal="true" aria-labelledby="coverSyncModalTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="coverSyncModalTitle">
+          <i class='bx bx-cloud-upload'></i>
+          <span>Cloud Cover Sync — Cloudflare R2 Audit</span>
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeCoverSyncModalBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body cover-sync-body">
+        <div class="sync-toolbar">
+          <div class="sync-filter-pills" id="coverSyncFilterPills" role="tablist" aria-label="Unsynced cover filter">
+            <button type="button" class="sync-filter-pill is-active" data-sync-filter="unfinished" role="tab" aria-selected="true">
+              Unfinished <span class="sync-pill-count" id="syncCountUnfinished">0</span>
+            </button>
+            <button type="button" class="sync-filter-pill" data-sync-filter="finished" role="tab" aria-selected="false">
+              Finished (Legacy URL) <span class="sync-pill-count" id="syncCountFinished">0</span>
+            </button>
+            <button type="button" class="sync-filter-pill" data-sync-filter="failed" role="tab" aria-selected="false">
+              Failed Only <span class="sync-pill-count" id="syncCountFailed">0</span>
+            </button>
+          </div>
+          <div class="sync-toolbar-actions">
+            <button type="button" id="coverSyncRescanBtn" class="sync-gloss-btn">
+              <i class='bx bx-refresh'></i> Rescan
+            </button>
+            <button type="button" id="coverSyncAllBtn" class="sync-gloss-btn is-primary">
+              <i class='bx bx-cloud-upload'></i> Sync All
+            </button>
+          </div>
+        </div>
+
+        <div class="sync-progress-strip" id="coverSyncProgressStrip" style="display: none;">
+          <div class="sync-progress-meta">
+            <span id="coverSyncProgressLabel"><strong>Batch Sync:</strong> Ready</span>
+            <span class="sync-progress-mono" id="coverSyncProgressStats">0 / 0</span>
+          </div>
+          <div class="sync-progress-track">
+            <div class="sync-progress-fill" id="coverSyncProgressFill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="sync-list" id="coverSyncList" aria-live="polite"></div>
+
+        <div class="sync-footer-bar">
+          <span class="sync-footer-hint">
+            <i class='bx bx-shield-quarter'></i>
+            <span>Paced at 350ms/item · auto-falls back to browser CORS upload if a remote host throttles the Worker</span>
+          </span>
+          <button type="button" id="coverSyncFooterCloseBtn" class="sync-gloss-btn">Close</button>
+        </div>
+        <input type="file" id="coverSyncFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" style="display: none;">
+      </div>
+    </div>
+  </div>
+
   <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
@@ -907,7 +966,7 @@
 <script src="assets/js/aero-select.js?v=20261219a" defer></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-  <script src="assets/js/challenge.js?v=20261221b"></script>
+  <script src="assets/js/challenge.js?v=20261223a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261219a"></script>
   <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>

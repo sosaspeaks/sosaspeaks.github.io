@@ -2508,91 +2508,552 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Cover Cloud Upload Helper (Cloudflare R2 via Worker)
-  async function uploadExternalCoverToSupabase(imageUrl, artist, title) {
-    if (!imageUrl || !imageUrl.startsWith("http") || isHostedAssetUrl(imageUrl)) {
-      return imageUrl;
+  // Cover Cloud Upload Helper (Cloudflare R2 via Worker + Browser CORS Fallback)
+  async function syncCoverUrlToR2(imageUrl, artist, title) {
+    const cleanUrl = String(imageUrl || "").trim();
+    if (!cleanUrl) {
+      return { ok: false, error: "Cover URL is empty — upload a local file or paste a URL." };
+    }
+    if (isHostedAssetUrl(cleanUrl)) {
+      return { ok: true, url: cleanUrl, via: "already-r2" };
+    }
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      return { ok: false, error: "Cover URL must start with http:// or https://." };
     }
 
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { ok: false, error: "Admin session required to upload covers to R2." };
+    }
+
+    const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 48) || "unknown";
+    const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 64) || "unknown";
+    const stamp = Date.now();
+    const ext = SOSA_SHARED.getImageExtFromMime("", cleanUrl);
+    const fileName = `${cleanArtist}_${cleanTitle}_${stamp}.${ext}`;
+
+    let workerErrMsg = "";
     try {
-      const { data: sessionData } = await sb.auth.getSession();
-      const token = sessionData?.session?.access_token;
-      if (!token) {
-        console.warn("Admin session required to upload backlog cover to R2.");
-        return imageUrl;
-      }
-
-      const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const ext = SOSA_SHARED.getImageExtFromMime("", imageUrl);
-      const fileName = `${cleanArtist}_${cleanTitle}_${Date.now()}.${ext}`;
-
-      return await SOSA_SHARED.r2MirrorUrl({
+      const mirroredUrl = await SOSA_SHARED.r2MirrorUrl({
         endpoint: R2_UPLOAD_ENDPOINT,
         token,
-        sourceUrl: imageUrl,
+        sourceUrl: cleanUrl,
         folder: "covers",
         filename: fileName
       });
+      if (mirroredUrl && isHostedAssetUrl(mirroredUrl)) {
+        return { ok: true, url: mirroredUrl, via: "worker" };
+      }
+      workerErrMsg = "Worker did not return an R2 asset URL.";
     } catch (err) {
-      console.warn(`Could not upload art for "${artist} - ${title}", keeping remote URL:`, err);
-      return imageUrl;
+      workerErrMsg = err?.message || "Worker mirror failed";
+    }
+
+    // Fallback: fetch directly in browser (bypasses Worker IP rate-limits on CORS-enabled hosts like cdn.sonemic.net)
+    try {
+      const directRes = await fetch(cleanUrl, { mode: "cors", credentials: "omit" });
+      if (!directRes.ok) {
+        throw new Error(`HTTP ${directRes.status}`);
+      }
+      const blob = await directRes.blob();
+      if (!blob || blob.size === 0) {
+        throw new Error("Empty image response");
+      }
+      const fallbackExt = SOSA_SHARED.getImageExtFromMime(blob.type, cleanUrl);
+      const fallbackName = `${cleanArtist}_${cleanTitle}_${Date.now()}.${fallbackExt}`;
+      const uploadedUrl = await SOSA_SHARED.r2UploadBlob({
+        endpoint: R2_UPLOAD_ENDPOINT,
+        token,
+        blobOrFile: blob,
+        folder: "covers",
+        filename: fallbackName
+      });
+      if (uploadedUrl && isHostedAssetUrl(uploadedUrl)) {
+        return { ok: true, url: uploadedUrl, via: "browser" };
+      }
+      throw new Error("Upload did not return an R2 asset URL");
+    } catch (fallbackErr) {
+      const fbMsg = fallbackErr?.message || "CORS/network blocked";
+      return {
+        ok: false,
+        error: `${workerErrMsg} (Browser fallback: ${fbMsg})`
+      };
     }
   }
 
-  const syncBacklogCoversBtn = document.getElementById("syncBacklogCoversBtn");
-  if (syncBacklogCoversBtn) {
-    syncBacklogCoversBtn.addEventListener("click", async () => {
-      if (!isAdmin) return alert("Admin authentication required.");
-
-      const targets = backlogEntries.filter(album => {
-        const isFinished = isAlbumDone(album, isRecalEntry(album));
-
-        if (isFinished) return false;
-
-        const url = (album.cover_url || "").trim();
-        return url.startsWith("http") && !isHostedAssetUrl(url);
+  async function uploadLocalCoverFileToR2(file, artist, title) {
+    if (!file) return { ok: false, error: "No file selected." };
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { ok: false, error: "Admin session required to upload covers to R2." };
+    }
+    const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 48) || "unknown";
+    const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 64) || "unknown";
+    const ext = SOSA_SHARED.getImageExtFromMime(file.type, file.name || "");
+    const fileName = `${cleanArtist}_${cleanTitle}_${Date.now()}.${ext}`;
+    try {
+      const uploadedUrl = await SOSA_SHARED.r2UploadBlob({
+        endpoint: R2_UPLOAD_ENDPOINT,
+        token,
+        blobOrFile: file,
+        folder: "covers",
+        filename: fileName
       });
+      if (uploadedUrl && isHostedAssetUrl(uploadedUrl)) {
+        return { ok: true, url: uploadedUrl, via: "file" };
+      }
+      return { ok: false, error: "Upload did not return an R2 asset URL." };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Local file upload failed." };
+    }
+  }
 
-      if (targets.length === 0) {
-        alert("All unfinished backlog album covers are already hosted on Cloudflare R2.");
-        return;
+  // Cloud Cover Sync & Cloudflare R2 Audit Modal Controller
+  const syncBacklogCoversBtn = document.getElementById("syncBacklogCoversBtn");
+  const coverSyncModal = document.getElementById("coverSyncModal");
+  const closeCoverSyncModalBtn = document.getElementById("closeCoverSyncModalBtn");
+  const coverSyncFooterCloseBtn = document.getElementById("coverSyncFooterCloseBtn");
+  const coverSyncFilterPills = document.getElementById("coverSyncFilterPills");
+  const coverSyncRescanBtn = document.getElementById("coverSyncRescanBtn");
+  const coverSyncAllBtn = document.getElementById("coverSyncAllBtn");
+  const coverSyncProgressStrip = document.getElementById("coverSyncProgressStrip");
+  const coverSyncProgressLabel = document.getElementById("coverSyncProgressLabel");
+  const coverSyncProgressStats = document.getElementById("coverSyncProgressStats");
+  const coverSyncProgressFill = document.getElementById("coverSyncProgressFill");
+  const coverSyncList = document.getElementById("coverSyncList");
+  const coverSyncFileInput = document.getElementById("coverSyncFileInput");
+  const syncCountUnfinishedEl = document.getElementById("syncCountUnfinished");
+  const syncCountFinishedEl = document.getElementById("syncCountFinished");
+  const syncCountFailedEl = document.getElementById("syncCountFailed");
+
+  const coverSyncState = {
+    filter: "unfinished",
+    busy: false,
+    openDrawerId: null,
+    fileTargetId: null,
+    rowStatus: new Map(),
+    sessionSyncedIds: new Set()
+  };
+
+  function getSyncHostLabel(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "missing cover_url";
+    try {
+      return new URL(raw).hostname;
+    } catch {
+      return raw.slice(0, 36);
+    }
+  }
+
+  function formatSyncMonthTag(album) {
+    const rawM = String(album.month || "").trim();
+    if (!rawM) return album.year ? String(album.year) : "Unassigned";
+    const lower = rawM.toLowerCase();
+    if (lower === "recalibrate" || lower === "relisten") return "Recalibrate";
+    const baseMonth = rawM.split("-")[0];
+    const cap = baseMonth.charAt(0).toUpperCase() + baseMonth.slice(1, 3).toLowerCase();
+    const yr = album.year ? ` '${String(album.year).slice(-2)}` : "";
+    return `${cap}${yr}`;
+  }
+
+  function findReusableSpinR2Cover(album) {
+    const spins = getAlbumSpins(album);
+    for (const sp of spins) {
+      const u = normalizeLegacyStorageUrl(sp && sp.cover_url ? sp.cover_url : "");
+      if (u && isHostedAssetUrl(u)) return u;
+    }
+    return "";
+  }
+
+  function collectCoverAuditItems() {
+    const items = [];
+    for (const album of backlogEntries) {
+      if (!album || album.is_spin_source) continue;
+      const url = String(album.cover_url || "").trim();
+      const hosted = isHostedAssetUrl(url);
+      const keptInSession = coverSyncState.sessionSyncedIds.has(album.id);
+      if (hosted && !keptInSession) continue;
+
+      const isFinished = isAlbumDone(album, isRecalEntry(album));
+      const status = coverSyncState.rowStatus.get(album.id) || (hosted ? { state: "synced", via: "worker" } : { state: "pending" });
+      items.push({
+        album,
+        url,
+        hosted,
+        isFinished,
+        spinR2Url: findReusableSpinR2Cover(album),
+        status
+      });
+    }
+    return items;
+  }
+
+  function renderCoverSyncModal() {
+    if (!coverSyncList) return;
+    const allItems = collectCoverAuditItems();
+    const unfinishedItems = allItems.filter(it => !it.isFinished);
+    const finishedItems = allItems.filter(it => it.isFinished);
+    const failedItems = allItems.filter(it => it.status.state === "failed");
+
+    if (syncCountUnfinishedEl) syncCountUnfinishedEl.textContent = String(unfinishedItems.length);
+    if (syncCountFinishedEl) syncCountFinishedEl.textContent = String(finishedItems.length);
+    if (syncCountFailedEl) syncCountFailedEl.textContent = String(failedItems.length);
+
+    if (coverSyncFilterPills) {
+      coverSyncFilterPills.querySelectorAll("[data-sync-filter]").forEach(btn => {
+        const active = btn.getAttribute("data-sync-filter") === coverSyncState.filter;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    let visible = unfinishedItems;
+    if (coverSyncState.filter === "finished") visible = finishedItems;
+    else if (coverSyncState.filter === "failed") visible = failedItems;
+
+    const actionableCount = visible.filter(it => !it.hosted).length;
+    if (coverSyncAllBtn) {
+      coverSyncAllBtn.disabled = coverSyncState.busy || actionableCount === 0;
+      if (!coverSyncState.busy) {
+        coverSyncAllBtn.innerHTML = `<i class='bx bx-cloud-upload'></i> Sync All${actionableCount > 0 ? ` (${actionableCount})` : ""}`;
+      }
+    }
+    if (coverSyncRescanBtn) {
+      coverSyncRescanBtn.disabled = coverSyncState.busy;
+    }
+
+    if (visible.length === 0) {
+      const emptyMsg =
+        coverSyncState.filter === "failed"
+          ? "No failed covers in this session."
+          : coverSyncState.filter === "finished"
+            ? "All finished backlog albums already use Cloudflare R2 covers."
+            : "All unfinished backlog album covers are synced to Cloudflare R2!";
+      coverSyncList.innerHTML = `
+        <div class="sync-empty-state">
+          <i class='bx bx-check-shield'></i>
+          <div>${SOSA_SHARED.escapeHtml(emptyMsg)}</div>
+        </div>
+      `;
+      return;
+    }
+
+    coverSyncList.innerHTML = visible.map(it => {
+      const { album, url, hosted, isFinished, spinR2Url, status } = it;
+      const esc = SOSA_SHARED.escapeHtml;
+      const rowClass =
+        status.state === "failed"
+          ? "sync-row is-failed"
+          : (hosted || status.state === "synced")
+            ? "sync-row is-synced"
+            : "sync-row";
+
+      const thumbSrc = url || spinR2Url || "assets/images/spins/placeholder.png";
+      const monthLabel = formatSyncMonthTag(album) + (isFinished ? " · Done" : "");
+      const hostLabel = getSyncHostLabel(url);
+
+      let statusBadge = `<span class="sync-status-badge is-warn"><i class='bx bx-time-five'></i> Unsynced</span>`;
+      if (status.state === "syncing") {
+        statusBadge = `<span class="sync-status-badge is-spin"><span class="w7-spinner" style="width:11px;height:11px;"></span> Syncing...</span>`;
+      } else if (status.state === "failed") {
+        statusBadge = `<span class="sync-status-badge is-fail"><i class='bx bx-error-circle'></i> Failed</span>`;
+      } else if (hosted || status.state === "synced") {
+        const viaLabel =
+          status.via === "browser"
+            ? "Synced via Browser Fallback"
+            : status.via === "spin"
+              ? "Reused Spin R2 Cover"
+              : status.via === "file"
+                ? "Uploaded Local File"
+                : "Synced to R2";
+        statusBadge = `<span class="sync-status-badge is-ok"><i class='bx bx-check-circle'></i> ${esc(viaLabel)}</span>`;
+      } else if (spinR2Url) {
+        statusBadge = `<span class="sync-status-badge is-spin"><i class='bx bx-disc'></i> Spin Cover on R2</span>`;
       }
 
-      if (!confirm(`Found ${targets.length} unfinished backlog album(s) with external URLs. Upload them to Cloudflare R2 (assets.sosaspeaks.org/covers/)?`)) {
-        return;
+      const errorNoteHtml =
+        status.state === "failed" && status.error
+          ? `<div class="sync-error-note"><i class='bx bx-info-circle'></i><span>${esc(status.error)}</span></div>`
+          : "";
+
+      let actionsHtml = "";
+      if (hosted || status.state === "synced") {
+        actionsHtml = `<span class="sync-status-badge is-ok">R2 + Thumb ✓</span>`;
+      } else {
+        const disabledAttr = coverSyncState.busy || status.state === "syncing" ? " disabled" : "";
+        const primaryBtn = spinR2Url
+          ? `<button type="button" class="sync-mini-btn is-accent" data-sync-action="reuse-spin" data-album-id="${album.id}"${disabledAttr}><i class='bx bx-copy-alt'></i> Reuse Spin Art</button>`
+          : `<button type="button" class="sync-mini-btn is-accent" data-sync-action="sync-one" data-album-id="${album.id}"${disabledAttr}><i class='bx ${status.state === "failed" ? "bx-revision" : "bx-cloud-upload"}'></i> ${status.state === "failed" ? "Retry" : "Sync"}</button>`;
+        actionsHtml = `
+          ${primaryBtn}
+          <button type="button" class="sync-mini-btn is-icon" data-sync-action="upload-file" data-album-id="${album.id}" title="Upload local cover file"${disabledAttr}><i class='bx bx-upload'></i></button>
+          <button type="button" class="sync-mini-btn is-icon" data-sync-action="toggle-url" data-album-id="${album.id}" title="Replace cover URL"${disabledAttr}><i class='bx bx-link'></i></button>
+        `;
       }
 
-      syncBacklogCoversBtn.disabled = true;
-      let successCount = 0;
+      const drawerHtml =
+        coverSyncState.openDrawerId === album.id && !hosted
+          ? `
+            <div class="sync-url-drawer">
+              <input type="url" class="sync-url-input" data-sync-url-input="${album.id}" value="${esc(url)}" placeholder="https://..." aria-label="Replacement cover URL">
+              <button type="button" class="sync-mini-btn is-accent" data-sync-action="save-url" data-album-id="${album.id}"${coverSyncState.busy ? " disabled" : ""}><i class='bx bx-check'></i> Save &amp; Sync</button>
+            </div>
+          `
+          : "";
+
+      return `
+        <div class="${rowClass}" data-sync-row="${album.id}">
+          <div class="sync-row-main">
+            <img class="sync-thumb" src="${esc(thumbSrc)}" alt="${esc(album.title || "Cover")}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+            <div class="sync-info">
+              <div class="sync-title-line">
+                <span class="sync-album-title">${esc(album.title || "Untitled")}</span>
+                <span class="sync-album-artist">— ${esc(album.artist || "Unknown")}</span>
+              </div>
+              <div class="sync-meta-line">
+                <span class="sync-month-tag">${esc(monthLabel)}</span>
+                <span>${esc(hostLabel)}</span>
+                ${statusBadge}
+              </div>
+              ${errorNoteHtml}
+            </div>
+            <div class="sync-row-actions">
+              ${actionsHtml}
+            </div>
+          </div>
+          ${drawerHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function persistSyncedBacklogCover(album, newCloudUrl, via) {
+    const { error } = await sb
+      .from("challenge_backlog")
+      .update({ cover_url: newCloudUrl })
+      .eq("id", album.id);
+    if (error) {
+      coverSyncState.rowStatus.set(album.id, {
+        state: "failed",
+        error: `Supabase update failed: ${error.message || "Unknown DB error"}`
+      });
+      return false;
+    }
+    album.cover_url = newCloudUrl;
+    coverSyncState.sessionSyncedIds.add(album.id);
+    coverSyncState.rowStatus.set(album.id, { state: "synced", via });
+    if (coverSyncState.openDrawerId === album.id) {
+      coverSyncState.openDrawerId = null;
+    }
+    return true;
+  }
+
+  async function syncSingleAuditAlbum(album, overrideUrl = null) {
+    if (!album) return false;
+    coverSyncState.rowStatus.set(album.id, { state: "syncing" });
+    renderCoverSyncModal();
+
+    const sourceUrl = overrideUrl !== null ? overrideUrl : album.cover_url;
+    const result = await syncCoverUrlToR2(sourceUrl, album.artist, album.title);
+    if (!result.ok) {
+      coverSyncState.rowStatus.set(album.id, { state: "failed", error: result.error });
+      renderCoverSyncModal();
+      return false;
+    }
+
+    const saved = await persistSyncedBacklogCover(album, result.url, result.via);
+    renderCoverSyncModal();
+    if (saved) renderGrid();
+    return saved;
+  }
+
+  async function reuseSpinCoverForAuditAlbum(album) {
+    if (!album) return false;
+    const spinUrl = findReusableSpinR2Cover(album);
+    if (!spinUrl) {
+      coverSyncState.rowStatus.set(album.id, { state: "failed", error: "No R2-hosted cover found on linked spin." });
+      renderCoverSyncModal();
+      return false;
+    }
+    coverSyncState.rowStatus.set(album.id, { state: "syncing" });
+    renderCoverSyncModal();
+    const saved = await persistSyncedBacklogCover(album, spinUrl, "spin");
+    renderCoverSyncModal();
+    if (saved) renderGrid();
+    return saved;
+  }
+
+  function openCoverSyncModal() {
+    if (!isAdmin) return alert("Admin authentication required.");
+    if (!coverSyncModal) return;
+    coverSyncState.openDrawerId = null;
+    coverSyncState.sessionSyncedIds.clear();
+    if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
+    renderCoverSyncModal();
+    coverSyncModal.style.display = "flex";
+  }
+
+  function closeCoverSyncModal() {
+    if (coverSyncState.busy) return;
+    if (coverSyncModal) coverSyncModal.style.display = "none";
+  }
+
+  if (syncBacklogCoversBtn) {
+    syncBacklogCoversBtn.addEventListener("click", openCoverSyncModal);
+  }
+  if (closeCoverSyncModalBtn) {
+    closeCoverSyncModalBtn.addEventListener("click", closeCoverSyncModal);
+  }
+  if (coverSyncFooterCloseBtn) {
+    coverSyncFooterCloseBtn.addEventListener("click", closeCoverSyncModal);
+  }
+  if (coverSyncModal) {
+    coverSyncModal.addEventListener("click", (e) => {
+      if (e.target === coverSyncModal) closeCoverSyncModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && coverSyncModal.style.display === "flex") {
+        closeCoverSyncModal();
+      }
+    });
+  }
+
+  if (coverSyncFilterPills) {
+    coverSyncFilterPills.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sync-filter]");
+      if (!btn) return;
+      coverSyncState.filter = btn.getAttribute("data-sync-filter") || "unfinished";
+      renderCoverSyncModal();
+    });
+  }
+
+  if (coverSyncRescanBtn) {
+    coverSyncRescanBtn.addEventListener("click", () => {
+      if (coverSyncState.busy) return;
+      coverSyncState.sessionSyncedIds.clear();
+      coverSyncState.rowStatus.clear();
+      coverSyncState.openDrawerId = null;
+      if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
+      renderCoverSyncModal();
+    });
+  }
+
+  if (coverSyncList) {
+    coverSyncList.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-sync-action]");
+      if (!btn || coverSyncState.busy) return;
+      const action = btn.getAttribute("data-sync-action");
+      const albumId = Number(btn.getAttribute("data-album-id"));
+      const album = backlogEntries.find(a => Number(a.id) === albumId);
+      if (!album) return;
+
+      if (action === "sync-one") {
+        await syncSingleAuditAlbum(album);
+      } else if (action === "reuse-spin") {
+        await reuseSpinCoverForAuditAlbum(album);
+      } else if (action === "toggle-url") {
+        coverSyncState.openDrawerId = coverSyncState.openDrawerId === album.id ? null : album.id;
+        renderCoverSyncModal();
+        const inp = coverSyncList.querySelector(`[data-sync-url-input="${album.id}"]`);
+        if (inp) inp.focus();
+      } else if (action === "save-url") {
+        const inp = coverSyncList.querySelector(`[data-sync-url-input="${album.id}"]`);
+        const nextUrl = inp ? inp.value.trim() : "";
+        await syncSingleAuditAlbum(album, nextUrl);
+      } else if (action === "upload-file") {
+        if (!coverSyncFileInput) return;
+        coverSyncState.fileTargetId = album.id;
+        coverSyncFileInput.value = "";
+        coverSyncFileInput.click();
+      }
+    });
+  }
+
+  if (coverSyncFileInput) {
+    coverSyncFileInput.addEventListener("change", async () => {
+      const file = coverSyncFileInput.files && coverSyncFileInput.files[0];
+      const albumId = coverSyncState.fileTargetId;
+      coverSyncState.fileTargetId = null;
+      if (!file || !albumId) return;
+      const album = backlogEntries.find(a => Number(a.id) === Number(albumId));
+      if (!album) return;
+
+      coverSyncState.rowStatus.set(album.id, { state: "syncing" });
+      renderCoverSyncModal();
+
+      const res = await uploadLocalCoverFileToR2(file, album.artist, album.title);
+      if (!res.ok) {
+        coverSyncState.rowStatus.set(album.id, { state: "failed", error: res.error });
+        renderCoverSyncModal();
+        return;
+      }
+      const saved = await persistSyncedBacklogCover(album, res.url, "file");
+      renderCoverSyncModal();
+      if (saved) renderGrid();
+    });
+  }
+
+  if (coverSyncAllBtn) {
+    coverSyncAllBtn.addEventListener("click", async () => {
+      if (!isAdmin || coverSyncState.busy) return;
+      const allItems = collectCoverAuditItems();
+      const scoped =
+        coverSyncState.filter === "finished"
+          ? allItems.filter(it => it.isFinished && !it.hosted)
+          : coverSyncState.filter === "failed"
+            ? allItems.filter(it => it.status.state === "failed" && !it.hosted)
+            : allItems.filter(it => !it.isFinished && !it.hosted);
+
+      if (scoped.length === 0) return;
+
+      coverSyncState.busy = true;
+      let syncedCount = 0;
+      let failedCount = 0;
+      const total = scoped.length;
+
+      if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "flex";
+      const updateProgress = (doneCount, labelText) => {
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 100;
+        if (coverSyncProgressLabel) coverSyncProgressLabel.innerHTML = labelText;
+        if (coverSyncProgressStats) {
+          coverSyncProgressStats.textContent = `${syncedCount} / ${total} synced${failedCount ? ` · ${failedCount} failed` : ""}`;
+        }
+        if (coverSyncProgressFill) coverSyncProgressFill.style.width = `${pct}%`;
+        if (coverSyncAllBtn) {
+          coverSyncAllBtn.innerHTML = `<span class="w7-spinner"></span> Syncing (${doneCount}/${total})...`;
+        }
+      };
+
+      updateProgress(0, "<strong>Batch Sync:</strong> Starting...");
+      renderCoverSyncModal();
 
       try {
-        for (let i = 0; i < targets.length; i++) {
-          const item = targets[i];
-          syncBacklogCoversBtn.innerHTML = `<span class="w7-spinner"></span> Syncing (${i + 1}/${targets.length})...`;
+        for (let i = 0; i < scoped.length; i++) {
+          const it = scoped[i];
+          const album = it.album;
+          updateProgress(i, `<strong>Batch Sync:</strong> ${SOSA_SHARED.escapeHtml(album.artist || "")} — ${SOSA_SHARED.escapeHtml(album.title || "")}`);
 
-          const newCloudUrl = await uploadExternalCoverToSupabase(item.cover_url, item.artist, item.title);
-
-          if (newCloudUrl && isHostedAssetUrl(newCloudUrl)) {
-            const { error } = await sb
-              .from("challenge_backlog")
-              .update({ cover_url: newCloudUrl })
-              .eq("id", item.id);
-
-            if (!error) {
-              item.cover_url = newCloudUrl;
-              successCount++;
+          let ok = false;
+          if (it.spinR2Url) {
+            ok = await reuseSpinCoverForAuditAlbum(album);
+          } else {
+            ok = await syncSingleAuditAlbum(album);
+            // Polite pacing between remote fetches so cdn.sonemic.net doesn't throttle the Worker
+            if (i < scoped.length - 1) {
+              await new Promise(resolve => setTimeout(resolve, 350));
             }
           }
+
+          if (ok) syncedCount++;
+          else failedCount++;
+          updateProgress(i + 1, `<strong>Batch Sync:</strong> ${i + 1 === total ? "Complete" : "In progress..."}`);
         }
-        alert(`Sync finished! Successfully uploaded and updated ${successCount} of ${targets.length} album covers.`);
-        renderGrid();
-      } catch (err) {
-        console.error("Sync covers failed:", err);
-        alert("Cover sync error: " + (err.message || "Unknown error"));
       } finally {
-        syncBacklogCoversBtn.innerHTML = `<i class='bx bx-cloud-upload'></i> Sync Art to Cloud`;
-        syncBacklogCoversBtn.disabled = false;
+        coverSyncState.busy = false;
+        renderCoverSyncModal();
+        renderGrid();
       }
     });
   }
