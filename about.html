@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
     <link rel="stylesheet" href="assets/css/style.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/webring.css?v=20261225e">
     <!-- Box icons -->
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
@@ -88,6 +89,15 @@
                 </span>
             </div>
             <div class="profile-box">
+                <button type="button" id="sosaWebringTrigger" class="webring-profile-trigger" aria-label="Open Sosa's Webring" title="Open Sosa's Webring">
+                    <span class="wr-trig-ring" aria-hidden="true"></span>
+                    <span class="wr-trig-fan" aria-hidden="true">
+                        <span class="wr-trig-charm is-left"></span>
+                        <span class="wr-trig-charm is-mid"></span>
+                        <span class="wr-trig-charm is-right"></span>
+                    </span>
+                    <span class="wr-trig-label">WEBRING</span>
+                </button>
                 <img src="assets/images/authors/sosaicon2.jpg" alt="Sosa" class="about-img" data-author-avatar="Sosa">
                 <h2 class="about-name">Sosa <span class="about-role is-dev"><i class='bx bx-code-alt' aria-hidden="true"></i>Author &amp; Main Developer</span></h2>
                 <div class="profile-socials">
@@ -396,10 +406,13 @@
     </footer>
     <!-- Link to JS -->
     <button class="to-top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/main.js?v=20261220a"></script>
     <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
     <script src="assets/js/about.js?v=20261220b"></script>
+    <script src="assets/js/webring.js?v=20261225e" defer></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

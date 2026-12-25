@@ -1,0 +1,1008 @@
+/* ============================================================================
+   SosaSpeaks — Profile Aero Keyring Webring + Compact Admin Manager
+   Trigger A (top-right dangling WEBRING badge inside Sosa's WLM profile card)
+   -> Enlarged Glassy Frutiger Aero Keyring Modal (display categories only)
+   -> Compact 2-Column Admin Manager (Option 1, zero dead space)
+   Zero nested backdrop-filter; full Light/Dark & mobile (<=768px) parity.
+   ============================================================================ */
+
+/* --- Trigger A: Top-Right Dangling WEBRING Icon Inside Sosa Profile --- */
+.wlm-profile-window.is-sosa .profile-box {
+  position: relative;
+}
+
+.webring-profile-trigger {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 4;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px 7px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(232, 246, 253, 0.82) 100%);
+  border: 1.5px solid rgba(16, 185, 129, 0.48);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.16), inset 0 1px 0 #ffffff;
+  cursor: pointer;
+  color: #047857;
+  font-family: "Noto Sans Mono", "IBM Plex Mono", monospace;
+  transition:
+    transform 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.webring-profile-trigger:hover {
+  transform: translateY(-2px);
+  border-color: rgba(5, 150, 105, 0.72);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.24), inset 0 1px 0 #ffffff;
+}
+
+.webring-profile-trigger:active {
+  transform: scale(0.96);
+}
+
+.webring-profile-trigger:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+body.dark-mode .webring-profile-trigger {
+  background: linear-gradient(180deg, rgba(26, 38, 54, 0.94) 0%, rgba(16, 25, 37, 0.92) 100%);
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #6ee7b7;
+}
+
+.wr-trig-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  background:
+    linear-gradient(#eef7fc, #eef7fc) padding-box,
+    conic-gradient(from 40deg, #ffffff, #94a3b8 60deg, #ffffff 120deg, #475569 180deg, #e2e8f0 250deg, #ffffff) border-box;
+  margin-bottom: -4px;
+  position: relative;
+  z-index: 3;
+}
+
+body.dark-mode .wr-trig-ring {
+  background:
+    linear-gradient(#162130, #162130) padding-box,
+    conic-gradient(from 40deg, #f8fafc, #94a3b8 60deg, #ffffff 120deg, #475569 180deg, #cbd5e1 250deg, #f8fafc) border-box;
+}
+
+.wr-trig-fan {
+  position: relative;
+  width: 44px;
+  height: 30px;
+}
+
+.wr-trig-charm {
+  position: absolute;
+  top: 1px;
+  width: 16px;
+  height: 26px;
+  border-radius: 6px 6px 8px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 6px rgba(15, 23, 42, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.72);
+  transform-origin: top center;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wr-trig-charm.is-left {
+  left: 5px;
+  background: linear-gradient(180deg, #fb7185, #be123c);
+  transform: rotate(24deg);
+}
+
+.wr-trig-charm.is-mid {
+  left: 14px;
+  top: 3px;
+  z-index: 2;
+  background: linear-gradient(180deg, #60a5fa, #1d4ed8);
+  transform: rotate(0deg);
+}
+
+.wr-trig-charm.is-right {
+  left: 23px;
+  background: linear-gradient(180deg, #34d399, #047857);
+  transform: rotate(-24deg);
+}
+
+.webring-profile-trigger:hover .wr-trig-charm.is-left {
+  transform: rotate(32deg);
+}
+
+.webring-profile-trigger:hover .wr-trig-charm.is-mid {
+  transform: translateY(1px) scale(1.06);
+}
+
+.webring-profile-trigger:hover .wr-trig-charm.is-right {
+  transform: rotate(-32deg);
+}
+
+.wr-trig-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* --- Enlarged Webring Modal Scrim & Window --- */
+.webring-modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(9, 13, 20, 0.68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.webring-modal-scrim.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.webring-modal {
+  width: 100%;
+  max-width: 680px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eff8fe 0%, #d8ecfa 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff;
+  color: #0f172a;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  transform: scale(0.93);
+  transition: transform 0.22s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.webring-modal-scrim.is-open .webring-modal {
+  transform: scale(1);
+}
+
+body.dark-mode .webring-modal {
+  background: linear-gradient(180deg, #16202e 0%, #0f1722 100%);
+  border-color: rgba(148, 163, 184, 0.3);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #f1f5f9;
+}
+
+.wr-titlebar {
+  padding: 8px 13px;
+  background: linear-gradient(180deg, #ffffff 0%, #d8f4e6 49%, #b6e6ce 50%, #dcf7ea 100%);
+  border-bottom: 1px solid rgba(105, 148, 188, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.dark-mode .wr-titlebar {
+  background: linear-gradient(180deg, #213042 0%, #162231 50%, #1b2a3c 100%);
+  border-bottom-color: rgba(148, 163, 184, 0.24);
+}
+
+.wr-title-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #064e3b;
+}
+
+body.dark-mode .wr-title-left {
+  color: #a7f3d0;
+}
+
+.wr-title-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wr-admin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  background: linear-gradient(180deg, #34d399, #059669);
+  border: 1px solid #047857;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.wr-admin-toggle.is-active {
+  background: linear-gradient(180deg, #ffffff, #e8f2fa);
+  border-color: rgba(105, 148, 188, 0.6);
+  color: #064e3b;
+}
+
+body.dark-mode .wr-admin-toggle.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.wr-close-btn {
+  width: 24px;
+  height: 19px;
+  border-radius: 3px;
+  border: 1px solid #991b1b;
+  background: linear-gradient(180deg, #f87171, #dc2626);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- Keyring Viewer Mode --- */
+.wr-ring-stage {
+  position: relative;
+  height: 304px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 25% 22%, rgba(16, 185, 129, 0.16), transparent 52%),
+    radial-gradient(circle at 78% 82%, rgba(56, 189, 248, 0.18), transparent 52%);
+}
+
+body.dark-mode .wr-ring-stage {
+  background:
+    radial-gradient(circle at 25% 22%, rgba(16, 185, 129, 0.12), transparent 52%),
+    radial-gradient(circle at 78% 82%, rgba(56, 189, 248, 0.12), transparent 52%);
+}
+
+.wr-split-ring {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 8px solid transparent;
+  background:
+    linear-gradient(#e4f2fb, #e4f2fb) padding-box,
+    conic-gradient(from 38deg, #ffffff 0deg, #94a3b8 55deg, #ffffff 112deg, #475569 180deg, #e2e8f0 245deg, #64748b 310deg, #ffffff 360deg) border-box;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.22), inset 0 2px 4px rgba(15, 23, 42, 0.2);
+  z-index: 8;
+  pointer-events: none;
+}
+
+body.dark-mode .wr-split-ring {
+  background:
+    linear-gradient(#131d2a, #131d2a) padding-box,
+    conic-gradient(from 38deg, #f8fafc 0deg, #94a3b8 55deg, #ffffff 112deg, #475569 180deg, #cbd5e1 245deg, #64748b 310deg, #f8fafc 360deg) border-box;
+}
+
+.wr-fob-btn {
+  position: absolute;
+  top: 86px;
+  left: 50%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  cursor: pointer;
+  transform-origin: center 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  will-change: transform, opacity;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease;
+}
+
+.wr-fob-btn.is-hidden-key {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wr-fob-btn:focus-visible .wr-aero-fob {
+  outline: 2.5px solid #0f172a;
+  outline-offset: 2px;
+}
+
+.wr-jump-ring {
+  width: 14px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2.5px solid #cbd5e1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22), inset 0 1px 0 #ffffff;
+  margin-bottom: -6px;
+  position: relative;
+  z-index: 2;
+}
+
+.wr-aero-fob {
+  width: 102px;
+  height: 164px;
+  border-radius: 30px 30px 40px 40px;
+  padding: 12px 8px 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.86);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--key-accent, #2563eb) 72%, #ffffff) 0%,
+    var(--key-accent, #2563eb) 52%,
+    color-mix(in srgb, var(--key-accent, #2563eb) 76%, #000000) 100%
+  );
+  box-shadow:
+    0 15px 26px rgba(15, 23, 42, 0.24),
+    inset 0 2px 3px rgba(255, 255, 255, 0.86),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.18);
+}
+
+.wr-fob-btn.is-active .wr-aero-fob {
+  box-shadow:
+    0 22px 38px color-mix(in srgb, var(--key-accent, #2563eb) 42%, rgba(15, 23, 42, 0.35)),
+    inset 0 2px 3px rgba(255, 255, 255, 0.94),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.18);
+}
+
+/* Curved Frutiger Aero dome glass reflection */
+.wr-aero-fob::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 3px;
+  height: 46%;
+  border-radius: 26px 26px 50% 50% / 22px 22px 18px 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.14) 75%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wr-aero-fob::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 5px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.5) 0%, transparent 72%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wr-grommet {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #d8ecf8;
+  border: 2px solid #e2e8f0;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  position: relative;
+  z-index: 3;
+}
+
+body.dark-mode .wr-grommet {
+  background: #131d2a;
+}
+
+.wr-fav-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  z-index: 3;
+}
+
+.wr-fav-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+
+.wr-fav-mono {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--key-accent, #0f172a);
+}
+
+.wr-fob-name {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  position: relative;
+  z-index: 3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wr-fob-cat {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  position: relative;
+  z-index: 3;
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Bottom Selected Key Inspector Dock --- */
+.wr-dock {
+  margin: 0 14px 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 0 0 1px rgba(105, 148, 188, 0.45), 0 8px 20px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.dark-mode .wr-dock {
+  background: rgba(20, 29, 42, 0.94);
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+.wr-dock-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.wr-dock-fav {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wr-dock-ident {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wr-dock-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .wr-dock-title {
+  color: #f8fafc;
+}
+
+.wr-dock-subline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wr-dock-host {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+body.dark-mode .wr-dock-host {
+  color: #94a3b8;
+}
+
+.wr-dock-cats {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.wr-disp-cat {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--key-accent, #10b981) 12%, transparent);
+  color: color-mix(in srgb, var(--key-accent, #047857) 85%, #0f172a);
+  border: 1px solid color-mix(in srgb, var(--key-accent, #10b981) 28%, transparent);
+}
+
+body.dark-mode .wr-disp-cat {
+  background: color-mix(in srgb, var(--key-accent, #34d399) 20%, transparent);
+  color: color-mix(in srgb, var(--key-accent, #6ee7b7) 45%, #ffffff);
+  border-color: color-mix(in srgb, var(--key-accent, #34d399) 36%, transparent);
+}
+
+.wr-dock-note {
+  font-family: "Newsreader", Georgia, serif;
+  font-style: italic;
+  font-size: 0.88rem;
+  line-height: 1.44;
+  color: #334155;
+  margin: 0;
+}
+
+body.dark-mode .wr-dock-note {
+  color: #cbd5e1;
+}
+
+.wr-dock-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.26);
+}
+
+.wr-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wr-btn-sub {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  color: #334155;
+  background: linear-gradient(180deg, #ffffff, #e8f2fa);
+  border: 1px solid rgba(105, 148, 188, 0.55);
+  cursor: pointer;
+}
+
+.wr-btn-sub:active,
+.wr-btn-visit:active,
+.wr-admin-toggle:active {
+  transform: scale(0.97);
+}
+
+body.dark-mode .wr-btn-sub {
+  color: #e2e8f0;
+  background: linear-gradient(180deg, #243347, #182332);
+  border-color: rgba(148, 163, 184, 0.32);
+}
+
+.wr-btn-visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: #ffffff !important;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--key-accent, #059669) 82%, #ffffff),
+    var(--key-accent, #059669)
+  );
+  border: 1px solid color-mix(in srgb, var(--key-accent, #059669) 80%, #000000);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* --- Compact Admin Option 1 Manager (Zero Dead Space) --- */
+.wr-admin-wrap {
+  display: grid;
+  grid-template-columns: 205px 1fr;
+  background: rgba(255, 255, 255, 0.62);
+}
+
+body.dark-mode .wr-admin-wrap {
+  background: rgba(15, 23, 34, 0.72);
+}
+
+.wr-admin-list {
+  border-right: 1px solid rgba(105, 148, 188, 0.35);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+body.dark-mode .wr-admin-list {
+  border-right-color: rgba(148, 163, 184, 0.22);
+}
+
+.wr-al-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.wr-al-k {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+}
+
+body.dark-mode .wr-al-k {
+  color: #94a3b8;
+}
+
+.wr-add-btn {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border: 1px solid #047857;
+  background: linear-gradient(180deg, #34d399, #059669);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.wr-list-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  cursor: pointer;
+}
+
+.wr-list-item.is-sel {
+  border-color: #10b981;
+  background: #ecfdf5;
+}
+
+body.dark-mode .wr-list-item {
+  background: rgba(24, 34, 48, 0.9);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+}
+
+body.dark-mode .wr-list-item.is-sel {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.wr-li-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.wr-li-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wr-li-ord {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.wr-ord-btn {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+
+body.dark-mode .wr-ord-btn {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.wr-admin-form {
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wr-af-top {
+  display: grid;
+  grid-template-columns: 1fr 102px;
+  gap: 11px;
+  align-items: start;
+}
+
+.wr-af-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wr-af-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+body.dark-mode .wr-af-lbl {
+  color: #94a3b8;
+}
+
+.wr-af-in,
+.wr-af-select,
+.wr-af-textarea {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #ffffff;
+  border: 1px solid rgba(105, 148, 188, 0.55);
+  color: #0f172a;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
+}
+
+body.dark-mode .wr-af-in,
+body.dark-mode .wr-af-select,
+body.dark-mode .wr-af-textarea {
+  background: #0f1722;
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #f1f5f9;
+}
+
+.wr-af-cats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.wr-ord-btn.is-del {
+  color: #be123c;
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+body.dark-mode .wr-ord-btn.is-del {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.wr-af-url-row {
+  display: flex;
+  gap: 5px;
+}
+
+.wr-af-two {
+  display: grid;
+  grid-template-columns: 1fr 94px;
+  gap: 7px;
+}
+
+.wr-color-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 1px solid rgba(105, 148, 188, 0.55);
+}
+
+body.dark-mode .wr-color-wrap {
+  background: #0f1722;
+  border-color: rgba(148, 163, 184, 0.32);
+}
+
+.wr-color-input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wr-color-hex {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+body.dark-mode .wr-color-hex {
+  color: #cbd5e1;
+}
+
+.wr-live-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(226, 243, 253, 0.8), rgba(206, 232, 248, 0.6));
+  border: 1px solid rgba(105, 148, 188, 0.38);
+}
+
+body.dark-mode .wr-live-preview {
+  background: rgba(15, 23, 34, 0.85);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.wr-live-preview .wr-aero-fob {
+  width: 78px;
+  height: 118px;
+  border-radius: 22px 22px 28px 28px;
+  padding: 8px 6px 9px;
+}
+
+.wr-live-preview .wr-fav-tile {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.wr-live-preview .wr-fav-img {
+  width: 17px;
+  height: 17px;
+}
+
+.wr-live-preview .wr-fob-name {
+  font-size: 9.5px;
+}
+
+.wr-af-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.wr-del-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  background: rgba(244, 63, 94, 0.1);
+  color: #be123c;
+  cursor: pointer;
+}
+
+body.dark-mode .wr-del-btn {
+  color: #fda4af;
+}
+
+.wr-save-btn {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid #047857;
+  background: linear-gradient(180deg, #34d399, #059669);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+}
+
+.wr-status-msg {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.66rem;
+  color: #047857;
+}
+
+body.dark-mode .wr-status-msg {
+  color: #6ee7b7;
+}
+
+/* --- Mobile Responsiveness (<= 768px) --- */
+@media (max-width: 768px) {
+  .webring-profile-trigger {
+    top: 12px;
+    right: 12px;
+    padding: 5px 8px 6px;
+  }
+  .wr-ring-stage {
+    height: 274px;
+  }
+  .wr-aero-fob {
+    width: 88px;
+    height: 146px;
+  }
+  .wr-admin-wrap {
+    grid-template-columns: 1fr;
+  }
+  .wr-admin-list {
+    border-right: none;
+    border-bottom: 1px solid rgba(105, 148, 188, 0.35);
+    max-height: 140px;
+  }
+  .wr-af-top {
+    grid-template-columns: 1fr;
+  }
+  .wr-live-preview {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .webring-profile-trigger,
+  .wr-trig-charm,
+  .webring-modal-scrim,
+  .webring-modal,
+  .wr-fob-btn {
+    transition: none !important;
+  }
+}
