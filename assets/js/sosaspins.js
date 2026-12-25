@@ -12196,7 +12196,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     hideTop100FloatingTooltip();
     if (!window.SosaTop100Export && typeof SOSA_SHARED.loadScriptOnce === "function") {
       try {
-        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261217a");
+        await SOSA_SHARED.loadScriptOnce("assets/js/top100-export.js?v=20261225a");
       } catch (err) {
         console.error("Failed to lazy-load top100-export.js:", err);
       }

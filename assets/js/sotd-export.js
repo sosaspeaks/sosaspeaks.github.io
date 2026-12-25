@@ -28,7 +28,7 @@
       tileMat: "#dce7f0",
       badgeBg: "rgba(15, 23, 42, 0.86)",
       badgeText: "#ffffff",
-      displayFont: '"Instrument Serif", Georgia, "Times New Roman", serif',
+      displayFont: '"Baskervville", Georgia, "Times New Roman", serif',
       serifFont: '"Newsreader", Georgia, "Times New Roman", serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
@@ -78,7 +78,7 @@
       tileMat: "#e7e2d7",
       badgeBg: "rgba(20, 20, 19, 0.88)",
       badgeText: "#fbf9f4",
-      displayFont: '"Instrument Serif", Georgia, "Times New Roman", serif',
+      displayFont: '"Baskervville", Georgia, "Times New Roman", serif',
       serifFont: '"Newsreader", Georgia, "Times New Roman", serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
@@ -103,7 +103,7 @@
       tileMat: "#1a1d24",
       badgeBg: "rgba(9, 10, 13, 0.88)",
       badgeText: "#f4f4f5",
-      displayFont: '"Instrument Serif", Georgia, "Times New Roman", serif',
+      displayFont: '"Baskervville", Georgia, "Times New Roman", serif',
       serifFont: '"Newsreader", Georgia, "Times New Roman", serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
@@ -169,7 +169,8 @@
     try {
       await Promise.race([
         Promise.allSettled([
-          document.fonts.load('400 84px "Instrument Serif"'),
+          document.fonts.load('400 84px "Baskervville"'),
+          document.fonts.load('italic 400 84px "Baskervville"'),
           document.fonts.load('italic 400 30px "Newsreader"'),
           document.fonts.load('700 36px "Plus Jakarta Sans"'),
           document.fonts.load('600 24px "IBM Plex Mono"')

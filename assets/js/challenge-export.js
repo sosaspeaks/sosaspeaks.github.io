@@ -1,6 +1,6 @@
 /* ==========================================================================
    SosaSpins Challenge Export Studio — Deterministic Canvas 2D Poster Engine
-   Themes : "aero" (Aero Liner-Notes: Instrument Serif + Plus Jakarta Sans + Noto Sans Mono)
+   Themes : "aero" (Aero Liner-Notes: Baskervville + Plus Jakarta Sans + Noto Sans Mono)
             "terminal" (Retro CRT / DOS: Pure IBM Plex Mono + P1 Phosphor Green)
    Formats: "sheet" (Archive Sheet, 1180 x auto @ 2x)
             "story" (Instagram Story 9:16, 1080 x 1920 @ 2x)
@@ -24,8 +24,8 @@
       return _fontsLoadedPromise;
     }
     const specs = [
-      '400 60px "Instrument Serif"',
-      'italic 400 60px "Instrument Serif"',
+      '400 56px "Baskervville"',
+      'italic 400 56px "Baskervville"',
       '500 14px "Plus Jakarta Sans"',
       '600 14px "Plus Jakarta Sans"',
       '700 14px "Plus Jakarta Sans"',
@@ -588,7 +588,7 @@
         c.lineWidth = 1;
         c.stroke();
 
-        // 6. Flush-Top Masthead (Left: Instrument Serif Month Title | Right: Explorer Details Ledger — ZERO KPIs!)
+        // 6. Flush-Top Masthead (Left: Baskervville Month Title | Right: Explorer Details Ledger — ZERO KPIs!)
         let y = paperTopY + 20;
         const leftColW = contentW * 0.51;
         const rightColX = contentX + leftColW + 22;
@@ -618,18 +618,18 @@
         c.fillStyle = "#065f46";
         c.fillText(chipTxt, chipX + 9, y + 8);
 
-        // Instrument Serif Month Title (A1!)
+        // Baskervville Month Title (A1!)
         c.textBaseline = "alphabetic";
-        c.font = '400 66px "Instrument Serif", Georgia, serif';
+        c.font = '400 56px "Baskervville", Georgia, serif';
         c.fillStyle = "#0a2036";
         const mMain = data.monthName;
-        c.fillText(mMain, contentX, y + 78);
+        c.fillText(mMain, contentX, y + 76);
         const mMainW = c.measureText(mMain).width;
 
         if (data.yearShort) {
-          c.font = 'italic 400 66px "Instrument Serif", Georgia, serif';
+          c.font = 'italic 400 56px "Baskervville", Georgia, serif';
           c.fillStyle = "#059669";
-          c.fillText(` ${data.yearShort}`, contentX + mMainW, y + 78);
+          c.fillText(` ${data.yearShort}`, contentX + mMainW, y + 76);
         }
 
         // Liner-notes prose line
@@ -1508,14 +1508,14 @@
           c.fillText(data.kickerText.toUpperCase(), contentX, y);
 
           c.textBaseline = "alphabetic";
-          c.font = '400 70px "Instrument Serif", Georgia, serif';
+          c.font = '400 60px "Baskervville", Georgia, serif';
           c.fillStyle = "#0a2036";
-          c.fillText(data.monthName, contentX, y + 74);
+          c.fillText(data.monthName, contentX, y + 72);
           const mw = c.measureText(data.monthName).width;
           if (data.yearShort) {
-            c.font = 'italic 400 70px "Instrument Serif", Georgia, serif';
+            c.font = 'italic 400 60px "Baskervville", Georgia, serif';
             c.fillStyle = "#059669";
-            c.fillText(` ${data.yearShort}`, contentX + mw, y + 74);
+            c.fillText(` ${data.yearShort}`, contentX + mw, y + 72);
           }
 
           // Right-aligned large liner-notes readout (NO KPI boxes!)

@@ -34,7 +34,7 @@
       badgeBg: "rgba(15, 23, 42, 0.84)",
       badgeText: "#ffffff",
       gold: "#d97706",
-      displayFont: '"Instrument Serif", Georgia, serif',
+      displayFont: '"Baskervville", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, sans-serif',
       monoFont: '"Noto Sans Mono", "IBM Plex Mono", monospace',
       isDark: false,
@@ -88,7 +88,7 @@
       badgeBg: "rgba(20, 20, 19, 0.88)",
       badgeText: "#faf7f0",
       gold: "#9f2b1c",
-      displayFont: '"Instrument Serif", Georgia, serif',
+      displayFont: '"Baskervville", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       isDark: false,
@@ -115,7 +115,7 @@
       badgeBg: "rgba(11, 13, 16, 0.88)",
       badgeText: "#f3f4f6",
       gold: "#d4a853",
-      displayFont: '"Instrument Serif", Georgia, serif',
+      displayFont: '"Baskervville", Georgia, serif',
       bodyFont: '"Plus Jakarta Sans", -apple-system, sans-serif',
       monoFont: '"IBM Plex Mono", "Noto Sans Mono", monospace',
       isDark: true,
@@ -130,7 +130,8 @@
   function ensureExportFonts() {
     if (!document.fonts || typeof document.fonts.load !== "function") return Promise.resolve();
     const loads = [
-      document.fonts.load('400 36px "Instrument Serif"'),
+      document.fonts.load('400 36px "Baskervville"'),
+      document.fonts.load('italic 400 36px "Baskervville"'),
       document.fonts.load('700 18px "Plus Jakarta Sans"'),
       document.fonts.load('600 14px "Plus Jakarta Sans"'),
       document.fonts.load('600 12px "IBM Plex Mono"'),

@@ -6231,7 +6231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!exportStudioModal) return;
     if (!window.SosaChallengeExport && typeof SOSA_SHARED.loadScriptOnce === "function") {
       try {
-        await SOSA_SHARED.loadScriptOnce("assets/js/challenge-export.js?v=20261208a");
+        await SOSA_SHARED.loadScriptOnce("assets/js/challenge-export.js?v=20261225a");
       } catch (err) {
         console.error("Failed to lazy-load challenge-export.js:", err);
       }

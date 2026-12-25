@@ -3313,7 +3313,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20261221b";
+      s.src = "assets/js/article-export.js?v=20261225a";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {

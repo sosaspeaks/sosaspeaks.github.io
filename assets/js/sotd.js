@@ -2166,7 +2166,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sotdExportScriptPromise) return sotdExportScriptPromise;
     sotdExportScriptPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/sotd-export.js?v=20261221a";
+      s.src = "assets/js/sotd-export.js?v=20261225a";
       s.onload = () => (window.SosaSotdExport ? resolve(window.SosaSotdExport) : reject(new Error("SosaSotdExport unavailable")));
       s.onerror = () => reject(new Error("Failed to load sotd-export.js"));
       document.head.appendChild(s);
