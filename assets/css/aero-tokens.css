@@ -2947,3 +2947,182 @@ body.dark-mode .feed-sentinel-spinner::before {
     animation-duration: 3.6s !important;
   }
 }
+
+/* ==========================================================================
+   CLEARTECH POLYCARBONATE "VISITORS" COUNTER (Global Footer Statusbar)
+   Translucent Y2K PCB shell with micro-screws, emerald SMD LED, frosted
+   tabular drums, and per-digit upward roll animation on session increment.
+   ========================================================================== */
+.sosa-cleartech-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(16, 185, 129, 0.08) 0px,
+      rgba(16, 185, 129, 0.08) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(218, 242, 235, 0.44) 50%,
+      rgba(242, 251, 248, 0.62) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 0 1px rgba(16, 185, 129, 0.24);
+  font-family: "Noto Sans Mono", "IBM Plex Mono", Consolas, monospace;
+  user-select: none;
+  vertical-align: middle;
+}
+
+body.dark-mode .sosa-cleartech-counter,
+.dark-mode .sosa-cleartech-counter {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(52, 211, 153, 0.09) 0px,
+      rgba(52, 211, 153, 0.09) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(16, 185, 129, 0.09) 50%,
+      rgba(255, 255, 255, 0.05) 100%
+    );
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.sosa-ct-screw {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #94a3b8 65%, #475569);
+  box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.sosa-ct-led {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.85);
+}
+
+.sosa-ct-digits {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sosa-ct-drum {
+  width: 15px;
+  height: 20px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sosa-ct-drum.is-tick {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.17);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+body.dark-mode .sosa-ct-drum,
+.dark-mode .sosa-ct-drum {
+  background: rgba(5, 12, 18, 0.48);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  color: #f1f5f9;
+}
+
+body.dark-mode .sosa-ct-drum.is-tick,
+.dark-mode .sosa-ct-drum.is-tick {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  text-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+}
+
+.sosa-ct-digit-val {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+@keyframes sosaCtRollIn {
+  0% {
+    transform: translateY(65%);
+    opacity: 0.25;
+    filter: blur(0.08em);
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.sosa-ct-drum.is-rolling .sosa-ct-digit-val {
+  animation: sosaCtRollIn 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.sosa-ct-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #047857;
+  padding-left: 1px;
+}
+
+body.dark-mode .sosa-ct-label,
+.dark-mode .sosa-ct-label {
+  color: #6ee7b7;
+}
+
+@media (max-width: 768px) {
+  .sosa-cleartech-counter {
+    padding: 3px 8px;
+    gap: 5px;
+  }
+  .sosa-ct-drum {
+    width: 14px;
+    height: 19px;
+    font-size: 10.5px;
+    line-height: 19px;
+  }
+  .sosa-ct-label {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sosa-ct-drum.is-rolling .sosa-ct-digit-val {
+    animation: none !important;
+  }
+}

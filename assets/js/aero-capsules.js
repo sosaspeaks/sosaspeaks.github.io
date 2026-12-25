@@ -241,12 +241,125 @@
     });
   }
 
+  function initClearTechVisitorCounter() {
+    const statusbar = document.querySelector(".sosa-global-footer .sosa-footer-statusbar");
+    if (!statusbar || statusbar.querySelector(".sosa-cleartech-counter")) return;
+
+    const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
+    const COUNTER_KEY = "sosaspeaks_total";
+    const SESSION_KEY = "sosa_visitor_hits_session_v1";
+    const CACHE_KEY = "sosa_visitor_hits_last_v1";
+
+    const shell = document.createElement("span");
+    shell.className = "sosa-cleartech-counter";
+    shell.setAttribute("aria-label", "Total site visitors");
+    shell.title = "SosaSpeaks visitor counter";
+    shell.innerHTML = `
+      <span class="sosa-ct-screw" aria-hidden="true"></span>
+      <span class="sosa-ct-led" aria-hidden="true"></span>
+      <span class="sosa-ct-digits" aria-live="polite"></span>
+      <span class="sosa-ct-label">VISITORS</span>
+      <span class="sosa-ct-screw" aria-hidden="true"></span>
+    `;
+
+    const metaEl = statusbar.querySelector(".sosa-footer-status-meta");
+    if (metaEl) {
+      statusbar.insertBefore(shell, metaEl);
+    } else {
+      statusbar.appendChild(shell);
+    }
+
+    const digitsWrap = shell.querySelector(".sosa-ct-digits");
+    let renderedStr = "";
+
+    function renderCount(num, animateChanged) {
+      const safeNum = Number.isFinite(num) && num >= 0 ? Math.floor(num) : null;
+      const nextStr = safeNum !== null ? String(safeNum).padStart(6, "0") : "------";
+      const prevStr = renderedStr;
+      renderedStr = nextStr;
+
+      shell.setAttribute(
+        "aria-label",
+        safeNum !== null ? `${safeNum.toLocaleString()} total site visitors` : "Total site visitors"
+      );
+
+      if (!digitsWrap) return;
+      const chars = nextStr.split("");
+      digitsWrap.innerHTML = chars
+        .map((ch, idx) => {
+          const isLast = idx === chars.length - 1;
+          const changed = animateChanged && prevStr.length === nextStr.length && prevStr[idx] !== ch;
+          return `<span class="sosa-ct-drum${isLast ? " is-tick" : ""}${changed ? " is-rolling" : ""}"><span class="sosa-ct-digit-val">${ch}</span></span>`;
+        })
+        .join("");
+    }
+
+    // Immediate zero-flash paint from session or localStorage cache
+    let sessionCount = null;
+    try {
+      const rawSess = sessionStorage.getItem(SESSION_KEY);
+      if (rawSess !== null && /^\d+$/.test(rawSess)) sessionCount = parseInt(rawSess, 10);
+    } catch (_) {}
+
+    let cachedCount = null;
+    try {
+      const rawCache = localStorage.getItem(CACHE_KEY);
+      if (rawCache !== null && /^\d+$/.test(rawCache)) cachedCount = parseInt(rawCache, 10);
+    } catch (_) {}
+
+    if (sessionCount !== null) {
+      renderCount(sessionCount, false);
+      return;
+    }
+
+    renderCount(cachedCount, false);
+
+    // Avoid inflating counts on local dev / file:// previews; still read live total cleanly
+    const host = window.location && window.location.hostname ? window.location.hostname : "";
+    const isLocal =
+      window.location.protocol === "file:" ||
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "[::1]";
+
+    const headers = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json"
+    };
+
+    const reqPromise = isLocal
+      ? fetch(`${SUPABASE_URL}/rest/v1/site_counters?key=eq.${COUNTER_KEY}&select=hits`, { headers })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((rows) => (Array.isArray(rows) && rows[0] ? Number(rows[0].hits) : null))
+      : fetch(`${SUPABASE_URL}/rest/v1/rpc/increment_site_counter`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ counter_key: COUNTER_KEY })
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((val) => (typeof val === "number" || typeof val === "string" ? Number(val) : null));
+
+    reqPromise
+      .then((count) => {
+        if (!Number.isFinite(count) || count < 0) return;
+        try {
+          sessionStorage.setItem(SESSION_KEY, String(Math.floor(count)));
+          localStorage.setItem(CACHE_KEY, String(Math.floor(count)));
+        } catch (_) {}
+        renderCount(count, !isLocal);
+      })
+      .catch(() => {});
+  }
+
   window.refreshAeroCapsules = scanCapsules;
 
   function boot() {
     initAeroCapsules();
     initReadingProgressHairline();
     initNavCoinShadow();
+    initClearTechVisitorCounter();
   }
 
   if (document.readyState === "loading") {
