@@ -7328,6 +7328,207 @@ body.dark-mode.has-hero-tint .post-content hr {
   );
 }
 
+/* Poem / Essay Companion Soundtrack — Concept 1: Epigraph Accompaniment Bar */
+.poem-soundtrack-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 680px;
+  margin: 0 auto 2.25rem;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(236, 248, 243, 0.78) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.poem-soundtrack-bar.is-playing {
+  border-color: rgba(5, 150, 105, 0.52);
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+body.dark-mode .poem-soundtrack-bar {
+  background: linear-gradient(180deg, rgba(22, 31, 44, 0.92) 0%, rgba(14, 21, 31, 0.94) 100%);
+  border-color: rgba(52, 211, 153, 0.28);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .poem-soundtrack-bar.is-playing {
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body.has-hero-tint .poem-soundtrack-bar {
+  border-color: rgba(var(--hero-tint-rgb, 16, 185, 129), 0.34);
+}
+
+.poem-soundtrack-cover-link {
+  display: block;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.poem-soundtrack-cover {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 0;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+}
+
+body.dark-mode .poem-soundtrack-cover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.poem-soundtrack-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.poem-soundtrack-eyebrow {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #047857;
+}
+
+body.dark-mode .poem-soundtrack-eyebrow {
+  color: #6ee7b7;
+}
+
+.poem-soundtrack-title {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.dark-mode .poem-soundtrack-title {
+  color: #f8fafc;
+}
+
+.poem-soundtrack-meta {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+
+.poem-soundtrack-meta.is-link:hover {
+  color: #047857;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+body.dark-mode .poem-soundtrack-meta {
+  color: #94a3b8;
+}
+
+body.dark-mode .poem-soundtrack-meta.is-link:hover {
+  color: #6ee7b7;
+}
+
+.poem-soundtrack-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #047857;
+  background: linear-gradient(180deg, #34d399 0%, #10b981 48%, #059669 52%, #047857 100%);
+  color: #ffffff !important;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: filter 0.15s ease, transform 0.14s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.poem-soundtrack-btn i {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.poem-soundtrack-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.poem-soundtrack-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.poem-soundtrack-btn:disabled {
+  opacity: 0.82;
+  cursor: default;
+}
+
+.poem-soundtrack-btn.is-secondary {
+  border-color: rgba(105, 148, 188, 0.55);
+  background: linear-gradient(180deg, #ffffff 0%, #eaf3fb 50%, #dceaf7 100%);
+  color: #0f172a !important;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+body.dark-mode .poem-soundtrack-btn.is-secondary {
+  border-color: rgba(148, 163, 184, 0.3);
+  background: linear-gradient(180deg, #243244 0%, #17212e 100%);
+  color: #e2e8f0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.poem-soundtrack-tag {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.68rem;
+  color: #64748b;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .poem-soundtrack-bar {
+    padding: 10px 11px;
+    gap: 10px;
+    margin-bottom: 1.75rem;
+  }
+  .poem-soundtrack-cover {
+    width: 40px;
+    height: 40px;
+  }
+  .poem-soundtrack-eyebrow {
+    font-size: 0.58rem;
+  }
+  .poem-soundtrack-title {
+    font-size: 0.86rem;
+  }
+  .poem-soundtrack-btn {
+    padding: 6px 11px;
+    font-size: 0.74rem;
+  }
+}
+
 /* Tactile Press Feedback & Reduced-Motion Baseline */
 .aero-filter-capsule button.filter-item:active,
 .aero-filter-capsule .filter-item:active,

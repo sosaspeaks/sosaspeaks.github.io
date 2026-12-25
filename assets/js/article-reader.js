@@ -632,6 +632,86 @@
     `;
   }
 
+  function mountCompanionSoundtrackBar(container, rawSong) {
+    if (!container || !rawSong || typeof rawSong !== "object") return;
+    const title = String(rawSong.title || "").trim();
+    const artist = String(rawSong.artist || "").trim();
+    const album = String(rawSong.album || "").trim();
+    const year = rawSong.year ? String(rawSong.year).trim() : "";
+    const coverUrl = rawSong.cover_url
+      ? normalizeAssetPath(rawSong.cover_url)
+      : "assets/images/spins/placeholder.png";
+    const audioUrl = String(rawSong.audio_url || "").trim();
+    const spinId = rawSong.spin_id ? parseInt(rawSong.spin_id, 10) : null;
+
+    if (!title && !artist) return;
+
+    const albumLabel = album ? (year ? `${album} (${year})` : album) : year;
+    const metaText = [artist, albumLabel].filter(Boolean).join(" — ");
+    const spinHref = Number.isFinite(spinId)
+      ? (window.SosaCleanUrls && typeof window.SosaCleanUrls.resolvePageUrl === "function"
+          ? window.SosaCleanUrls.resolvePageUrl(`/sosaspins?highlight=${encodeURIComponent(spinId)}`)
+          : `/sosaspins?highlight=${encodeURIComponent(spinId)}`)
+      : "";
+
+    const aside = document.createElement("aside");
+    aside.className = "poem-soundtrack-bar";
+    aside.setAttribute("aria-label", "Companion Soundtrack");
+
+    const coverEl = spinHref
+      ? `<a href="${escapeHtml(spinHref)}" class="poem-soundtrack-cover-link" title="View in SosaSpins"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(album || title)}" class="poem-soundtrack-cover" loading="lazy" decoding="async"></a>`
+      : `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(album || title)}" class="poem-soundtrack-cover" loading="lazy" decoding="async">`;
+
+    const metaEl = spinHref
+      ? `<a href="${escapeHtml(spinHref)}" class="poem-soundtrack-meta is-link" title="Open logged spin in SosaSpins">${escapeHtml(metaText)}</a>`
+      : `<div class="poem-soundtrack-meta">${escapeHtml(metaText)}</div>`;
+
+    aside.innerHTML = `
+      ${coverEl}
+      <div class="poem-soundtrack-info">
+        <div class="poem-soundtrack-eyebrow">ACCOMPANIMENT &middot; PLAY WHILE READING</div>
+        <div class="poem-soundtrack-title">${escapeHtml(title || "Companion Track")}</div>
+        ${metaEl}
+      </div>
+      ${
+        audioUrl
+          ? `<button type="button" class="poem-soundtrack-btn" aria-label="Listen to ${escapeHtml(title || "companion track")}">
+               <i class="bx bx-play" aria-hidden="true"></i>
+               <span>Listen</span>
+             </button>`
+          : (spinHref
+              ? `<a href="${escapeHtml(spinHref)}" class="poem-soundtrack-btn is-secondary"><span>View Spin</span></a>`
+              : "")
+      }
+    `;
+
+    const listenBtn = aside.querySelector(".poem-soundtrack-btn[type='button']");
+    if (listenBtn && audioUrl) {
+      listenBtn.addEventListener("click", async () => {
+        try {
+          if (typeof window.SosaMiniPlayer === "undefined" && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
+            await Promise.all([
+              window.SosaShared.loadStylesheetOnce("assets/css/miniplayer.css?v=20261129d"),
+              window.SosaShared.loadScriptOnce("assets/js/miniplayer.js?v=20261208a")
+            ]);
+            window.SosaShared.loadScriptOnce("assets/js/miniplayer-drag.js?v=20261123a").catch(() => {});
+          }
+          if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.play === "function") {
+            window.SosaMiniPlayer.play(audioUrl, title || "Companion Track", artist, album, coverUrl);
+          } else if (typeof window.playAudioTrack === "function") {
+            window.playAudioTrack(audioUrl, title || "Companion Track", artist, album, coverUrl);
+          }
+          aside.classList.add("is-playing");
+          listenBtn.innerHTML = `<i class="bx bx-volume-full" aria-hidden="true"></i><span>Playing</span>`;
+        } catch (err) {
+          console.warn("Could not play companion soundtrack:", err);
+        }
+      });
+    }
+
+    container.insertBefore(aside, container.firstChild);
+  }
+
   // --- MAIN EXECUTION ---
   if (!sb) {
     showErrorWindow({
@@ -713,8 +793,10 @@
 
     const isStudy = article.post_type === "sosa-study";
     const isPoetry = article.post_type === "poetry";
+    const hasCompanionAudio = !!(article.companion_song && article.companion_song.audio_url);
     const needsMiniPlayer =
       isStudy ||
+      hasCompanionAudio ||
       /video-embed|song-embed-link|playAudioTrack|<video\b|<audio\b/i.test(article.body_html || "");
 
     if (needsMiniPlayer && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
@@ -738,6 +820,7 @@
 
     bodySection.classList.toggle("is-poetry-mode", isPoetry);
     mountPoemPrefaceAndBody(bodySection, article.body_html || "", isPoetry, { doc: document });
+    mountCompanionSoundtrackBar(bodySection, article.companion_song);
     enhancePoetryStanzas(bodySection);
     setupPoetryAnnotations(bodySection);
     enhanceAeroArticleMedia(bodySection, { isStudy });

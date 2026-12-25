@@ -92,6 +92,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const metaStudyAlbum = document.getElementById("metaStudyAlbum");
   const metaStudyYear = document.getElementById("metaStudyYear");
 
+  const companionSongDetails = document.getElementById("companionSongDetails");
+  const companionSongBadge = document.getElementById("companionSongBadge");
+  const metaSongSpinSearch = document.getElementById("metaSongSpinSearch");
+  const metaSongSpinResults = document.getElementById("metaSongSpinResults");
+  const clearCompanionSongBtn = document.getElementById("clearCompanionSongBtn");
+  const metaSongPreviewCard = document.getElementById("metaSongPreviewCard");
+  const metaSongPreviewCover = document.getElementById("metaSongPreviewCover");
+  const metaSongPreviewTitle = document.getElementById("metaSongPreviewTitle");
+  const metaSongPreviewSub = document.getElementById("metaSongPreviewSub");
+  const metaSongPreviewAudioPill = document.getElementById("metaSongPreviewAudioPill");
+  const metaSongTitle = document.getElementById("metaSongTitle");
+  const metaSongArtist = document.getElementById("metaSongArtist");
+  const metaSongAlbum = document.getElementById("metaSongAlbum");
+  const metaSongYear = document.getElementById("metaSongYear");
+  const metaSongAudioUrl = document.getElementById("metaSongAudioUrl");
+  const metaSongCoverUrl = document.getElementById("metaSongCoverUrl");
+  const metaSongSpinId = document.getElementById("metaSongSpinId");
+
   const categoryChipBox = document.getElementById("categoryChipBox");
   const categoryChipInput = document.getElementById("categoryChipInput");
   const authorsChipWrap = document.getElementById("authorsChipWrap");
@@ -170,7 +188,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261221a";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261225a";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -725,7 +743,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // --- DATA LOADING ---
   const STUDIO_SIDEBAR_COLS =
-    "id, slug, title, title_subtitle, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
+    "id, slug, title, title_subtitle, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, companion_song, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
 
   async function loadArticlesFromSupabase() {
     if (!sb || !isAdmin) return;
@@ -1035,7 +1053,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261221a";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261225a";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -1100,6 +1118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (metaHeroTintColor) metaHeroTintColor.value = "#10b981";
     if (metaHeroOriginalDims) metaHeroOriginalDims.checked = false;
     syncHeroTintUI();
+    populateCompanionSongUI(null);
     bodyHtmlEditor.value = `<p class="post-text">\n    \n</p>`;
 
     isDirty = false;
@@ -1162,6 +1181,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       metaHeroTintColor.value = loadedTintRgb ? rgbToHex(...loadedTintRgb) : "#10b981";
     }
     syncHeroTintUI();
+    populateCompanionSongUI(article.companion_song || null);
     const hasCachedBody = typeof article.body_html === "string";
     bodyHtmlEditor.value = hasCachedBody ? article.body_html : "";
 
@@ -1261,6 +1281,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       hero_tint_enabled: !!metaHeroTintEnabled?.checked,
       hero_tint_color: metaHeroTintEnabled?.checked ? metaHeroTintColor?.value || null : null,
       hero_original_dimensions: !!metaHeroOriginalDims?.checked,
+      companion_song: getCompanionSongPayload(),
       categories: currentCategories,
       read_time: readTimeVal,
       review_rating: isNaN(ratingVal) ? null : ratingVal,
@@ -2957,6 +2978,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bodyMount) {
       bodyMount.classList.toggle("is-poetry-mode", isPoetry);
       mountPoemPrefaceAndBody(bodyMount, bodyHtmlEditor.value || "", isPoetry, { doc });
+      const previewSong = getCompanionSongPayload();
+      if (previewSong) {
+        const songHtml = buildCompanionSongPreviewHtml(previewSong);
+        if (songHtml) bodyMount.insertAdjacentHTML("afterbegin", songHtml);
+      }
       enhancePoetryStanzas(bodyMount);
       setupPoetryAnnotations(bodyMount, { doc, win: livePreviewFrame.contentWindow || window });
       enhancePreviewAeroMedia(bodyMount);
@@ -3165,10 +3191,333 @@ document.addEventListener("DOMContentLoaded", async () => {
     metaReviewRating,
     metaHeroUrl,
     metaHeroCaption,
+    metaSongTitle,
+    metaSongArtist,
+    metaSongAlbum,
+    metaSongYear,
+    metaSongAudioUrl,
+    metaSongCoverUrl,
     bodyHtmlEditor
   ].forEach((el) => {
-    if (el) el.addEventListener("input", markDirtyAndPreview);
+    if (el) {
+      el.addEventListener("input", () => {
+        if (el === metaSongTitle || el === metaSongArtist || el === metaSongAlbum || el === metaSongYear || el === metaSongAudioUrl || el === metaSongCoverUrl) {
+          syncCompanionSongPreviewCard();
+        }
+        markDirtyAndPreview();
+      });
+    }
   });
+
+  // --- COMPANION SONG / POEM SOUNDTRACK (SPIN QUICK-PICK) ---
+  let studioSpinTrackPool = [];
+  let studioSpinsLoaded = false;
+  let studioSpinsLoadPromise = null;
+
+  function normalizeCompanionSong(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const title = String(raw.title || "").trim();
+    const artist = String(raw.artist || "").trim();
+    const album = String(raw.album || "").trim();
+    const yearNum = raw.year !== null && raw.year !== undefined && String(raw.year).trim() !== ""
+      ? parseInt(raw.year, 10)
+      : null;
+    const cover_url = String(raw.cover_url || "").trim();
+    const audio_url = String(raw.audio_url || "").trim();
+    const spinIdNum = raw.spin_id !== null && raw.spin_id !== undefined && String(raw.spin_id).trim() !== ""
+      ? parseInt(raw.spin_id, 10)
+      : null;
+    if (!title && !artist && !audio_url) return null;
+    return {
+      title,
+      artist,
+      album: album || null,
+      year: Number.isFinite(yearNum) ? yearNum : null,
+      cover_url: cover_url || null,
+      audio_url: audio_url || null,
+      spin_id: Number.isFinite(spinIdNum) ? spinIdNum : null
+    };
+  }
+
+  function getCompanionSongPayload() {
+    return normalizeCompanionSong({
+      title: metaSongTitle?.value,
+      artist: metaSongArtist?.value,
+      album: metaSongAlbum?.value,
+      year: metaSongYear?.value,
+      cover_url: metaSongCoverUrl?.value,
+      audio_url: metaSongAudioUrl?.value,
+      spin_id: metaSongSpinId?.value
+    });
+  }
+
+  function syncCompanionSongPreviewCard() {
+    const song = getCompanionSongPayload();
+    const hasSong = !!song;
+    if (companionSongBadge) companionSongBadge.style.display = hasSong ? "inline-flex" : "none";
+    if (clearCompanionSongBtn) clearCompanionSongBtn.style.display = hasSong ? "inline-flex" : "none";
+    if (!metaSongPreviewCard) return;
+    if (!hasSong) {
+      metaSongPreviewCard.style.display = "none";
+      return;
+    }
+    metaSongPreviewCard.style.display = "flex";
+    if (metaSongPreviewCover) {
+      metaSongPreviewCover.src = song.cover_url ? normalizeAssetPath(song.cover_url) : "assets/images/spins/placeholder.png";
+    }
+    if (metaSongPreviewTitle) {
+      metaSongPreviewTitle.textContent = song.title || "Untitled Track";
+    }
+    if (metaSongPreviewSub) {
+      const bits = [song.artist, song.album, song.year].filter(Boolean);
+      metaSongPreviewSub.textContent = bits.join(" · ") || "Companion Soundtrack";
+    }
+    if (metaSongPreviewAudioPill) {
+      metaSongPreviewAudioPill.textContent = song.audio_url ? "♪ Playable" : "No URL";
+    }
+  }
+
+  function populateCompanionSongUI(rawSong) {
+    const song = normalizeCompanionSong(rawSong);
+    if (metaSongTitle) metaSongTitle.value = song?.title || "";
+    if (metaSongArtist) metaSongArtist.value = song?.artist || "";
+    if (metaSongAlbum) metaSongAlbum.value = song?.album || "";
+    if (metaSongYear) metaSongYear.value = song?.year ? String(song.year) : "";
+    if (metaSongAudioUrl) metaSongAudioUrl.value = song?.audio_url || "";
+    if (metaSongCoverUrl) metaSongCoverUrl.value = song?.cover_url || "";
+    if (metaSongSpinId) metaSongSpinId.value = song?.spin_id ? String(song.spin_id) : "";
+    if (metaSongSpinSearch) metaSongSpinSearch.value = "";
+    if (metaSongSpinResults) metaSongSpinResults.style.display = "none";
+    if (companionSongDetails) companionSongDetails.open = !!song;
+    syncCompanionSongPreviewCard();
+  }
+
+  function buildCompanionSongPreviewHtml(song) {
+    if (!song || (!song.title && !song.artist)) return "";
+    const cover = song.cover_url ? normalizeAssetPath(song.cover_url) : "assets/images/spins/placeholder.png";
+    const metaParts = [song.artist, song.album ? `${song.album}${song.year ? ` (${song.year})` : ""}` : (song.year ? String(song.year) : "")].filter(Boolean);
+    const hasAudio = !!song.audio_url;
+    return `
+      <aside class="poem-soundtrack-bar" aria-label="Companion Soundtrack">
+        <img src="${escapeHtml(cover)}" alt="" class="poem-soundtrack-cover">
+        <div class="poem-soundtrack-info">
+          <div class="poem-soundtrack-eyebrow">ACCOMPANIMENT &middot; PLAY WHILE READING</div>
+          <div class="poem-soundtrack-title">${escapeHtml(song.title || "Companion Track")}</div>
+          <div class="poem-soundtrack-meta">${escapeHtml(metaParts.join(" — "))}</div>
+        </div>
+        ${hasAudio
+          ? `<button type="button" class="poem-soundtrack-btn" disabled title="Plays in SosaMiniPlayer on live article"><i class="bx bx-play"></i><span>Listen</span></button>`
+          : `<span class="poem-soundtrack-tag">No stream URL</span>`
+        }
+      </aside>
+    `;
+  }
+
+  function buildStudioSpinTrackPool(spins) {
+    const pool = [];
+    const seen = new Set();
+    const pushTrack = (item) => {
+      const key = `${item.artist.toLowerCase()}::${item.title.toLowerCase()}`;
+      if (!item.title || !item.artist) return;
+      if (seen.has(key)) {
+        const existing = pool.find((p) => `${p.artist.toLowerCase()}::${p.title.toLowerCase()}` === key);
+        if (existing && !existing.audio_url && item.audio_url) {
+          existing.audio_url = item.audio_url;
+          if (!existing.cover_url && item.cover_url) existing.cover_url = item.cover_url;
+        }
+        return;
+      }
+      seen.add(key);
+      pool.push(item);
+    };
+
+    (spins || []).forEach((s) => {
+      const artist = String(s.artist || "").trim();
+      const album = String(s.title || "").trim();
+      const cover = s.cover_url ? normalizeAssetPath(s.cover_url) : "";
+      const year = s.year || null;
+      const isSingle = String(s.type || "").trim().toLowerCase() === "single";
+
+      if (Array.isArray(s.track_ratings)) {
+        s.track_ratings.forEach((tr) => {
+          if (!tr || !tr.title) return;
+          pushTrack({
+            title: String(tr.title).trim(),
+            artist,
+            album,
+            year,
+            cover_url: cover,
+            audio_url: tr.url ? String(tr.url).trim() : "",
+            spin_id: s.id
+          });
+        });
+      }
+
+      const rawFavs = Array.isArray(s.fav_tracks)
+        ? s.fav_tracks
+        : (typeof s.fav_tracks === "string" && s.fav_tracks.trim() ? s.fav_tracks.split(/\s*;\s*/) : []);
+      rawFavs.forEach((raw) => {
+        const parts = String(raw || "").split("|");
+        const tTitle = (parts[0] || "").trim().replace(/^["“]|["”]$/g, "");
+        const tUrl = parts[1] ? parts[1].trim() : (isSingle && String(raw).startsWith("http") ? String(raw).trim() : "");
+        if (tTitle && !tTitle.startsWith("http")) {
+          pushTrack({
+            title: tTitle,
+            artist,
+            album: isSingle ? "" : album,
+            year,
+            cover_url: cover,
+            audio_url: tUrl,
+            spin_id: s.id
+          });
+        }
+      });
+
+      if (isSingle && album) {
+        const singleUrl = rawFavs.length && String(rawFavs[0]).includes("|")
+          ? String(rawFavs[0]).split("|")[1].trim()
+          : (rawFavs.length && String(rawFavs[0]).startsWith("http") ? String(rawFavs[0]).trim() : "");
+        pushTrack({
+          title: album,
+          artist,
+          album: "",
+          year,
+          cover_url: cover,
+          audio_url: singleUrl,
+          spin_id: s.id
+        });
+      }
+    });
+
+    studioSpinTrackPool = pool;
+  }
+
+  async function ensureStudioSpinsLoaded() {
+    if (!sb || !isAdmin) return studioSpinTrackPool;
+    if (studioSpinsLoaded) return studioSpinTrackPool;
+    if (studioSpinsLoadPromise) return studioSpinsLoadPromise;
+    studioSpinsLoadPromise = (async () => {
+      try {
+        let data = null;
+        if (window.SosaDataCache && typeof window.SosaDataCache.getTable === "function") {
+          data = await window.SosaDataCache.getTable("spins", { minTier: "full" });
+        }
+        if (!Array.isArray(data)) {
+          const res = await sb
+            .from("spins")
+            .select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings")
+            .order("id", { ascending: false })
+            .limit(500);
+          if (!res.error && Array.isArray(res.data)) data = res.data;
+        }
+        if (Array.isArray(data)) {
+          buildStudioSpinTrackPool(data);
+          studioSpinsLoaded = true;
+        }
+      } catch (err) {
+        console.warn("Could not lazy-load spins for Companion Song quick-pick:", err);
+      } finally {
+        studioSpinsLoadPromise = null;
+      }
+      return studioSpinTrackPool;
+    })();
+    return studioSpinsLoadPromise;
+  }
+
+  function renderStudioSpinResults(query) {
+    if (!metaSongSpinResults) return;
+    const q = String(query || "").trim().toLowerCase();
+    const matches = studioSpinTrackPool
+      .filter((t) => {
+        if (!q) return !!t.audio_url;
+        return (
+          t.title.toLowerCase().includes(q) ||
+          t.artist.toLowerCase().includes(q) ||
+          (t.album && t.album.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => Number(!!b.audio_url) - Number(!!a.audio_url))
+      .slice(0, 12);
+
+    if (!matches.length) {
+      metaSongSpinResults.innerHTML = `<div class="companion-spin-empty">${studioSpinsLoaded ? "No matching logged tracks found." : "Loading logged spins..."}</div>`;
+      metaSongSpinResults.style.display = "block";
+      return;
+    }
+
+    metaSongSpinResults.innerHTML = matches
+      .map((t, idx) => {
+        const sub = [t.artist, t.album, t.year].filter(Boolean).join(" · ");
+        return `
+          <button type="button" class="companion-spin-option" data-spin-pick-idx="${idx}">
+            <img class="companion-spin-opt-cover" src="${escapeHtml(t.cover_url || "assets/images/spins/placeholder.png")}" alt="" loading="lazy">
+            <span class="companion-spin-opt-text">
+              <span class="companion-spin-opt-title">${escapeHtml(t.title)}</span>
+              <span class="companion-spin-opt-meta">${escapeHtml(sub)}</span>
+            </span>
+            ${t.audio_url ? `<span class="companion-spin-opt-audio">♪ Audio</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+    metaSongSpinResults._matches = matches;
+    metaSongSpinResults.style.display = "block";
+  }
+
+  if (metaSongSpinSearch) {
+    metaSongSpinSearch.addEventListener("focus", async () => {
+      renderStudioSpinResults(metaSongSpinSearch.value);
+      await ensureStudioSpinsLoaded();
+      if (document.activeElement === metaSongSpinSearch) {
+        renderStudioSpinResults(metaSongSpinSearch.value);
+      }
+    });
+    metaSongSpinSearch.addEventListener("input", async () => {
+      await ensureStudioSpinsLoaded();
+      renderStudioSpinResults(metaSongSpinSearch.value);
+    });
+  }
+
+  if (metaSongSpinResults) {
+    metaSongSpinResults.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest("[data-spin-pick-idx]");
+      if (!btn) return;
+      e.preventDefault();
+      const idx = parseInt(btn.dataset.spinPickIdx, 10);
+      const picked = metaSongSpinResults._matches && metaSongSpinResults._matches[idx];
+      if (!picked) return;
+      if (metaSongTitle) metaSongTitle.value = picked.title || "";
+      if (metaSongArtist) metaSongArtist.value = picked.artist || "";
+      if (metaSongAlbum) metaSongAlbum.value = picked.album || "";
+      if (metaSongYear) metaSongYear.value = picked.year ? String(picked.year) : "";
+      if (metaSongAudioUrl) metaSongAudioUrl.value = picked.audio_url || "";
+      if (metaSongCoverUrl) metaSongCoverUrl.value = picked.cover_url || "";
+      if (metaSongSpinId) metaSongSpinId.value = picked.spin_id ? String(picked.spin_id) : "";
+      if (metaSongSpinSearch) metaSongSpinSearch.value = "";
+      metaSongSpinResults.style.display = "none";
+      syncCompanionSongPreviewCard();
+      markDirtyAndPreview();
+      showToast(`Attached "${picked.title}" — ${picked.artist}`);
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (
+      metaSongSpinResults &&
+      metaSongSpinResults.style.display !== "none" &&
+      !e.target.closest(".companion-spin-search-wrap")
+    ) {
+      metaSongSpinResults.style.display = "none";
+    }
+  });
+
+  if (clearCompanionSongBtn) {
+    clearCompanionSongBtn.addEventListener("click", () => {
+      populateCompanionSongUI(null);
+      markDirtyAndPreview();
+      showToast("Companion song cleared");
+    });
+  }
 
   // --- PANEL & VIEW CONTROLS ---
   const toggleExpandEditorBtn = document.getElementById("toggleExpandEditorBtn");

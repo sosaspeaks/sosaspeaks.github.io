@@ -26,7 +26,7 @@
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261220f">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261221b">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261225a">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -398,6 +398,69 @@
                                     </span>
                                 </label>
                             </div>
+                        </div>
+
+                        <!-- Optional Companion Song / Poem Soundtrack (Spin Quick-Pick + Manual) -->
+                        <div class="meta-field is-full">
+                            <details id="companionSongDetails" class="companion-song-details">
+                                <summary class="companion-song-summary">
+                                    <span class="companion-song-summary-left">
+                                        <i class="bx bx-music"></i>
+                                        <span>Companion Song / Poem Soundtrack</span>
+                                        <span id="companionSongBadge" class="companion-song-badge" style="display:none;">Attached</span>
+                                    </span>
+                                    <span class="companion-song-summary-hint">Optional · Pre-load from SosaSpins</span>
+                                </summary>
+                                <div class="companion-song-body">
+                                    <div class="companion-spin-picker">
+                                        <label class="meta-label" for="metaSongSpinSearch">
+                                            <span>Quick-Pick from Logged Spins</span>
+                                            <button type="button" id="clearCompanionSongBtn" class="mini-aero-btn" style="display:none;">Clear Song</button>
+                                        </label>
+                                        <div class="companion-spin-search-wrap">
+                                            <input type="text" id="metaSongSpinSearch" class="studio-input" placeholder="Search a logged track, album, or artist from SosaSpins..." autocomplete="off">
+                                            <div id="metaSongSpinResults" class="companion-spin-results" style="display:none;"></div>
+                                        </div>
+                                    </div>
+
+                                    <div id="metaSongPreviewCard" class="companion-song-preview-card" style="display:none;">
+                                        <img id="metaSongPreviewCover" class="companion-song-preview-cover" src="assets/images/spins/placeholder.png" alt="">
+                                        <div class="companion-song-preview-info">
+                                            <div id="metaSongPreviewTitle" class="companion-song-preview-title"></div>
+                                            <div id="metaSongPreviewSub" class="companion-song-preview-sub"></div>
+                                        </div>
+                                        <span id="metaSongPreviewAudioPill" class="companion-song-audio-pill"></span>
+                                    </div>
+
+                                    <div class="companion-song-fields-grid">
+                                        <div>
+                                            <label class="meta-label" for="metaSongTitle">Song Title</label>
+                                            <input type="text" id="metaSongTitle" class="studio-input" placeholder="e.g. Self Control">
+                                        </div>
+                                        <div>
+                                            <label class="meta-label" for="metaSongArtist">Artist</label>
+                                            <input type="text" id="metaSongArtist" class="studio-input" placeholder="e.g. Frank Ocean">
+                                        </div>
+                                        <div>
+                                            <label class="meta-label" for="metaSongAlbum">Album (opt)</label>
+                                            <input type="text" id="metaSongAlbum" class="studio-input" placeholder="e.g. Blonde">
+                                        </div>
+                                        <div>
+                                            <label class="meta-label" for="metaSongYear">Year (opt)</label>
+                                            <input type="number" id="metaSongYear" class="studio-input" placeholder="2016">
+                                        </div>
+                                        <div class="is-span2">
+                                            <label class="meta-label" for="metaSongAudioUrl">Audio / Stream URL (SoundCloud, YouTube, Bandcamp, MP3)</label>
+                                            <input type="url" id="metaSongAudioUrl" class="studio-input" placeholder="https://...">
+                                        </div>
+                                        <div class="is-span2">
+                                            <label class="meta-label" for="metaSongCoverUrl">Cover Art URL (auto-filled from Spin)</label>
+                                            <input type="url" id="metaSongCoverUrl" class="studio-input" placeholder="https://assets.sosaspeaks.org/covers/...">
+                                        </div>
+                                        <input type="hidden" id="metaSongSpinId" value="">
+                                    </div>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
@@ -1039,7 +1102,7 @@
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/studio.js?v=20261225a"></script>
+    <script src="assets/js/studio.js?v=20261225b"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261219c" defer></script>
