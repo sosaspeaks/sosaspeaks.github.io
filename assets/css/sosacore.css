@@ -1068,6 +1068,46 @@ body.dark-mode .core-tag-mgr-row {
 
 body.dark-mode .core-confirm-msg { color: #e2e8f0; }
 
+/* R2 Cover Actions Row in Custom / Edit Modals */
+.core-cover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Modal Backdrop & Window Guardrails (No Nested backdrop-filter) */
+#coreDetailModal.sosa-modal-backdrop,
+#coreItemEditModal.sosa-modal-backdrop,
+#coreCustomAlbumModal.sosa-modal-backdrop,
+#tagManagerModal.sosa-modal-backdrop,
+#coreConfirmModal.sosa-modal-backdrop,
+body.sosacore-view-active #adminAuthModal.sosa-modal-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overscroll-behavior: contain;
+}
+
+.core-detail-window,
+.core-edit-window,
+.core-tag-mgr-window,
+.core-confirm-window {
+  isolation: isolate;
+  contain: layout paint;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* iOS Safari Jetsam Hardening: Disable Card Blur on Mobile Viewports */
+@media (max-width: 768px) {
+  .core-tile.tile-liner-note,
+  .core-tile.tile-genre,
+  .core-card-mini-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .core-bento-grid {

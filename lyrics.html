@@ -24,26 +24,35 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/images/homepics/apple-touch-icon.png?v=20260527" />
   <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
   <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
-  <!-- Google Fonts for Lyric Card Styles -->
+  <!-- Preconnects & Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;700&family=Instrument+Sans:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Sora:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&family=Syne:wght@600;700;800&display=swap">
+  <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+  <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;700&family=Instrument+Sans:wght@500;600;700&family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Sora:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&family=Syne:wght@600;700;800&family=VT323&display=swap">
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261118k">
-  <link rel="stylesheet" href="assets/css/lyrics.css?v=20261120h">
-  <link rel="stylesheet" href="assets/css/dock.css?v=20261119b">
+  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+  <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261220d">
+  <link rel="stylesheet" href="assets/css/lyrics.css?v=20261226a">
+  <link rel="stylesheet" href="assets/css/dock.css?v=20261226a">
   <!-- Boxicons -->
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+  <script src="assets/js/clean-urls.js?v=20261226a"></script>
 </head>
 <body class="lyrics-view-active">
+  <script>
+    if (localStorage.getItem("darkMode") === "enabled") {
+      document.body.classList.add("dark-mode");
+    }
+  </script>
   <!-- Header -->
   <header>
     <div class="nav container">
-      <a href="index.html" class="nav-logo-link">
+      <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
         <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
       </a>
       <div class="nav-right-group">
-        <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Mode">
+        <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Mode" aria-label="Admin Mode">
           <img
             id="adminLockIcon"
             src="assets/icons/aero/lock_closed.png"
@@ -51,13 +60,17 @@
             class="aero-lock-icon nav-custom-icon"
           />
         </button>
-        <a href="sosaspins.html" class="nav-custom-link" title="SosaSpins">
-          <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+        <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+          <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
         </a>
-        <a href="about.html" class="nav-custom-link" title="About">
-          <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+        <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+          <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
         </a>
-        <i class='bx bx-moon theme-toggle' style="scale: 155%;" title="Theme"></i>
+        <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
+          <span class="aero-theme-glider" aria-hidden="true"></span>
+          <span class="aero-theme-opt is-sun" aria-hidden="true"><i class='bx bxs-sun'></i></span>
+          <span class="aero-theme-opt is-moon" aria-hidden="true"><i class='bx bxs-moon'></i></span>
+        </button>
       </div>
     </div>
   </header>
@@ -165,7 +178,15 @@
             <div class="lyrics-wall-count" id="lyricsWallCount">0 cards</div>
           </div>
 
-          <div id="lyricsWallGrid" class="lyrics-wall-grid" aria-live="polite"></div>
+          <div id="lyricsWallGrid" class="lyrics-wall-grid" aria-live="polite">
+            <div class="portal-skel-wrap" style="grid-column: 1 / -1;" role="status" aria-label="Loading Wall of Lyrics">
+              <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Loading Wall of Lyrics&hellip;</div>
+              <div class="portal-skel-stats-charts" aria-hidden="true">
+                <div class="portal-skel-chart portal-skel-shimmer"></div>
+                <div class="portal-skel-chart portal-skel-shimmer"></div>
+              </div>
+            </div>
+          </div>
 
           <div id="lyricsEmptyState" class="lyrics-empty-state" style="display: none;">
             <i class='bx bxs-quote-alt-left lyrics-empty-icon' aria-hidden="true"></i>
@@ -525,72 +546,125 @@
     </div>
   </div>
 
-  <!-- Footer -->
-  <footer class="footer container" style="margin-top: 4rem;">
-    <p class="footer-copyright">
-      &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
-    </p>
-    <p class="footer-links">
-      <a href="https://github.com/SosaSpeaks/sosaspeaks.github.io" target="_blank" rel="noopener noreferrer">
-        <i class='bx bxl-github'></i> Source code via GitHub
-      </a>
-      <span class="footer-divider">&middot;</span>
-      <a href="mailto:sosa@sosaspeaks.org">
-        <i class='bx bx-envelope'></i> sosa@sosaspeaks.org
-      </a>
-    </p>
+  <!-- Global Footer -->
+  <footer class="footer container sosa-global-footer">
+    <div class="sosa-footer-main">
+      <div class="sosa-footer-brand">
+        <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+          <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+          <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+        </a>
+        <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+      </div>
+      <div>
+        <div class="sosa-footer-col-title">Portals</div>
+        <nav class="sosa-footer-portals" aria-label="Footer portals">
+          <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+          <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+          <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+          <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+          <a href="/sosacore" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Sosa-Core</a>
+          <a href="/lyrics" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Lyrics</a>
+          <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+          <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+          <a href="/genres" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Genre Atlas</a>
+        </nav>
+      </div>
+      <div class="sosa-footer-connect">
+        <div class="sosa-footer-col-title">Connect</div>
+        <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+          <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+        </a>
+        <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+          <i class="bx bxl-github"></i> Source on GitHub
+        </a>
+      </div>
+    </div>
+    <div class="sosa-footer-statusbar">
+      <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+      <span class="sosa-footer-status-meta">
+        <a href="/sotd">SOTD</a>
+        <span>&middot;</span>
+        <a href="/about">About</a>
+        <span>&middot;</span>
+        <span>sosaspeaks.org</span>
+      </span>
+    </div>
   </footer>
 
   <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
-      <a href="sosaspins.html" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
+      <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
         <span class="taskbar-tooltip">Timeline Feed</span>
         <div class="start-orb-glass">
           <div class="start-orb-reflection"></div>
-          <img src="assets/images/homepics/Folder203.ico" alt="Timeline Feed" class="start-orb-icon">
+          <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
         </div>
       </a>
 
       <div class="taskbar-apps" role="toolbar" aria-label="Running Portals">
-        <a href="challenge.html" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
+        <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
           <span class="taskbar-tooltip">Challenge Grid</span>
           <div class="app-btn-plate">
-            <img src="assets/icons/aero/challenge.ico" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+            <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
           </div>
         </a>
-        <a href="top100.html" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
+        <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
           <span class="taskbar-tooltip">Top 100 Showcase</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
           </div>
         </a>
-        <a href="sosacore.html" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
+        <a href="/sosacore" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
           <span class="taskbar-tooltip">Sosa-Core</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core" class="win7-app-icon sosacore-icon">
           </div>
         </a>
-        <a href="lyrics.html" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
+        <a href="/lyrics" class="taskbar-app-btn is-active" data-portal="lyrics" aria-label="Wall of Lyrics" aria-current="page">
           <span class="taskbar-tooltip">Wall of Lyrics</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/audio.png" alt="Wall of Lyrics" class="win7-app-icon lyrics-icon">
           </div>
         </a>
-        <a href="stats.html" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
+        <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
           <span class="taskbar-tooltip">Listening Stats</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/stats.png" alt="Listening Stats" class="win7-app-icon stats-icon">
+          </div>
+        </a>
+        <a href="/sotd" class="taskbar-app-btn" data-portal="sotd" aria-label="Song of the Day">
+          <span class="taskbar-tooltip">Song of the Day</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/calendar.png" alt="Song of the Day" class="win7-app-icon sotd-icon">
+          </div>
+        </a>
+        <a href="/crates" class="taskbar-app-btn" data-portal="crates" aria-label="7&quot; Crates">
+          <span class="taskbar-tooltip">7&quot; Crates</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
+          </div>
+        </a>
+        <a href="/genres" class="taskbar-app-btn" data-portal="genres" aria-label="Genre Atlas">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
           </div>
         </a>
       </div>
     </div>
   </nav>
 
+  <button type="button" class="to-top" aria-label="Scroll to top"><i class="bx bx-up-arrow-alt" style="scale: 250%;"></i></button>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/sosa-data-cache.js?v=20261226a"></script>
+  <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+  <script src="assets/js/sosa-shared.js?v=20261226a"></script>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
-  <script src="assets/js/lyrics.js?v=20261120h"></script>
-  <script src="assets/js/dock.js?v=20261119b"></script>
-  <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
+  <script src="assets/js/lyrics.js?v=20261226a"></script>
+  <script src="assets/js/dock.js?v=20261226a"></script>
+  <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

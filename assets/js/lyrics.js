@@ -26,9 +26,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     "heartbreak"
   ];
 
-  const sb = window.supabase
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
+  const Shared = window.SosaShared || {};
+  const pageUrl = (u) => (typeof window.sosaPageUrl === "function" ? window.sosaPageUrl(u) : u);
+  const isFullAdminSession = (session) =>
+    typeof window.sosaIsFullAdminSession === "function"
+      ? window.sosaIsFullAdminSession(session)
+      : Boolean(session);
+
+  const sb =
+    typeof window.createSosaSupabaseClient === "function"
+      ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
   const ICON_LOCKED = "assets/icons/aero/lock_closed.png";
   const ICON_UNLOCKED = "assets/icons/aero/lock_open.png";
@@ -151,6 +161,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Helpers
   // ============================================================
   function escapeHtml(str) {
+    if (typeof Shared.escapeHtml === "function") return Shared.escapeHtml(str);
     if (str === null || str === undefined) return "";
     return String(str)
       .replace(/&/g, "&amp;")
@@ -161,6 +172,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function normalizeLegacyStorageUrl(url) {
+    if (typeof Shared.normalizeLegacyStorageUrl === "function") {
+      return Shared.normalizeLegacyStorageUrl(url) || "";
+    }
     if (!url) return "";
     const raw = String(url).trim();
     const prefix = "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
@@ -174,6 +188,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function isHostedAssetUrl(url) {
+    if (typeof Shared.isHostedAssetUrl === "function") return Shared.isHostedAssetUrl(url);
     const u = String(url || "").trim();
     return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
   }
@@ -223,19 +238,41 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ============================================================
-  // Theme Toggle (Matches main.js darkMode convention)
+  // Header Scroll Chrome, Scroll-to-Top & Theme Toggle
   // ============================================================
+  const headerEl = document.querySelector("header");
+  const toTopBtn = document.querySelector(".to-top");
+  if (headerEl || toTopBtn) {
+    const syncScrollChrome = () => {
+      const y = window.scrollY;
+      if (headerEl) headerEl.classList.toggle("shadow", y > 0);
+      if (toTopBtn) toTopBtn.classList.toggle("active", y > 50);
+    };
+    window.addEventListener("scroll", syncScrollChrome, { passive: true });
+    syncScrollChrome();
+  }
+  if (toTopBtn) {
+    toTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
   const themeToggleBtn = document.querySelector(".theme-toggle");
   function syncThemeFromStorage() {
-    const enabled = localStorage.getItem("darkMode") === "enabled";
+    let enabled = false;
+    try { enabled = localStorage.getItem("darkMode") === "enabled"; } catch (_) {}
     document.body.classList.toggle("dark-mode", enabled);
-    if (themeToggleBtn) themeToggleBtn.classList.toggle("bx-sun", enabled);
+    if (themeToggleBtn) {
+      themeToggleBtn.classList.toggle("bx-sun", enabled);
+      themeToggleBtn.setAttribute("aria-pressed", String(enabled));
+    }
   }
   syncThemeFromStorage();
   if (themeToggleBtn) {
     themeToggleBtn.addEventListener("click", () => {
-      const next = localStorage.getItem("darkMode") !== "enabled";
-      localStorage.setItem("darkMode", next ? "enabled" : "null");
+      let current = false;
+      try { current = localStorage.getItem("darkMode") === "enabled"; } catch (_) {}
+      try { localStorage.setItem("darkMode", !current ? "enabled" : "null"); } catch (_) {}
       syncThemeFromStorage();
     });
   }
@@ -1807,7 +1844,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ${buildLyricCardCanvasHtml(card, `id="detail-card-canvas-${card.id}"`)}
       </div>
       <div class="lyrics-detail-footer">
-        ${card.spin_id ? `<a href="sosaspins.html#spin-row-${encodeURIComponent(card.spin_id)}" class="aero-command-btn"><i class='bx bx-disc'></i> View Spin</a>` : ""}
+        ${card.spin_id ? `<a href="${escapeHtml(pageUrl(`/sosaspins#spin-row-${encodeURIComponent(card.spin_id)}`))}" class="aero-command-btn"><i class='bx bx-disc'></i> View Spin</a>` : ""}
         <button type="button" class="aero-command-btn save-emerald-btn" id="detailDownloadPngBtn">
           <i class='bx bx-download'></i> Download PNG
         </button>
@@ -2398,24 +2435,39 @@ document.addEventListener("DOMContentLoaded", async () => {
         const token = await getAdminAccessToken();
         const artistSlug = sanitizeFilenameSlug(studioArtistInput.value);
         const songSlug = sanitizeFilenameSlug(studioSongInput.value);
-        const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+        const ext =
+          typeof Shared.getImageExtFromMime === "function"
+            ? Shared.getImageExtFromMime(file.type, file.name)
+            : (file.name.split(".").pop() || "jpg").toLowerCase();
         const filename = `lyric_${artistSlug}_${songSlug}_${Date.now()}.${ext}`;
 
-        const form = new FormData();
-        form.append("file", file, filename);
-        form.append("folder", "covers");
-        form.append("filename", filename);
+        let uploadedUrl = "";
+        if (typeof Shared.r2UploadBlob === "function") {
+          uploadedUrl = await Shared.r2UploadBlob({
+            endpoint: R2_UPLOAD_ENDPOINT,
+            token,
+            blobOrFile: file,
+            folder: "covers",
+            filename
+          });
+        } else {
+          const form = new FormData();
+          form.append("file", file, filename);
+          form.append("folder", "covers");
+          form.append("filename", filename);
 
-        const res = await fetch(R2_UPLOAD_ENDPOINT, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: form
-        });
-        const payload = await res.json().catch(() => ({}));
-        if (!res.ok || !payload.url) {
-          throw new Error(payload.error || `Upload failed (HTTP ${res.status})`);
+          const res = await fetch(R2_UPLOAD_ENDPOINT, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body: form
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || !payload.url) {
+            throw new Error(payload.error || `Upload failed (HTTP ${res.status})`);
+          }
+          uploadedUrl = payload.url;
         }
-        studioCoverUrlInput.value = payload.url;
+        studioCoverUrlInput.value = uploadedUrl;
         updateStudioLivePreview();
         showToast("Cover Uploaded", "Saved to Cloudflare R2.");
       } catch (err) {
@@ -2445,21 +2497,37 @@ document.addEventListener("DOMContentLoaded", async () => {
         const token = await getAdminAccessToken();
         const artistSlug = sanitizeFilenameSlug(studioArtistInput.value);
         const songSlug = sanitizeFilenameSlug(studioSongInput.value);
-        const filename = `lyric_${artistSlug}_${songSlug}_${Date.now()}.jpg`;
+        const ext =
+          typeof Shared.getImageExtFromMime === "function"
+            ? Shared.getImageExtFromMime("", rawUrl)
+            : "jpg";
+        const filename = `lyric_${artistSlug}_${songSlug}_${Date.now()}.${ext}`;
 
-        const res = await fetch(R2_UPLOAD_ENDPOINT, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ sourceUrl: rawUrl, folder: "covers", filename })
-        });
-        const payload = await res.json().catch(() => ({}));
-        if (!res.ok || !payload.url) {
-          throw new Error(payload.error || `Mirror failed (HTTP ${res.status})`);
+        let mirroredUrl = "";
+        if (typeof Shared.r2MirrorUrl === "function") {
+          mirroredUrl = await Shared.r2MirrorUrl({
+            endpoint: R2_UPLOAD_ENDPOINT,
+            token,
+            sourceUrl: rawUrl,
+            folder: "covers",
+            filename
+          });
+        } else {
+          const res = await fetch(R2_UPLOAD_ENDPOINT, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ sourceUrl: rawUrl, folder: "covers", filename })
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || !payload.url) {
+            throw new Error(payload.error || `Mirror failed (HTTP ${res.status})`);
+          }
+          mirroredUrl = payload.url;
         }
-        studioCoverUrlInput.value = payload.url;
+        studioCoverUrlInput.value = mirroredUrl;
         updateStudioLivePreview();
         showToast("Mirrored to R2", "Cover cached on assets.sosaspeaks.org.");
       } catch (err) {
@@ -2524,7 +2592,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           showToast(
             "Lyric Card Updated",
             skippedExtras
-              ? `"${data.song_title}" saved (run SQL 014 ALTER TABLE to persist all options).`
+              ? `"${data.song_title}" saved (run SQL 034 ALTER TABLE to persist all options).`
               : `"${data.song_title}" updated on Wall of Lyrics.`
           );
         } else {
@@ -2532,7 +2600,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           showToast(
             "Saved to Wall",
             skippedExtras
-              ? `"${data.song_title}" saved (run SQL 014 ALTER TABLE to persist all options).`
+              ? `"${data.song_title}" saved (run SQL 034 ALTER TABLE to persist all options).`
               : `"${data.song_title}" added to Wall of Lyrics.`
           );
         }
@@ -2582,16 +2650,35 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function loadWallData() {
     if (!sb) return;
+    const fetchSpins = async () => {
+      if (window.SosaDataCache && typeof window.SosaDataCache.getOrFetch === "function") {
+        const res = await window.SosaDataCache.getOrFetch(
+          "spins",
+          async () => {
+            const { data, error } = await sb
+              .from("spins")
+              .select("id, artist, title, year, cover_url, log_date")
+              .order("id", { ascending: false });
+            if (error) throw error;
+            return data || [];
+          },
+          { minTier: "lite", tier: "lite" }
+        );
+        return { data: res.data || [], error: null };
+      }
+      return sb
+        .from("spins")
+        .select("id, artist, title, year, cover_url, log_date")
+        .order("id", { ascending: false });
+    };
+
     const [cardsRes, spinsRes] = await Promise.all([
       sb
         .from("lyric_cards")
-        .select("*")
+        .select("id, spin_id, artist_name, song_title, album_title, release_year, cover_url, lyrics, tags, card_theme, color_scheme, aspect_ratio, accent_color, element_sizes, created_at")
         .order("created_at", { ascending: false })
         .order("id", { ascending: false }),
-      sb
-        .from("spins")
-        .select("id, artist, title, year, cover_url, log_date")
-        .order("id", { ascending: false })
+      fetchSpins().catch((error) => ({ data: [], error }))
     ]);
 
     if (cardsRes.error) console.error("Error loading lyric_cards:", cardsRes.error);
@@ -2607,9 +2694,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (sb) {
     const { data } = await sb.auth.getSession();
-    isAdmin = Boolean(data && data.session);
+    isAdmin = isFullAdminSession(data && data.session);
     sb.auth.onAuthStateChange((_event, session) => {
-      isAdmin = Boolean(session);
+      const nextAdmin = isFullAdminSession(session);
+      if (nextAdmin === isAdmin) return;
+      isAdmin = nextAdmin;
       renderAll();
       tryConsumePendingSpinId();
     });

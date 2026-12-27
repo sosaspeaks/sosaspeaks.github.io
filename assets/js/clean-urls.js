@@ -28,6 +28,8 @@
     "challenge",
     "crates",
     "genres",
+    "lyrics",
+    "sosacore",
     "sosaspins",
     "sotd",
     "stats",

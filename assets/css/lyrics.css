@@ -2021,19 +2021,27 @@ body.dark-mode .lyrics-empty-title { color: #e2e8f0; }
 .lyrics-detail-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 #lyricStudioModal.sosa-modal-backdrop,
-#lyricDetailModal.sosa-modal-backdrop {
+#lyricDetailModal.sosa-modal-backdrop,
+#lyricsConfirmModal.sosa-modal-backdrop,
+body.lyrics-view-active #adminAuthModal.sosa-modal-backdrop {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: rgba(15, 23, 42, 0.62) !important;
+  overscroll-behavior: contain;
 }
 
 body.dark-mode #lyricStudioModal.sosa-modal-backdrop,
-body.dark-mode #lyricDetailModal.sosa-modal-backdrop {
+body.dark-mode #lyricDetailModal.sosa-modal-backdrop,
+body.dark-mode #lyricsConfirmModal.sosa-modal-backdrop,
+body.dark-mode.lyrics-view-active #adminAuthModal.sosa-modal-backdrop {
   background: rgba(2, 6, 23, 0.72) !important;
 }
 
 .window.w7-modal-window.lyrics-studio-window,
-.window.w7-modal-window.lyrics-detail-window {
+.window.w7-modal-window.lyrics-detail-window,
+.window.w7-modal-window.lyrics-confirm-window {
+  isolation: isolate;
+  contain: layout paint;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -2549,4 +2557,13 @@ body.dark-mode .lyrics-confirm-msg { color: #e2e8f0; }
   .lyrics-wall-title { font-size: 2.1rem; }
   .studio-grid-2 { grid-template-columns: 1fr; }
   .lyrics-wall-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-chip,
+  .studio-style-tile,
+  .studio-pill,
+  .lyric-wall-card-wrap {
+    transition: none !important;
+  }
 }

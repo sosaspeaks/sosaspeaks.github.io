@@ -13,9 +13,55 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
-  const sb = window.supabase
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
+  const R2_UPLOAD_ENDPOINT =
+    (function () {
+      try { return localStorage.getItem("r2_upload_endpoint") || "https://upload.sosaspeaks.org/upload"; }
+      catch (_) { return "https://upload.sosaspeaks.org/upload"; }
+    })();
+  const FALLBACK_COVER = "assets/images/spins/placeholder.png";
+  const Shared = window.SosaShared || {};
+  const pageUrl = (u) => (typeof window.sosaPageUrl === "function" ? window.sosaPageUrl(u) : u);
+  const isFullAdminSession = (session) =>
+    typeof window.sosaIsFullAdminSession === "function"
+      ? window.sosaIsFullAdminSession(session)
+      : Boolean(session);
+
+  function normalizeCoverUrl(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return FALLBACK_COVER;
+    return typeof Shared.normalizeLegacyStorageUrl === "function"
+      ? Shared.normalizeLegacyStorageUrl(raw)
+      : raw;
+  }
+
+  function getCoverThumb(url) {
+    const norm = normalizeCoverUrl(url);
+    return typeof Shared.getCoverThumbUrl === "function"
+      ? Shared.getCoverThumbUrl(norm)
+      : norm;
+  }
+
+  function coverCorsAttr(url) {
+    return typeof Shared.r2CrossOriginAttr === "function"
+      ? Shared.r2CrossOriginAttr(url)
+      : "";
+  }
+
+  function sanitizeFilenameSlug(str) {
+    return (
+      String(str || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "album"
+    );
+  }
+
+  const sb =
+    typeof window.createSosaSupabaseClient === "function"
+      ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
   const ICON_LOCKED = "assets/icons/aero/lock_closed.png";
   const ICON_UNLOCKED = "assets/icons/aero/lock_open.png";
@@ -80,19 +126,41 @@ document.addEventListener("DOMContentLoaded", async () => {
   const aeroToastMsg = document.getElementById("coreAeroToastMsg");
 
   // ============================================================
-  // Theme Toggle (Matches main.js darkMode convention)
+  // Header Scroll Chrome, Scroll-to-Top & Theme Toggle
   // ============================================================
+  const headerEl = document.querySelector("header");
+  const toTopBtn = document.querySelector(".to-top");
+  if (headerEl || toTopBtn) {
+    const syncScrollChrome = () => {
+      const y = window.scrollY;
+      if (headerEl) headerEl.classList.toggle("shadow", y > 0);
+      if (toTopBtn) toTopBtn.classList.toggle("active", y > 50);
+    };
+    window.addEventListener("scroll", syncScrollChrome, { passive: true });
+    syncScrollChrome();
+  }
+  if (toTopBtn) {
+    toTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
   const themeToggleBtn = document.querySelector(".theme-toggle");
   function syncThemeFromStorage() {
-    const enabled = localStorage.getItem("darkMode") === "enabled";
+    let enabled = false;
+    try { enabled = localStorage.getItem("darkMode") === "enabled"; } catch (_) {}
     document.body.classList.toggle("dark-mode", enabled);
-    if (themeToggleBtn) themeToggleBtn.classList.toggle("bx-sun", enabled);
+    if (themeToggleBtn) {
+      themeToggleBtn.classList.toggle("bx-sun", enabled);
+      themeToggleBtn.setAttribute("aria-pressed", String(enabled));
+    }
   }
   syncThemeFromStorage();
   if (themeToggleBtn) {
     themeToggleBtn.addEventListener("click", () => {
-      const next = localStorage.getItem("darkMode") !== "enabled";
-      localStorage.setItem("darkMode", next ? "enabled" : "null");
+      let current = false;
+      try { current = localStorage.getItem("darkMode") === "enabled"; } catch (_) {}
+      try { localStorage.setItem("darkMode", !current ? "enabled" : "null"); } catch (_) {}
       syncThemeFromStorage();
     });
   }
@@ -243,15 +311,53 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  async function getAdminAccessToken() {
+    if (!sb) throw new Error("Supabase client unavailable.");
+    const { data } = await sb.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) throw new Error("Admin authentication required.");
+    return token;
+  }
+
   // ============================================================
   // Data Loading
   // ============================================================
   async function loadSosaCoreData() {
     if (!sb) return;
+    const fetchSpins = async () => {
+      if (window.SosaDataCache && typeof window.SosaDataCache.getOrFetch === "function") {
+        const res = await window.SosaDataCache.getOrFetch(
+          "spins",
+          async () => {
+            const { data, error } = await sb
+              .from("spins")
+              .select("id, artist, title, year, cover_url, rating, genres, secondary_genres, fav_tracks, log_date")
+              .order("id", { ascending: false });
+            if (error) throw error;
+            return data || [];
+          },
+          { minTier: "lite", tier: "lite" }
+        );
+        return { data: res.data || [], error: null };
+      }
+      return sb
+        .from("spins")
+        .select("id, artist, title, year, cover_url, rating, genres, secondary_genres, fav_tracks, log_date")
+        .order("id", { ascending: false });
+    };
+
     const [tagsRes, coreRes, spinsRes] = await Promise.all([
-      sb.from("sosa_core_tags").select("*").order("sort_order", { ascending: true }).order("id", { ascending: true }),
-      sb.from("sosa_core").select("*").order("position", { ascending: true }).order("id", { ascending: true }),
-      sb.from("spins").select("id, artist, title, year, cover_url, rating, genres, secondary_genres, fav_tracks, log_date")
+      sb
+        .from("sosa_core_tags")
+        .select("id, name, description, sort_order, created_at, updated_at")
+        .order("sort_order", { ascending: true })
+        .order("id", { ascending: true }),
+      sb
+        .from("sosa_core")
+        .select("id, spin_id, artist, title, release_year, cover_url, rating, genres, secondary_genres, slot_type, tags, liner_note, position, created_at, updated_at")
+        .order("position", { ascending: true })
+        .order("id", { ascending: true }),
+      fetchSpins().catch((error) => ({ data: [], error }))
     ]);
 
     if (tagsRes.error) console.error("Error loading sosa_core_tags:", tagsRes.error);
@@ -381,16 +487,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const slot = item.slot_type || "standard";
     const yearStr = item.release_year ? ` &bull; ${H.escapeHtml(item.release_year)}` : "";
     const note = H.sanitizeNote(item.liner_note);
-    const coverSrc = H.escapeHtml(item.cover_url);
+    const fullCover = normalizeCoverUrl(item.cover_url);
+    const displayCover = slot === "cornerstone" ? fullCover : getCoverThumb(fullCover);
+    const coverSrc = H.escapeHtml(displayCover);
+    const fullCoverAttr = displayCover !== fullCover ? ` data-full-src="${H.escapeHtml(fullCover)}"` : "";
+    const corsAttr = coverCorsAttr(displayCover);
     const titleSafe = H.escapeHtml(item.title);
     const artistSafe = H.escapeHtml(item.artist);
     const adminBtns = renderAdminCardControls(item.id);
     const draggableAttr = isAdmin && isEditMode ? `draggable="true"` : "";
+    const imgHtml = `<img class="core-tile-cover" src="${coverSrc}"${fullCoverAttr}${corsAttr} alt="${titleSafe} by ${artistSafe}" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.src='${FALLBACK_COVER}')">`;
 
     if (slot === "cornerstone") {
       return `
         <article class="core-tile tile-cornerstone" data-id="${item.id}" tabindex="0" ${draggableAttr}>
-          <img class="core-tile-cover" src="${coverSrc}" alt="${titleSafe} by ${artistSafe}" loading="lazy">
+          ${imgHtml}
           <div class="core-top-badges">
             ${renderTagsRow(item.tags, true, 3)}
             <span class="core-cornerstone-badge">&#9733; CORNERSTONE</span>
@@ -409,7 +520,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (slot === "liner_note") {
       return `
         <article class="core-tile tile-liner-note" data-id="${item.id}" tabindex="0" ${draggableAttr}>
-          <img class="core-tile-cover" src="${coverSrc}" alt="${titleSafe} by ${artistSafe}" loading="lazy">
+          ${imgHtml}
           <div class="core-wide-body">
             <div class="core-tile-title">${titleSafe}</div>
             <div class="core-tile-artist">${artistSafe}${yearStr}</div>
@@ -425,7 +536,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (slot === "genre") {
       return `
         <article class="core-tile tile-genre" data-id="${item.id}" tabindex="0" ${draggableAttr}>
-          <img class="core-tile-cover" src="${coverSrc}" alt="${titleSafe} by ${artistSafe}" loading="lazy">
+          ${imgHtml}
           <div class="core-wide-body">
             <div class="core-tile-title">${titleSafe}</div>
             <div class="core-tile-artist">${artistSafe}${yearStr}</div>
@@ -440,7 +551,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     return `
       <article class="core-tile tile-standard" data-id="${item.id}" tabindex="0" ${draggableAttr}>
-        <img class="core-tile-cover" src="${coverSrc}" alt="${titleSafe} by ${artistSafe}" loading="lazy">
+        ${imgHtml}
         <div class="core-top-badges">
           ${renderTagsRow(item.tags, true, 2)}
         </div>
@@ -497,9 +608,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const trackTitle = parts[0] || entry;
         const trackUrl = parts[1] || "";
         if (trackUrl) {
-          return `<a href="${H.escapeHtml(trackUrl)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip"><img src="assets/icons/aero/play.ico" alt="" class="aero-favtrack-icon"> ${H.escapeHtml(trackTitle)}</a>`;
+          return `<a href="${H.escapeHtml(trackUrl)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip"><img src="assets/icons/aero/play.png" alt="" class="aero-favtrack-icon"> ${H.escapeHtml(trackTitle)}</a>`;
         }
-        return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="" class="aero-favtrack-icon"> ${H.escapeHtml(trackTitle)}</span>`;
+        return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.png" alt="" class="aero-favtrack-icon"> ${H.escapeHtml(trackTitle)}</span>`;
       })
       .join("");
     return `
@@ -529,9 +640,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       .filter(Boolean)
       .join("");
 
+    const fullCover = normalizeCoverUrl(item.cover_url);
+    const timelineHref = item.spin_id ? pageUrl(`/sosaspins#spin-row-${encodeURIComponent(item.spin_id)}`) : "";
+
     detailBody.innerHTML = `
       <div class="core-detail-header">
-        <img src="${H.escapeHtml(item.cover_url)}" alt="${H.escapeHtml(item.title)}" class="core-detail-cover">
+        <img src="${H.escapeHtml(fullCover)}"${coverCorsAttr(fullCover)} alt="${H.escapeHtml(item.title)}" class="core-detail-cover" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.src='${FALLBACK_COVER}')">
         <div>
           <div class="core-detail-title">${H.escapeHtml(item.title)}${yearStr}</div>
           <div class="core-detail-artist">${H.escapeHtml(item.artist)}</div>
@@ -564,7 +678,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ${renderFavTracksHtml(item.fav_tracks)}
 
       <div class="core-detail-footer">
-        ${item.spin_id ? `<a href="sosaspins.html#spin-row-${encodeURIComponent(item.spin_id)}" class="aero-command-btn"><i class='bx bx-list-ul'></i> View in Timeline</a>` : ""}
+        ${timelineHref ? `<a href="${H.escapeHtml(timelineHref)}" class="aero-command-btn"><i class='bx bx-list-ul'></i> View in Timeline</a>` : ""}
         <button type="button" class="aero-command-btn" id="coreDetailCloseFooterBtn">Close</button>
       </div>
     `;
@@ -691,6 +805,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const editRatingInput = document.getElementById("coreEditRating");
   const editYearInput = document.getElementById("coreEditYear");
   const editCoverUrlInput = document.getElementById("coreEditCoverUrl");
+  const editCoverFileInput = document.getElementById("coreEditCoverFileInput");
+  const editUploadCoverBtn = document.getElementById("coreEditUploadCoverBtn");
+  const editMirrorR2Btn = document.getElementById("coreEditMirrorR2Btn");
   const editGenresInput = document.getElementById("coreEditGenres");
   const editSecondaryGenresInput = document.getElementById("coreEditSecondaryGenres");
   const quickManageTagsBtn = document.getElementById("coreQuickManageTagsBtn");
@@ -699,7 +816,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const customAlbumForm = document.getElementById("coreCustomAlbumForm");
   const closeCustomAlbumModalBtn = document.getElementById("closeCoreCustomAlbumModal");
   const cancelCustomAlbumBtn = document.getElementById("cancelCoreCustomAlbumBtn");
-  const customFetchCoverBtn = document.getElementById("coreCustomFetchCoverBtn");
+  const customCoverFileInput = document.getElementById("coreCustomCoverFileInput");
+  const customUploadCoverBtn = document.getElementById("coreCustomUploadCoverBtn");
+  const customMirrorR2Btn = document.getElementById("coreCustomMirrorR2Btn");
   const customArtistInput = document.getElementById("coreCustomArtist");
   const customTitleInput = document.getElementById("coreCustomTitle");
   const customYearInput = document.getElementById("coreCustomYear");
@@ -724,6 +843,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     savedOrderSnapshot = coreItems.map((it) => ({ id: it.id, position: it.position }));
     renderAll();
     renderBankDrawer();
+    if (window.SosaAeroSelect && bankSortSelect) {
+      window.SosaAeroSelect.enhance(bankSortSelect);
+      window.SosaAeroSelect.sync(bankSortSelect);
+    }
   }
 
   function exitEditMode(restorePositions) {
@@ -837,11 +960,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           artist: s.artist,
           title: s.title
         });
-        const cover = H.escapeHtml(s.cover_url || "assets/images/spins/placeholder.png");
+        const fullCover = normalizeCoverUrl(s.cover_url);
+        const thumbCover = getCoverThumb(fullCover);
+        const fullAttr = thumbCover !== fullCover ? ` data-full-src="${H.escapeHtml(fullCover)}"` : "";
         const ratingText = s.rating ? ` • ★ ${Number(s.rating).toFixed(1)}` : "";
         return `
           <div class="core-bank-item-row ${placed ? "is-placed" : ""}" draggable="${!placed}" data-bank-spin-id="${s.id}">
-            <img src="${cover}" alt="" class="core-bank-thumb" loading="lazy">
+            <img src="${H.escapeHtml(thumbCover)}"${fullAttr}${coverCorsAttr(thumbCover)} alt="" class="core-bank-thumb" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.src='${FALLBACK_COVER}')">
             <div class="core-bank-meta">
               <div class="core-bank-title">${H.escapeHtml(s.title)}</div>
               <div class="core-bank-sub">${H.escapeHtml(s.artist)}${ratingText}</div>
@@ -960,36 +1085,114 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (closeCustomAlbumModalBtn) closeCustomAlbumModalBtn.addEventListener("click", closeCustomAlbumModal);
   if (cancelCustomAlbumBtn) cancelCustomAlbumBtn.addEventListener("click", closeCustomAlbumModal);
 
-  if (customFetchCoverBtn) {
-    customFetchCoverBtn.addEventListener("click", async () => {
-      const artist = (customArtistInput && customArtistInput.value.trim()) || "";
-      const title = (customTitleInput && customTitleInput.value.trim()) || "";
-      if (!artist && !title) {
-        showToast("Missing Info", "Enter an artist and title first.");
-        return;
-      }
-      customFetchCoverBtn.disabled = true;
-      try {
-        const term = encodeURIComponent(`${artist} ${title}`.trim());
-        const res = await fetch(`https://itunes.apple.com/search?term=${term}&entity=album&limit=5`);
-        const json = await res.json();
-        const match = json && json.results && json.results[0];
-        if (match && match.artworkUrl100) {
-          customCoverUrlInput.value = match.artworkUrl100.replace(/100x100bb/i, "600x600bb");
-          if (match.releaseDate && customYearInput && !customYearInput.value) {
-            customYearInput.value = match.releaseDate.slice(0, 4);
-          }
-          showToast("Artwork Found", "Cover URL populated from iTunes.");
-        } else {
-          showToast("Not Found", "No matching cover found on iTunes.");
+  function bindR2CoverControls({ uploadBtn, fileInput, mirrorBtn, urlInput, getMeta }) {
+    if (uploadBtn && fileInput && urlInput) {
+      uploadBtn.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        uploadBtn.disabled = true;
+        try {
+          const token = await getAdminAccessToken();
+          const meta = getMeta ? getMeta() : {};
+          const artistSlug = sanitizeFilenameSlug(meta.artist);
+          const titleSlug = sanitizeFilenameSlug(meta.title);
+          const ext =
+            typeof Shared.getImageExtFromMime === "function"
+              ? Shared.getImageExtFromMime(file.type, file.name)
+              : (file.name.split(".").pop() || "jpg").toLowerCase();
+          const filename = `core_${artistSlug}_${titleSlug}_${Date.now()}.${ext}`;
+          const uploadedUrl =
+            typeof Shared.r2UploadBlob === "function"
+              ? await Shared.r2UploadBlob({
+                  endpoint: R2_UPLOAD_ENDPOINT,
+                  token,
+                  blobOrFile: file,
+                  folder: "covers",
+                  filename
+                })
+              : null;
+          if (!uploadedUrl) throw new Error("R2 upload helper unavailable.");
+          urlInput.value = uploadedUrl;
+          showToast("Cover Uploaded", "Saved to Cloudflare R2.");
+        } catch (err) {
+          showToast("Upload Failed", err.message || "Could not upload cover.");
+        } finally {
+          uploadBtn.disabled = false;
+          fileInput.value = "";
         }
-      } catch (err) {
-        showToast("Lookup Failed", err.message || "Could not reach iTunes.");
-      } finally {
-        customFetchCoverBtn.disabled = false;
-      }
-    });
+      });
+    }
+
+    if (mirrorBtn && urlInput) {
+      mirrorBtn.addEventListener("click", async () => {
+        const rawUrl = urlInput.value.trim();
+        if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+          showToast("Invalid URL", "Paste an external http/https cover URL first.");
+          return;
+        }
+        if (typeof Shared.isHostedAssetUrl === "function" && Shared.isHostedAssetUrl(rawUrl)) {
+          urlInput.value = normalizeCoverUrl(rawUrl);
+          showToast("Already Hosted", "Cover URL is already on Cloudflare R2.");
+          return;
+        }
+        mirrorBtn.disabled = true;
+        try {
+          const token = await getAdminAccessToken();
+          const meta = getMeta ? getMeta() : {};
+          const artistSlug = sanitizeFilenameSlug(meta.artist);
+          const titleSlug = sanitizeFilenameSlug(meta.title);
+          const ext =
+            typeof Shared.getImageExtFromMime === "function"
+              ? Shared.getImageExtFromMime("", rawUrl)
+              : "jpg";
+          const filename = `core_${artistSlug}_${titleSlug}_${Date.now()}.${ext}`;
+          const mirroredUrl =
+            typeof Shared.r2MirrorUrl === "function"
+              ? await Shared.r2MirrorUrl({
+                  endpoint: R2_UPLOAD_ENDPOINT,
+                  token,
+                  sourceUrl: rawUrl,
+                  folder: "covers",
+                  filename
+                })
+              : null;
+          if (!mirroredUrl) throw new Error("R2 mirror helper unavailable.");
+          urlInput.value = mirroredUrl;
+          showToast("Mirrored to R2", "Cover cached on assets.sosaspeaks.org.");
+        } catch (err) {
+          showToast("Mirror Failed", err.message || "Could not mirror cover.");
+        } finally {
+          mirrorBtn.disabled = false;
+        }
+      });
+    }
   }
+
+  bindR2CoverControls({
+    uploadBtn: customUploadCoverBtn,
+    fileInput: customCoverFileInput,
+    mirrorBtn: customMirrorR2Btn,
+    urlInput: customCoverUrlInput,
+    getMeta: () => ({
+      artist: customArtistInput ? customArtistInput.value.trim() : "",
+      title: customTitleInput ? customTitleInput.value.trim() : ""
+    })
+  });
+
+  bindR2CoverControls({
+    uploadBtn: editUploadCoverBtn,
+    fileInput: editCoverFileInput,
+    mirrorBtn: editMirrorR2Btn,
+    urlInput: editCoverUrlInput,
+    getMeta: () => {
+      const raw = coreItems.find((x) => Number(x.id) === Number(editItemIdInput.value));
+      return {
+        artist: raw ? raw.artist : "",
+        title: raw ? raw.title : ""
+      };
+    }
+  });
 
   if (customAlbumForm) {
     customAlbumForm.addEventListener("submit", async (e) => {
@@ -1078,8 +1281,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     editItemIdInput.value = String(raw.id);
     if (editAlbumBanner) {
+      const bannerCover = normalizeCoverUrl(resolved.cover_url);
       editAlbumBanner.innerHTML = `
-        <img src="${H.escapeHtml(resolved.cover_url)}" alt="">
+        <img src="${H.escapeHtml(bannerCover)}"${coverCorsAttr(bannerCover)} alt="" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.src='${FALLBACK_COVER}')">
         <div>
           <div style="font-weight:800; font-size:0.9rem;">${H.escapeHtml(resolved.title)}</div>
           <div style="font-size:0.76rem; color:#059669; font-weight:600;">${H.escapeHtml(resolved.artist)}</div>
@@ -1361,9 +1565,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ============================================================
   if (sb) {
     const { data } = await sb.auth.getSession();
-    isAdmin = Boolean(data && data.session);
+    isAdmin = isFullAdminSession(data && data.session);
     sb.auth.onAuthStateChange((_event, session) => {
-      isAdmin = Boolean(session);
+      const nextAdmin = isFullAdminSession(session);
+      if (nextAdmin === isAdmin) return;
+      isAdmin = nextAdmin;
       renderAll();
     });
     await loadSosaCoreData();

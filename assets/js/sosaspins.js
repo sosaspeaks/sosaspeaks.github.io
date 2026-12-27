@@ -14296,7 +14296,8 @@ if (addTrackRatingRowBtn && trackRatingsList) {
   // ============================================================
   window.makeLyricCardFromSpin = function(spinId) {
     if (!isAdmin || spinId === null || spinId === undefined) return;
-    window.location.href = `lyrics.html?spin_id=${encodeURIComponent(spinId)}`;
+    const rawUrl = `/lyrics?spin_id=${encodeURIComponent(spinId)}`;
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl(rawUrl) : rawUrl;
   };
 
   window.editSpin = function(idx) {

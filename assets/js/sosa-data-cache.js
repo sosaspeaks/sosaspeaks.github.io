@@ -31,7 +31,10 @@
     "top_artists",
     "song_of_the_day",
     "crate_singles",
-    "genre_parents"
+    "genre_parents",
+    "sosa_core",
+    "sosa_core_tags",
+    "lyric_cards"
   ]);
 
   const memoryStore = new Map();

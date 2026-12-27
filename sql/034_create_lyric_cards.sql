@@ -1,6 +1,7 @@
 -- ============================================================================
--- SosaSpins Migration 014 — Wall of Lyrics & Lyric Card Studio
--- Run once in Supabase Dashboard -> SQL Editor
+-- SosaSpins Migration 034 — Wall of Lyrics & Lyric Card Studio
+-- Run once in Supabase Dashboard -> SQL Editor (idempotent)
+-- Requires private.is_admin() from Migration 017.
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.lyric_cards (
@@ -79,34 +80,40 @@ CREATE INDEX IF NOT EXISTS idx_lyric_cards_tags
 CREATE INDEX IF NOT EXISTS idx_lyric_cards_created_at
   ON public.lyric_cards (created_at DESC, id DESC);
 
+CREATE INDEX IF NOT EXISTS idx_lyric_cards_spin_id
+  ON public.lyric_cards (spin_id)
+  WHERE spin_id IS NOT NULL;
+
+-- Explicit table & sequence grants (required in addition to RLS policies)
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON TABLE public.lyric_cards TO anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lyric_cards TO authenticated;
+GRANT SELECT ON TABLE public.lyric_cards TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON TABLE public.lyric_cards TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.lyric_cards_id_seq TO authenticated;
 
 ALTER TABLE public.lyric_cards ENABLE ROW LEVEL SECURITY;
 
+-- Non-overlapping, initPlan-cached RLS policies for lyric_cards
 DROP POLICY IF EXISTS "Public can view lyric_cards" ON public.lyric_cards;
 CREATE POLICY "Public can view lyric_cards"
-ON public.lyric_cards FOR SELECT
-TO anon, authenticated
-USING (true);
+  ON public.lyric_cards FOR SELECT
+  TO anon, authenticated
+  USING (true);
 
 DROP POLICY IF EXISTS "Admin can insert lyric_cards" ON public.lyric_cards;
 CREATE POLICY "Admin can insert lyric_cards"
-ON public.lyric_cards FOR INSERT
-TO authenticated
-WITH CHECK ((auth.jwt() ->> 'email') = 'sosa@sosaspeaks.org');
+  ON public.lyric_cards FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT private.is_admin()));
 
 DROP POLICY IF EXISTS "Admin can update lyric_cards" ON public.lyric_cards;
 CREATE POLICY "Admin can update lyric_cards"
-ON public.lyric_cards FOR UPDATE
-TO authenticated
-USING ((auth.jwt() ->> 'email') = 'sosa@sosaspeaks.org')
-WITH CHECK ((auth.jwt() ->> 'email') = 'sosa@sosaspeaks.org');
+  ON public.lyric_cards FOR UPDATE
+  TO authenticated
+  USING ((SELECT private.is_admin()))
+  WITH CHECK ((SELECT private.is_admin()));
 
 DROP POLICY IF EXISTS "Admin can delete lyric_cards" ON public.lyric_cards;
 CREATE POLICY "Admin can delete lyric_cards"
-ON public.lyric_cards FOR DELETE
-TO authenticated
-USING ((auth.jwt() ->> 'email') = 'sosa@sosaspeaks.org');
+  ON public.lyric_cards FOR DELETE
+  TO authenticated
+  USING ((SELECT private.is_admin()));
