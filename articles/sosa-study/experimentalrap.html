@@ -22,7 +22,11 @@
     <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
     <link rel="manifest" href="/assets/images/homepics/site.webmanifest?v=20260527" />
     <link rel="stylesheet" href="/assets/css/review.css">
+    <link rel="stylesheet" href="/assets/css/miniplayer.css?v=20261129d">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
 </head>
 <body>
     <header>
@@ -32,10 +36,10 @@
             </a>
             <div class="nav-right-group">
                 <a href="/sosaspins.html" class="nav-custom-link" title="SosaSpins">
-                    <img src="/assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                    <img src="/assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
                 <a href="/about.html" class="nav-custom-link" title="About">
-                    <img src="/assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                    <img src="/assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <i class='bx bx-moon theme-toggle' style="scale: 155%;" title="Theme"></i>
             </div>
@@ -56,10 +60,10 @@
             <div class="study-cover-frame">
                 <div class="study-cover-stage">
                     <div class="study-cover-sleeve">
-                        <img src="https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/covers/jpegmafia_experimental_rap_1791250445955.jpg" alt="JPEGMAFIA — Experimental Rap" class="study-album-cover" id="studyCoverImg">
+                        <img src="https://assets.sosaspeaks.org/covers/jpegmafia_experimental_rap_1791250445955.jpg" alt="JPEGMAFIA — Experimental Rap" class="study-album-cover" id="studyCoverImg">
                         <div class="study-cover-gloss"></div>
                     </div>
-                    <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/covers/jpegmafia_experimental_rap_1791250445955.jpg');"></div>
+                    <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('https://assets.sosaspeaks.org/covers/jpegmafia_experimental_rap_1791250445955.jpg');"></div>
                 </div>
             </div>
 
@@ -84,7 +88,7 @@
                         <div class="author-avatar-column">
                             <div class="profile-img-frame">
                                 <div class="aero-glare"></div>
-                                <img src="/assets/images/authors/sosaicon1.png" alt="Sosa" class="profile-img">
+                                <img src="/assets/images/authors/sosaicon2.jpg" alt="Sosa" class="profile-img" data-author-avatar="Sosa" data-asset-prefix="/">
                             </div>
                         </div>
 
@@ -172,7 +176,7 @@
           <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
         </div>
         <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-          <img src="/assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
+          <img src="/assets/icons/aero/close.png" alt="Close" class="mini-close-icon">
         </button>
       </div>
 
@@ -213,8 +217,8 @@
           <div class="wmp-orb-stage">
             <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
               <div class="wmp-orb-glass-reflection"></div>
-              <img src="/assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-              <img src="/assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
+              <img src="/assets/icons/aero/play.png" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
+              <img src="/assets/icons/aero/pause.png" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
             </button>
           </div>
 
@@ -248,6 +252,7 @@
     <button class="to-top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/assets/js/sosa-study.js"></script>
+    <script src="/assets/js/site-config.js?v=20261206a"></script>
     <script src="/assets/js/main.js"></script>
 </body>
 </html>

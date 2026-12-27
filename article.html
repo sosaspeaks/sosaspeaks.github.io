@@ -17,28 +17,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Loading Essay — SosaSpeaks</title>
     <meta name="description" content="“How it is we have so much information, but know so little?”">
-    <link rel="icon" type="favicon" href="assets/images/homepics/Sosa-Icon-V3.png">
+    <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/images/homepics/apple-touch-icon.png?v=20260527" />
     <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
     <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
-    <link id="articleThemeCss" rel="stylesheet" href="assets/css/style.css?v=20261116k">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+    <link id="articleThemeCss" rel="stylesheet" href="assets/css/style.css?v=20261225a">
     <link rel="stylesheet" href="assets/css/article-reader.css?v=20261115d">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body>
-    <div class="loader"></div>
 
     <header>
         <div class="nav container">
-            <a href="index.html" class="nav-logo-link">
+            <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
                 <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
             </a>
             <div class="nav-right-group">
-                <a href="sosaspins.html" class="nav-custom-link" title="SosaSpins">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
-                <a href="about.html" class="nav-custom-link" title="About">
-                    <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+                    <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -57,8 +63,8 @@
                 <span id="draftBannerText">Admin Session Active</span>
             </div>
             <div class="aero-draft-actions">
-                <a id="editInStudioLink" href="studio.html" class="aero-pill-link">
-                    <img src="assets/icons/aero/edit.ico" alt="">
+                <a id="editInStudioLink" href="/studio" class="aero-pill-link">
+                    <img src="assets/icons/aero/edit.png" alt="">
                     <span>Edit in Studio</span>
                 </a>
             </div>
@@ -70,13 +76,13 @@
         <div class="article-status-window">
             <div class="title-bar">
                 <div class="title-bar-text">
-                    <img src="assets/icons/aero/log.ico" alt="" id="statusTitleIcon">
+                    <img src="assets/icons/aero/log.png" alt="" id="statusTitleIcon">
                     <span id="statusTitleText">SosaSpeaks Archive — Connecting...</span>
                 </div>
             </div>
             <div class="window-body" id="statusWindowBody">
                 <div class="article-status-body-row">
-                    <img src="assets/icons/aero/search.ico" alt="" class="article-status-hero-icon" id="statusHeroIcon">
+                    <img src="assets/icons/aero/search.png" alt="" class="article-status-hero-icon" id="statusHeroIcon">
                     <div style="flex: 1;">
                         <div class="article-status-heading" id="statusHeading">Retrieving Essay</div>
                         <div class="article-status-copy" id="statusCopy">Querying SosaSpeaks database for the requested document...</div>
@@ -102,7 +108,7 @@
                                 <span id="unlistedPasscodeErrorText">Incorrect passcode.</span>
                             </div>
                             <div class="article-status-footer" style="margin-top: 0.25rem;">
-                                <a href="index.html" class="aero-win-btn">Return to Home</a>
+                                <a href="/" class="aero-win-btn">Return to Home</a>
                                 <button type="submit" id="unlistedUnlockBtn" class="aero-win-btn is-primary">
                                     <i class="bx bx-lock-open-alt"></i> Unlock Essay
                                 </button>
@@ -111,8 +117,8 @@
                     </div>
                 </div>
                 <div class="article-status-footer" id="statusFooter" style="display: none;">
-                    <a href="index.html" class="aero-win-btn">Return to Home</a>
-                    <a id="statusStudioBtn" href="studio.html" class="aero-win-btn" style="display: none;">Open Studio</a>
+                    <a href="/" class="aero-win-btn">Return to Home</a>
+                    <a id="statusStudioBtn" href="/studio" class="aero-win-btn" style="display: none;">Open Studio</a>
                 </div>
             </div>
         </div>
@@ -135,7 +141,7 @@
           <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
         </div>
         <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-          <img src="assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
+          <img src="assets/icons/aero/close.png" alt="Close" class="mini-close-icon">
         </button>
       </div>
 
@@ -172,8 +178,8 @@
           <div class="wmp-orb-stage">
             <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
               <div class="wmp-orb-glass-reflection"></div>
-              <img src="assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
             </button>
           </div>
 
@@ -199,29 +205,55 @@
       </div>
     </div>
 
-    <footer class="footer container">
-        <p class="footer-copyright">
-            &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
-        </p>
-
-        <p class="footer-links">
-            <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener">
-                <i class='bx bxl-github'></i> Source code via GitHub
-            </a>
-            <span class="footer-divider">&middot;</span>
-            <a href="mailto:sosa@sosaspeaks.org">
-                <i class='bx bx-envelope'></i> sosa@sosaspeaks.org
-            </a>
-        </p>
+    <footer class="footer container sosa-global-footer">
+        <div class="sosa-footer-main">
+            <div class="sosa-footer-brand">
+                <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+                </a>
+                <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+            </div>
+            <div>
+                <div class="sosa-footer-col-title">Portals</div>
+                <nav class="sosa-footer-portals" aria-label="Footer portals">
+                    <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+                    <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+                    <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+                    <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+                    <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+                    <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+                </nav>
+            </div>
+            <div class="sosa-footer-connect">
+                <div class="sosa-footer-col-title">Connect</div>
+                <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+                    <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+                </a>
+                <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+                    <i class="bx bxl-github"></i> Source on GitHub
+                </a>
+            </div>
+        </div>
+        <div class="sosa-footer-statusbar">
+            <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+            <span class="sosa-footer-status-meta">
+                <a href="/sotd">SOTD</a>
+                <span>&middot;</span>
+                <a href="/about">About</a>
+                <span>&middot;</span>
+                <span>sosaspeaks.org</span>
+            </span>
+        </div>
     </footer>
 
-    <script
-        src="https://code.jquery.com/jquery-3.7.1.js"
-        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4="
-        crossorigin="anonymous"></script>
     <button class="to-top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/article-reader.js?v=20261115d"></script>
-    <script src="assets/js/main.js?v=20261116g"></script>
+    <script src="assets/js/site-config.js?v=20261206a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+    <script src="assets/js/sosa-shared.js?v=20261223a"></script>
+    <script src="assets/js/article-reader.js?v=20261225a"></script>
+    <script src="assets/js/main.js?v=20261220a"></script>
+    <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

@@ -25,10 +25,20 @@
     <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
     <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
     <!-- Link to CSS -->
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261118k">
-    <link rel="stylesheet" href="assets/css/dock.css?v=20261119b">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261220d">
+    <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
+
+    <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
     <!-- Box icons -->
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body class="top100-view-active">
     <div id="top100DedicatedPage" style="display: none;"></div>
@@ -37,11 +47,11 @@
         <!-- Nav -->
         <div class="nav container">
             <!-- Logo -->
-            <a href="index.html" class="nav-logo-link">
+            <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
                 <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
             </a>
             <div class="nav-right-group">
-                <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Mode">
+                <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Mode" aria-label="Admin Mode">
                   <img
                     id="adminLockIcon"
                     src="assets/icons/aero/lock_closed.png"
@@ -49,11 +59,11 @@
                     class="aero-lock-icon nav-custom-icon"
                   />
                 </button>
-                <a href="sosaspins.html" class="nav-custom-link" title="SosaSpins">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
-                <a href="about.html" class="nav-custom-link" title="About">
-                    <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+                    <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -81,6 +91,7 @@
             <div class="title-bar-text" id="top100WindowTitleText">
               <i class='bx bxs-trophy' style="color: #f59e0b; margin-right: 4px; vertical-align: middle;"></i>
               <span id="top100WindowTitleSpan">Sosa's Top 100 Albums Showcase</span>
+              <span class="top100-version-pill" id="top100TitleRevisionPill" style="display: none;"></span>
             </div>
             <div class="title-bar-controls"></div>
           </div>
@@ -100,11 +111,11 @@
           <!-- Attached Windows 7 Command Bar -->
           <div class="window-command-bar top100-command-bar">
             <div class="command-group-left">
-              <a href="sosaspins.html" class="aero-command-btn" title="Go to Spins Timeline">
+              <a href="/sosaspins" class="aero-command-btn" title="Go to Spins Timeline">
                 <i class='bx bx-arrow-back'></i> SosaSpins
               </a>
-              <button type="button" id="top100ExportImageBtn" class="aero-command-btn export-emerald-btn" title="Export clean image">
-                <i class='bx bx-image'></i> Export Image
+              <button type="button" id="top100ExportImageBtn" class="aero-command-btn export-emerald-btn" title="Open Export Studio">
+                <i class='bx bx-camera'></i> Export Studio
               </button>
 
               <!-- Albums Count Switcher -->
@@ -131,6 +142,11 @@
               <button type="button" id="top100ToggleBankBtn" class="aero-command-btn admin-only" style="display: none;" onclick="toggleBankDrawer()" title="Open or tuck away Bank Drawer">
                 <i class='bx bx-archive-in'></i> <span id="top100ToggleBankLabel">Bank</span>
               </button>
+
+              <!-- Admin-Only Album Battle (Elo Arena) Trigger -->
+              <button type="button" id="top100BattleBtn" class="aero-command-btn top100-battle-trigger-btn admin-only" style="display: none;" title="Pit your 4.5★ &amp; 5.0★ albums head-to-head in Elo Arena">
+                <i class='bx bx-trophy'></i> Album Battle
+              </button>
             </div>
             <div class="command-group-right">
               <!-- Admin Edit Actions -->
@@ -146,10 +162,61 @@
             </div>
           </div>
 
+          <!-- Named Snapshots & Rank Diff Revision Bar -->
+          <div class="top100-revision-bar" id="top100RevisionBar">
+            <div class="revision-bar-left">
+              <span class="revision-label"><i class='bx bx-history'></i> Revision:</span>
+
+              <div class="top100-rev-dropdown-wrap" id="top100RevisionDropdownWrap">
+                <button type="button" id="top100RevisionTrigger" class="aero-rev-select-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="rev-status-dot is-live" id="top100RevisionDot" aria-hidden="true"></span>
+                  <span id="top100RevisionLabelText">Live (Current)</span>
+                  <span class="rev-date-mono" id="top100RevisionDateText"></span>
+                  <i class='bx bx-chevron-down rev-chevron'></i>
+                </button>
+                <div class="top100-rev-menu" id="top100RevisionMenu" role="listbox" aria-label="Select List Revision" style="display: none;"></div>
+              </div>
+
+              <span class="top100-archive-readonly-pill" id="top100ArchiveBadge" style="display: none;">
+                <i class='bx bx-archive'></i> Read-Only Edition
+              </span>
+
+              <div class="top100-rev-dropdown-wrap" id="top100CompareDropdownWrap" style="display: none;">
+                <button type="button" id="top100CompareTrigger" class="aero-compare-pill" aria-haspopup="listbox" aria-expanded="false" title="Compare ranks against another revision">
+                  <i class='bx bx-git-compare'></i>
+                  <span id="top100CompareLabelText">Compare...</span>
+                  <i class='bx bx-chevron-down rev-chevron'></i>
+                </button>
+                <button type="button" id="top100CompareClearBtn" class="aero-compare-clear-btn" title="Exit Compare Mode" aria-label="Exit Compare Mode" style="display: none;">&times;</button>
+                <div class="top100-rev-menu" id="top100CompareMenu" role="listbox" aria-label="Compare Against Revision" style="display: none;"></div>
+              </div>
+
+              <div class="top100-diff-telemetry" id="top100DiffTelemetry" style="display: none;" aria-live="polite"></div>
+            </div>
+
+            <div class="revision-bar-right">
+              <button type="button" id="top100BackToLiveBtn" class="aero-command-btn" style="display: none;" title="Return to Live list">
+                <i class='bx bx-undo'></i> Back to Live
+              </button>
+              <button type="button" id="top100SaveSnapshotBtn" class="aero-command-btn export-emerald-btn admin-only" style="display: none;" title="Freeze current live list as a named snapshot">
+                <i class='bx bx-bookmark-plus'></i> Save Snapshot
+              </button>
+              <button type="button" id="top100RestoreSnapshotBtn" class="aero-command-btn save-emerald-btn admin-only" style="display: none;" title="Restore this archived snapshot to the Live list">
+                <i class='bx bx-revision'></i> Restore to Live
+              </button>
+              <button type="button" id="top100DeleteSnapshotBtn" class="aero-command-btn top100-danger-btn admin-only" style="display: none;" title="Delete this saved snapshot">
+                <i class='bx bx-trash'></i> Delete
+              </button>
+            </div>
+          </div>
+
           <!-- Main Window Body -->
           <div class="window-body top100-window-body">
             <!-- Image Export Wrapper (Clean capture zone) -->
             <div id="top100ExportWrapper" class="top100-export-wrapper">
+
+              <!-- Archived Snapshot Contextual Note Banner -->
+              <div id="top100ArchiveNoteBanner" class="top100-archive-note-banner" style="display: none;"></div>
 
               <!-- Header Banner Inside Export Zone -->
               <div class="top100-showcase-header">
@@ -161,7 +228,9 @@
               <div id="topAlbumsShowcase" class="top-showcase-container">
                 <!-- 1. The Crown Showcase: The Top 3 Podium (Ranks 1–3) -->
                 <div class="top100-podium-section" id="top100Podium">
-                  <!-- Injected dynamically: #2 Silver, #1 Gold, #3 Bronze -->
+                  <div class="top100-skel-podium-card portal-skel-shimmer" aria-hidden="true"></div>
+                  <div class="top100-skel-podium-card is-gold portal-skel-shimmer" aria-hidden="true"></div>
+                  <div class="top100-skel-podium-card portal-skel-shimmer" aria-hidden="true"></div>
                 </div>
 
                 <!-- 2. The Upper Tier: Ranks 4 to 10 (Sub-Grid) -->
@@ -171,7 +240,13 @@
                     <div class="tier-banner-line"></div>
                   </div>
                   <div class="top100-tier-grid" id="top100TierGrid">
-                    <!-- Injected dynamically: Ranks 4-10 -->
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
                   </div>
                 </div>
 
@@ -182,7 +257,18 @@
                     <div class="tier-banner-line"></div>
                   </div>
                   <div class="top100-main-grid" id="top100MainGrid">
-                    <!-- Injected dynamically: Ranks 11-100 -->
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
+                    <div class="top100-skel-tile portal-skel-shimmer" aria-hidden="true"></div>
                   </div>
                 </div>
               </div>
@@ -217,9 +303,22 @@
                 </div>
               </div>
 
+              <!-- Collapsible "Dropped since [Snapshot]" Summary Strip (Compare Mode) -->
+              <div id="top100DroppedStrip" class="top100-dropped-strip" style="display: none;">
+                <button type="button" id="top100DroppedToggleBtn" class="top100-dropped-toggle" aria-expanded="false">
+                  <span class="dropped-toggle-left">
+                    <i class='bx bx-trending-down'></i>
+                    <span id="top100DroppedHeadingText">Dropped since Snapshot</span>
+                    <span class="dropped-count-pill" id="top100DroppedCountPill">0</span>
+                  </span>
+                  <i class='bx bx-chevron-down dropped-chevron' id="top100DroppedChevron"></i>
+                </button>
+                <div id="top100DroppedList" class="top100-dropped-list" style="display: none;"></div>
+              </div>
+
               <!-- Showcase Footer in Export Zone -->
               <div class="top100-showcase-footer">
-                <span><a href="https://sosaspeaks.org/sosaspins.html" class="top100-footer-link">sosaspeaks.org/sosaspins.html</a> &bull; SosaSpins</span>
+                <span><a href="https://sosaspeaks.org/sosaspins" class="top100-footer-link">sosaspeaks.org/sosaspins</a> &bull; SosaSpins</span>
               </div>
 
             </div>
@@ -349,6 +448,152 @@
       </div>
     </div>
 
+    <!-- ADMIN ALBUM BATTLE (ELO ARENA) MODAL -->
+    <div id="top100BattleModal" class="sosa-modal-backdrop" style="display: none;">
+      <div class="window glass w7-modal-window top100-detail-window top100-battle-modal-window" role="dialog" aria-modal="true" aria-labelledby="top100BattleTitle">
+        <div class="title-bar">
+          <div class="title-bar-text" id="top100BattleTitle">
+            <i class='bx bxs-trophy' style="color: #f59e0b; margin-right: 4px;"></i>
+            <span>Album Battle &mdash; Elo Arena</span>
+          </div>
+          <div class="title-bar-controls">
+            <button type="button" id="closeTop100BattleModalBtn" aria-label="Close" class="is-close"></button>
+          </div>
+        </div>
+
+        <div class="window-body top100-battle-body">
+          <div class="battle-toolbar">
+            <div class="battle-pool-pills" id="battlePoolPills" role="group" aria-label="Battle Pool Filter">
+              <button type="button" class="battle-pool-pill is-active" data-battle-pool="all_high">4.5&#9733; &amp; 5.0&#9733;</button>
+              <button type="button" class="battle-pool-pill" data-battle-pool="five_only">5.0&#9733; Only</button>
+              <button type="button" class="battle-pool-pill" data-battle-pool="albums_only">Albums Only</button>
+              <button type="button" class="battle-pool-pill" data-battle-pool="top100_only">Current Top 100</button>
+              <div class="battle-settings-wrap" id="battleSettingsWrap">
+                <button type="button" class="battle-pool-pill battle-settings-trigger" id="battleSettingsBtn" aria-haspopup="true" aria-expanded="false" title="Customize matchmaking, K-factor, slice, and clash filter">
+                  <i class='bx bx-slider-alt'></i> Settings <span class="battle-settings-dot" id="battleSettingsDot" style="display: none;"></span>
+                </button>
+                <div class="battle-settings-popover" id="battleSettingsPopover" style="display: none;" role="dialog" aria-label="Album Battle Algorithm Settings">
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>Matchmaking Focus</span><span class="battle-setting-hint">How pairs are chosen</span></div>
+                    <div class="battle-seg-row" data-setting-group="focus">
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="balanced">Balanced</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="top_heavy">Top-Heavy</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="untested">Untested</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="chaos">Chaos</button>
+                    </div>
+                  </div>
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>K-Factor (Swing)</span><span class="battle-setting-hint">Points moved per duel</span></div>
+                    <div class="battle-seg-row is-cols-3" data-setting-group="kFactor">
+                      <button type="button" class="battle-seg-btn" data-setting-val="16">Steady (16)</button>
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="32">Standard (32)</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="56">Spicy (56)</button>
+                    </div>
+                  </div>
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>Target Slice</span><span class="battle-setting-hint">Focus a rank range</span></div>
+                    <div class="battle-seg-row" data-setting-group="slice">
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="all">All</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="top10">Top 10</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="top20">Top 20</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="bubble">Bubble 80–120</button>
+                    </div>
+                  </div>
+                  <div class="battle-setting-group">
+                    <div class="battle-setting-label"><span>Clash Filter</span><span class="battle-setting-hint">Match within group</span></div>
+                    <div class="battle-seg-row is-cols-3" data-setting-group="clash">
+                      <button type="button" class="battle-seg-btn is-active" data-setting-val="any">Any</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="same_genre">Same Genre</button>
+                      <button type="button" class="battle-seg-btn" data-setting-val="same_artist">Same Artist</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="battle-round-meta" id="battleRoundMeta">Round #0 &bull; Auto-saved</div>
+          </div>
+
+          <div class="battle-arena-split">
+            <div class="battle-arena-stage">
+              <div class="battle-duel-row" id="battleDuelRow">
+                <!-- Left Contender, VS Orb, Right Contender injected dynamically -->
+              </div>
+              <div class="battle-duel-actions">
+                <button type="button" id="battleUndoBtn" class="aero-command-btn" disabled title="Undo last pick (Z)">
+                  <i class='bx bx-undo'></i> Undo (Z)
+                </button>
+                <button type="button" id="battleTieBtn" class="aero-command-btn" title="Count as tie / skip matchup (Down Arrow)">
+                  <i class='bx bx-equalizer'></i> Tie / Skip (&darr;)
+                </button>
+                <button type="button" id="battleResetBtn" class="aero-command-btn top100-danger-btn" title="Reset Elo ratings for this pool">
+                  <i class='bx bx-refresh'></i> Reset Arena
+                </button>
+              </div>
+            </div>
+
+            <aside class="battle-standings-col" aria-label="Live Elo Standings">
+              <div class="battle-standings-head">
+                <span><i class='bx bx-list-ol'></i> Live Elo Standings</span>
+                <span class="battle-standings-sub" id="battleStandingsSub">vs. Top 100</span>
+              </div>
+              <div class="battle-standings-list" id="battleStandingsList"></div>
+              <div class="battle-standings-footer">
+                <button type="button" id="battleApplyTop100Btn" class="aero-command-btn save-emerald-btn" title="Load top 100 Elo standings into the Top 100 Editor">
+                  <i class='bx bx-upload'></i> Load into Top 100 Editor
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SAVE NAMED SNAPSHOT MODAL (Admin) -->
+    <div id="top100SaveSnapshotModal" class="sosa-modal-backdrop" style="display: none;">
+      <div class="window glass w7-modal-window top100-detail-window top100-snapshot-modal-window" role="dialog" aria-modal="true" aria-labelledby="top100SaveSnapshotTitle">
+        <div class="title-bar">
+          <div class="title-bar-text" id="top100SaveSnapshotTitle">
+            <i class='bx bx-bookmark-plus' style="color: #10b981; margin-right: 4px;"></i>
+            <span id="top100SaveSnapshotTitleSpan">Save Named Snapshot</span>
+          </div>
+          <div class="title-bar-controls">
+            <button type="button" id="closeTop100SaveSnapshotModalBtn" aria-label="Close" class="is-close"></button>
+          </div>
+        </div>
+        <div class="window-body top100-snapshot-modal-body">
+          <form id="top100SaveSnapshotForm" autocomplete="off">
+            <div class="top100-snap-summary-strip" id="top100SnapSummaryStrip">
+              <i class='bx bx-info-circle'></i>
+              <span id="top100SnapSummaryText">Freezing current Live list without modifying live rankings.</span>
+            </div>
+
+            <div class="top100-snap-field-row">
+              <div class="top100-snap-field">
+                <label for="top100SnapLabelInput">Edition Label</label>
+                <input type="text" id="top100SnapLabelInput" class="w7-input-field top100-snap-input" placeholder="e.g. Spring 2026" maxlength="80" required>
+              </div>
+              <div class="top100-snap-field">
+                <label for="top100SnapDateInput">Snapshot Date</label>
+                <input type="date" id="top100SnapDateInput" class="w7-input-field top100-snap-input top100-snap-date-input" required>
+              </div>
+            </div>
+
+            <div class="top100-snap-field">
+              <label for="top100SnapNoteInput">Edition Note <span class="top100-snap-optional">(optional)</span></label>
+              <textarea id="top100SnapNoteInput" class="w7-input-field top100-snap-input" rows="2" maxlength="320" placeholder="Optional context for this frozen edition..."></textarea>
+            </div>
+
+            <div class="top100-snap-modal-footer">
+              <button type="button" id="cancelTop100SaveSnapshotBtn" class="aero-command-btn">Cancel</button>
+              <button type="submit" id="submitTop100SaveSnapshotBtn" class="aero-command-btn save-emerald-btn">
+                <i class='bx bx-check'></i> Save Snapshot
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <!-- Windows 7 Aero Success Toast Notification -->
     <div id="top100AeroToast" class="top100-aero-toast" style="display: none;">
       <i class='bx bxs-check-circle toast-icon'></i>
@@ -430,19 +675,46 @@
     <div id="timelineFeed" style="display: none;"></div>
     <div id="spinsCoverFlowWrapper" style="display: none;"></div>
 
-    <footer class="footer container" style="margin-top: 4rem;">
-        <p class="footer-copyright">
-            &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
-        </p>
-        <p class="footer-links">
-            <a href="https://github.com/SosaSpeaks/sosaspeaks.github.io" target="_blank" rel="noopener noreferrer">
-                <i class='bx bxl-github'></i> Source code via GitHub
-            </a>
-            <span class="footer-divider">&middot;</span>
-            <a href="mailto:sosa@sosaspeaks.org">
-                <i class='bx bx-envelope'></i> sosa@sosaspeaks.org
-            </a>
-        </p>
+    <footer class="footer container sosa-global-footer">
+        <div class="sosa-footer-main">
+            <div class="sosa-footer-brand">
+                <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+                </a>
+                <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+            </div>
+            <div>
+                <div class="sosa-footer-col-title">Portals</div>
+                <nav class="sosa-footer-portals" aria-label="Footer portals">
+                    <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+                    <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+                    <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+                    <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+                    <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+                    <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+                </nav>
+            </div>
+            <div class="sosa-footer-connect">
+                <div class="sosa-footer-col-title">Connect</div>
+                <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+                    <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+                </a>
+                <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+                    <i class="bx bxl-github"></i> Source on GitHub
+                </a>
+            </div>
+        </div>
+        <div class="sosa-footer-statusbar">
+            <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+            <span class="sosa-footer-status-meta">
+                <a href="/sotd">SOTD</a>
+                <span>&middot;</span>
+                <a href="/about">About</a>
+                <span>&middot;</span>
+                <span>sosaspeaks.org</span>
+            </span>
+        </div>
     </footer>
 
     <!-- Aero Glass Mini-Player Dock -->
@@ -456,7 +728,7 @@
           <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
         </div>
         <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-          <img src="assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
+          <img src="assets/icons/aero/close.png" alt="Close" class="mini-close-icon">
         </button>
       </div>
 
@@ -497,8 +769,8 @@
           <div class="wmp-orb-stage">
             <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
               <div class="wmp-orb-glass-reflection"></div>
-              <img src="assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
             </button>
           </div>
 
@@ -529,56 +801,204 @@
     <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
       <div class="taskbar-inner">
         <!-- Windows 7 Start Orb (Timeline Feed / Home) -->
-        <a href="sosaspins.html" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
+        <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
           <span class="taskbar-tooltip">Timeline Feed</span>
           <div class="start-orb-glass">
             <div class="start-orb-reflection"></div>
-            <img src="assets/images/homepics/Folder203.ico" alt="Timeline Feed" class="start-orb-icon">
+            <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
           </div>
         </a>
 
         <!-- Superbar App Buttons -->
         <div class="taskbar-apps" role="toolbar" aria-label="Running Portals">
-          <a href="challenge.html" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
+          <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
             <span class="taskbar-tooltip">Challenge Grid</span>
             <div class="app-btn-plate">
-              <img src="assets/icons/aero/challenge.ico" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+              <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
             </div>
           </a>
-          <a href="top100.html" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
+          <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
             <span class="taskbar-tooltip">Top 100 Showcase</span>
             <div class="app-btn-plate">
               <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
             </div>
           </a>
-          <a href="sosacore.html" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
+          <a href="/sosacore" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
             <span class="taskbar-tooltip">Sosa-Core</span>
             <div class="app-btn-plate">
               <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core" class="win7-app-icon sosacore-icon">
             </div>
           </a>
-          <a href="lyrics.html" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
+          <a href="/lyrics" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
             <span class="taskbar-tooltip">Wall of Lyrics</span>
             <div class="app-btn-plate">
               <img src="assets/icons/aero/audio.png" alt="Wall of Lyrics" class="win7-app-icon lyrics-icon">
             </div>
           </a>
-          <a href="stats.html" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
+          <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
             <span class="taskbar-tooltip">Listening Stats</span>
             <div class="app-btn-plate">
               <img src="assets/icons/aero/stats.png" alt="Listening Stats" class="win7-app-icon stats-icon">
             </div>
           </a>
+          <a href="/sotd" class="taskbar-app-btn" data-portal="sotd" aria-label="Song of the Day">
+            <span class="taskbar-tooltip">Song of the Day</span>
+            <div class="app-btn-plate">
+              <img src="assets/icons/aero/calendar.png" alt="Song of the Day" class="win7-app-icon sotd-icon">
+            </div>
+          </a>
+          <a href="/crates" class="taskbar-app-btn" data-portal="crates" aria-label="7&quot; Crates">
+            <span class="taskbar-tooltip">7&quot; Crates</span>
+            <div class="app-btn-plate">
+              <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
+            </div>
+          </a>
+        <a href="/genres" class="taskbar-app-btn" data-portal="genres" aria-label="Genre Atlas">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
+          </div>
+        </a>
         </div>
       </div>
     </nav>
 
+    <!-- TOP 100 / TOP 50 EXPORT STUDIO MODAL -->
+    <div id="top100ExportStudioModal" class="sosa-modal-backdrop" style="display: none;">
+      <div class="window glass w7-modal-window export-studio-window" role="dialog" aria-modal="true" aria-labelledby="top100ExportStudioTitle">
+        <div class="title-bar">
+          <div class="title-bar-text" id="top100ExportStudioTitle">
+            <i class='bx bx-camera' style="color: #059669; vertical-align: middle; margin-right: 4px;"></i> Export Studio — Top 100 &amp; Top 50
+          </div>
+          <div class="title-bar-controls">
+            <button type="button" id="closeTop100ExportStudioBtn" aria-label="Close" class="is-close"></button>
+          </div>
+        </div>
+        <div class="window-body export-studio-body">
+          <div class="export-studio-toolbar">
+            <div class="export-control-group">
+              <span class="export-control-label">List</span>
+              <div class="export-segmented" role="group" aria-label="Export List">
+                <button type="button" class="export-seg-btn is-active" data-top-export-dataset="albums" aria-pressed="true">
+                  <i class='bx bx-disc'></i> Top 100 Albums
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-dataset="artists" aria-pressed="false">
+                  <i class='bx bx-microphone'></i> Top 50 Artists
+                </button>
+              </div>
+            </div>
+
+            <div class="export-control-group">
+              <span class="export-control-label">Theme</span>
+              <div class="export-segmented" role="group" aria-label="Export Theme">
+                <button type="button" class="export-seg-btn is-active" data-top-export-theme="aero" aria-pressed="true">
+                  <i class='bx bx-window'></i> Aero Liner Notes
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-theme="terminal" aria-pressed="false">
+                  <i class='bx bx-terminal'></i> Retro CRT
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-theme="editorial" aria-pressed="false">
+                  <i class='bx bx-book-open'></i> Editorial Print
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-theme="obsidian" aria-pressed="false">
+                  <i class='bx bx-moon'></i> Obsidian
+                </button>
+              </div>
+            </div>
+
+            <div class="export-control-group">
+              <span class="export-control-label">Format</span>
+              <div class="export-segmented" role="group" aria-label="Export Format">
+                <button type="button" class="export-seg-btn is-active" data-top-export-format="poster" aria-pressed="true">
+                  <i class='bx bx-grid-alt'></i> Full Poster
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-format="topster" aria-pressed="false">
+                  <i class='bx bx-layout'></i> Tiered Topster
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-format="square" aria-pressed="false">
+                  <i class='bx bx-square'></i> Square 1:1
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-format="story" aria-pressed="false">
+                  <i class='bx bx-mobile-alt'></i> Story 9:16
+                </button>
+                <button type="button" class="export-seg-btn" data-top-export-format="wallpaper" aria-pressed="false">
+                  <i class='bx bx-desktop'></i> Wallpaper 16:9
+                </button>
+              </div>
+            </div>
+
+            <div class="export-control-group">
+              <span class="export-control-label">Count</span>
+              <div class="export-count-slider-wrap">
+                <input type="range" id="top100ExportCountSlider" class="export-count-slider" min="3" max="100" value="100" aria-label="Number of items to include">
+                <span id="top100ExportCountValue" class="export-count-value">100</span>
+              </div>
+              <button type="button" id="top100ExportLegendToggle" class="export-toggle-chip is-active" aria-pressed="true">
+                <i class='bx bx-list-ol'></i> Ranked Legend
+              </button>
+              <button type="button" id="top100ExportRanksToggle" class="export-toggle-chip is-active" aria-pressed="true">
+                <i class='bx bx-hash'></i> Rank Badges
+              </button>
+              <button type="button" id="top100ExportHeaderToggle" class="export-toggle-chip is-active" aria-pressed="true" title="Show or hide poster title header">
+                <i class='bx bx-heading'></i> Title
+              </button>
+              <button type="button" id="top100ExportFooterToggle" class="export-toggle-chip is-active" aria-pressed="true" title="Show or hide poster footer">
+                <i class='bx bx-dock-bottom'></i> Footer
+              </button>
+              <button type="button" id="top100ExportArtistMetaToggle" class="export-toggle-chip is-active" aria-pressed="true" style="display: none;" title="Show artist name, average rating, and spin count below each portrait">
+                <i class='bx bx-user-pin'></i> Artist Labels
+              </button>
+            </div>
+          </div>
+
+          <div class="export-stage-shell">
+            <div class="export-preview-stage" id="top100ExportPreviewStage">
+              <div class="export-preview-loading" id="top100ExportPreviewLoading" style="display: none;">
+                <span class="w7-spinner"></span>
+                <span>Rendering high-DPI covers &amp; typography...</span>
+              </div>
+              <div class="export-canvas-frame">
+                <canvas id="top100ExportPreviewCanvas" class="export-preview-canvas" aria-label="Live Top 100 export preview"></canvas>
+              </div>
+            </div>
+            <div class="export-zoom-hud" aria-label="Preview zoom controls">
+              <button type="button" id="top100ZoomOutBtn" class="export-zoom-btn" title="Zoom out" aria-label="Zoom out"><i class='bx bx-minus'></i></button>
+              <span id="top100ZoomReadout" class="export-zoom-readout">Fit</span>
+              <button type="button" id="top100ZoomInBtn" class="export-zoom-btn" title="Zoom in" aria-label="Zoom in"><i class='bx bx-plus'></i></button>
+              <span class="export-zoom-sep" aria-hidden="true"></span>
+              <button type="button" id="top100ZoomFitBtn" class="export-zoom-btn is-active" title="Fit to viewport">Fit</button>
+              <button type="button" id="top100Zoom100Btn" class="export-zoom-btn" title="Actual size (100%)">100%</button>
+            </div>
+          </div>
+
+          <div class="export-studio-footer">
+            <div class="export-dim-readout" id="top100ExportDimReadout">Preparing chart...</div>
+            <div class="export-studio-actions">
+              <button type="button" id="top100ExportOpenTabBtn" class="aero-command-btn export-secondary-btn" title="Open full-resolution PNG in a new tab">
+                <i class='bx bx-link-external'></i> Open in Tab
+              </button>
+              <button type="button" id="top100ExportCopyBtn" class="aero-command-btn export-secondary-btn">
+                <i class='bx bx-copy'></i> Copy Image
+              </button>
+              <button type="button" id="top100ExportDownloadBtn" class="aero-command-btn export-primary-btn">
+                <i class='bx bx-download'></i> Download PNG
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Scripts -->
-    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
-    <script src="assets/js/sosaspins.js?v=20261119a"></script>
-    <script src="assets/js/dock.js?v=20261119b"></script>
-    <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
+    <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+<script src="assets/js/sosa-shared.js?v=20261223a"></script>
+<script src="assets/js/aero-select.js?v=20261219a" defer></script>
+    <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
+    <script src="assets/js/sosaspins.js?v=20261225a"></script>
+
+    <script src="assets/js/dock.js?v=20261219a"></script>
+    <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

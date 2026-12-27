@@ -11,7 +11,7 @@ CREATE TABLE public.articles (
   categories TEXT[] NOT NULL DEFAULT '{}',
   read_time TEXT,
   review_rating NUMERIC(2,1),
-  authors JSONB NOT NULL DEFAULT '[{"name": "Sosa", "avatar_url": "assets/images/authors/sosaicon1.png"}]'::jsonb,
+  authors JSONB NOT NULL DEFAULT '[{"name": "Sosa", "avatar_url": "assets/images/authors/sosaicon2.jpg"}]'::jsonb,
   post_type TEXT NOT NULL DEFAULT 'standard' CHECK (post_type IN ('standard', 'sosa-study')),
   study_artist TEXT,
   study_album TEXT,

@@ -2,24 +2,36 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
   const R2_UPLOAD_ENDPOINT = localStorage.getItem("r2_upload_endpoint") || "https://upload.sosaspeaks.org/upload";
-  function isHostedAssetUrl(url) {
-    const u = String(url || "").trim();
-    return u.includes("assets.sosaspeaks.org") || u.includes("supabase.co/storage");
-  }
-  const LASTFM_API_KEY = localStorage.getItem("lastfm_api_key") || "54dae88eb8fc817f7745c41968fca582";
+  const SOSA_SHARED = window.SosaShared || {};
+  const isHostedAssetUrl = SOSA_SHARED.isHostedAssetUrl;
+  const normalizeLegacyStorageUrl = SOSA_SHARED.normalizeLegacyStorageUrl;
+  const getCoverThumbUrl = SOSA_SHARED.getCoverThumbUrl || ((u) => u);
 
   let sb = window.supabaseClient;
-  if (!sb && window.supabase) {
+  if (!sb && typeof window.createSosaSupabaseClient === "function") {
+    sb = window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } else if (!sb && window.supabase) {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     window.supabaseClient = sb;
   }
 
   // DOM References
   const topsterGrid = document.getElementById("topsterGrid");
+  const monthlyRecalSection = document.getElementById("monthlyRecalSection");
+  const MAX_MONTHLY_ALBUMS = 36;
   const monthFilterButtons = document.querySelectorAll(".post-filter .filter-item[data-month]");
   const counterEl = document.getElementById("completedCounter");
   const percentEl = document.getElementById("completedPercent");
   const progressFill = document.getElementById("progressFill");
+  const progressBox = document.getElementById("challengeProgressBox");
+  const progressExpandBtn = document.getElementById("progressExpandBtn");
+  const progressExtraEl = document.getElementById("challengeProgressExtra");
+  const monthElapsedLabelEl = document.getElementById("monthElapsedLabel");
+  const monthElapsedPercentEl = document.getElementById("monthElapsedPercent");
+  const monthElapsedFillEl = document.getElementById("monthElapsedFill");
+  const paceLabelEl = document.getElementById("paceLabel");
+  const pacePercentEl = document.getElementById("pacePercent");
+  const paceFillEl = document.getElementById("paceFill");
   const progressSubtitle = document.getElementById("progressSubtitle");
   const adminTriggerBtn = document.getElementById("adminTriggerBtn");
   const adminLockIcon = document.getElementById("adminLockIcon");
@@ -45,7 +57,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       themeToggleBtn.classList.remove("bx-sun");
       themeToggleBtn.classList.add("bx-moon");
       themeToggleBtn.setAttribute("aria-pressed", "false");
-      localStorage.setItem("darkMode", null);
+      try { localStorage.removeItem("darkMode"); } catch (_) {}
     };
 
     if (darkMode === "enabled") {
@@ -65,20 +77,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Native Supabase Authentication State
+  const isFullAdminSession = (sess) =>
+    typeof window.sosaIsFullAdminSession === "function"
+      ? window.sosaIsFullAdminSession(sess)
+      : !!sess;
+
   let isAdmin = false;
   let isDataLoaded = false;
   let activeMonth = "";
   if (sb && sb.auth) {
     try {
       const { data: { session } } = await sb.auth.getSession();
-      isAdmin = !!session;
+      isAdmin = isFullAdminSession(session);
       updateAdminVisibility();
     } catch (e) {
       console.warn("Auth getSession error:", e);
     }
 
     sb.auth.onAuthStateChange((_event, newSession) => {
-      isAdmin = !!newSession;
+      const nextAdmin = isFullAdminSession(newSession);
+      if (nextAdmin === isAdmin) return;
+      isAdmin = nextAdmin;
       updateAdminVisibility();
       if (isDataLoaded && typeof renderGrid === "function") renderGrid();
     });
@@ -98,15 +117,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const backlogSearchSummaryBar = document.getElementById("backlogSearchSummaryBar");
   let backlogSearchQuery = "";
 
-  function escapeHtml(str) {
-    if (str === null || str === undefined) return "";
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
+  const escapeHtml = SOSA_SHARED.escapeHtml;
 
   function normalizeSearchText(str) {
     if (!str) return "";
@@ -122,6 +133,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const closeDetailModal = document.getElementById("closeDetailModal");
   const modalBody = document.getElementById("modalAlbumBody");
   const statusBarSelection = document.getElementById("statusBarSelection");
+  const statusBarDuration = document.getElementById("statusBarDuration");
   const statusBarStatus = document.getElementById("statusBarStatus");
 
   // Admin Add / Edit Modal
@@ -129,12 +141,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const closeAddModal = document.getElementById("closeAddModal");
   const addAlbumForm = document.getElementById("addAlbumForm");
   const editEntryId = document.getElementById("editEntryId");
-  const fetchCoverBtn = document.getElementById("fetchCoverBtn");
-  const fetchSpinCoverBtn = document.getElementById("fetchSpinCoverBtn");
   const addPreviewImg = document.getElementById("addPreviewImg");
   const addArtist = document.getElementById("addArtist");
   const addTitle = document.getElementById("addTitle");
   const addCoverUrl = document.getElementById("addCoverUrl");
+  const addReleaseType = document.getElementById("addReleaseType");
   const addRuntime = document.getElementById("addRuntime");
   const addRymRating = document.getElementById("addRymRating");
   const addReleaseYear = document.getElementById("addReleaseYear");
@@ -144,9 +155,29 @@ document.addEventListener("DOMContentLoaded", async () => {
   const customMonthTriggerText = document.getElementById("customMonthTriggerText");
   const customMonthMenu = document.getElementById("customMonthMenu");
   const submitAddAlbumBtn = document.getElementById("submitAddAlbumBtn");
-  const artCandidatesContainer = document.getElementById("artCandidatesContainer");
-  const artThumbnailsRow = document.getElementById("artThumbnailsRow");
   const FALLBACK_PLACEHOLDER = "assets/images/spins/placeholder.png";
+
+  const CANONICAL_RELEASE_TYPES = ["Album", "EP", "Single", "Mixtape", "Music Video", "Extra"];
+  function normalizeChallengeReleaseType(rawVal) {
+    const cleaned = String(rawVal || "").trim();
+    if (!cleaned) return "Album";
+    const lower = cleaned.toLowerCase();
+    const canonical = CANONICAL_RELEASE_TYPES.find(t => t.toLowerCase() === lower);
+    if (canonical) return canonical;
+    if (lower === "ep") return "EP";
+    return cleaned;
+  }
+  function resolveChallengeReleaseType(album, matchSpin = null, priorSpin = null) {
+    const matchType = matchSpin && matchSpin.type ? String(matchSpin.type).trim() : "";
+    const albumType = album && album.type ? String(album.type).trim() : "";
+    const localType = (album && album.id !== undefined && album.id !== null)
+      ? String(getLocalChallengeTypes()[album.id] || "").trim()
+      : "";
+    const priorType = priorSpin && priorSpin.type ? String(priorSpin.type).trim() : "";
+    // Explicit album.type (when non-default) or logged spin match.type take priority
+    const chosen = matchType || albumType || localType || priorType || "Album";
+    return normalizeChallengeReleaseType(chosen);
+  }
 
   // Recalibrate / Relisten Controls & Storage
   const recalibrateFilterBar = document.getElementById("recalibrateFilterBar");
@@ -156,27 +187,160 @@ document.addEventListener("DOMContentLoaded", async () => {
   const relistenFieldsContainer = document.getElementById("relistenFieldsContainer");
   let activeRelistenReason = "all";
 
-  const RELISTEN_REASONS = [
-    "Memory Fog",
-    "Perspective Shift",
-    "Tunnel Vision",
-    "Second Chance",
-    "Time Capsule",
-    "Ill-Timed",
-    "Discography Run",
-    "Slow Burn"
+  const RELISTEN_REASON_META = [
+    { value: "Hazy", icon: "bx-cloud", desc: "Forgot it; need a refresher" },
+    { value: "Longevity", icon: "bx-time-five", desc: "Old favorite; seeing if it holds up" },
+    { value: "Fresh Ears", icon: "bx-headphone", desc: "Tastes shifted or second chance" },
+    { value: "Deep Dive", icon: "bx-layer", desc: "Beyond singles or catalog run" },
+    { value: "On the Cusp", icon: "bx-trending-up", desc: "Close to a higher tier; needs another spin to click" }
   ];
 
+  const RELISTEN_REASONS = RELISTEN_REASON_META.map(r => r.value);
+
+  function getRelistenReasonMeta(val) {
+    const norm = normalizeRelistenReason(val);
+    return RELISTEN_REASON_META.find(r => r.value.toLowerCase() === norm.toLowerCase()) || RELISTEN_REASON_META[0];
+  }
+
+  function closeAllRelistenReasonDropdowns(exceptEl = null) {
+    document.querySelectorAll(".recal-reason-dd.is-open").forEach(dd => {
+      if (dd === exceptEl) return;
+      dd.classList.remove("is-open", "is-dropup");
+      const trig = dd.querySelector(".recal-reason-trigger");
+      const menu = dd.querySelector(".recal-reason-menu");
+      if (trig) trig.setAttribute("aria-expanded", "false");
+      if (menu) menu.hidden = true;
+    });
+  }
+
+  function syncRelistenReasonDropdown(hiddenOrDdEl) {
+    if (!hiddenOrDdEl) return;
+    const dd = hiddenOrDdEl.classList && hiddenOrDdEl.classList.contains("recal-reason-dd")
+      ? hiddenOrDdEl
+      : hiddenOrDdEl.closest(".recal-reason-dd");
+    if (!dd) return;
+    const hidden = dd.querySelector("input[type='hidden']");
+    const meta = getRelistenReasonMeta(hidden ? hidden.value : "Hazy");
+    if (hidden) hidden.value = meta.value;
+
+    const trigIco = dd.querySelector(".recal-reason-trigger .recal-reason-ico i");
+    const trigText = dd.querySelector(".recal-reason-trigger .recal-reason-trig-text");
+    if (trigIco) trigIco.className = `bx ${meta.icon}`;
+    if (trigText) trigText.textContent = meta.value;
+
+    dd.querySelectorAll(".recal-reason-opt").forEach(opt => {
+      const isSel = opt.getAttribute("data-value") === meta.value;
+      opt.classList.toggle("is-selected", isSel);
+      opt.setAttribute("aria-selected", isSel ? "true" : "false");
+    });
+  }
+
+  function initRelistenReasonDropdown(ddEl, { onChange } = {}) {
+    if (!ddEl || ddEl.dataset.recalDdBound === "1") {
+      syncRelistenReasonDropdown(ddEl);
+      return ddEl;
+    }
+    ddEl.dataset.recalDdBound = "1";
+    const hidden = ddEl.querySelector("input[type='hidden']");
+    const trigger = ddEl.querySelector(".recal-reason-trigger");
+    const menu = ddEl.querySelector(".recal-reason-menu");
+    if (!hidden || !trigger || !menu) return ddEl;
+
+    const currentMeta = getRelistenReasonMeta(hidden.value);
+    hidden.value = currentMeta.value;
+
+    menu.innerHTML = RELISTEN_REASON_META.map(item => `
+      <button type="button" class="recal-reason-opt${item.value === currentMeta.value ? " is-selected" : ""}" role="option" data-value="${escapeHtml(item.value)}" aria-selected="${item.value === currentMeta.value ? "true" : "false"}">
+        <span class="recal-reason-ico"><i class='bx ${item.icon}' aria-hidden="true"></i></span>
+        <span class="recal-reason-opt-body">
+          <span class="recal-reason-opt-title">${escapeHtml(item.value)}</span>
+          <span class="recal-reason-opt-desc">${escapeHtml(item.desc)}</span>
+        </span>
+        <i class='bx bx-check recal-reason-check' aria-hidden="true"></i>
+      </button>
+    `).join("");
+
+    const openMenu = () => {
+      closeAllRelistenReasonDropdowns(ddEl);
+      menu.hidden = false;
+      const rect = trigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      ddEl.classList.toggle("is-dropup", spaceBelow < 260 && rect.top > spaceBelow);
+      ddEl.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+    };
+
+    const closeMenu = () => {
+      ddEl.classList.remove("is-open", "is-dropup");
+      trigger.setAttribute("aria-expanded", "false");
+      menu.hidden = true;
+    };
+
+    const selectValue = (val) => {
+      const meta = getRelistenReasonMeta(val);
+      hidden.value = meta.value;
+      syncRelistenReasonDropdown(ddEl);
+      closeMenu();
+      hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      if (typeof onChange === "function") onChange(meta.value);
+    };
+
+    trigger.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ddEl.classList.contains("is-open")) closeMenu();
+      else openMenu();
+    });
+
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const idx = RELISTEN_REASONS.indexOf(getRelistenReasonMeta(hidden.value).value);
+        const dir = e.key === "ArrowDown" ? 1 : -1;
+        const nextIdx = (idx + dir + RELISTEN_REASONS.length) % RELISTEN_REASONS.length;
+        selectValue(RELISTEN_REASONS[nextIdx]);
+      } else if (e.key === "Escape") {
+        closeMenu();
+      }
+    });
+
+    menu.addEventListener("click", (e) => {
+      const opt = e.target.closest(".recal-reason-opt");
+      if (!opt) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selectValue(opt.getAttribute("data-value"));
+      trigger.focus();
+    });
+
+    syncRelistenReasonDropdown(ddEl);
+    return ddEl;
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".recal-reason-dd")) {
+      closeAllRelistenReasonDropdowns();
+    }
+  });
+
   const REASON_MIGRATION_MAP = {
-    "single-track lock": "Tunnel Vision",
-    "nostalgia check": "Time Capsule",
-    "acquired taste": "Slow Burn",
-    "vibe mismatch": "Ill-Timed",
-    "format upgrade": "Perspective Shift"
+    "memory fog": "Hazy",
+    "time capsule": "Longevity",
+    "nostalgia check": "Longevity",
+    "perspective shift": "Fresh Ears",
+    "second chance": "Fresh Ears",
+    "ill-timed": "Fresh Ears",
+    "slow burn": "Fresh Ears",
+    "acquired taste": "Fresh Ears",
+    "vibe mismatch": "Fresh Ears",
+    "format upgrade": "Fresh Ears",
+    "tunnel vision": "Deep Dive",
+    "discography run": "Deep Dive",
+    "single-track lock": "Deep Dive"
   };
 
   function normalizeRelistenReason(rawReason) {
-    if (!rawReason) return "Memory Fog";
+    if (!rawReason) return "Hazy";
     const trimmed = String(rawReason).trim();
     const lower = trimmed.toLowerCase();
     if (REASON_MIGRATION_MAP[lower]) {
@@ -186,13 +350,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     return match || trimmed;
   }
 
+  initRelistenReasonDropdown(document.getElementById("addRelistenReasonDropdown"));
+
   const LOCAL_RELISTEN_KEY = "sosa_challenge_relisten_meta";
+  let _localRelistenMetaCache = null;
 
   function getLocalRelistenMeta() {
+    if (_localRelistenMetaCache) return _localRelistenMetaCache;
     try {
-      return JSON.parse(localStorage.getItem(LOCAL_RELISTEN_KEY) || "{}");
+      _localRelistenMetaCache = JSON.parse(localStorage.getItem(LOCAL_RELISTEN_KEY) || "{}") || {};
+      return _localRelistenMetaCache;
     } catch (e) {
-      return {};
+      _localRelistenMetaCache = {};
+      return _localRelistenMetaCache;
     }
   }
 
@@ -210,6 +380,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
       if (changed) {
+        _localRelistenMetaCache = map;
         localStorage.setItem(LOCAL_RELISTEN_KEY, JSON.stringify(map));
       }
     } catch (e) {}
@@ -220,25 +391,107 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const map = getLocalRelistenMeta();
       map[albumId] = { ...(map[albumId] || {}), ...meta };
+      _localRelistenMetaCache = map;
       localStorage.setItem(LOCAL_RELISTEN_KEY, JSON.stringify(map));
     } catch (e) {}
   }
 
-  function parseLogDate(dateStr) {
-    if (!dateStr) return 0;
-    const raw = String(dateStr).trim();
-    const parts = raw.split("/");
-    if (parts.length === 3) {
-      const month = parseInt(parts[0], 10) - 1;
-      const day = parseInt(parts[1], 10);
-      let year = parseInt(parts[2], 10);
-      if (!isNaN(month) && !isNaN(day) && !isNaN(year)) {
-        if (year < 100) year += 2000;
-        return new Date(year, month, day).getTime();
+  const parseLogDate = SOSA_SHARED.parseLogDate;
+
+  function applyProgressExpandedState(expanded) {
+    if (!progressBox) return;
+    progressBox.classList.toggle("is-expanded", !!expanded);
+    if (progressExpandBtn) {
+      progressExpandBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+      progressExpandBtn.title = expanded
+        ? "Hide month elapsed & projected pace"
+        : "Show month elapsed & projected pace";
+    }
+    if (progressExtraEl) {
+      progressExtraEl.setAttribute("aria-hidden", expanded ? "false" : "true");
+    }
+  }
+
+  if (progressExpandBtn && progressBox) {
+    const savedExpanded = localStorage.getItem("challenge_progress_expanded") === "1";
+    applyProgressExpandedState(savedExpanded);
+    progressExpandBtn.addEventListener("click", () => {
+      const next = !progressBox.classList.contains("is-expanded");
+      applyProgressExpandedState(next);
+      try {
+        localStorage.setItem("challenge_progress_expanded", next ? "1" : "0");
+      } catch (_) {}
+    });
+  }
+
+  function updateCurrentMonthMetrics({ isCurrentCalendarMonth, list, completedCount, total, now }) {
+    if (!isCurrentCalendarMonth) return;
+
+    const year = now.getFullYear();
+    const monthIdx = now.getMonth();
+    const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+    const dayOfMonth = now.getDate();
+    const elapsedDaysExact = Math.max(
+      0.01,
+      (dayOfMonth - 1) + (now.getHours() * 60 + now.getMinutes()) / 1440
+    );
+    const monthPct = Math.min(100, Math.max(1, Math.round((elapsedDaysExact / daysInMonth) * 100)));
+
+    if (monthElapsedLabelEl) {
+      monthElapsedLabelEl.textContent = `Month Elapsed (Day ${dayOfMonth} / ${daysInMonth})`;
+    }
+    if (monthElapsedPercentEl) {
+      monthElapsedPercentEl.textContent = `${monthPct}%`;
+    }
+    if (monthElapsedFillEl) {
+      monthElapsedFillEl.style.width = `${monthPct}%`;
+    }
+
+    const monthStartMs = new Date(year, monthIdx, 1).getTime();
+    const monthEndMs = new Date(year, monthIdx + 1, 1).getTime();
+    let completedThisMonth = 0;
+
+    list.forEach(album => {
+      const spin = getMatchingSpin(album, isRecalEntry(album));
+      if (!spin) return;
+      const ts = parseLogDate(spin.log_date);
+      if (!ts || (ts >= monthStartMs && ts < monthEndMs)) {
+        completedThisMonth++;
+      }
+    });
+
+    const paceDenomDays = Math.max(1, elapsedDaysExact);
+    const remainingDays = Math.max(0, daysInMonth - elapsedDaysExact);
+    const dailyRate = completedThisMonth / paceDenomDays;
+    const projectedExact = completedCount + dailyRate * remainingDays;
+    const projectedCount = Math.min(total, Math.round(projectedExact));
+    const projectedPct = total > 0 ? Math.min(100, Math.round((projectedCount / total) * 100)) : 0;
+    const rateFormatted = dailyRate.toFixed(1).replace(/\.0$/, "");
+
+    if (paceLabelEl) {
+      if (total > 0 && completedCount >= total) {
+        paceLabelEl.textContent = `Pace: Complete (${total} / ${total})`;
+      } else if (total > 0 && projectedExact >= total) {
+        paceLabelEl.textContent = `Pace: All ${total} / ${total} (${rateFormatted}/day)`;
+      } else {
+        paceLabelEl.textContent = `Projected Pace: ~${projectedCount} / ${total} (${rateFormatted}/day)`;
+      }
+      paceLabelEl.title = `Based on ${completedThisMonth} completed this month over ${elapsedDaysExact.toFixed(1)} elapsed days`;
+    }
+    if (pacePercentEl) {
+      pacePercentEl.textContent = `${projectedPct}%`;
+    }
+    if (paceFillEl) {
+      paceFillEl.style.width = `${projectedPct}%`;
+      paceFillEl.classList.remove("is-on-pace", "is-close", "is-behind");
+      if (total > 0 && projectedCount >= total) {
+        paceFillEl.classList.add("is-on-pace");
+      } else if (total > 0 && projectedCount >= Math.round(total * 0.72)) {
+        paceFillEl.classList.add("is-close");
+      } else {
+        paceFillEl.classList.add("is-behind");
       }
     }
-    const parsed = Date.parse(raw);
-    return isNaN(parsed) ? 0 : parsed;
   }
 
   function isPendingRelistenStub(s) {
@@ -252,29 +505,64 @@ document.addEventListener("DOMContentLoaded", async () => {
     return s.relisten === true || s.relisten === "true" || !!s.rating_shift;
   }
 
+  let _albumSpinsIndex = null;
+  let _albumSpinsIndexRef = null;
+  let _albumSpinsIndexLen = -1;
+
+  function getAlbumSpinsIndex() {
+    if (_albumSpinsIndex && _albumSpinsIndexRef === loggedSpins && _albumSpinsIndexLen === loggedSpins.length) {
+      return _albumSpinsIndex;
+    }
+    const idx = new Map();
+    for (let i = 0; i < loggedSpins.length; i++) {
+      const s = loggedSpins[i];
+      if (!s || isPendingRelistenStub(s)) continue;
+      const sArtist = (s.artist || "").trim().toLowerCase();
+      const sTitle = (s.title || "").trim().toLowerCase();
+      if (!sArtist || !sTitle) continue;
+      const key = `${sArtist}::${sTitle}`;
+      let arr = idx.get(key);
+      if (!arr) {
+        arr = [];
+        idx.set(key, arr);
+      }
+      arr.push(s);
+    }
+    _albumSpinsIndex = idx;
+    _albumSpinsIndexRef = loggedSpins;
+    _albumSpinsIndexLen = loggedSpins.length;
+    return idx;
+  }
+
   function getAlbumSpins(album) {
     if (!album) return [];
     const aArtist = (album.artist || "").trim().toLowerCase();
     const aTitle = (album.title || "").trim().toLowerCase();
     if (!aArtist || !aTitle) return [];
-
-    return loggedSpins.filter(s => {
-      if (isPendingRelistenStub(s)) return false;
-      const sArtist = (s.artist || "").trim().toLowerCase();
-      const sTitle = (s.title || "").trim().toLowerCase();
-      return sArtist === aArtist && sTitle === aTitle;
-    });
+    return getAlbumSpinsIndex().get(`${aArtist}::${aTitle}`) || [];
   }
 
   function getPriorSpin(album) {
     return getAlbumSpins(album)[0] || null;
   }
 
+  function isRecalEntry(album) {
+    if (!album) return false;
+    const m = (album.month || "").toLowerCase().trim();
+    return m === "recalibrate" || m === "relisten" || !!album.relisten_reason || !!album.is_spin_source;
+  }
+
+  function isUnscheduledRecalEntry(album) {
+    if (!album) return false;
+    const m = (album.month || "").toLowerCase().trim();
+    return m === "recalibrate" || m === "relisten" || !!album.is_spin_source;
+  }
+
   function getMatchingSpin(album, isRecalContext) {
     if (!album) return null;
     const isRecal = isRecalContext !== undefined
       ? isRecalContext
-      : (activeMonth === "recalibrate" || activeMonth === "relisten" || (album.month || "").toLowerCase() === "recalibrate" || !!album.relisten_reason);
+      : (activeMonth === "recalibrate" || activeMonth === "relisten" || isRecalEntry(album));
 
     const spins = getAlbumSpins(album);
     if (!spins.length) return null;
@@ -288,6 +576,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     return spins[0];
   }
 
+  function getSpinTrackRatingsForAlbum(album) {
+    if (!album) return [];
+    const primary = getMatchingSpin(album);
+    const candidates = [primary, ...getAlbumSpins(album)].filter(Boolean);
+    for (const spin of candidates) {
+      if (Array.isArray(spin.track_ratings) && spin.track_ratings.length > 0) {
+        return spin.track_ratings
+          .filter(tr => tr && typeof tr === "object" && String(tr.title || "").trim())
+          .map(tr => ({
+            title: String(tr.title).trim(),
+            rating: tr.rating !== null && tr.rating !== undefined && tr.rating !== "" ? tr.rating : null,
+            url: tr.url ? String(tr.url).trim() : "",
+            duration: tr.duration ? String(tr.duration).trim() : "",
+            duration_sec: Number.isFinite(Number(tr.duration_sec)) && Number(tr.duration_sec) > 0
+              ? Math.round(Number(tr.duration_sec))
+              : null
+          }));
+      }
+    }
+    return [];
+  }
+
   function isAlbumDone(album, isRecalContext) {
     return !!getMatchingSpin(album, isRecalContext);
   }
@@ -296,7 +606,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (album.relisten_reason) return normalizeRelistenReason(album.relisten_reason);
     const local = getLocalRelistenMeta()[album.id];
     if (local && local.relisten_reason) return normalizeRelistenReason(local.relisten_reason);
-    return "Memory Fog";
+    return "Hazy";
   }
 
   function getAlbumPrevRating(album) {
@@ -325,40 +635,75 @@ document.addEventListener("DOMContentLoaded", async () => {
     return null;
   }
 
+  let _relistenEntriesCache = null;
+  let _relistenCacheBacklogRef = null;
+  let _relistenCacheBacklogLen = -1;
+  let _relistenCacheSpinsRef = null;
+  let _relistenCacheSpinsLen = -1;
+
   function getRelistenEntries() {
+    if (
+      _relistenEntriesCache &&
+      _relistenCacheBacklogRef === backlogEntries &&
+      _relistenCacheBacklogLen === backlogEntries.length &&
+      _relistenCacheSpinsRef === loggedSpins &&
+      _relistenCacheSpinsLen === loggedSpins.length
+    ) {
+      return _relistenEntriesCache;
+    }
+
+    // Only unscheduled Recalibrate queue entries live in the main Recalibrate tab
     const fromBacklog = backlogEntries.filter(item => {
-      const m = (item.month || "").toLowerCase();
-      return m === "recalibrate" || m === "relisten" || !!item.relisten_reason;
+      const m = (item.month || "").toLowerCase().trim();
+      return m === "recalibrate" || m === "relisten";
     });
 
-    const pendingSpins = loggedSpins.filter(s => {
-      return s.relisten_pending === true || (s.relisten === true && (s.rating === null || s.rating === undefined || s.rating === ""));
-    }).map(s => ({
-      id: `spin_${s.id}`,
-      artist: s.artist,
-      title: s.title,
-      release_year: s.year,
-      cover_url: s.cover_url,
-      runtime: s.runtime,
-      genres: s.genres,
-      secondary_genres: s.secondary_genres,
-      descriptors: s.descriptors,
-      month: "recalibrate",
-      relisten_reason: s.relisten_reason || "Perspective Shift",
-      prev_rating: (s.rating_shift && s.rating_shift.from) ? s.rating_shift.from : null,
-      is_spin_source: true
-    }));
+    const scheduledRecalKeys = new Set(
+      backlogEntries
+        .filter(item => !isUnscheduledRecalEntry(item) && isRecalEntry(item))
+        .map(item => `${(item.artist || "").toLowerCase().trim()}::${(item.title || "").toLowerCase().trim()}`)
+    );
+
+    const existingKeys = new Set(
+      fromBacklog
+        .filter(b => b.artist && b.title)
+        .map(b => `${b.artist.toLowerCase().trim()}::${b.title.toLowerCase().trim()}`)
+    );
 
     const list = [...fromBacklog];
-    pendingSpins.forEach(sp => {
-      const exists = list.some(b =>
-        b.artist && sp.artist && b.title && sp.title &&
-        b.artist.toLowerCase().trim() === sp.artist.toLowerCase().trim() &&
-        b.title.toLowerCase().trim() === sp.title.toLowerCase().trim()
-      );
-      if (!exists) list.push(sp);
-    });
+    for (let i = 0; i < loggedSpins.length; i++) {
+      const s = loggedSpins[i];
+      if (!(s.relisten_pending === true || (s.relisten === true && (s.rating === null || s.rating === undefined || s.rating === "")))) {
+        continue;
+      }
+      const spKey = `${(s.artist || "").toLowerCase().trim()}::${(s.title || "").toLowerCase().trim()}`;
+      if (scheduledRecalKeys.has(spKey) || existingKeys.has(spKey)) continue;
+      existingKeys.add(spKey);
+      list.push({
+        id: `spin_${s.id}`,
+        artist: s.artist,
+        title: s.title,
+        release_year: s.year,
+        cover_url: s.cover_url,
+        runtime: s.runtime,
+        genres: s.genres,
+        secondary_genres: s.secondary_genres,
+        descriptors: s.descriptors,
+        scenes: s.scenes,
+        movements: s.movements,
+        track_ratings: Array.isArray(s.track_ratings) ? s.track_ratings : [],
+        month: "recalibrate",
+        relisten_reason: s.relisten_reason || "Fresh Ears",
+        prev_rating: (s.rating_shift && s.rating_shift.from) ? s.rating_shift.from : null,
+        is_spin_source: true
+      });
+    }
 
+    _relistenEntriesCache = list;
+    _relistenCacheBacklogRef = backlogEntries;
+    _relistenCacheBacklogLen = backlogEntries.length;
+    _relistenCacheSpinsRef = loggedSpins;
+    _relistenCacheSpinsLen = loggedSpins.length;
     return list;
   }
 
@@ -382,6 +727,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     return fallbackYear ? parseInt(fallbackYear, 10) : 2026;
   }
 
+  function resolveBacklogMonthTabYear(monthKey, optionYear = null) {
+    const clean = String(monthKey || "").trim().toLowerCase();
+    if (!clean || clean === "recalibrate" || clean === "relisten") return 2026;
+    const tabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${clean}"]`);
+    const tabYear = tabBtn ? tabBtn.getAttribute("data-year") : null;
+    return resolveChallengeMonthYear(clean, optionYear || tabYear);
+  }
+
   function getInitialChallengeMonth() {
     const urlParams = new URLSearchParams(window.location.search);
     const urlTab = (urlParams.get("tab") || urlParams.get("month") || "").toLowerCase().trim();
@@ -391,7 +744,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return "recalibrate";
     }
     if (urlTab) return urlTab;
-    if (hash && MONTH_NAMES.some(m => m.toLowerCase() === hash)) return hash;
+    if (hash && (MONTH_NAMES.some(m => m.toLowerCase() === hash) || /^[a-z]+[-_ ]?(?:'|20)?\d{2,4}$/.test(hash))) return hash;
 
     const curMonth = MONTH_NAMES[new Date().getMonth()].toLowerCase();
     const existingTab = document.querySelector(`menu.w7-month-tabs button[data-month="${curMonth}"]`);
@@ -411,9 +764,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   let backlogEntries = [];
   let loggedSpins = [];
   const addNewMonthBtn = document.getElementById("addNewMonthBtn");
+  const monthTabsStripWrap = document.getElementById("monthTabsStripWrap");
   const monthTabsList = document.getElementById("monthTabsList");
+  const monthTabsScrollLeft = document.getElementById("monthTabsScrollLeft");
+  const monthTabsScrollRight = document.getElementById("monthTabsScrollRight");
   const monthPickerWrap = document.getElementById("monthPickerWrap");
   const monthPickerToggleBtn = document.getElementById("monthPickerToggleBtn");
+  const monthPickerCountBadge = document.getElementById("monthPickerCountBadge");
   const monthPickerPopover = document.getElementById("monthPickerPopover");
 
   function closeMonthPickerPopover() {
@@ -431,21 +788,46 @@ document.addEventListener("DOMContentLoaded", async () => {
       return t.getAttribute("data-tab-type") !== "relisten" && m !== "recalibrate" && m !== "relisten";
     });
 
-    const itemsHtml = monthlyTabs.map(btn => {
+    if (monthPickerCountBadge) {
+      if (monthlyTabs.length >= 6) {
+        monthPickerCountBadge.textContent = String(monthlyTabs.length);
+        monthPickerCountBadge.style.display = "inline-flex";
+      } else {
+        monthPickerCountBadge.style.display = "none";
+      }
+    }
+
+    // Group months by year chronologically
+    const groupsMap = new Map();
+    monthlyTabs.forEach(btn => {
       const m = (btn.getAttribute("data-month") || "").toLowerCase();
       const yr = resolveChallengeMonthYear(m, btn.getAttribute("data-year"));
-      const shortYr = String(yr).slice(-2);
-      const rawBase = m.replace(/[-_ ](?:'|20)?\d{2,4}$/, "");
-      const baseMonth = rawBase.charAt(0).toUpperCase() + rawBase.slice(1);
-      const popLabel = `${baseMonth} '${shortYr}`;
-      const count = backlogEntries.filter(e => (e.month || "").toLowerCase() === m).length;
-      const pillText = isAdmin ? `${count}/36` : `${count}`;
-      const isAct = m === activeMonth;
+      if (!groupsMap.has(yr)) groupsMap.set(yr, []);
+      groupsMap.get(yr).push({ btn, m, yr });
+    });
+
+    const sortedYears = Array.from(groupsMap.keys()).sort((a, b) => a - b);
+    const sectionsHtml = sortedYears.map(yr => {
+      const items = groupsMap.get(yr) || [];
+      const cellsHtml = items.map(({ m }) => {
+        const rawBase = m.replace(/[-_ ](?:'|20)?\d{2,4}$/, "");
+        const baseMonth = rawBase.charAt(0).toUpperCase() + rawBase.slice(1);
+        const shortMonth = baseMonth.slice(0, 3);
+        const count = backlogEntries.filter(e => (e.month || "").toLowerCase() === m).length;
+        const pillText = isAdmin ? `${count}/36` : `${count}`;
+        const isAct = m === activeMonth;
+        return `
+          <button type="button" class="pop-month-btn${isAct ? " is-active" : ""}" data-pick-month="${escapeHtml(m)}" role="menuitem" title="${escapeHtml(`${baseMonth} ${yr}`)}">
+            <span class="pop-month-name">${escapeHtml(shortMonth)}</span>
+            <span class="pop-month-pill">${escapeHtml(pillText)}</span>
+          </button>
+        `;
+      }).join("");
       return `
-        <button type="button" class="pop-month-btn${isAct ? " is-active" : ""}" data-pick-month="${escapeHtml(m)}" role="menuitem">
-          <span>${escapeHtml(popLabel)}</span>
-          <span class="pop-month-pill">${escapeHtml(pillText)}</span>
-        </button>
+        <div class="pop-year-section">
+          <div class="pop-year-heading">${escapeHtml(String(yr))}</div>
+          <div class="pop-year-grid">${cellsHtml}</div>
+        </div>
       `;
     }).join("");
 
@@ -454,7 +836,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span><i class='bx bx-calendar-event'></i> All Challenge Months</span>
         <span>${monthlyTabs.length} Total</span>
       </div>
-      ${itemsHtml}
+      <div class="pop-years-scroll">
+        ${sectionsHtml}
+      </div>
     `;
 
     monthPickerPopover.querySelectorAll(".pop-month-btn[data-pick-month]").forEach(itemBtn => {
@@ -477,7 +861,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       closeMonthPickerPopover();
     } else {
       renderMonthPickerPopover();
-      monthPickerPopover.style.display = "grid";
+      monthPickerPopover.style.display = "block";
       monthPickerToggleBtn.classList.add("is-open");
       monthPickerToggleBtn.setAttribute("aria-expanded", "true");
     }
@@ -530,7 +914,102 @@ document.addEventListener("DOMContentLoaded", async () => {
     targetEl.classList.add("is-view-transitioning");
   }
 
-  // Organizes monthly tabs into up to 2 overlapping physical folder rows (capped at 2 rows / 12 tabs)
+  // Single-row scrollable Win7 tab strip with Aero ‹ › buttons + edge fades
+  let hasInitialTabScrolled = false;
+
+  function updateMonthTabsScrollState() {
+    if (!monthTabsList) return;
+    const isRel = activeMonth === "recalibrate" || activeMonth === "relisten";
+    const maxScroll = Math.max(0, monthTabsList.scrollWidth - monthTabsList.clientWidth);
+    const hasOverflow = !isRel && maxScroll > 3;
+
+    if (monthTabsScrollLeft) {
+      monthTabsScrollLeft.style.display = hasOverflow ? "inline-flex" : "none";
+      const atStart = monthTabsList.scrollLeft <= 2;
+      monthTabsScrollLeft.disabled = atStart;
+      monthTabsScrollLeft.classList.toggle("is-disabled", atStart);
+    }
+    if (monthTabsScrollRight) {
+      monthTabsScrollRight.style.display = hasOverflow ? "inline-flex" : "none";
+      const atEnd = monthTabsList.scrollLeft >= maxScroll - 2;
+      monthTabsScrollRight.disabled = atEnd;
+      monthTabsScrollRight.classList.toggle("is-disabled", atEnd);
+    }
+    monthTabsList.classList.toggle("can-scroll-left", hasOverflow && monthTabsList.scrollLeft > 3);
+    monthTabsList.classList.toggle("can-scroll-right", hasOverflow && monthTabsList.scrollLeft < maxScroll - 3);
+  }
+
+  function scrollActiveMonthTabIntoView(behavior = "smooth") {
+    if (!monthTabsList) return;
+    const isRel = activeMonth === "recalibrate" || activeMonth === "relisten";
+    if (isRel) {
+      monthTabsList.scrollLeft = 0;
+      updateMonthTabsScrollState();
+      return;
+    }
+    const activeTab = monthTabsList.querySelector(`button[role="tab"][data-month="${CSS.escape(activeMonth)}"]`) ||
+      monthTabsList.querySelector('button[role="tab"].active');
+    if (!activeTab) {
+      updateMonthTabsScrollState();
+      return;
+    }
+    const listRect = monthTabsList.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    const currentScroll = monthTabsList.scrollLeft;
+    const tabLeft = tabRect.left - listRect.left + currentScroll;
+    const tabRight = tabLeft + tabRect.width;
+    const viewWidth = monthTabsList.clientWidth;
+    const pad = 28;
+
+    let nextScroll = currentScroll;
+    if (tabLeft < currentScroll + pad) {
+      nextScroll = Math.max(0, tabLeft - pad);
+    } else if (tabRight > currentScroll + viewWidth - pad) {
+      nextScroll = Math.max(0, tabRight - viewWidth + pad);
+    }
+    if (Math.abs(nextScroll - currentScroll) > 1) {
+      monthTabsList.scrollTo({ left: nextScroll, behavior });
+    }
+    updateMonthTabsScrollState();
+  }
+
+  if (monthTabsScrollLeft) {
+    monthTabsScrollLeft.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (!monthTabsList) return;
+      const step = Math.max(180, Math.round(monthTabsList.clientWidth * 0.65));
+      monthTabsList.scrollBy({ left: -step, behavior: "smooth" });
+    });
+  }
+
+  if (monthTabsScrollRight) {
+    monthTabsScrollRight.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (!monthTabsList) return;
+      const step = Math.max(180, Math.round(monthTabsList.clientWidth * 0.65));
+      monthTabsList.scrollBy({ left: step, behavior: "smooth" });
+    });
+  }
+
+  if (monthTabsList) {
+    monthTabsList.addEventListener("scroll", updateMonthTabsScrollState, { passive: true });
+    monthTabsList.addEventListener("wheel", (e) => {
+      if (monthTabsList.scrollWidth <= monthTabsList.clientWidth + 3) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        monthTabsList.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    if (typeof ResizeObserver === "function") {
+      const tabResizeObs = new ResizeObserver(() => updateMonthTabsScrollState());
+      tabResizeObs.observe(monthTabsList);
+      if (monthTabsStripWrap) tabResizeObs.observe(monthTabsStripWrap);
+    }
+    window.addEventListener("resize", updateMonthTabsScrollState, { passive: true });
+  }
+
+  // Ensures monthly tabs stay flat inside the single-row strip & scrolls active tab into view
   function layoutFolderTabRows(forceRebuild = false) {
     if (!monthTabsList) return;
     const allTabs = Array.from(monthTabsList.querySelectorAll('button[role="tab"]'));
@@ -541,70 +1020,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     allTabs.forEach(tab => {
       const m = (tab.getAttribute("data-month") || "").toLowerCase().trim();
       const isRel = tab.getAttribute("data-tab-type") === "relisten" || m === "recalibrate" || m === "relisten";
-      if (isRel) {
-        relistenTabs.push(tab);
-      } else {
-        monthlyTabs.push(tab);
-      }
+      if (isRel) relistenTabs.push(tab);
+      else monthlyTabs.push(tab);
     });
 
-    const MAX_PER_ROW = 6;
-    const MAX_VISIBLE = MAX_PER_ROW * 2; // Capped at 2 rows (12 tabs)
-    const targetMonth = (activeMonth === "recalibrate" || activeMonth === "relisten")
-      ? (lastActiveChallengeMonth || "october")
-      : activeMonth;
-
-    let windowStart = 0;
-    if (monthlyTabs.length > MAX_VISIBLE) {
-      const activeIdx = monthlyTabs.findIndex(t => (t.getAttribute("data-month") || "").toLowerCase().trim() === targetMonth);
-      if (activeIdx === -1 || activeIdx >= monthlyTabs.length - MAX_VISIBLE) {
-        windowStart = monthlyTabs.length - MAX_VISIBLE;
+    if (monthPickerCountBadge) {
+      if (monthlyTabs.length >= 6) {
+        monthPickerCountBadge.textContent = String(monthlyTabs.length);
+        monthPickerCountBadge.style.display = "inline-flex";
       } else {
-        windowStart = Math.max(0, Math.min(activeIdx - (MAX_PER_ROW - 1), monthlyTabs.length - MAX_VISIBLE));
+        monthPickerCountBadge.style.display = "none";
       }
     }
-    const visibleTabs = monthlyTabs.slice(windowStart, windowStart + MAX_VISIBLE);
-    const visibleSet = new Set(visibleTabs);
-    const hiddenTabs = monthlyTabs.filter(t => !visibleSet.has(t));
 
-    const sig = visibleTabs.map(t => t.getAttribute("data-month")).join("|") +
-      "::" + hiddenTabs.map(t => t.getAttribute("data-month")).join("|");
-    if (!forceRebuild && monthTabsList._folderLayoutSig === sig && monthTabsList.querySelector(".folder-tab-row")) {
-      return;
-    }
-    monthTabsList._folderLayoutSig = sig;
-
-    // Clear existing row wrappers while preserving tab buttons
-    monthTabsList.innerHTML = "";
-
-    if (visibleTabs.length <= MAX_PER_ROW) {
-      const frontRow = document.createElement("div");
-      frontRow.className = "folder-tab-row is-front-row is-single-row";
-      visibleTabs.forEach(t => frontRow.appendChild(t));
-      relistenTabs.forEach(t => frontRow.appendChild(t));
-      monthTabsList.appendChild(frontRow);
-    } else {
-      const backRow = document.createElement("div");
-      backRow.className = "folder-tab-row is-back-row";
-      const frontRow = document.createElement("div");
-      frontRow.className = "folder-tab-row is-front-row";
-
-      const backCount = Math.floor(visibleTabs.length / 2);
-      visibleTabs.slice(0, backCount).forEach(t => backRow.appendChild(t));
-      visibleTabs.slice(backCount).forEach(t => frontRow.appendChild(t));
-      relistenTabs.forEach(t => frontRow.appendChild(t));
-
-      monthTabsList.appendChild(backRow);
-      monthTabsList.appendChild(frontRow);
+    const sig = monthlyTabs.map(t => t.getAttribute("data-month")).join("|");
+    const hasLegacyWrapper = !!monthTabsList.querySelector(".folder-tab-row");
+    if (forceRebuild || hasLegacyWrapper || monthTabsList._folderLayoutSig !== sig) {
+      monthTabsList._folderLayoutSig = sig;
+      monthTabsList.innerHTML = "";
+      monthlyTabs.forEach(t => monthTabsList.appendChild(t));
+      relistenTabs.forEach(t => monthTabsList.appendChild(t));
     }
 
-    if (hiddenTabs.length) {
-      const overflowHiddenRow = document.createElement("div");
-      overflowHiddenRow.className = "folder-tab-row is-overflow-hidden";
-      overflowHiddenRow.style.display = "none";
-      hiddenTabs.forEach(t => overflowHiddenRow.appendChild(t));
-      monthTabsList.appendChild(overflowHiddenRow);
-    }
+    requestAnimationFrame(() => {
+      scrollActiveMonthTabIntoView(hasInitialTabScrolled ? "smooth" : "auto");
+      hasInitialTabScrolled = true;
+    });
   }
 
   // Redo / Recalibrate Queue Toggle Control
@@ -646,6 +1087,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         recalibrateTabBtn.title = "";
       }
     }
+
+    requestAnimationFrame(() => {
+      if (isRel) {
+        if (monthTabsList) monthTabsList.scrollLeft = 0;
+        updateMonthTabsScrollState();
+      } else {
+        scrollActiveMonthTabIntoView("auto");
+      }
+    });
 
     // Hide + New Month & Calendar Picker button while Recalibrate is active
     if (addNewMonthBtn) {
@@ -696,14 +1146,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (header) {
     window.addEventListener("scroll", () => {
       header.classList.toggle("shadow", window.scrollY > 0);
-    });
+    }, { passive: true });
 
     window.addEventListener("hashchange", () => {
       const hash = (window.location.hash || "").replace("#", "").toLowerCase().trim();
       if (hash === "recalibrate" || hash === "relisten") {
         setActiveMonthTab("recalibrate");
         renderGrid();
-      } else if (hash && MONTH_NAMES.some(m => m.toLowerCase() === hash)) {
+      } else if (hash && (MONTH_NAMES.some(m => m.toLowerCase() === hash) || document.querySelector(`menu.w7-month-tabs button[data-month="${hash}"]`))) {
         setActiveMonthTab(hash);
         renderGrid();
       }
@@ -716,12 +1166,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return val.split(",").map(s => s.trim()).filter(Boolean);
   }
 
-  function safeToArray(val) {
-    if (!val) return [];
-    if (Array.isArray(val)) return val.map(x => String(x).trim()).filter(Boolean);
-    if (typeof val === "string") return val.split(",").map(x => x.trim()).filter(Boolean);
-    return [String(val).trim()];
-  }
+  const safeToArray = SOSA_SHARED.safeToArray;
 
   function parseFavTracks(raw) {
     if (!raw) return [];
@@ -758,13 +1203,107 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Dynamic Suggestion Pool Getters
-  function getLiveGenrePool() {
-    const set = new Set();
-    [...backlogEntries, ...loggedSpins].forEach(item => {
-      safeToArray(item.genres).forEach(g => set.add(g));
-      safeToArray(item.secondary_genres).forEach(g => set.add(g));
+  function highlightAutocompleteMatch(text, query) {
+    const safeText = escapeHtml(text);
+    const q = String(query || "").trim();
+    if (!q) return safeText;
+    const lowerText = text.toLowerCase();
+    const lowerQ = q.toLowerCase();
+    const idx = lowerText.indexOf(lowerQ);
+    if (idx === -1) return safeText;
+    const before = escapeHtml(text.slice(0, idx));
+    const match = escapeHtml(text.slice(idx, idx + q.length));
+    const after = escapeHtml(text.slice(idx + q.length));
+    return `${before}<mark class="ac-match-hl">${match}</mark>${after}`;
+  }
+
+  // Issue #119: Backlog Search Bar Autocomplete Pool (Artists, Genres, Descriptors, Scenes & Movements from Challenge Backlog)
+  function getBacklogSearchAutocompletePool() {
+    const artistMap = new Map();
+    const genreMap = new Map();
+    const descriptorMap = new Map();
+    const sceneMap = new Map();
+    const movementMap = new Map();
+    const addMapCount = (map, rawVal, kind) => {
+      const label = String(rawVal || "").trim();
+      if (!label) return;
+      const key = label.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { label, kind, total: 0 });
+      }
+      map.get(key).total += 1;
+    };
+    const entries = typeof getAllSearchableBacklogEntries === "function"
+      ? getAllSearchableBacklogEntries()
+      : backlogEntries;
+    entries.forEach(entry => {
+      addMapCount(artistMap, entry.artist, "Artist");
+      const seenGenres = new Set();
+      [...safeToArray(entry.genres), ...safeToArray(entry.secondary_genres)].forEach(g => {
+        const clean = String(g || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenGenres.has(k)) {
+          seenGenres.add(k);
+          addMapCount(genreMap, clean, "Genre");
+        }
+      });
+      const seenDescriptors = new Set();
+      safeToArray(entry.descriptors).forEach(d => {
+        const clean = String(d || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenDescriptors.has(k)) {
+          seenDescriptors.add(k);
+          addMapCount(descriptorMap, clean, "Descriptor");
+        }
+      });
+      const seenScenes = new Set();
+      safeToArray(entry.scenes).forEach(s => {
+        const clean = String(s || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenScenes.has(k)) {
+          seenScenes.add(k);
+          addMapCount(sceneMap, clean, "Scene");
+        }
+      });
+      const seenMovements = new Set();
+      safeToArray(entry.movements).forEach(m => {
+        const clean = String(m || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seenMovements.has(k)) {
+          seenMovements.add(k);
+          addMapCount(movementMap, clean, "Movement");
+        }
+      });
     });
-    return Array.from(set).sort();
+    return [
+      ...artistMap.values(),
+      ...genreMap.values(),
+      ...descriptorMap.values(),
+      ...sceneMap.values(),
+      ...movementMap.values()
+    ].sort(
+      (a, b) => (b.total - a.total) || a.label.localeCompare(b.label)
+    );
+  }
+
+  function getLiveGenrePoolWithCounts() {
+    const map = new Map();
+    const addGenre = (g) => {
+      const clean = String(g || "").trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) map.set(key, { label: clean, total: 0 });
+      map.get(key).total += 1;
+    };
+    [...backlogEntries, ...loggedSpins].forEach(item => {
+      safeToArray(item.genres).forEach(addGenre);
+      safeToArray(item.secondary_genres).forEach(addGenre);
+    });
+    return Array.from(map.values()).sort((a, b) => (b.total - a.total) || a.label.localeCompare(b.label));
+  }
+
+  function getLiveGenrePool() {
+    return getLiveGenrePoolWithCounts().map(entry => entry.label).sort();
   }
 
   function getLiveDescriptorPool() {
@@ -800,8 +1339,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const titlePrefix = isScene ? "Scene" : "Movement";
     const titleAttr = escapeHtml(`${titlePrefix}: ${items.join(", ")}`);
     const pillsHtml = items.map(val => {
-      const escapedJs = val.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-      return `<button type="button" class="context-popover-pill ${kindClass}" onclick="handleContextPillClick('${kind}', '${escapedJs}', event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
+      return `<button type="button" class="context-popover-pill ${kindClass}" data-ctx-kind="${escapeHtml(kind)}" data-ctx-val="${escapeHtml(val)}" onclick="handleContextPillClick(this.dataset.ctxKind, this.dataset.ctxVal, event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
     }).join("");
 
     return `
@@ -824,8 +1362,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const labelText = isScene ? "scene:" : "movement:";
     const cls = extraClass ? ` ${extraClass}` : "";
     const pillsHtml = items.map(val => {
-      const escapedJs = val.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-      return `<button type="button" class="context-meta-pill ${kindClass}" onclick="handleContextPillClick('${kind}', '${escapedJs}', event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
+      return `<button type="button" class="context-meta-pill ${kindClass}" data-ctx-kind="${escapeHtml(kind)}" data-ctx-val="${escapeHtml(val)}" onclick="handleContextPillClick(this.dataset.ctxKind, this.dataset.ctxVal, event)" title="View in SosaSpins: ${escapeHtml(val)}">${escapeHtml(val)}</button>`;
     }).join("");
     return `<span class="context-meta-group${cls}"><span class="desc-label context-meta-label">${labelText}</span>${pillsHtml}</span>`;
   }
@@ -863,7 +1400,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   window.handleContextPillClick = function(type, val, event) {
     if (event) event.stopPropagation();
-    window.location.href = `sosaspins.html?${encodeURIComponent(type)}=${encodeURIComponent(val)}`;
+    const target = `/sosaspins?${encodeURIComponent(type)}=${encodeURIComponent(val)}`;
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl(target) : target;
   };
 
   if (!window._challengeContextPinListener) {
@@ -896,7 +1434,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       this.input.setAttribute("data-placeholder", this.input.placeholder || "");
 
       this.container.addEventListener("click", (e) => {
-        if (!e.target.classList.contains("tag-chip-remove")) {
+        if (!e.target.classList.contains("tag-chip-remove") && !e.target.closest(".box-floating-paste-btn")) {
           this.input.focus();
         }
       });
@@ -957,7 +1495,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     handleAutocomplete() {
       if (!this.dropdown) return;
-      const query = this.input.value.trim().toLowerCase();
+      const rawQuery = this.input.value.trim();
+      const query = rawQuery.toLowerCase();
       let pool = [];
       try {
         pool = this.getPool() || [];
@@ -970,20 +1509,49 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      const matches = query
-        ? pool.filter(item => item.toLowerCase().includes(query) && !this.tags.includes(item)).slice(0, 8)
-        : pool.filter(item => !this.tags.includes(item)).slice(0, 8);
+      const normalizedPool = pool.map(entry =>
+        typeof entry === "string" ? { label: entry, total: 0 } : entry
+      );
+      const selectedLower = new Set(this.tags.map(t => t.toLowerCase()));
+      const filtered = normalizedPool.filter(entry => {
+        if (!entry || !entry.label) return false;
+        if (selectedLower.has(entry.label.toLowerCase())) return false;
+        if (!query) return true;
+        return entry.label.toLowerCase().includes(query);
+      });
 
-      if (matches.length === 0) {
+      if (filtered.length === 0) {
         this.closeDropdown();
         return;
       }
 
-      this.dropdown.innerHTML = matches.map((m, idx) => `
-        <div class="aero-autocomplete-item ${idx === 0 ? 'active' : ''}" data-val="${m}">
-          ${m}
+      if (query) {
+        filtered.sort((a, b) => {
+          const aStarts = a.label.toLowerCase().startsWith(query) ? 1 : 0;
+          const bStarts = b.label.toLowerCase().startsWith(query) ? 1 : 0;
+          if (aStarts !== bStarts) return bStarts - aStarts;
+          if ((b.total || 0) !== (a.total || 0)) return (b.total || 0) - (a.total || 0);
+          return a.label.localeCompare(b.label);
+        });
+      }
+
+      const matches = filtered.slice(0, 8);
+      const matchCountText = `${filtered.length} ${filtered.length === 1 ? "match" : "matches"}`;
+
+      this.dropdown.innerHTML = `
+        <div class="aero-autocomplete-list">
+          ${matches.map((m, idx) => `
+            <div class="aero-autocomplete-item ${idx === 0 ? "active" : ""}" data-val="${escapeHtml(m.label)}" role="option" aria-selected="${idx === 0 ? "true" : "false"}">
+              <span class="ac-item-label">${highlightAutocompleteMatch(m.label, rawQuery)}</span>
+              ${m.total > 0 ? `<span class="ac-count-pill">${m.total}×</span>` : ""}
+            </div>
+          `).join("")}
         </div>
-      `).join("");
+        <div class="aero-autocomplete-footer">
+          <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> select</span>
+          <span>${matchCountText}</span>
+        </div>
+      `;
 
       this.highlightIdx = 0;
       this.dropdown.style.display = "block";
@@ -999,7 +1567,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderHighlight(items) {
       items.forEach((it, idx) => {
-        it.classList.toggle("active", idx === this.highlightIdx);
+        const isAct = idx === this.highlightIdx;
+        it.classList.toggle("active", isAct);
+        it.setAttribute("aria-selected", isAct ? "true" : "false");
+        if (isAct && typeof it.scrollIntoView === "function") {
+          it.scrollIntoView({ block: "nearest" });
+        }
       });
     }
 
@@ -1089,7 +1662,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     dropdownId: "genresDropdown",
     hiddenInputId: "addGenres",
     chipClass: "chip-primary",
-    getPool: getLiveGenrePool
+    getPool: getLiveGenrePoolWithCounts
   });
 
   window.addSecondaryGenresManager = new TagInputManager({
@@ -1098,7 +1671,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     dropdownId: "secondaryGenresDropdown",
     hiddenInputId: "addSecondaryGenres",
     chipClass: "chip-secondary",
-    getPool: getLiveGenrePool
+    getPool: getLiveGenrePoolWithCounts
   });
 
   window.addDescriptorsManager = new TagInputManager({
@@ -1171,33 +1744,61 @@ document.addEventListener("DOMContentLoaded", async () => {
     return parts.length > 1 ? `${first} ${parts.slice(1).join(" ")}` : first;
   }
 
+  const _entryMonthMetaCache = new Map();
+  let _monthTabYearsSig = "";
+  const _monthTabYearMap = new Map();
+
+  function refreshMonthTabYearMap() {
+    if (!monthTabsList) return;
+    const tabs = monthTabsList.querySelectorAll('button[role="tab"]');
+    let sig = "";
+    const nextEntries = [];
+    for (let i = 0; i < tabs.length; i++) {
+      const m = (tabs[i].getAttribute("data-month") || "").toLowerCase().trim();
+      const y = tabs[i].getAttribute("data-year") || "";
+      sig += `${m}:${y}|`;
+      if (m) nextEntries.push([m, y]);
+    }
+    if (sig === _monthTabYearsSig) return;
+    _monthTabYearsSig = sig;
+    _monthTabYearMap.clear();
+    for (let i = 0; i < nextEntries.length; i++) {
+      _monthTabYearMap.set(nextEntries[i][0], nextEntries[i][1]);
+    }
+    _entryMonthMetaCache.clear();
+  }
+
+  const _RECAL_MONTH_META = Object.freeze({
+    key: "recalibrate",
+    label: "Recalibrate",
+    shortLabel: "Recal",
+    sortKey: 999999,
+    isRelisten: true
+  });
+
   function getEntryMonthMeta(album) {
     const rawMonth = (album && album.month ? String(album.month) : "").toLowerCase().trim();
     const isRel = rawMonth === "recalibrate" || rawMonth === "relisten" || !!(album && album.is_spin_source);
-    if (isRel) {
-      return {
-        key: "recalibrate",
-        label: "Recalibrate",
-        shortLabel: "Recal",
-        sortKey: 999999,
-        isRelisten: true
-      };
-    }
+    if (isRel) return _RECAL_MONTH_META;
 
-    const tabBtn = rawMonth
-      ? document.querySelector(`menu.w7-month-tabs button[data-month="${rawMonth}"]`)
-      : null;
-    const tabYear = tabBtn ? tabBtn.getAttribute("data-year") : null;
-    const effectiveYear = rawMonth ? resolveChallengeMonthYear(rawMonth, tabYear || (album && album.year)) : null;
+    const albumYr = (album && album.year) ? String(album.year) : "";
+    const cacheKey = `${rawMonth}::${albumYr}`;
+    const cached = _entryMonthMetaCache.get(cacheKey);
+    if (cached) return cached;
+
+    const tabYear = rawMonth ? (_monthTabYearMap.get(rawMonth) || null) : null;
+    const effectiveYear = rawMonth ? resolveChallengeMonthYear(rawMonth, tabYear || albumYr || null) : null;
     const fullLabel = rawMonth ? formatMonthDisplay(rawMonth, effectiveYear) : "Unassigned";
 
-    return {
+    const meta = {
       key: rawMonth || "unassigned",
       label: fullLabel,
       shortLabel: buildShortMonthLabel(fullLabel),
       sortKey: rawMonth ? getMonthYearSortKey(rawMonth, effectiveYear) : 999998,
       isRelisten: false
     };
+    _entryMonthMetaCache.set(cacheKey, meta);
+    return meta;
   }
 
   function getAllSearchableBacklogEntries() {
@@ -1210,15 +1811,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     return combined;
   }
 
-  function matchesBacklogSearch(album, monthMeta, query) {
-    const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
-    if (!tokens.length) return true;
+  const _albumSearchHaystackCache = new WeakMap();
 
+  function getAlbumSearchHaystack(album, monthMeta) {
     const genres = safeToArray(album.genres);
     const secondaryGenres = safeToArray(album.secondary_genres);
     const descriptors = safeToArray(album.descriptors);
     const scenes = safeToArray(album.scenes);
     const movements = safeToArray(album.movements);
+    const sig = `${monthMeta.label}|${album.artist || ""}|${album.title || ""}|${album.month || ""}|${album.relisten_reason || ""}|${genres.join(",")}|${secondaryGenres.join(",")}|${descriptors.join(",")}|${scenes.join(",")}|${movements.join(",")}`;
+    const cached = _albumSearchHaystackCache.get(album);
+    if (cached && cached.sig === sig) return cached.haystack;
+
     const haystack = normalizeSearchText([
       album.artist,
       album.title,
@@ -1233,13 +1837,36 @@ document.addEventListener("DOMContentLoaded", async () => {
       ...scenes,
       ...movements
     ].filter(Boolean).join(" "));
-
-    return tokens.every(tok => haystack.includes(tok));
+    _albumSearchHaystackCache.set(album, { sig, haystack });
+    return haystack;
   }
 
+  function matchesBacklogSearchTokens(album, monthMeta, tokens) {
+    if (!tokens.length) return true;
+    const haystack = getAlbumSearchHaystack(album, monthMeta);
+    for (let i = 0; i < tokens.length; i++) {
+      if (!haystack.includes(tokens[i])) return false;
+    }
+    return true;
+  }
+
+  function matchesBacklogSearch(album, monthMeta, query) {
+    const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+    return matchesBacklogSearchTokens(album, monthMeta, tokens);
+  }
+
+  let _backlogSearchDebounceTimer = null;
+
   function clearBacklogSearch({ rerender = true } = {}) {
+    if (_backlogSearchDebounceTimer) {
+      clearTimeout(_backlogSearchDebounceTimer);
+      _backlogSearchDebounceTimer = null;
+    }
+    backlogSearchPills = [];
+    renderBacklogSearchPills();
     backlogSearchQuery = "";
     if (backlogSearchInput) backlogSearchInput.value = "";
+    syncBacklogSearchQuery();
     if (backlogSearchClearBtn) backlogSearchClearBtn.style.display = "none";
     if (backlogSearchSummaryBar) {
       backlogSearchSummaryBar.style.display = "none";
@@ -1248,26 +1875,264 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (rerender && typeof renderGrid === "function") renderGrid();
   }
 
+  const backlogSearchInputWrap = document.getElementById("backlogSearchInputWrap");
+  const backlogSearchPillsEl = document.getElementById("backlogSearchPills");
+  const backlogSearchDropdown = document.getElementById("backlogSearchDropdown");
+  let backlogSearchPills = [];
+  let backlogSearchHighlightIdx = -1;
+
+  function syncBacklogSearchQuery() {
+    const pillTerms = backlogSearchPills.map(p => p.value).filter(Boolean);
+    const typed = backlogSearchInput ? backlogSearchInput.value.trim() : "";
+    backlogSearchQuery = [...pillTerms, typed].filter(Boolean).join(" ");
+    const hasAny = !!backlogSearchQuery.trim();
+    if (backlogSearchClearBtn) {
+      backlogSearchClearBtn.style.display = hasAny ? "inline-flex" : "none";
+    }
+    if (backlogSearchInput) {
+      if (!backlogSearchInput.dataset.defaultPlaceholder) {
+        backlogSearchInput.dataset.defaultPlaceholder = backlogSearchInput.placeholder || "";
+      }
+      backlogSearchInput.placeholder = backlogSearchPills.length
+        ? "Add another filter or type to narrow..."
+        : backlogSearchInput.dataset.defaultPlaceholder;
+    }
+  }
+
+  function getBacklogSearchKindClass(kind) {
+    if (kind === "Genre") return "is-genre";
+    if (kind === "Descriptor") return "is-descriptor";
+    if (kind === "Scene") return "is-scene";
+    if (kind === "Movement") return "is-movement";
+    return "is-artist";
+  }
+
+  function renderBacklogSearchPills() {
+    if (!backlogSearchPillsEl) return;
+    if (!backlogSearchPills.length) {
+      backlogSearchPillsEl.innerHTML = "";
+      backlogSearchPillsEl.style.display = "none";
+      return;
+    }
+    backlogSearchPillsEl.style.display = "inline-flex";
+    backlogSearchPillsEl.innerHTML = backlogSearchPills.map((pill, idx) => `
+      <span class="explorer-search-pill ${getBacklogSearchKindClass(pill.kind)}" data-pill-idx="${idx}">
+        <span class="explorer-search-pill-kind">${escapeHtml(pill.kind)}</span>
+        <span class="explorer-search-pill-val">${escapeHtml(pill.value)}</span>
+        <button type="button" class="explorer-search-pill-remove" data-pill-idx="${idx}" aria-label="Remove ${escapeHtml(pill.value)} filter">&times;</button>
+      </span>
+    `).join("");
+
+    backlogSearchPillsEl.querySelectorAll(".explorer-search-pill-remove").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute("data-pill-idx"), 10);
+        if (!Number.isNaN(idx)) removeBacklogSearchPill(idx);
+      });
+    });
+  }
+
+  function removeBacklogSearchPill(idx) {
+    backlogSearchPills.splice(idx, 1);
+    renderBacklogSearchPills();
+    syncBacklogSearchQuery();
+    renderGrid({ fromSearchInput: true });
+    if (backlogSearchInput) backlogSearchInput.focus();
+  }
+
+  function closeBacklogSearchDropdown() {
+    if (backlogSearchDropdown) backlogSearchDropdown.style.display = "none";
+    backlogSearchHighlightIdx = -1;
+  }
+
+  function renderBacklogSearchAutocomplete() {
+    if (!backlogSearchInput || !backlogSearchDropdown) return;
+    const rawQuery = backlogSearchInput.value.trim();
+    const query = normalizeSearchText(rawQuery);
+    if (!query) {
+      closeBacklogSearchDropdown();
+      return;
+    }
+
+    const activeKeys = new Set(backlogSearchPills.map(p => `${p.kind.toLowerCase()}::${p.value.toLowerCase()}`));
+    const pool = getBacklogSearchAutocompletePool();
+    const filtered = pool.filter(entry => {
+      if (activeKeys.has(`${entry.kind.toLowerCase()}::${entry.label.toLowerCase()}`)) return false;
+      return normalizeSearchText(entry.label).includes(query);
+    });
+    if (!filtered.length) {
+      closeBacklogSearchDropdown();
+      return;
+    }
+
+    filtered.sort((a, b) => {
+      const aStarts = normalizeSearchText(a.label).startsWith(query) ? 1 : 0;
+      const bStarts = normalizeSearchText(b.label).startsWith(query) ? 1 : 0;
+      if (aStarts !== bStarts) return bStarts - aStarts;
+      if (b.total !== a.total) return b.total - a.total;
+      return a.label.localeCompare(b.label);
+    });
+
+    const matches = filtered.slice(0, 8);
+    const matchCountText = `${filtered.length} ${filtered.length === 1 ? "match" : "matches"}`;
+
+    backlogSearchDropdown.innerHTML = `
+      <div class="aero-autocomplete-list">
+        ${matches.map((m, idx) => `
+          <div class="aero-autocomplete-item ${idx === 0 ? "active" : ""}" data-val="${escapeHtml(m.label)}" data-kind="${escapeHtml(m.kind)}" role="option" aria-selected="${idx === 0 ? "true" : "false"}">
+            <span class="ac-item-label">
+              <span class="ac-kind-tag ${getBacklogSearchKindClass(m.kind)}">${m.kind}</span>
+              ${highlightAutocompleteMatch(m.label, rawQuery)}
+            </span>
+            <span class="ac-count-pill">${m.total} ${m.total === 1 ? "album" : "albums"}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div class="aero-autocomplete-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> select</span>
+        <span>${matchCountText}</span>
+      </div>
+    `;
+
+    backlogSearchHighlightIdx = 0;
+    backlogSearchDropdown.style.display = "block";
+
+    backlogSearchDropdown.querySelectorAll(".aero-autocomplete-item").forEach((el) => {
+      el.onmousedown = (e) => {
+        e.preventDefault();
+        selectBacklogSearchSuggestion(el.getAttribute("data-val"), el.getAttribute("data-kind"));
+      };
+    });
+  }
+
+  function selectBacklogSearchSuggestion(val, kind = "Artist") {
+    if (!backlogSearchInput) return;
+    const cleanVal = String(val || "").trim();
+    if (!cleanVal) return;
+    const cleanKind =
+      kind === "Genre"
+        ? "Genre"
+        : kind === "Descriptor"
+          ? "Descriptor"
+          : kind === "Scene"
+            ? "Scene"
+            : kind === "Movement"
+              ? "Movement"
+              : "Artist";
+    const exists = backlogSearchPills.some(
+      p => p.kind === cleanKind && p.value.toLowerCase() === cleanVal.toLowerCase()
+    );
+    if (!exists) {
+      backlogSearchPills.push({ kind: cleanKind, value: cleanVal });
+    }
+    backlogSearchInput.value = "";
+    renderBacklogSearchPills();
+    syncBacklogSearchQuery();
+    if (_backlogSearchDebounceTimer) {
+      clearTimeout(_backlogSearchDebounceTimer);
+      _backlogSearchDebounceTimer = null;
+    }
+    closeBacklogSearchDropdown();
+    renderGrid({ fromSearchInput: true });
+    backlogSearchInput.focus();
+  }
+
+  function updateBacklogSearchHighlight(items) {
+    items.forEach((it, idx) => {
+      const isAct = idx === backlogSearchHighlightIdx;
+      it.classList.toggle("active", isAct);
+      it.setAttribute("aria-selected", isAct ? "true" : "false");
+      if (isAct && typeof it.scrollIntoView === "function") {
+        it.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  if (backlogSearchInputWrap && backlogSearchInput) {
+    backlogSearchInputWrap.addEventListener("click", (e) => {
+      if (!e.target.closest(".explorer-search-pill-remove") && !e.target.closest(".explorer-search-clear-btn") && !e.target.closest(".explorer-search-autocomplete")) {
+        backlogSearchInput.focus();
+      }
+    });
+  }
+
   if (backlogSearchInput) {
     backlogSearchInput.addEventListener("input", () => {
-      backlogSearchQuery = backlogSearchInput.value || "";
-      if (backlogSearchClearBtn) {
-        backlogSearchClearBtn.style.display = backlogSearchQuery.trim() ? "inline-flex" : "none";
+      syncBacklogSearchQuery();
+      renderBacklogSearchAutocomplete();
+      if (_backlogSearchDebounceTimer) clearTimeout(_backlogSearchDebounceTimer);
+      if (!backlogSearchQuery.trim()) {
+        _backlogSearchDebounceTimer = null;
+        renderGrid({ fromSearchInput: true });
+        return;
       }
-      renderGrid();
+      _backlogSearchDebounceTimer = setTimeout(() => {
+        _backlogSearchDebounceTimer = null;
+        renderGrid({ fromSearchInput: true });
+      }, 75);
+    });
+
+    backlogSearchInput.addEventListener("focus", () => {
+      if (backlogSearchInput.value.trim()) {
+        renderBacklogSearchAutocomplete();
+      }
     });
 
     backlogSearchInput.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && backlogSearchInput.value) {
+      const isDropdownOpen = backlogSearchDropdown && backlogSearchDropdown.style.display !== "none";
+      if (isDropdownOpen) {
+        const items = backlogSearchDropdown.querySelectorAll(".aero-autocomplete-item");
+        if (e.key === "ArrowDown" && items.length) {
+          e.preventDefault();
+          backlogSearchHighlightIdx = Math.min(backlogSearchHighlightIdx + 1, items.length - 1);
+          updateBacklogSearchHighlight(items);
+          return;
+        } else if (e.key === "ArrowUp" && items.length) {
+          e.preventDefault();
+          backlogSearchHighlightIdx = Math.max(backlogSearchHighlightIdx - 1, 0);
+          updateBacklogSearchHighlight(items);
+          return;
+        } else if (e.key === "Enter" && backlogSearchHighlightIdx >= 0 && items[backlogSearchHighlightIdx]) {
+          e.preventDefault();
+          const activeEl = items[backlogSearchHighlightIdx];
+          selectBacklogSearchSuggestion(activeEl.getAttribute("data-val"), activeEl.getAttribute("data-kind"));
+          return;
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeBacklogSearchDropdown();
+          return;
+        }
+      }
+
+      if (e.key === "Backspace" && !backlogSearchInput.value && backlogSearchPills.length > 0) {
+        e.preventDefault();
+        removeBacklogSearchPill(backlogSearchPills.length - 1);
+        return;
+      }
+
+      if (e.key === "Escape" && (backlogSearchInput.value || backlogSearchPills.length)) {
         e.preventDefault();
         e.stopPropagation();
         clearBacklogSearch();
+      } else if (e.key === "Enter" && _backlogSearchDebounceTimer) {
+        clearTimeout(_backlogSearchDebounceTimer);
+        _backlogSearchDebounceTimer = null;
+        closeBacklogSearchDropdown();
+        renderGrid({ fromSearchInput: true });
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (backlogSearchDropdown && !backlogSearchInput.contains(e.target) && !backlogSearchDropdown.contains(e.target)) {
+        closeBacklogSearchDropdown();
       }
     });
   }
 
   if (backlogSearchClearBtn) {
     backlogSearchClearBtn.addEventListener("click", () => {
+      closeBacklogSearchDropdown();
       clearBacklogSearch();
       if (backlogSearchInput) backlogSearchInput.focus();
     });
@@ -1643,133 +2508,1231 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Cover Cloud Upload Helper (Cloudflare R2 via Worker)
-  async function uploadExternalCoverToSupabase(imageUrl, artist, title) {
-    if (!imageUrl || !imageUrl.startsWith("http") || isHostedAssetUrl(imageUrl)) {
-      return imageUrl;
+  // Cover Cloud Upload Helper (Cloudflare R2 via Worker + Browser CORS Fallback)
+  async function syncCoverUrlToR2(imageUrl, artist, title) {
+    const cleanUrl = String(imageUrl || "").trim();
+    if (!cleanUrl) {
+      return { ok: false, error: "Cover URL is empty — upload a local file or paste a URL." };
+    }
+    if (isHostedAssetUrl(cleanUrl)) {
+      return { ok: true, url: cleanUrl, via: "already-r2" };
+    }
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      return { ok: false, error: "Cover URL must start with http:// or https://." };
     }
 
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { ok: false, error: "Admin session required to upload covers to R2." };
+    }
+
+    const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 48) || "unknown";
+    const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 64) || "unknown";
+    const stamp = Date.now();
+    const ext = SOSA_SHARED.getImageExtFromMime("", cleanUrl);
+    const fileName = `${cleanArtist}_${cleanTitle}_${stamp}.${ext}`;
+
+    let workerErrMsg = "";
     try {
-      const { data: sessionData } = await sb.auth.getSession();
-      const token = sessionData?.session?.access_token;
-      if (!token) {
-        console.warn("Admin session required to upload backlog cover to R2.");
-        return imageUrl;
-      }
-
-      const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const fileName = `${cleanArtist}_${cleanTitle}_${Date.now()}.jpg`;
-
-      const res = await fetch(R2_UPLOAD_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          sourceUrl: imageUrl,
-          folder: "covers",
-          filename: fileName
-        })
+      const mirroredUrl = await SOSA_SHARED.r2MirrorUrl({
+        endpoint: R2_UPLOAD_ENDPOINT,
+        token,
+        sourceUrl: cleanUrl,
+        folder: "covers",
+        filename: fileName
       });
-
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload.url) {
-        console.warn("R2 mirror upload error:", payload.error || `HTTP ${res.status}`);
-        return imageUrl;
+      if (mirroredUrl && isHostedAssetUrl(mirroredUrl)) {
+        return { ok: true, url: mirroredUrl, via: "worker" };
       }
-      return payload.url;
+      workerErrMsg = "Worker did not return an R2 asset URL.";
     } catch (err) {
-      console.warn(`Could not upload art for "${artist} - ${title}", keeping remote URL:`, err);
-      return imageUrl;
+      workerErrMsg = err?.message || "Worker mirror failed";
+    }
+
+    // Fallback: fetch directly in browser (bypasses Worker IP rate-limits on CORS-enabled hosts like cdn.sonemic.net)
+    try {
+      const directRes = await fetch(cleanUrl, { mode: "cors", credentials: "omit" });
+      if (!directRes.ok) {
+        throw new Error(`HTTP ${directRes.status}`);
+      }
+      const blob = await directRes.blob();
+      if (!blob || blob.size === 0) {
+        throw new Error("Empty image response");
+      }
+      const fallbackExt = SOSA_SHARED.getImageExtFromMime(blob.type, cleanUrl);
+      const fallbackName = `${cleanArtist}_${cleanTitle}_${Date.now()}.${fallbackExt}`;
+      const uploadedUrl = await SOSA_SHARED.r2UploadBlob({
+        endpoint: R2_UPLOAD_ENDPOINT,
+        token,
+        blobOrFile: blob,
+        folder: "covers",
+        filename: fallbackName
+      });
+      if (uploadedUrl && isHostedAssetUrl(uploadedUrl)) {
+        return { ok: true, url: uploadedUrl, via: "browser" };
+      }
+      throw new Error("Upload did not return an R2 asset URL");
+    } catch (fallbackErr) {
+      const fbMsg = fallbackErr?.message || "CORS/network blocked";
+      return {
+        ok: false,
+        error: `${workerErrMsg} (Browser fallback: ${fbMsg})`
+      };
     }
   }
 
-  const syncBacklogCoversBtn = document.getElementById("syncBacklogCoversBtn");
-  if (syncBacklogCoversBtn) {
-    syncBacklogCoversBtn.addEventListener("click", async () => {
-      if (!isAdmin) return alert("Admin authentication required.");
-
-      const targets = backlogEntries.filter(album => {
-        const isFinished = isAlbumDone(album, (album.month || "").toLowerCase() === "recalibrate");
-
-        if (isFinished) return false;
-
-        const url = (album.cover_url || "").trim();
-        return url.startsWith("http") && !isHostedAssetUrl(url);
+  async function uploadLocalCoverFileToR2(file, artist, title) {
+    if (!file) return { ok: false, error: "No file selected." };
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { ok: false, error: "Admin session required to upload covers to R2." };
+    }
+    const cleanArtist = (artist || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 48) || "unknown";
+    const cleanTitle = (title || "unknown").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 64) || "unknown";
+    const ext = SOSA_SHARED.getImageExtFromMime(file.type, file.name || "");
+    const fileName = `${cleanArtist}_${cleanTitle}_${Date.now()}.${ext}`;
+    try {
+      const uploadedUrl = await SOSA_SHARED.r2UploadBlob({
+        endpoint: R2_UPLOAD_ENDPOINT,
+        token,
+        blobOrFile: file,
+        folder: "covers",
+        filename: fileName
       });
+      if (uploadedUrl && isHostedAssetUrl(uploadedUrl)) {
+        return { ok: true, url: uploadedUrl, via: "file" };
+      }
+      return { ok: false, error: "Upload did not return an R2 asset URL." };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Local file upload failed." };
+    }
+  }
 
-      if (targets.length === 0) {
-        alert("All unfinished backlog album covers are already hosted on Cloudflare R2.");
-        return;
+  // Cloud Cover Sync & Cloudflare R2 Audit Modal Controller
+  const syncBacklogCoversBtn = document.getElementById("syncBacklogCoversBtn");
+  const coverSyncModal = document.getElementById("coverSyncModal");
+  const closeCoverSyncModalBtn = document.getElementById("closeCoverSyncModalBtn");
+  const coverSyncFooterCloseBtn = document.getElementById("coverSyncFooterCloseBtn");
+  const coverSyncFilterPills = document.getElementById("coverSyncFilterPills");
+  const coverSyncRescanBtn = document.getElementById("coverSyncRescanBtn");
+  const coverSyncAllBtn = document.getElementById("coverSyncAllBtn");
+  const coverSyncProgressStrip = document.getElementById("coverSyncProgressStrip");
+  const coverSyncProgressLabel = document.getElementById("coverSyncProgressLabel");
+  const coverSyncProgressStats = document.getElementById("coverSyncProgressStats");
+  const coverSyncProgressFill = document.getElementById("coverSyncProgressFill");
+  const coverSyncList = document.getElementById("coverSyncList");
+  const coverSyncFileInput = document.getElementById("coverSyncFileInput");
+  const syncCountUnfinishedEl = document.getElementById("syncCountUnfinished");
+  const syncCountFinishedEl = document.getElementById("syncCountFinished");
+  const syncCountFailedEl = document.getElementById("syncCountFailed");
+  const syncCountDuplicatesEl = document.getElementById("syncCountDuplicates");
+
+  const DISMISSED_DUPE_STORAGE_KEY = "sosa_dismissed_dupe_covers_v1";
+
+  function loadDismissedDupeKeys() {
+    try {
+      const raw = localStorage.getItem(DISMISSED_DUPE_STORAGE_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? arr.map(k => String(k || "")).filter(Boolean) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveDismissedDupeKeys(set) {
+    try {
+      localStorage.setItem(DISMISSED_DUPE_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch {}
+  }
+
+  const coverSyncState = {
+    filter: "unfinished",
+    busy: false,
+    openDrawerId: null,
+    fileTargetId: null,
+    rowStatus: new Map(),
+    sessionSyncedIds: new Set(),
+    dupesLoaded: false,
+    dupesLoading: false,
+    dupesError: "",
+    dupeGroups: [],
+    dismissedDupeKeys: loadDismissedDupeKeys(),
+    showDismissedDupes: false,
+    protectedR2Urls: new Set(),
+    globalUrlRefCounts: new Map()
+  };
+
+  function getSyncHostLabel(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "missing cover_url";
+    try {
+      return new URL(raw).hostname;
+    } catch {
+      return raw.slice(0, 36);
+    }
+  }
+
+  function formatSyncMonthTag(album) {
+    const rawM = String(album.month || "").trim();
+    if (!rawM) return album.year ? String(album.year) : "Unassigned";
+    const lower = rawM.toLowerCase();
+    if (lower === "recalibrate" || lower === "relisten") return "Recalibrate";
+    const baseMonth = rawM.split("-")[0];
+    const cap = baseMonth.charAt(0).toUpperCase() + baseMonth.slice(1, 3).toLowerCase();
+    const yr = album.year ? ` '${String(album.year).slice(-2)}` : "";
+    return `${cap}${yr}`;
+  }
+
+  function findReusableSpinR2Cover(album) {
+    const spins = getAlbumSpins(album);
+    for (const sp of spins) {
+      const u = normalizeLegacyStorageUrl(sp && sp.cover_url ? sp.cover_url : "");
+      if (u && isHostedAssetUrl(u)) return u;
+    }
+    return "";
+  }
+
+  function collectCoverAuditItems() {
+    const items = [];
+    for (const album of backlogEntries) {
+      if (!album || album.is_spin_source) continue;
+      const url = String(album.cover_url || "").trim();
+      const hosted = isHostedAssetUrl(url);
+      const keptInSession = coverSyncState.sessionSyncedIds.has(album.id);
+      if (hosted && !keptInSession) continue;
+
+      const isFinished = isAlbumDone(album, isRecalEntry(album));
+      const status = coverSyncState.rowStatus.get(album.id) || (hosted ? { state: "synced", via: "worker" } : { state: "pending" });
+      items.push({
+        album,
+        url,
+        hosted,
+        isFinished,
+        spinR2Url: findReusableSpinR2Cover(album),
+        status
+      });
+    }
+    return items;
+  }
+
+  function renderCoverSyncModal() {
+    if (!coverSyncList) return;
+    const allItems = collectCoverAuditItems();
+    const unfinishedItems = allItems.filter(it => !it.isFinished);
+    const finishedItems = allItems.filter(it => it.isFinished);
+    const failedItems = allItems.filter(it => it.status.state === "failed");
+
+    if (syncCountUnfinishedEl) syncCountUnfinishedEl.textContent = String(unfinishedItems.length);
+    if (syncCountFinishedEl) syncCountFinishedEl.textContent = String(finishedItems.length);
+    if (syncCountFailedEl) syncCountFailedEl.textContent = String(failedItems.length);
+    if (syncCountDuplicatesEl) {
+      const pendingDupes = coverSyncState.dupeGroups.filter(
+        g => g.status !== "done" && !coverSyncState.dismissedDupeKeys.has(g.key)
+      ).length;
+      syncCountDuplicatesEl.textContent = coverSyncState.dupesLoaded ? String(pendingDupes) : "—";
+    }
+
+    if (coverSyncFilterPills) {
+      coverSyncFilterPills.querySelectorAll("[data-sync-filter]").forEach(btn => {
+        const active = btn.getAttribute("data-sync-filter") === coverSyncState.filter;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    if (coverSyncState.filter === "duplicates") {
+      renderCoverDuplicatesTab();
+      return;
+    }
+
+    let visible = unfinishedItems;
+    if (coverSyncState.filter === "finished") visible = finishedItems;
+    else if (coverSyncState.filter === "failed") visible = failedItems;
+
+    const actionableCount = visible.filter(it => !it.hosted).length;
+    if (coverSyncAllBtn) {
+      coverSyncAllBtn.disabled = coverSyncState.busy || actionableCount === 0;
+      if (!coverSyncState.busy) {
+        coverSyncAllBtn.innerHTML = `<i class='bx bx-cloud-upload'></i> Sync All${actionableCount > 0 ? ` (${actionableCount})` : ""}`;
+      }
+    }
+    if (coverSyncRescanBtn) {
+      coverSyncRescanBtn.disabled = coverSyncState.busy;
+    }
+
+    if (visible.length === 0) {
+      const emptyMsg =
+        coverSyncState.filter === "failed"
+          ? "No failed covers in this session."
+          : coverSyncState.filter === "finished"
+            ? "All finished backlog albums already use Cloudflare R2 covers."
+            : "All unfinished backlog album covers are synced to Cloudflare R2!";
+      coverSyncList.innerHTML = `
+        <div class="sync-empty-state">
+          <i class='bx bx-check-shield'></i>
+          <div>${SOSA_SHARED.escapeHtml(emptyMsg)}</div>
+        </div>
+      `;
+      return;
+    }
+
+    coverSyncList.innerHTML = visible.map(it => {
+      const { album, url, hosted, isFinished, spinR2Url, status } = it;
+      const esc = SOSA_SHARED.escapeHtml;
+      const rowClass =
+        status.state === "failed"
+          ? "sync-row is-failed"
+          : (hosted || status.state === "synced")
+            ? "sync-row is-synced"
+            : "sync-row";
+
+      const thumbSrc = url || spinR2Url || "assets/images/spins/placeholder.png";
+      const monthLabel = formatSyncMonthTag(album) + (isFinished ? " · Done" : "");
+      const hostLabel = getSyncHostLabel(url);
+
+      let statusBadge = `<span class="sync-status-badge is-warn"><i class='bx bx-time-five'></i> Unsynced</span>`;
+      if (status.state === "syncing") {
+        statusBadge = `<span class="sync-status-badge is-spin"><span class="w7-spinner" style="width:11px;height:11px;"></span> Syncing...</span>`;
+      } else if (status.state === "failed") {
+        statusBadge = `<span class="sync-status-badge is-fail"><i class='bx bx-error-circle'></i> Failed</span>`;
+      } else if (hosted || status.state === "synced") {
+        const viaLabel =
+          status.via === "browser"
+            ? "Synced via Browser Fallback"
+            : status.via === "spin"
+              ? "Reused Spin R2 Cover"
+              : status.via === "file"
+                ? "Uploaded Local File"
+                : "Synced to R2";
+        statusBadge = `<span class="sync-status-badge is-ok"><i class='bx bx-check-circle'></i> ${esc(viaLabel)}</span>`;
+      } else if (spinR2Url) {
+        statusBadge = `<span class="sync-status-badge is-spin"><i class='bx bx-disc'></i> Spin Cover on R2</span>`;
       }
 
-      if (!confirm(`Found ${targets.length} unfinished backlog album(s) with external URLs. Upload them to Cloudflare R2 (assets.sosaspeaks.org/covers/)?`)) {
-        return;
+      const errorNoteHtml =
+        status.state === "failed" && status.error
+          ? `<div class="sync-error-note"><i class='bx bx-info-circle'></i><span>${esc(status.error)}</span></div>`
+          : "";
+
+      let actionsHtml = "";
+      if (hosted || status.state === "synced") {
+        actionsHtml = `<span class="sync-status-badge is-ok">R2 + Thumb ✓</span>`;
+      } else {
+        const disabledAttr = coverSyncState.busy || status.state === "syncing" ? " disabled" : "";
+        const primaryBtn = spinR2Url
+          ? `<button type="button" class="sync-mini-btn is-accent" data-sync-action="reuse-spin" data-album-id="${album.id}"${disabledAttr}><i class='bx bx-copy-alt'></i> Reuse Spin Art</button>`
+          : `<button type="button" class="sync-mini-btn is-accent" data-sync-action="sync-one" data-album-id="${album.id}"${disabledAttr}><i class='bx ${status.state === "failed" ? "bx-revision" : "bx-cloud-upload"}'></i> ${status.state === "failed" ? "Retry" : "Sync"}</button>`;
+        actionsHtml = `
+          ${primaryBtn}
+          <button type="button" class="sync-mini-btn is-icon" data-sync-action="upload-file" data-album-id="${album.id}" title="Upload local cover file"${disabledAttr}><i class='bx bx-upload'></i></button>
+          <button type="button" class="sync-mini-btn is-icon" data-sync-action="toggle-url" data-album-id="${album.id}" title="Replace cover URL"${disabledAttr}><i class='bx bx-link'></i></button>
+        `;
       }
 
-      syncBacklogCoversBtn.disabled = true;
-      let successCount = 0;
+      const drawerHtml =
+        coverSyncState.openDrawerId === album.id && !hosted
+          ? `
+            <div class="sync-url-drawer">
+              <input type="url" class="sync-url-input" data-sync-url-input="${album.id}" value="${esc(url)}" placeholder="https://..." aria-label="Replacement cover URL">
+              <button type="button" class="sync-mini-btn is-accent" data-sync-action="save-url" data-album-id="${album.id}"${coverSyncState.busy ? " disabled" : ""}><i class='bx bx-check'></i> Save &amp; Sync</button>
+            </div>
+          `
+          : "";
 
-      for (let i = 0; i < targets.length; i++) {
-        const item = targets[i];
-        syncBacklogCoversBtn.innerHTML = `<span class="w7-spinner"></span> Syncing (${i + 1}/${targets.length})...`;
+      return `
+        <div class="${rowClass}" data-sync-row="${album.id}">
+          <div class="sync-row-main">
+            <img class="sync-thumb" src="${esc(thumbSrc)}" alt="${esc(album.title || "Cover")}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+            <div class="sync-info">
+              <div class="sync-title-line">
+                <span class="sync-album-title">${esc(album.title || "Untitled")}</span>
+                <span class="sync-album-artist">— ${esc(album.artist || "Unknown")}</span>
+              </div>
+              <div class="sync-meta-line">
+                <span class="sync-month-tag">${esc(monthLabel)}</span>
+                <span>${esc(hostLabel)}</span>
+                ${statusBadge}
+              </div>
+              ${errorNoteHtml}
+            </div>
+            <div class="sync-row-actions">
+              ${actionsHtml}
+            </div>
+          </div>
+          ${drawerHtml}
+        </div>
+      `;
+    }).join("");
+  }
 
-        const newCloudUrl = await uploadExternalCoverToSupabase(item.cover_url, item.artist, item.title);
+  async function persistSyncedBacklogCover(album, newCloudUrl, via) {
+    const { error } = await sb
+      .from("challenge_backlog")
+      .update({ cover_url: newCloudUrl })
+      .eq("id", album.id);
+    if (error) {
+      coverSyncState.rowStatus.set(album.id, {
+        state: "failed",
+        error: `Supabase update failed: ${error.message || "Unknown DB error"}`
+      });
+      return false;
+    }
+    album.cover_url = newCloudUrl;
+    coverSyncState.sessionSyncedIds.add(album.id);
+    coverSyncState.rowStatus.set(album.id, { state: "synced", via });
+    if (coverSyncState.openDrawerId === album.id) {
+      coverSyncState.openDrawerId = null;
+    }
+    return true;
+  }
 
-        if (newCloudUrl && isHostedAssetUrl(newCloudUrl)) {
-          const { error } = await sb
-            .from("challenge_backlog")
-            .update({ cover_url: newCloudUrl })
-            .eq("id", item.id);
+  async function syncSingleAuditAlbum(album, overrideUrl = null) {
+    if (!album) return false;
+    coverSyncState.rowStatus.set(album.id, { state: "syncing" });
+    renderCoverSyncModal();
 
-          if (!error) {
-            item.cover_url = newCloudUrl;
-            successCount++;
-          }
+    const sourceUrl = overrideUrl !== null ? overrideUrl : album.cover_url;
+    const result = await syncCoverUrlToR2(sourceUrl, album.artist, album.title);
+    if (!result.ok) {
+      coverSyncState.rowStatus.set(album.id, { state: "failed", error: result.error });
+      renderCoverSyncModal();
+      return false;
+    }
+
+    const saved = await persistSyncedBacklogCover(album, result.url, result.via);
+    renderCoverSyncModal();
+    if (saved) renderGrid();
+    return saved;
+  }
+
+  async function reuseSpinCoverForAuditAlbum(album) {
+    if (!album) return false;
+    const spinUrl = findReusableSpinR2Cover(album);
+    if (!spinUrl) {
+      coverSyncState.rowStatus.set(album.id, { state: "failed", error: "No R2-hosted cover found on linked spin." });
+      renderCoverSyncModal();
+      return false;
+    }
+    coverSyncState.rowStatus.set(album.id, { state: "syncing" });
+    renderCoverSyncModal();
+    const saved = await persistSyncedBacklogCover(album, spinUrl, "spin");
+    renderCoverSyncModal();
+    if (saved) renderGrid();
+    return saved;
+  }
+
+  async function fetchAllTableRowsForAudit(table, selectCols) {
+    const out = [];
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data, error } = await sb
+        .from(table)
+        .select(selectCols)
+        .range(from, from + pageSize - 1);
+      if (error) throw new Error(`${table}: ${error.message || "fetch failed"}`);
+      const batch = Array.isArray(data) ? data : [];
+      out.push(...batch);
+      if (batch.length < pageSize) break;
+      from += pageSize;
+    }
+    return out;
+  }
+
+  async function scanDuplicateR2Covers() {
+    if (coverSyncState.dupesLoading) return;
+    coverSyncState.dupesLoading = true;
+    coverSyncState.dupesError = "";
+    renderCoverSyncModal();
+
+    try {
+      const [backlogRows, spinRows, topAlbumRows, crateRows, sotdRows, snapshotRows, topArtistRows] = await Promise.all([
+        fetchAllTableRowsForAudit("challenge_backlog", "id,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("spins", "id,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("top_albums", "rank,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("crate_singles", "id,artist,title,cover_url"),
+        fetchAllTableRowsForAudit("song_of_the_day", "entry_date,artist,album,cover_url"),
+        fetchAllTableRowsForAudit("top_list_snapshots", "id,items"),
+        fetchAllTableRowsForAudit("top_artists", "rank,top_album_cover,custom_image")
+      ]);
+
+      const protectedUrls = new Set();
+      for (const snap of snapshotRows) {
+        const items = Array.isArray(snap?.items) ? snap.items : [];
+        for (const it of items) {
+          if (!it || typeof it !== "object") continue;
+          const c1 = normalizeLegacyStorageUrl(it.cover_url || "");
+          const c2 = normalizeLegacyStorageUrl(it.top_album_cover || "");
+          if (c1 && isHostedAssetUrl(c1)) protectedUrls.add(c1);
+          if (c2 && isHostedAssetUrl(c2)) protectedUrls.add(c2);
+        }
+      }
+      for (const ta of topArtistRows) {
+        const c1 = normalizeLegacyStorageUrl(ta?.top_album_cover || "");
+        const c2 = normalizeLegacyStorageUrl(ta?.custom_image || "");
+        if (c1 && isHostedAssetUrl(c1)) protectedUrls.add(c1);
+        if (c2 && isHostedAssetUrl(c2)) protectedUrls.add(c2);
+      }
+
+      const globalUrlRefCounts = new Map();
+      const byAlbum = new Map();
+      const register = (table, pkCol, pkVal, artist, title, rawUrl) => {
+        const normUrl = normalizeLegacyStorageUrl(rawUrl || "");
+        if (!normUrl || !/^https:\/\/assets\.sosaspeaks\.org\/covers\/[^/?#]+$/i.test(normUrl)) return;
+        globalUrlRefCounts.set(normUrl, (globalUrlRefCounts.get(normUrl) || 0) + 1);
+        const key = `${String(artist || "").trim().toLowerCase()}::${String(title || "").trim().toLowerCase()}`;
+        if (!key || key === "::") return;
+        let grp = byAlbum.get(key);
+        if (!grp) {
+          grp = {
+            key,
+            artist: String(artist || "").trim(),
+            title: String(title || "").trim(),
+            refs: [],
+            byUrl: new Map()
+          };
+          byAlbum.set(key, grp);
+        }
+        const ref = { table, pkCol, pkVal, url: normUrl };
+        grp.refs.push(ref);
+        let uEntry = grp.byUrl.get(normUrl);
+        if (!uEntry) {
+          uEntry = { url: normUrl, refs: [], tables: new Set(), hasSpin: false };
+          grp.byUrl.set(normUrl, uEntry);
+        }
+        uEntry.refs.push(ref);
+        uEntry.tables.add(table);
+        if (table === "spins") uEntry.hasSpin = true;
+      };
+
+      backlogRows.forEach(r => register("challenge_backlog", "id", r.id, r.artist, r.title, r.cover_url));
+      spinRows.forEach(r => register("spins", "id", r.id, r.artist, r.title, r.cover_url));
+      topAlbumRows.forEach(r => register("top_albums", "rank", r.rank, r.artist, r.title, r.cover_url));
+      crateRows.forEach(r => register("crate_singles", "id", r.id, r.artist, r.title, r.cover_url));
+      sotdRows.forEach(r => register("song_of_the_day", "entry_date", r.entry_date, r.artist, r.album, r.cover_url));
+
+      const groups = [];
+      for (const grp of byAlbum.values()) {
+        if (grp.byUrl.size < 2) continue;
+        const variants = Array.from(grp.byUrl.values()).sort((a, b) => {
+          if (a.hasSpin !== b.hasSpin) return a.hasSpin ? -1 : 1;
+          if (b.refs.length !== a.refs.length) return b.refs.length - a.refs.length;
+          return b.url.localeCompare(a.url);
+        });
+        groups.push({
+          key: grp.key,
+          artist: grp.artist,
+          title: grp.title,
+          refs: grp.refs,
+          variants,
+          selectedUrl: variants[0].url,
+          status: "pending",
+          note: "",
+          error: ""
+        });
+      }
+      groups.sort((a, b) => b.variants.length - a.variants.length || a.artist.localeCompare(b.artist));
+
+      coverSyncState.dupeGroups = groups;
+      coverSyncState.protectedR2Urls = protectedUrls;
+      coverSyncState.globalUrlRefCounts = globalUrlRefCounts;
+      coverSyncState.dupesLoaded = true;
+    } catch (err) {
+      coverSyncState.dupesError = err?.message || "Failed to scan duplicate covers.";
+    } finally {
+      coverSyncState.dupesLoading = false;
+      renderCoverSyncModal();
+    }
+  }
+
+  function formatDupeTableLabel(table) {
+    if (table === "challenge_backlog") return "backlog";
+    if (table === "top_albums") return "top100";
+    if (table === "song_of_the_day") return "sotd";
+    if (table === "crate_singles") return "crates";
+    return table;
+  }
+
+  function renderCoverDuplicatesTab() {
+    if (!coverSyncList) return;
+    const esc = SOSA_SHARED.escapeHtml;
+    const activeGroups = coverSyncState.dupeGroups.filter(g => !coverSyncState.dismissedDupeKeys.has(g.key));
+    const dismissedGroups = coverSyncState.dupeGroups.filter(g => coverSyncState.dismissedDupeKeys.has(g.key));
+    const pendingGroups = activeGroups.filter(g => g.status !== "done");
+
+    if (coverSyncAllBtn) {
+      coverSyncAllBtn.disabled = coverSyncState.busy || coverSyncState.dupesLoading || pendingGroups.length === 0;
+      if (!coverSyncState.busy) {
+        coverSyncAllBtn.innerHTML = `<i class='bx bx-git-merge'></i> Dedupe All${pendingGroups.length > 0 ? ` (${pendingGroups.length})` : ""}`;
+      }
+    }
+    if (coverSyncRescanBtn) {
+      coverSyncRescanBtn.disabled = coverSyncState.busy || coverSyncState.dupesLoading;
+    }
+
+    if (coverSyncState.dupesLoading) {
+      coverSyncList.innerHTML = `
+        <div class="sync-empty-state">
+          <span class="w7-spinner" style="width:22px;height:22px;display:inline-block;margin-bottom:8px;"></span>
+          <div>Scanning backlog, spins, Top 100, SOTD, Crates &amp; snapshots for duplicate R2 covers...</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (coverSyncState.dupesError) {
+      coverSyncList.innerHTML = `
+        <div class="sync-empty-state">
+          <i class='bx bx-error-circle' style="color:#dc2626;"></i>
+          <div>${esc(coverSyncState.dupesError)}</div>
+        </div>
+      `;
+      return;
+    }
+
+    const dismissedBannerHtml = dismissedGroups.length > 0
+      ? `
+        <div class="sync-dismissed-bar">
+          <span><i class='bx bx-hide'></i> <strong>${dismissedGroups.length}</strong> dismissed (ignored by Dedupe All)</span>
+          <div class="sync-row-actions">
+            <button type="button" class="sync-mini-btn" data-dupe-action="toggle-dismissed">${coverSyncState.showDismissedDupes ? "Hide Dismissed" : "Show Dismissed"}</button>
+            <button type="button" class="sync-mini-btn" data-dupe-action="restore-all-dismissed">Restore All</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    const displayed = coverSyncState.showDismissedDupes ? coverSyncState.dupeGroups : activeGroups;
+
+    if (displayed.length === 0) {
+      coverSyncList.innerHTML = `
+        ${dismissedBannerHtml}
+        <div class="sync-empty-state">
+          <i class='bx bx-check-shield'></i>
+          <div>${dismissedGroups.length > 0 ? "All remaining duplicate groups have been dismissed." : "No duplicate R2 album covers found across your tables!"}</div>
+        </div>
+      `;
+      return;
+    }
+
+    coverSyncList.innerHTML = dismissedBannerHtml + displayed.map((grp) => {
+      const idx = coverSyncState.dupeGroups.indexOf(grp);
+      const isDismissed = coverSyncState.dismissedDupeKeys.has(grp.key);
+      const rowClass =
+        isDismissed
+          ? "sync-row is-dismissed"
+          : grp.status === "failed"
+            ? "sync-row is-failed"
+            : grp.status === "done"
+              ? "sync-row is-synced"
+              : "sync-row";
+
+      const disabledAttr = coverSyncState.busy || grp.status === "working" ? " disabled" : "";
+      const hasProtectedDrop = grp.variants.some(v => v.url !== grp.selectedUrl && coverSyncState.protectedR2Urls.has(v.url));
+
+      let rightAction = "";
+      if (isDismissed) {
+        rightAction = `
+          <span class="sync-status-badge is-warn"><i class='bx bx-hide'></i> Dismissed</span>
+          <button type="button" class="sync-mini-btn" data-dupe-action="restore-one" data-dupe-idx="${idx}"${disabledAttr}><i class='bx bx-undo'></i> Restore</button>
+        `;
+      } else if (grp.status === "done") {
+        rightAction = `<span class="sync-status-badge is-ok"><i class='bx bx-check-circle'></i> ${esc(grp.note || "Consolidated")}</span>`;
+      } else if (grp.status === "working") {
+        rightAction = `<span class="sync-status-badge is-spin"><span class="w7-spinner" style="width:11px;height:11px;"></span> Consolidating...</span>`;
+      } else {
+        rightAction = `
+          <button type="button" class="sync-mini-btn is-accent" data-dupe-action="consolidate-one" data-dupe-idx="${idx}"${disabledAttr}><i class='bx bx-git-merge'></i> Dedupe</button>
+          <button type="button" class="sync-mini-btn" data-dupe-action="dismiss-one" data-dupe-idx="${idx}" title="Dismiss — not a duplicate"${disabledAttr}><i class='bx bx-hide'></i> Dismiss</button>
+        `;
+      }
+
+      const optionsHtml = (grp.status === "done" || isDismissed)
+        ? ""
+        : `
+          <div class="sync-dupe-options">
+            ${grp.variants.map((v, vIdx) => {
+              const isKeep = v.url === grp.selectedUrl;
+              const thumb = getCoverThumbUrl(v.url);
+              const tableSummary = Array.from(v.tables).map(formatDupeTableLabel).join(", ");
+              const isSnapProtected = coverSyncState.protectedR2Urls.has(v.url);
+              return `
+                <button type="button" class="sync-dupe-option${isKeep ? " is-keep" : ""}" data-dupe-action="pick-variant" data-dupe-idx="${idx}" data-variant-idx="${vIdx}"${disabledAttr}>
+                  <img class="sync-dupe-thumb" src="${esc(thumb)}" data-full-src="${esc(v.url)}" alt="${esc(grp.title)}" loading="lazy" decoding="async" onerror="window.sosaCoverFallback && window.sosaCoverFallback(this)">
+                  <div class="sync-dupe-meta">
+                    <div class="sync-dupe-role">
+                      <i class='bx ${isKeep ? "bxs-check-circle" : "bx-trash"}'></i>
+                      <span>${isKeep ? "Keep Canonical" : (isSnapProtected ? "Replace (keep in R2)" : "Replace & Delete")}</span>
+                    </div>
+                    <div class="sync-dupe-tables" title="${esc(v.url)}">${v.refs.length} ref${v.refs.length === 1 ? "" : "s"} · ${esc(tableSummary)}</div>
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+
+      const noteHtml = grp.status === "failed" && grp.error
+        ? `<div class="sync-error-note"><i class='bx bx-info-circle'></i><span>${esc(grp.error)}</span></div>`
+        : (grp.status !== "done" && hasProtectedDrop
+          ? `<div class="sync-dupe-note"><i class='bx bx-shield-alt-2'></i><span>A replaced cover is referenced in a Top 100 snapshot or Top Artists card — DB rows will consolidate, and R2 file will be preserved.</span></div>`
+          : "");
+
+      return `
+        <div class="${rowClass}" data-dupe-row="${idx}">
+          <div class="sync-dupe-header">
+            <div class="sync-info">
+              <div class="sync-title-line">
+                <span class="sync-album-title">${esc(grp.title)}</span>
+                <span class="sync-album-artist">— ${esc(grp.artist)}</span>
+              </div>
+              <div class="sync-meta-line">
+                <span class="sync-month-tag">${grp.variants.length} R2 files</span>
+                <span>${grp.refs.length} total DB refs</span>
+              </div>
+            </div>
+            <div class="sync-row-actions">
+              ${rightAction}
+            </div>
+          </div>
+          ${optionsHtml}
+          ${noteHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function consolidateDuplicateGroup(grp, adminToken = null) {
+    if (!grp || grp.status === "done") return true;
+    const canonicalUrl = grp.selectedUrl;
+    const refsToUpdate = grp.refs.filter(r => r.url !== canonicalUrl);
+    const obsoleteUrls = grp.variants.map(v => v.url).filter(u => u !== canonicalUrl);
+
+    grp.status = "working";
+    grp.error = "";
+    renderCoverSyncModal();
+
+    try {
+      // Group DB updates by table for clean batched writes
+      const byTable = new Map();
+      for (const r of refsToUpdate) {
+        if (!byTable.has(r.table)) byTable.set(r.table, { pkCol: r.pkCol, ids: [] });
+        byTable.get(r.table).ids.push(r.pkVal);
+      }
+
+      for (const [table, spec] of byTable.entries()) {
+        const uniqueIds = Array.from(new Set(spec.ids));
+        if (uniqueIds.length === 0) continue;
+        const { error } = await sb
+          .from(table)
+          .update({ cover_url: canonicalUrl })
+          .in(spec.pkCol, uniqueIds);
+        if (error) {
+          throw new Error(`${table} update failed: ${error.message || "DB error"}`);
         }
       }
 
-      syncBacklogCoversBtn.innerHTML = `<i class='bx bx-cloud-upload'></i> Sync Art to Cloud`;
-      syncBacklogCoversBtn.disabled = false;
+      // Sync local in-memory arrays for instant UI freshness
+      for (const r of refsToUpdate) {
+        if (r.table === "challenge_backlog") {
+          const item = backlogEntries.find(a => Number(a.id) === Number(r.pkVal));
+          if (item) item.cover_url = canonicalUrl;
+        } else if (r.table === "spins") {
+          const sp = loggedSpins.find(s => Number(s.id) === Number(r.pkVal));
+          if (sp) sp.cover_url = canonicalUrl;
+        }
+      }
 
-      alert(`Sync finished! Successfully uploaded and updated ${successCount} of ${targets.length} album covers.`);
-      renderGrid();
+      // Update global ref counts and determine which obsolete R2 keys are safe to delete
+      const keysToDelete = [];
+      let preservedCount = 0;
+      for (const oldUrl of obsoleteUrls) {
+        const movedCount = refsToUpdate.filter(r => r.url === oldUrl).length;
+        const prevGlobal = coverSyncState.globalUrlRefCounts.get(oldUrl) || movedCount;
+        const remainingGlobal = Math.max(0, prevGlobal - movedCount);
+        coverSyncState.globalUrlRefCounts.set(oldUrl, remainingGlobal);
+
+        if (remainingGlobal > 0 || coverSyncState.protectedR2Urls.has(oldUrl)) {
+          preservedCount++;
+          continue;
+        }
+        const key = typeof SOSA_SHARED.extractR2CoverKey === "function" ? SOSA_SHARED.extractR2CoverKey(oldUrl) : "";
+        if (key) keysToDelete.push(key);
+      }
+
+      let r2Note = "";
+      if (keysToDelete.length > 0 && typeof SOSA_SHARED.r2DeleteKeys === "function") {
+        let token = adminToken;
+        if (!token) {
+          const { data: sessionData } = await sb.auth.getSession();
+          token = sessionData?.session?.access_token || "";
+        }
+        try {
+          const delRes = await SOSA_SHARED.r2DeleteKeys({
+            endpoint: R2_UPLOAD_ENDPOINT,
+            token,
+            keys: keysToDelete
+          });
+          const deletedCount = Array.isArray(delRes?.deleted) ? delRes.deleted.length : keysToDelete.length;
+          r2Note = ` · purged ${deletedCount} R2 obj${deletedCount === 1 ? "" : "s"}`;
+        } catch (delErr) {
+          if (delErr?.httpStatus === 404) {
+            r2Note = " · deploy Worker for R2 purge";
+          } else {
+            r2Note = ` · R2 purge skipped (${delErr?.message || "error"})`;
+          }
+        }
+      } else if (preservedCount > 0) {
+        r2Note = " · snapshot file preserved";
+      }
+
+      grp.status = "done";
+      grp.note = `Consolidated ${refsToUpdate.length} ref${refsToUpdate.length === 1 ? "" : "s"}${r2Note}`;
+      renderCoverSyncModal();
+      return true;
+    } catch (err) {
+      grp.status = "failed";
+      grp.error = err?.message || "Consolidation failed.";
+      renderCoverSyncModal();
+      return false;
+    }
+  }
+
+  function openCoverSyncModal() {
+    if (!isAdmin) return alert("Admin authentication required.");
+    if (!coverSyncModal) return;
+    coverSyncState.openDrawerId = null;
+    coverSyncState.sessionSyncedIds.clear();
+    if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
+    renderCoverSyncModal();
+    coverSyncModal.style.display = "flex";
+    if (coverSyncState.filter === "duplicates" && !coverSyncState.dupesLoaded) {
+      scanDuplicateR2Covers();
+    }
+  }
+
+  function closeCoverSyncModal() {
+    if (coverSyncState.busy) return;
+    if (coverSyncModal) coverSyncModal.style.display = "none";
+  }
+
+  if (syncBacklogCoversBtn) {
+    syncBacklogCoversBtn.addEventListener("click", openCoverSyncModal);
+  }
+  if (closeCoverSyncModalBtn) {
+    closeCoverSyncModalBtn.addEventListener("click", closeCoverSyncModal);
+  }
+  if (coverSyncFooterCloseBtn) {
+    coverSyncFooterCloseBtn.addEventListener("click", closeCoverSyncModal);
+  }
+  if (coverSyncModal) {
+    coverSyncModal.addEventListener("click", (e) => {
+      if (e.target === coverSyncModal) closeCoverSyncModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && coverSyncModal.style.display === "flex") {
+        closeCoverSyncModal();
+      }
     });
   }
 
-  window.importBacklogToSpin = function(albumId) {
+  if (coverSyncFilterPills) {
+    coverSyncFilterPills.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sync-filter]");
+      if (!btn || coverSyncState.busy) return;
+      coverSyncState.filter = btn.getAttribute("data-sync-filter") || "unfinished";
+      renderCoverSyncModal();
+      if (coverSyncState.filter === "duplicates" && !coverSyncState.dupesLoaded && !coverSyncState.dupesLoading) {
+        scanDuplicateR2Covers();
+      }
+    });
+  }
+
+  if (coverSyncRescanBtn) {
+    coverSyncRescanBtn.addEventListener("click", () => {
+      if (coverSyncState.busy) return;
+      if (coverSyncState.filter === "duplicates") {
+        coverSyncState.dupesLoaded = false;
+        if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
+        scanDuplicateR2Covers();
+        return;
+      }
+      coverSyncState.sessionSyncedIds.clear();
+      coverSyncState.rowStatus.clear();
+      coverSyncState.openDrawerId = null;
+      if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "none";
+      renderCoverSyncModal();
+    });
+  }
+
+  if (coverSyncList) {
+    coverSyncList.addEventListener("click", async (e) => {
+      const dupeBtn = e.target.closest("[data-dupe-action]");
+      if (dupeBtn && !coverSyncState.busy) {
+        const dupeAction = dupeBtn.getAttribute("data-dupe-action");
+        if (dupeAction === "toggle-dismissed") {
+          coverSyncState.showDismissedDupes = !coverSyncState.showDismissedDupes;
+          renderCoverSyncModal();
+          return;
+        }
+        if (dupeAction === "restore-all-dismissed") {
+          coverSyncState.dismissedDupeKeys.clear();
+          coverSyncState.showDismissedDupes = false;
+          saveDismissedDupeKeys(coverSyncState.dismissedDupeKeys);
+          renderCoverSyncModal();
+          return;
+        }
+        const grpIdx = Number(dupeBtn.getAttribute("data-dupe-idx"));
+        const grp = coverSyncState.dupeGroups[grpIdx];
+        if (!grp) return;
+        if (dupeAction === "pick-variant") {
+          const vIdx = Number(dupeBtn.getAttribute("data-variant-idx"));
+          const chosen = grp.variants[vIdx];
+          if (chosen) {
+            grp.selectedUrl = chosen.url;
+            renderCoverSyncModal();
+          }
+        } else if (dupeAction === "dismiss-one") {
+          coverSyncState.dismissedDupeKeys.add(grp.key);
+          saveDismissedDupeKeys(coverSyncState.dismissedDupeKeys);
+          renderCoverSyncModal();
+        } else if (dupeAction === "restore-one") {
+          coverSyncState.dismissedDupeKeys.delete(grp.key);
+          saveDismissedDupeKeys(coverSyncState.dismissedDupeKeys);
+          renderCoverSyncModal();
+        } else if (dupeAction === "consolidate-one") {
+          const ok = await consolidateDuplicateGroup(grp);
+          if (ok) renderGrid();
+        }
+        return;
+      }
+
+      const btn = e.target.closest("[data-sync-action]");
+      if (!btn || coverSyncState.busy) return;
+      const action = btn.getAttribute("data-sync-action");
+      const albumId = Number(btn.getAttribute("data-album-id"));
+      const album = backlogEntries.find(a => Number(a.id) === albumId);
+      if (!album) return;
+
+      if (action === "sync-one") {
+        await syncSingleAuditAlbum(album);
+      } else if (action === "reuse-spin") {
+        await reuseSpinCoverForAuditAlbum(album);
+      } else if (action === "toggle-url") {
+        coverSyncState.openDrawerId = coverSyncState.openDrawerId === album.id ? null : album.id;
+        renderCoverSyncModal();
+        const inp = coverSyncList.querySelector(`[data-sync-url-input="${album.id}"]`);
+        if (inp) inp.focus();
+      } else if (action === "save-url") {
+        const inp = coverSyncList.querySelector(`[data-sync-url-input="${album.id}"]`);
+        const nextUrl = inp ? inp.value.trim() : "";
+        await syncSingleAuditAlbum(album, nextUrl);
+      } else if (action === "upload-file") {
+        if (!coverSyncFileInput) return;
+        coverSyncState.fileTargetId = album.id;
+        coverSyncFileInput.value = "";
+        coverSyncFileInput.click();
+      }
+    });
+  }
+
+  if (coverSyncFileInput) {
+    coverSyncFileInput.addEventListener("change", async () => {
+      const file = coverSyncFileInput.files && coverSyncFileInput.files[0];
+      const albumId = coverSyncState.fileTargetId;
+      coverSyncState.fileTargetId = null;
+      if (!file || !albumId) return;
+      const album = backlogEntries.find(a => Number(a.id) === Number(albumId));
+      if (!album) return;
+
+      coverSyncState.rowStatus.set(album.id, { state: "syncing" });
+      renderCoverSyncModal();
+
+      const res = await uploadLocalCoverFileToR2(file, album.artist, album.title);
+      if (!res.ok) {
+        coverSyncState.rowStatus.set(album.id, { state: "failed", error: res.error });
+        renderCoverSyncModal();
+        return;
+      }
+      const saved = await persistSyncedBacklogCover(album, res.url, "file");
+      renderCoverSyncModal();
+      if (saved) renderGrid();
+    });
+  }
+
+  if (coverSyncAllBtn) {
+    coverSyncAllBtn.addEventListener("click", async () => {
+      if (!isAdmin || coverSyncState.busy) return;
+
+      if (coverSyncState.filter === "duplicates") {
+        const pendingDupes = coverSyncState.dupeGroups.filter(
+          g => g.status !== "done" && !coverSyncState.dismissedDupeKeys.has(g.key)
+        );
+        if (pendingDupes.length === 0) return;
+
+        coverSyncState.busy = true;
+        let doneCount = 0;
+        let failedCount = 0;
+        const total = pendingDupes.length;
+        const { data: sessionData } = await sb.auth.getSession();
+        const adminToken = sessionData?.session?.access_token || "";
+
+        if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "flex";
+        const updateDupeProgress = (processed, labelText) => {
+          const pct = total > 0 ? Math.round((processed / total) * 100) : 100;
+          if (coverSyncProgressLabel) coverSyncProgressLabel.innerHTML = labelText;
+          if (coverSyncProgressStats) {
+            coverSyncProgressStats.textContent = `${doneCount} / ${total} deduped${failedCount ? ` · ${failedCount} failed` : ""}`;
+          }
+          if (coverSyncProgressFill) coverSyncProgressFill.style.width = `${pct}%`;
+          if (coverSyncAllBtn) {
+            coverSyncAllBtn.innerHTML = `<span class="w7-spinner"></span> Deduping (${processed}/${total})...`;
+          }
+        };
+
+        updateDupeProgress(0, "<strong>Dedupe:</strong> Starting cross-table consolidation...");
+        renderCoverSyncModal();
+
+        try {
+          for (let i = 0; i < pendingDupes.length; i++) {
+            const grp = pendingDupes[i];
+            updateDupeProgress(i, `<strong>Dedupe:</strong> ${SOSA_SHARED.escapeHtml(grp.artist)} — ${SOSA_SHARED.escapeHtml(grp.title)}`);
+            const ok = await consolidateDuplicateGroup(grp, adminToken);
+            if (ok) doneCount++;
+            else failedCount++;
+            updateDupeProgress(i + 1, `<strong>Dedupe:</strong> ${i + 1 === total ? "Complete" : "Consolidating..."}`);
+          }
+        } finally {
+          coverSyncState.busy = false;
+          renderCoverSyncModal();
+          renderGrid();
+        }
+        return;
+      }
+
+      const allItems = collectCoverAuditItems();
+      const scoped =
+        coverSyncState.filter === "finished"
+          ? allItems.filter(it => it.isFinished && !it.hosted)
+          : coverSyncState.filter === "failed"
+            ? allItems.filter(it => it.status.state === "failed" && !it.hosted)
+            : allItems.filter(it => !it.isFinished && !it.hosted);
+
+      if (scoped.length === 0) return;
+
+      coverSyncState.busy = true;
+      let syncedCount = 0;
+      let failedCount = 0;
+      const total = scoped.length;
+
+      if (coverSyncProgressStrip) coverSyncProgressStrip.style.display = "flex";
+      const updateProgress = (doneCount, labelText) => {
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 100;
+        if (coverSyncProgressLabel) coverSyncProgressLabel.innerHTML = labelText;
+        if (coverSyncProgressStats) {
+          coverSyncProgressStats.textContent = `${syncedCount} / ${total} synced${failedCount ? ` · ${failedCount} failed` : ""}`;
+        }
+        if (coverSyncProgressFill) coverSyncProgressFill.style.width = `${pct}%`;
+        if (coverSyncAllBtn) {
+          coverSyncAllBtn.innerHTML = `<span class="w7-spinner"></span> Syncing (${doneCount}/${total})...`;
+        }
+      };
+
+      updateProgress(0, "<strong>Batch Sync:</strong> Starting...");
+      renderCoverSyncModal();
+
+      try {
+        for (let i = 0; i < scoped.length; i++) {
+          const it = scoped[i];
+          const album = it.album;
+          updateProgress(i, `<strong>Batch Sync:</strong> ${SOSA_SHARED.escapeHtml(album.artist || "")} — ${SOSA_SHARED.escapeHtml(album.title || "")}`);
+
+          let ok = false;
+          if (it.spinR2Url) {
+            ok = await reuseSpinCoverForAuditAlbum(album);
+          } else {
+            ok = await syncSingleAuditAlbum(album);
+            // Polite pacing between remote fetches so cdn.sonemic.net doesn't throttle the Worker
+            if (i < scoped.length - 1) {
+              await new Promise(resolve => setTimeout(resolve, 350));
+            }
+          }
+
+          if (ok) syncedCount++;
+          else failedCount++;
+          updateProgress(i + 1, `<strong>Batch Sync:</strong> ${i + 1 === total ? "Complete" : "In progress..."}`);
+        }
+      } finally {
+        coverSyncState.busy = false;
+        renderCoverSyncModal();
+        renderGrid();
+      }
+    });
+  }
+
+  function dedupeChallengeRymTags(rawGenres, rawSec, rawScenes, rawMovements) {
+    const scenes = [], movements = [], genres = [], secondary = [];
+    const sSet = new Set(), mSet = new Set(), gSet = new Set(), sgSet = new Set();
+    const knownS = new Set([
+      "southern hip hop", "west coast hip hop", "east coast hip hop", "midwest hip hop",
+      "dmv hip hop", "uk hip hop", "south florida soundcloud rap",
+      "new brunswick basement scene", "bristol sound", "louisville sound",
+      "san diego sound", "detroit sound", "houston sound", "minneapolis sound",
+      "nashville sound", "palm desert scene", "shibuya-kei", "shimokita-kei", "mandopop"
+    ]);
+    const knownM = new Set([
+      "afrofuturism", "beijing new sound", "new rave", "hauntology",
+      "indie sleaze revival", "furry music", "seapunk", "scene", "rabm", "new romantic"
+    ]);
+    const pushU = (arr, set, v) => {
+      const c = String(v || "").trim();
+      if (!c) return;
+      const k = c.toLowerCase();
+      if (set.has(k)) return;
+      set.add(k);
+      arr.push(c);
+    };
+    (Array.isArray(rawScenes) ? rawScenes : []).forEach(v => pushU(scenes, sSet, v));
+    (Array.isArray(rawMovements) ? rawMovements : []).forEach(v => pushU(movements, mSet, v));
+    const route = (v, arr, set) => {
+      const c = String(v || "").trim();
+      if (!c) return;
+      const k = c.toLowerCase();
+      if (sSet.has(k) || knownS.has(k)) { pushU(scenes, sSet, c); return; }
+      if (mSet.has(k) || knownM.has(k)) { pushU(movements, mSet, c); return; }
+      pushU(arr, set, c);
+    };
+    (Array.isArray(rawGenres) ? rawGenres : []).forEach(v => route(v, genres, gSet));
+    (Array.isArray(rawSec) ? rawSec : []).forEach(v => {
+      const k = String(v || "").trim().toLowerCase();
+      if (k && gSet.has(k)) return;
+      route(v, secondary, sgSet);
+    });
+    return { genres, secondary, scenes, movements };
+  }
+
+  function cleanChallengeDescriptors(rawInput) {
+    const rawList = Array.isArray(rawInput)
+      ? rawInput
+      : String(rawInput || "").replace(/^\s*descriptors\s*:?\s*/i, "").split(/[,\n]+/);
+    const cleanDescriptors = [];
+    const seen = new Set();
+    rawList.forEach(d => {
+      if (!d) return;
+      const s = String(d).replace(/^\s*descriptors\s*:?\s*/i, "").trim();
+      if (!s || s.toLowerCase() === "descriptors") return;
+      if (s.split(/\s+/).length > 5 || s.length > 45) return;
+      const key = s.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      cleanDescriptors.push(s);
+    });
+    return cleanDescriptors;
+  }
+
+  async function readChallengeClipboardWithPrompt(promptMsg, { requireJsonObject = true } = {}) {
+    let text = "";
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        text = await navigator.clipboard.readText();
+      }
+    } catch (clipErr) {
+      console.warn("Clipboard access issue:", clipErr);
+    }
+    const trimmed = String(text || "").trim();
+    if (!trimmed || (requireJsonObject && !trimmed.startsWith("{"))) {
+      text = prompt(promptMsg, trimmed);
+    }
+    return String(text || "").trim();
+  }
+
+  function flashChallengeRymButton(btn, successHtml = `<i class='bx bx-check'></i> Imported!`, durationMs = 1800) {
+    if (!btn) return;
+    const isIconOnly = btn.classList.contains("modal-cover-icon-btn") || btn.classList.contains("box-floating-paste-btn");
+    if (isIconOnly) {
+      const iconEl = btn.querySelector("i");
+      const tipEl = btn.querySelector(".aero-icon-tooltip");
+      const origIconCls = btn.dataset.origIconClass || (iconEl ? iconEl.className : "bx bx-clipboard");
+      const origTipText = btn.dataset.origTipText || (tipEl ? tipEl.textContent : "");
+      btn.dataset.origIconClass = origIconCls;
+      btn.dataset.origTipText = origTipText;
+
+      if (iconEl) iconEl.className = "bx bx-check";
+      if (tipEl) {
+        const cleanLabel = String(successHtml || "").replace(/<[^>]*>/g, "").trim();
+        if (cleanLabel) tipEl.textContent = cleanLabel;
+      }
+      btn.classList.add("btn-import-success");
+      if (btn._flashTimer) clearTimeout(btn._flashTimer);
+      btn._flashTimer = setTimeout(() => {
+        if (iconEl) iconEl.className = origIconCls;
+        if (tipEl) tipEl.textContent = origTipText;
+        btn.classList.remove("btn-import-success");
+      }, durationMs);
+      return;
+    }
+
+    const origHtml = btn.dataset.origHtml || btn.innerHTML;
+    btn.dataset.origHtml = origHtml;
+    btn.innerHTML = successHtml;
+    btn.classList.add("btn-import-success");
+    if (btn._flashTimer) clearTimeout(btn._flashTimer);
+    btn._flashTimer = setTimeout(() => {
+      btn.innerHTML = origHtml;
+      btn.classList.remove("btn-import-success");
+    }, durationMs);
+  }
+
+  window.importBacklogToSpin = async function(albumId) {
     const album = backlogEntries.find(a => String(a.id) === String(albumId)) ||
                   (typeof getRelistenEntries === "function" ? getRelistenEntries().find(a => String(a.id) === String(albumId)) : null);
     if (!album) return;
+    await hydrateReleaseRichFields(album, []);
 
     let targetCover = album.cover_url || "";
     if (targetCover.startsWith("assets/")) targetCover = "../" + targetCover;
+
+    const deduped = dedupeChallengeRymTags(
+      safeToArray(album.genres),
+      safeToArray(album.secondary_genres),
+      safeToArray(album.scenes),
+      safeToArray(album.movements)
+    );
+
+    const localTracks = getLocalChallengeTracks()[album.id];
+    const tracksArr = Array.isArray(album.track_ratings) && album.track_ratings.length
+      ? album.track_ratings
+      : (Array.isArray(localTracks) ? localTracks : []);
 
     sessionStorage.setItem("sosaspins_prefill_spin", JSON.stringify({
       artist: album.artist || "",
       title: album.title || "",
       year: album.release_year || album.year || "",
+      type: resolveChallengeReleaseType(album, null, null),
       cover_url: targetCover,
-      genres: safeToArray(album.genres).join(", "),
-      secondary_genres: safeToArray(album.secondary_genres).join(", "),
+      genres: deduped.genres.join(", "),
+      secondary_genres: deduped.secondary.join(", "),
       descriptors: safeToArray(album.descriptors).join(", "),
-      scenes: safeToArray(album.scenes).join(", "),
-      movements: safeToArray(album.movements).join(", "),
+      scenes: deduped.scenes.join(", "),
+      movements: deduped.movements.join(", "),
+      track_ratings: tracksArr,
       runtime: album.runtime || "",
       rym_rating: (album.rym_rating !== undefined && album.rym_rating !== null) ? album.rym_rating : ""
     }));
 
-    window.location.href = "sosaspins.html?action=logSpin";
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl("/sosaspins?action=logSpin") : "/sosaspins?action=logSpin";
   };
 
-  window.importRelistenToSpin = function(albumId) {
+  window.importRelistenToSpin = async function(albumId) {
     const album = backlogEntries.find(a => String(a.id) === String(albumId)) ||
                   getRelistenEntries().find(a => String(a.id) === String(albumId));
     if (!album) return;
 
     const priorSpin = getPriorSpin(album);
+    await hydrateReleaseRichFields(album, [priorSpin]);
 
     let targetCover = album.cover_url || (priorSpin ? priorSpin.cover_url : "") || "";
     if (targetCover.startsWith("assets/")) targetCover = "../" + targetCover;
@@ -1781,23 +3744,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     const descList = safeToArray((album.descriptors && album.descriptors.length) ? album.descriptors : (priorSpin ? priorSpin.descriptors : []));
     const scenesList = safeToArray((album.scenes && album.scenes.length) ? album.scenes : (priorSpin ? priorSpin.scenes : []));
     const movementsList = safeToArray((album.movements && album.movements.length) ? album.movements : (priorSpin ? priorSpin.movements : []));
+    const deduped = dedupeChallengeRymTags(genresList, secGenresList, scenesList, movementsList);
+
+    const localTracks = getLocalChallengeTracks()[album.id];
+    const backlogTracks = Array.isArray(album.track_ratings) && album.track_ratings.length
+      ? album.track_ratings
+      : (Array.isArray(localTracks) ? localTracks : []);
+    const tracksArr = backlogTracks.length
+      ? backlogTracks
+      : (priorSpin && Array.isArray(priorSpin.track_ratings) ? priorSpin.track_ratings : []);
 
     sessionStorage.setItem("sosaspins_prefill_spin", JSON.stringify({
       artist: album.artist || "",
       title: album.title || "",
       release_year: album.release_year || album.year || (priorSpin ? priorSpin.year : ""),
+      type: resolveChallengeReleaseType(album, null, priorSpin),
       cover_url: targetCover,
-      genres: genresList.join(", "),
-      secondary_genres: secGenresList.join(", "),
+      genres: deduped.genres.join(", "),
+      secondary_genres: deduped.secondary.join(", "),
       descriptors: descList.join(", "),
-      scenes: scenesList.join(", "),
-      movements: movementsList.join(", "),
+      scenes: deduped.scenes.join(", "),
+      movements: deduped.movements.join(", "),
+      track_ratings: tracksArr,
       runtime: album.runtime || (priorSpin ? priorSpin.runtime : ""),
       relisten: true,
       prevRating: priorRating
     }));
 
-    window.location.href = "sosaspins.html?action=logSpin";
+    window.location.href = typeof window.sosaPageUrl === "function" ? window.sosaPageUrl("/sosaspins?action=logSpin") : "/sosaspins?action=logSpin";
   };
 
   // Admin Auth (Windows 7 Aero Security Dialog)
@@ -1965,6 +3939,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateAdminVisibility() {
     document.body.classList.toggle("is-admin", isAdmin);
+    if (isAdmin && typeof ensureChallengeTrackUrlFetcherAttached === "function") {
+      ensureChallengeTrackUrlFetcherAttached();
+    }
     if (adminLockIcon) {
       adminLockIcon.src = isAdmin ? ICON_UNLOCKED : ICON_LOCKED;
       adminLockIcon.alt = isAdmin ? "Unlocked" : "Locked";
@@ -1980,7 +3957,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
     if (adminTriggerBtn) {
-      adminTriggerBtn.title = isAdmin ? "Admin Active (Click to Logout)" : "Admin Locked";
+      const adminTip = isAdmin ? "Admin Active (Click to Logout)" : "Admin Locked";
+      adminTriggerBtn.setAttribute("data-nav-tooltip", adminTip);
+      adminTriggerBtn.setAttribute("aria-label", adminTip);
+      adminTriggerBtn.removeAttribute("title");
       adminTriggerBtn.style.color = isAdmin ? "#10b981" : "";
     }
     if (!isAdmin && addModal) {
@@ -1990,6 +3970,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!isAdmin && swapModalEl) {
       swapModalEl.style.setProperty("display", "none", "important");
     }
+    const pullRecalModalEl = document.getElementById("pullRecalibrateModal");
+    if (!isAdmin && pullRecalModalEl) {
+      pullRecalModalEl.style.setProperty("display", "none", "important");
+    }
     if (isAdmin && isDataLoaded) {
       migrateLegacyReasonsInDatabase();
     }
@@ -1998,6 +3982,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateCoverFlowPositions();
       }
       updateMonthPillCounts();
+      if (typeof renderCuratorDrawer === "function") {
+        renderCuratorDrawer();
+      }
     }
   }
 
@@ -2026,231 +4013,589 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
   });
-  // Cover Fetcher
-  window.selectCandidateArt = function(url, element) {
-    if (addPreviewImg) addPreviewImg.src = url;
-    if (addCoverUrl) addCoverUrl.value = url;
-    document.querySelectorAll(".art-choice-item").forEach(el => el.classList.remove("selected"));
-    if (element) element.classList.add("selected");
-  };
+  // ============================================================
+  // TRACKLIST & TRACK RATINGS MANAGER (Challenge Add / Edit Modal)
+  // ============================================================
+  const trackRatingsList = document.getElementById("trackRatingsList");
+  const addTrackRatingRowBtn = document.getElementById("addTrackRatingRowBtn");
+  const pasteTrackRatingsBtn = document.getElementById("pasteTrackRatingsBtn");
 
-  // Helper: Fetch candidate artwork from Last.fm
-  async function fetchLastFmCovers(artist, title) {
-    if (!LASTFM_API_KEY) return [];
-    const covers = [];
-
-    const extractBestImage = (images) => {
-      if (!Array.isArray(images)) return null;
-      const valid = images.filter(i => i && i["#text"] && !i["#text"].includes("2a96cbd8b46e442fc41c2b86b821562f"));
-      if (!valid.length) return null;
-      const best = valid.find(i => i.size === "mega") ||
-                   valid.find(i => i.size === "extralarge") ||
-                   valid.find(i => i.size === "large") ||
-                   valid[valid.length - 1];
-      if (!best || !best["#text"]) return null;
-      return best["#text"].replace(/\/300x300\//, "/770x0/").replace(/\/174s\//, "/770x0/").replace(/\/64s\//, "/770x0/");
-    };
-
-    try {
-      // 1. Try album.getinfo (exact match)
-      const infoUrl = `https://ws.audioscrobbler.com/2.0/?method=album.getinfo&api_key=${LASTFM_API_KEY}&artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(title)}&format=json&autocorrect=1`;
-      const res = await fetch(infoUrl);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.album) {
-          const hiRes = extractBestImage(data.album.image);
-          if (hiRes) {
-            let yr = null;
-            if (data.album.wiki && data.album.wiki.published) {
-              const yMatch = data.album.wiki.published.match(/\b(19\d\d|20\d\d)\b/);
-              if (yMatch) yr = parseInt(yMatch[1], 10);
-            }
-            covers.push({ url: hiRes, source: "Last.fm", year: yr });
-          }
-        }
-      }
-
-      // 2. If getinfo didn't find artwork, try album.search
-      if (covers.length === 0) {
-        const searchUrl = `https://ws.audioscrobbler.com/2.0/?method=album.search&album=${encodeURIComponent(title)}&api_key=${LASTFM_API_KEY}&format=json&limit=6`;
-        const sRes = await fetch(searchUrl);
-        if (sRes.ok) {
-          const sData = await sRes.json();
-          const matches = sData?.results?.albummatches?.album;
-          if (Array.isArray(matches)) {
-            matches.forEach(m => {
-              const hiRes = extractBestImage(m.image);
-              if (hiRes && !covers.some(c => c.url === hiRes)) {
-                covers.push({ url: hiRes, source: "Last.fm", year: null });
-              }
-            });
-          }
-        }
-      }
-    } catch (e) {
-      console.warn("Last.fm cover search skipped:", e);
-    }
-
-    return covers;
+  function normalizeTrackStarRating(raw) {
+    if (raw === null || raw === undefined || raw === "") return "";
+    const num = parseFloat(raw);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    const snapped = Math.min(5.0, Math.max(0.5, Math.round(num * 2) / 2));
+    return snapped.toFixed(1);
   }
 
-  if (fetchCoverBtn) {
-    fetchCoverBtn.addEventListener("click", async () => {
-      const rawArtist = (addArtist.value || "").trim();
-      const rawTitle = (addTitle.value || "").trim();
+  function renderRymStarPickerVisual(pickerEl, displayVal) {
+    if (!pickerEl) return;
+    const norm = normalizeTrackStarRating(displayVal);
+    const numeric = norm ? parseFloat(norm) : 0;
+    const icons = pickerEl.querySelectorAll(".rym-stars-strip i.bx");
+    icons.forEach((icon, idx) => {
+      const starNum = idx + 1;
+      if (numeric >= starNum) {
+        icon.className = "bx bxs-star";
+      } else if (numeric >= starNum - 0.5) {
+        icon.className = "bx bxs-star-half";
+      } else {
+        icon.className = "bx bx-star";
+      }
+    });
+    const readoutEl = pickerEl.querySelector(".rym-star-readout");
+    if (readoutEl) {
+      readoutEl.textContent = norm || "—";
+      readoutEl.classList.toggle("is-empty", !norm);
+    }
+    pickerEl.setAttribute("aria-valuenow", String(numeric));
+  }
 
-      if (!rawArtist || !rawTitle) {
-        alert("Please enter both Artist and Release Title first.");
+  function initRymStarPicker(pickerEl) {
+    if (!pickerEl || pickerEl.dataset.rymBound === "1") return pickerEl;
+    pickerEl.dataset.rymBound = "1";
+    const hiddenInput = pickerEl.querySelector("input[type='hidden']");
+    const strip = pickerEl.querySelector(".rym-stars-strip");
+    if (!hiddenInput || !strip) return pickerEl;
+
+    const computeValFromPointer = (clientX) => {
+      const rect = strip.getBoundingClientRect();
+      if (!rect.width) return null;
+      const rel = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const step = Math.min(10, Math.max(1, Math.ceil(rel * 10)));
+      return (step / 2).toFixed(1);
+    };
+
+    const commitValue = (nextVal) => {
+      const norm = normalizeTrackStarRating(nextVal);
+      hiddenInput.value = norm;
+      pickerEl.classList.toggle("is-rated", !!norm);
+      renderRymStarPickerVisual(pickerEl, norm);
+      hiddenInput.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    strip.addEventListener("mousemove", (e) => {
+      const hoverVal = computeValFromPointer(e.clientX);
+      if (!hoverVal) return;
+      pickerEl.classList.add("is-hovering");
+      renderRymStarPickerVisual(pickerEl, hoverVal);
+    });
+
+    strip.addEventListener("mouseleave", () => {
+      pickerEl.classList.remove("is-hovering");
+      renderRymStarPickerVisual(pickerEl, hiddenInput.value);
+    });
+
+    strip.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const clickedVal = computeValFromPointer(e.clientX);
+      if (!clickedVal) return;
+      const currentNorm = normalizeTrackStarRating(hiddenInput.value);
+      commitValue(currentNorm === clickedVal ? "" : clickedVal);
+    });
+
+    pickerEl.addEventListener("keydown", (e) => {
+      const current = parseFloat(normalizeTrackStarRating(hiddenInput.value) || "0") || 0;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = Math.min(5.0, current === 0 ? 0.5 : current + 0.5);
+        commitValue(next.toFixed(1));
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = current - 0.5;
+        commitValue(next >= 0.5 ? next.toFixed(1) : "");
+      } else if (/^[1-5]$/.test(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        commitValue(`${e.key}.0`);
+      } else if (e.key === "0" || e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        e.stopPropagation();
+        commitValue("");
+      }
+    });
+
+    const norm = normalizeTrackStarRating(hiddenInput.value);
+    hiddenInput.value = norm;
+    pickerEl.classList.toggle("is-rated", !!norm);
+    renderRymStarPickerVisual(pickerEl, norm);
+    return pickerEl;
+  }
+
+  function syncRymStarPicker(hiddenInputEl) {
+    if (!hiddenInputEl) return;
+    const pickerEl = hiddenInputEl.closest(".rym-star-picker");
+    if (!pickerEl) return;
+    const norm = normalizeTrackStarRating(hiddenInputEl.value);
+    hiddenInputEl.value = norm;
+    pickerEl.classList.toggle("is-rated", !!norm);
+    renderRymStarPickerVisual(pickerEl, norm);
+  }
+
+  initRymStarPicker(document.getElementById("addPrevRatingPicker"));
+
+  function parseTrackDurationToSeconds(raw) {
+    const str = String(raw || "").trim();
+    if (!str) return 0;
+    const hms = str.match(/^(\d+):(\d{1,2}):(\d{2})$/);
+    if (hms) return parseInt(hms[1], 10) * 3600 + parseInt(hms[2], 10) * 60 + parseInt(hms[3], 10);
+    const ms = str.match(/^(\d+):(\d{2})$/);
+    if (ms) return parseInt(ms[1], 10) * 60 + parseInt(ms[2], 10);
+    const secOnly = str.match(/^(\d+)\s*s$/i);
+    if (secOnly) return parseInt(secOnly[1], 10);
+    return 0;
+  }
+
+  function formatDurationFromSeconds(totalSec) {
+    const cleanSec = Math.round(Number(totalSec) || 0);
+    if (cleanSec <= 0) return "";
+    const hrs = Math.floor(cleanSec / 3600);
+    const mins = Math.floor((cleanSec % 3600) / 60);
+    const secs = cleanSec % 60;
+    if (hrs > 0) {
+      return `${hrs}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
+    }
+    return `${mins}m ${String(secs).padStart(2, "0")}s`;
+  }
+
+  function normalizeImportedTracklist(rawTracklist) {
+    if (!Array.isArray(rawTracklist)) return [];
+    return rawTracklist
+      .map(item => {
+        if (!item || typeof item !== "object") return null;
+        const title = String(item.title || "").trim();
+        if (!title) return null;
+        const num = item.num !== null && item.num !== undefined ? String(item.num).trim() : "";
+        const duration = item.duration !== null && item.duration !== undefined ? String(item.duration).trim() : "";
+        const sec = Number(item.duration_sec);
+        const duration_sec = Number.isFinite(sec) && sec >= 0 ? Math.round(sec) : null;
+        const normRating = normalizeTrackStarRating(item.rating);
+        const url = item.url ? String(item.url).trim() : "";
+        return {
+          num,
+          title,
+          duration,
+          duration_sec,
+          rating: normRating ? parseFloat(normRating) : null,
+          url
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function mergeImportedTrackRatings(trackRatingsArr, tracklistArr) {
+    const ratingByTitle = new Map();
+    (Array.isArray(trackRatingsArr) ? trackRatingsArr : []).forEach(tr => {
+      if (!tr || typeof tr !== "object") return;
+      const title = String(tr.title || "").trim();
+      if (!title) return;
+      const key = title.toLowerCase();
+      const existing = ratingByTitle.get(key) || {};
+      const normRating = normalizeTrackStarRating(tr.rating);
+      const url = tr.url ? String(tr.url).trim() : (existing.url || "");
+      const duration = tr.duration ? String(tr.duration).trim() : (existing.duration || "");
+      const rawSec = Number(tr.duration_sec);
+      const duration_sec = Number.isFinite(rawSec) && rawSec > 0
+        ? Math.round(rawSec)
+        : (existing.duration_sec || parseTrackDurationToSeconds(duration) || null);
+      ratingByTitle.set(key, {
+        title: existing.title || title,
+        rating: normRating || existing.rating || "",
+        url,
+        duration,
+        duration_sec
+      });
+    });
+
+    const merged = [];
+    const seen = new Set();
+
+    if (Array.isArray(tracklistArr) && tracklistArr.length > 0) {
+      tracklistArr.forEach(t => {
+        if (!t || typeof t !== "object") return;
+        const title = String(t.title || "").trim();
+        if (!title) return;
+        const key = title.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+
+        const matched = ratingByTitle.get(key);
+        const normRating = (matched && matched.rating) || normalizeTrackStarRating(t.rating) || "";
+        const url = (matched && matched.url) || (t.url ? String(t.url).trim() : "") || "";
+        const duration = (t.duration ? String(t.duration).trim() : "") || (matched && matched.duration) || "";
+        const rawSec = Number(t.duration_sec);
+        const duration_sec = Number.isFinite(rawSec) && rawSec > 0
+          ? Math.round(rawSec)
+          : ((matched && matched.duration_sec) || parseTrackDurationToSeconds(duration) || null);
+
+        merged.push({ title, rating: normRating, url, duration, duration_sec });
+      });
+    }
+
+    ratingByTitle.forEach((entry, key) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push({
+        title: entry.title,
+        rating: entry.rating || "",
+        url: entry.url || "",
+        duration: entry.duration || "",
+        duration_sec: entry.duration_sec || null
+      });
+    });
+
+    return merged;
+  }
+
+  function syncTrackRatingIndices() {
+    if (!trackRatingsList) return;
+    const rows = Array.from(trackRatingsList.querySelectorAll(".track-rating-input-row"));
+    rows.forEach((row, idx) => {
+      const numEl = row.querySelector(".tr-row-num");
+      if (numEl) numEl.textContent = `${idx + 1}.`;
+    });
+    const headerEl = document.getElementById("trListHeader");
+    if (headerEl) headerEl.style.display = rows.length > 0 ? "grid" : "none";
+    const badgeEl = document.getElementById("trackRatingsCountBadge");
+    if (badgeEl) {
+      badgeEl.textContent = String(rows.length);
+      badgeEl.style.display = rows.length > 0 ? "inline-flex" : "none";
+    }
+  }
+
+  function bindTrackRowKeyboardFlow(row) {
+    const titleEl = row.querySelector(".tr-title-input");
+    const durEl = row.querySelector(".tr-duration-input");
+    const urlEl = row.querySelector(".tr-url-input");
+    const rateEl = row.querySelector(".tr-rating-picker") || row.querySelector(".tr-rating-select");
+    const removeBtn = row.querySelector(".tr-remove-btn");
+
+    const focusStep = (el) => {
+      if (!el) return;
+      el.focus();
+      if (typeof el.select === "function" && el.tagName === "INPUT") {
+        el.select();
+      }
+    };
+
+    const stepOnEnter = (el, nextFn) => {
+      if (!el) return;
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          nextFn();
+        }
+      });
+    };
+
+    stepOnEnter(titleEl, () => focusStep(durEl));
+    stepOnEnter(durEl, () => focusStep(urlEl));
+    stepOnEnter(urlEl, () => focusStep(rateEl));
+    stepOnEnter(rateEl, () => {
+      const nextRow = row.nextElementSibling;
+      if (nextRow && nextRow.classList.contains("track-rating-input-row")) {
+        focusStep(nextRow.querySelector(".tr-title-input"));
         return;
       }
-
-      fetchCoverBtn.innerHTML = `<span class="w7-spinner"></span> Fetching...`;
-      fetchCoverBtn.disabled = true;
-
-      if (artThumbnailsRow) artThumbnailsRow.innerHTML = "";
-      if (artCandidatesContainer) {
-        artCandidatesContainer.style.display = "none";
-        artCandidatesContainer.classList.add("is-hidden");
+      if (trackRatingsList) {
+        const freshRow = createTrackRatingRow("", "");
+        trackRatingsList.appendChild(freshRow);
+        syncTrackRatingIndices();
+        focusStep(freshRow.querySelector(".tr-title-input"));
       }
+    });
 
-      const candidateCovers = [];
+    if (removeBtn) {
+      removeBtn.addEventListener("click", () => {
+        row.remove();
+        syncTrackRatingIndices();
+      });
+    }
+  }
 
-      const spinMatch = loggedSpins.find(s =>
-        s.artist && s.title &&
-        s.artist.toLowerCase().trim() === rawArtist.toLowerCase() &&
-        s.title.toLowerCase().trim() === rawTitle.toLowerCase()
+  function createTrackRatingRow(title = "", rating = "", url = "", duration = "", durationSec = null) {
+    const row = document.createElement("div");
+    row.className = "track-rating-input-row";
+    if (Number.isFinite(Number(durationSec)) && Number(durationSec) > 0) {
+      row.dataset.durationSec = String(Math.round(Number(durationSec)));
+    }
+    const normRating = normalizeTrackStarRating(rating);
+    row.innerHTML = `
+      <span class="tr-row-num">1.</span>
+      <input type="text" class="tr-title-input" placeholder="Track title" value="${escapeHtml(title)}" required>
+      <input type="text" class="tr-duration-input" placeholder="0:00" value="${escapeHtml(duration)}" title="Track duration (e.g. 3:45)">
+      <div class="tr-url-cell">
+        <input type="text" class="tr-url-input" placeholder="URL (opt)" value="${escapeHtml(url)}">
+        <button type="button" class="tr-url-fetch-btn" title="Search &amp; pick playable URL for this track"><i class='bx bx-search-alt-2'></i></button>
+      </div>
+      <div class="rym-star-picker is-track-picker tr-rating-picker" tabindex="0" role="slider" aria-label="Track rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${normRating || 0}" title="Hover &amp; click stars to rate track (click active star to clear)">
+        <input type="hidden" class="tr-rating-select" value="${escapeHtml(normRating)}">
+        <div class="rym-stars-strip">
+          <i class="bx bx-star" data-star="1"></i>
+          <i class="bx bx-star" data-star="2"></i>
+          <i class="bx bx-star" data-star="3"></i>
+          <i class="bx bx-star" data-star="4"></i>
+          <i class="bx bx-star" data-star="5"></i>
+        </div>
+        <span class="rym-star-readout ${normRating ? "" : "is-empty"}">${normRating || "—"}</span>
+      </div>
+      <button type="button" class="tr-remove-btn" title="Remove track">&times;</button>
+    `;
+    initRymStarPicker(row.querySelector(".tr-rating-picker"));
+    bindTrackRowKeyboardFlow(row);
+    return row;
+  }
+
+  function collectTrackRatingRows() {
+    const rows = [];
+    if (!trackRatingsList) return rows;
+    trackRatingsList.querySelectorAll(".track-rating-input-row").forEach(row => {
+      const tInput = row.querySelector(".tr-title-input");
+      const dInput = row.querySelector(".tr-duration-input");
+      const uInput = row.querySelector(".tr-url-input");
+      const rSelect = row.querySelector(".tr-rating-select");
+      const title = tInput ? tInput.value.trim() : "";
+      if (!title) return;
+
+      const duration = dInput ? dInput.value.trim() : "";
+      const parsedSec = parseTrackDurationToSeconds(duration);
+      const storedSec = row.dataset.durationSec ? parseInt(row.dataset.durationSec, 10) : 0;
+      const durationSec = parsedSec > 0 ? parsedSec : (duration && storedSec > 0 ? storedSec : 0);
+      const url = uInput ? uInput.value.trim() : "";
+      const rawRating = rSelect ? rSelect.value : "";
+      const rating = rawRating !== "" && !isNaN(parseFloat(rawRating)) ? parseFloat(rawRating) : null;
+
+      const entry = {
+        title,
+        rating,
+        url: url || null
+      };
+      if (duration) entry.duration = duration;
+      if (durationSec > 0) entry.duration_sec = durationSec;
+      rows.push(entry);
+    });
+    return rows;
+  }
+
+  function setChallengeModalTrackRows(rawTracks) {
+    if (!trackRatingsList) return;
+    trackRatingsList.innerHTML = "";
+    const list = Array.isArray(rawTracks) ? rawTracks : [];
+    list.forEach(tr => {
+      if (!tr || typeof tr !== "object" || !String(tr.title || "").trim()) return;
+      trackRatingsList.appendChild(
+        createTrackRatingRow(
+          tr.title,
+          tr.rating,
+          tr.url || "",
+          tr.duration || "",
+          tr.duration_sec
+        )
       );
-      if (spinMatch && spinMatch.cover_url) {
-        let sc = spinMatch.cover_url;
-        if (sc.startsWith("../assets/")) sc = sc.replace(/^\.\.\//, "");
-        candidateCovers.push({ url: sc, source: "Your Spins" });
+    });
+    syncTrackRatingIndices();
+  }
+
+  let currentChallengeSeedUrl = "";
+  let currentChallengeSeedPair = "";
+
+  function captureChallengeSeedFromData(data, fallbackArtist, fallbackTitle) {
+    const candidateSeed = String(
+      data?.seed_url || (Array.isArray(data?.media_urls) ? data.media_urls[0] : "") || ""
+    ).trim();
+    if (!candidateSeed) return;
+    currentChallengeSeedUrl = candidateSeed;
+    const a = String(fallbackArtist ?? data?.artist ?? "").trim().toLowerCase();
+    const t = String(fallbackTitle ?? data?.title ?? "").trim().toLowerCase();
+    currentChallengeSeedPair = `${a}::${t}`;
+  }
+
+  function getActiveChallengeSeedUrl() {
+    if (!currentChallengeSeedUrl) return "";
+    const curA = String(addArtist?.value || "").trim().toLowerCase();
+    const curT = String(addTitle?.value || "").trim().toLowerCase();
+    if (currentChallengeSeedPair && `${curA}::${curT}` !== currentChallengeSeedPair) {
+      currentChallengeSeedUrl = "";
+      currentChallengeSeedPair = "";
+      return "";
+    }
+    return currentChallengeSeedUrl;
+  }
+
+  function applyImportedTracksToChallengeModal(data, { preserveExistingRuntime = true } = {}) {
+    const hasTracklist = Array.isArray(data && data.tracklist) && data.tracklist.length > 0;
+    const hasTrackRatings = Array.isArray(data && data.track_ratings) && data.track_ratings.length > 0;
+    if (!hasTracklist && !hasTrackRatings) return false;
+
+    const existingRows = collectTrackRatingRows();
+    const existingUrlByTitle = new Map();
+    const existingRatingByTitle = new Map();
+    existingRows.forEach(row => {
+      const k = String(row.title || "").trim().toLowerCase();
+      if (!k) return;
+      if (row.url) existingUrlByTitle.set(k, row.url);
+      if (row.rating !== null && row.rating !== undefined && row.rating !== "") {
+        existingRatingByTitle.set(k, row.rating);
       }
+    });
 
-      const cleanA = rawArtist.replace(/[^\w\s]/gi, " ").replace(/\s+/g, " ").trim();
-      const cleanT = rawTitle.replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^\w\s]/gi, " ").replace(/\s+/g, " ").trim();
+    const mergeExistingMeta = (items) =>
+      (Array.isArray(items) ? items : []).map(item => {
+        if (!item || typeof item !== "object") return item;
+        const k = String(item.title || "").trim().toLowerCase();
+        const url = item.url || existingUrlByTitle.get(k) || "";
+        const rating = (item.rating !== null && item.rating !== undefined && item.rating !== "")
+          ? item.rating
+          : (hasTrackRatings ? null : (existingRatingByTitle.get(k) ?? null));
+        return { ...item, url, rating };
+      });
 
-      try {
-        // Run Apple/iTunes, Last.fm, and MusicBrainz concurrently
-        const itunesPromise = (async () => {
-          try {
-            const itunesQuery = encodeURIComponent(`${cleanA} ${cleanT}`);
-            const res = await fetch(`https://itunes.apple.com/search?term=${itunesQuery}&entity=album&limit=8`);
-            const data = await res.json();
-            if (data.results && data.results.length > 0) {
-              data.results.forEach(match => {
-                if (match.artworkUrl100) {
-                  const hires = match.artworkUrl100.replace("100x100bb.jpg", "600x600bb.jpg");
-                  if (!candidateCovers.some(c => c.url === hires)) {
-                    candidateCovers.push({ url: hires, source: "Apple" });
-                  }
-                  if (match.releaseDate && addReleaseYear && !addReleaseYear.value) {
-                    addReleaseYear.value = new Date(match.releaseDate).getFullYear();
-                  }
-                }
-              });
-            }
-          } catch (err) {
-            console.warn("iTunes search skipped:", err);
-          }
-        })();
+    const importedTracklist = normalizeImportedTracklist(mergeExistingMeta(data.tracklist));
+    const importedRatings = mergeImportedTrackRatings(mergeExistingMeta(data.track_ratings), importedTracklist);
 
-        const lastFmPromise = (async () => {
-          try {
-            const lfmCovers = await fetchLastFmCovers(cleanA, cleanT);
-            lfmCovers.forEach(item => {
-              if (!candidateCovers.some(c => c.url === item.url)) {
-                candidateCovers.push(item);
-              }
-              if (item.year && addReleaseYear && !addReleaseYear.value) {
-                addReleaseYear.value = item.year;
-              }
-            });
-          } catch (err) {
-            console.warn("Last.fm search skipped:", err);
-          }
-        })();
+    setChallengeModalTrackRows(importedRatings);
 
-        const mbPromise = (async () => {
-          try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3000);
-            const mbQuery = encodeURIComponent(`"${cleanT}" AND artist:"${cleanA}"`);
-            const mbUrl = `https://musicbrainz.org/ws/2/release/?query=${mbQuery}&fmt=json&limit=3`;
-            const proxyRes = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(mbUrl)}`, {
-              signal: controller.signal
-            });
-            clearTimeout(timeoutId);
-
-            if (proxyRes.ok) {
-              const mbData = await proxyRes.json();
-              if (mbData.releases && mbData.releases.length > 0) {
-                for (const rel of mbData.releases) {
-                  const caaUrl = `https://coverartarchive.org/release/${rel.id}/front-500`;
-                  if (!candidateCovers.some(c => c.url === caaUrl)) {
-                    candidateCovers.push({ url: caaUrl, source: "MusicBrainz" });
-                  }
-                }
-              }
-            }
-          } catch (mbErr) {
-            console.warn("MusicBrainz search skipped:", mbErr);
-          }
-        })();
-
-        await Promise.allSettled([itunesPromise, lastFmPromise, mbPromise]);
-
-        if (candidateCovers.length === 0) {
-          alert(`No covers found for "${rawArtist} — ${rawTitle}". You can paste an image URL into the Cover field.`);
-          return;
-        }
-
-        if (artCandidatesContainer) {
-          artCandidatesContainer.classList.remove("is-hidden");
-          artCandidatesContainer.style.display = "flex";
-        }
-        artThumbnailsRow.innerHTML = candidateCovers.map((item, idx) => `
-          <div class="art-choice-item ${idx === 0 ? 'selected' : ''}" onclick="selectCandidateArt('${item.url}', this)">
-            <img src="${item.url}" alt="Option ${idx + 1}" loading="lazy" onerror="this.parentElement.remove()">
-            <span class="source-tag">${item.source}</span>
-          </div>
-        `).join("");
-
-        selectCandidateArt(candidateCovers[0].url, artThumbnailsRow.querySelector(".art-choice-item"));
-
-      } catch (fatalErr) {
-        console.error("Cover fetcher error:", fatalErr);
-      } finally {
-        fetchCoverBtn.innerHTML = `<i class='bx bx-image'></i> Fetch Art`;
-        fetchCoverBtn.disabled = false;
+    if (addRuntime) {
+      const hasExistingRuntime = preserveExistingRuntime && addRuntime.value && addRuntime.value.trim();
+      if (!hasExistingRuntime) {
+        const durSource = importedTracklist.length > 0 ? importedTracklist : importedRatings;
+        const totalSec = durSource.reduce((sum, t) => sum + (Number.isFinite(t.duration_sec) ? t.duration_sec : 0), 0);
+        const nextRuntime = String((data && data.runtime) || "").trim() || formatDurationFromSeconds(totalSec);
+        if (nextRuntime) addRuntime.value = nextRuntime;
       }
+    }
+
+    return importedRatings.length > 0;
+  }
+
+  if (addTrackRatingRowBtn && trackRatingsList) {
+    addTrackRatingRowBtn.addEventListener("click", () => {
+      const newRow = createTrackRatingRow("", "");
+      trackRatingsList.appendChild(newRow);
+      syncTrackRatingIndices();
+      const tInput = newRow.querySelector(".tr-title-input");
+      if (tInput) tInput.focus();
     });
   }
 
-  if (fetchSpinCoverBtn) {
-    fetchSpinCoverBtn.addEventListener("click", () => {
-      const artist = (addArtist.value || "").trim().toLowerCase();
-      const title = (addTitle.value || "").trim().toLowerCase();
+  if (pasteTrackRatingsBtn) {
+    pasteTrackRatingsBtn.addEventListener("click", async () => {
+      const jsonText = await readChallengeClipboardWithPrompt("Paste the Rate Your Music Tracks JSON below:");
+      if (!jsonText) return;
 
-      if (!artist || !title) {
-        alert("Enter both Artist and Title first.");
+      let data;
+      try {
+        data = JSON.parse(jsonText);
+      } catch (err) {
+        alert("Could not parse clipboard data as JSON. Copy tracks using the RYM Exporter 'Tracks' button.");
         return;
       }
 
-      const match = loggedSpins.find(s =>
-        s.artist && s.title &&
-        s.artist.toLowerCase().trim() === artist &&
-        s.title.toLowerCase().trim() === title
-      );
-
-      if (match && match.cover_url) {
-        let spinCover = match.cover_url;
-        if (spinCover.startsWith("../assets/")) spinCover = spinCover.replace(/^\.\.\//, "");
-        addCoverUrl.value = spinCover;
-        addPreviewImg.src = spinCover;
-        alert(`Loaded cover from existing spin!`);
-      } else {
-        alert("No matching spin found in database.");
+      if (!applyImportedTracksToChallengeModal(data, { preserveExistingRuntime: true })) {
+        alert("Clipboard JSON does not contain a tracklist or track ratings.");
+        return;
       }
+
+      captureChallengeSeedFromData(data, addArtist?.value || data.artist, addTitle?.value || data.title);
+      flashChallengeRymButton(pasteTrackRatingsBtn, `<i class='bx bx-check'></i> Pasted!`);
+    });
+  }
+
+  var _challengeTrackFetcherAttached = false;
+  var _challengeTrackFetcherLoading = null;
+
+  async function ensureChallengeTrackUrlFetcherAttached() {
+    const listEl = document.getElementById("trackRatingsList");
+    if (_challengeTrackFetcherAttached || !isAdmin || !listEl) return;
+    if (_challengeTrackFetcherLoading) return _challengeTrackFetcherLoading;
+    _challengeTrackFetcherLoading = (async () => {
+      try {
+        if (!window.SosaTrackUrlFetcher && typeof SOSA_SHARED.loadStylesheetOnce === "function" && typeof SOSA_SHARED.loadScriptOnce === "function") {
+          await Promise.all([
+            SOSA_SHARED.loadStylesheetOnce("assets/css/track-url-fetcher.css?v=20261122b"),
+            SOSA_SHARED.loadScriptOnce("assets/js/track-url-fetcher.js?v=20261123a")
+          ]);
+        }
+        if (window.SosaTrackUrlFetcher && listEl && !_challengeTrackFetcherAttached) {
+          _challengeTrackFetcherAttached = true;
+          window.SosaTrackUrlFetcher.attachModal({
+            modalEl: listEl.closest(".sosa-modal-backdrop, .w7-modal-window") || document.body,
+            tracksListEl: listEl,
+            fetchBatchBtnEl: document.getElementById("fetchTrackUrlsBtn"),
+            getContext: () => ({
+              artist: String(document.getElementById("addArtist")?.value || "").trim(),
+              album: String(document.getElementById("addTitle")?.value || "").trim(),
+              seedUrl: getActiveChallengeSeedUrl()
+            }),
+            setSeedUrl: (url) => {
+              currentChallengeSeedUrl = String(url || "").trim();
+              const curA = String(document.getElementById("addArtist")?.value || "").trim().toLowerCase();
+              const curT = String(document.getElementById("addTitle")?.value || "").trim().toLowerCase();
+              currentChallengeSeedPair = currentChallengeSeedUrl ? `${curA}::${curT}` : "";
+            },
+            getAccessToken: async () => {
+              if (typeof sb === "undefined") return "";
+              const { data } = await sb.auth.getSession();
+              return data?.session?.access_token || "";
+            },
+            onUrlsUpdated: () => {
+              syncTrackRatingIndices();
+            }
+          });
+        }
+      } catch (err) {
+        console.warn("Could not lazy-load challenge track-url-fetcher:", err);
+      } finally {
+        _challengeTrackFetcherLoading = null;
+      }
+    })();
+    return _challengeTrackFetcherLoading;
+  }
+  if (isAdmin) ensureChallengeTrackUrlFetcherAttached();
+
+  // Descriptors-Only Clipboard Paste
+  const pasteDescriptorsBtn = document.getElementById("pasteDescriptorsBtn");
+  if (pasteDescriptorsBtn) {
+    pasteDescriptorsBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rawText = await readChallengeClipboardWithPrompt(
+        "Paste RYM Descriptors JSON or comma-separated descriptors:",
+        { requireJsonObject: false }
+      );
+      if (!rawText) return;
+
+      let descriptorSource = rawText;
+      if (rawText.startsWith("{") || rawText.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(rawText);
+          if (Array.isArray(parsed)) {
+            descriptorSource = parsed;
+          } else if (parsed && Array.isArray(parsed.descriptors)) {
+            descriptorSource = parsed.descriptors;
+          } else {
+            alert("Clipboard JSON does not contain descriptors.");
+            return;
+          }
+        } catch (err) {
+          // Fall back to comma-separated text parsing
+        }
+      }
+
+      const cleanDescriptors = cleanChallengeDescriptors(descriptorSource);
+      if (!cleanDescriptors.length) {
+        alert("No valid descriptors found to paste.");
+        return;
+      }
+
+      if (window.addDescriptorsManager) {
+        window.addDescriptorsManager.setTags(cleanDescriptors);
+      }
+      flashChallengeRymButton(pasteDescriptorsBtn, `<i class='bx bx-check'></i> Pasted!`);
     });
   }
 
@@ -2258,30 +4603,45 @@ document.addEventListener("DOMContentLoaded", async () => {
   const rymImportBtn = document.getElementById("rymImportBtn");
   if (rymImportBtn) {
     rymImportBtn.addEventListener("click", async () => {
-      let jsonText = "";
-      try {
-        if (navigator.clipboard && navigator.clipboard.readText) {
-          jsonText = await navigator.clipboard.readText();
-        }
-      } catch (clipErr) {
-        console.warn("Clipboard access issue:", clipErr);
-      }
-
-      if (!jsonText || !jsonText.trim().startsWith("{")) {
-        jsonText = prompt("Paste the Rate Your Music JSON below:", jsonText || "");
-      }
-
-      if (!jsonText || !jsonText.trim()) return;
+      const jsonText = await readChallengeClipboardWithPrompt("Paste the Rate Your Music JSON below:");
+      if (!jsonText) return;
 
       let data;
       try {
-        data = JSON.parse(jsonText.trim());
+        data = JSON.parse(jsonText);
       } catch (err) {
         alert("Could not parse clipboard data as JSON. Please ensure you copied data from the RYM userscript.");
         return;
       }
 
-      if (!data || (!data.artist && !data.title)) {
+      if (!data) {
+        alert("Clipboard JSON does not contain valid album data.");
+        return;
+      }
+
+      if (data.export_type === "descriptors") {
+        const cleanDescriptors = cleanChallengeDescriptors(data.descriptors || []);
+        if (!cleanDescriptors.length) {
+          alert("Clipboard JSON does not contain any valid descriptors.");
+          return;
+        }
+        if (window.addDescriptorsManager) {
+          window.addDescriptorsManager.setTags(cleanDescriptors);
+        }
+        flashChallengeRymButton(rymImportBtn, `<i class='bx bx-check'></i> Descriptors Pasted!`);
+        return;
+      }
+
+      if (data.export_type === "tracks") {
+        if (!applyImportedTracksToChallengeModal(data, { preserveExistingRuntime: true })) {
+          alert("Clipboard JSON does not contain a tracklist or track ratings.");
+          return;
+        }
+        flashChallengeRymButton(rymImportBtn, `<i class='bx bx-check'></i> Tracks Pasted!`);
+        return;
+      }
+
+      if (!data.artist && !data.title) {
         alert("Clipboard JSON does not contain valid album data (missing artist or title).");
         return;
       }
@@ -2305,6 +4665,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (cleanArtist && addArtist) addArtist.value = cleanArtist;
       if (cleanTitle && addTitle) addTitle.value = cleanTitle;
       if (data.year && addReleaseYear) addReleaseYear.value = data.year;
+      if (data.type && addReleaseType) {
+        const normalizedType = normalizeChallengeReleaseType(data.type);
+        const tLower = normalizedType.toLowerCase();
+        for (const opt of addReleaseType.options) {
+          if (opt.value.toLowerCase() === tLower) {
+            addReleaseType.value = opt.value;
+            break;
+          }
+        }
+      }
       if (data.runtime && addRuntime) addRuntime.value = data.runtime;
       if (addRymRating) {
         if (data.rym_rating !== undefined && data.rym_rating !== null) {
@@ -2319,41 +4689,34 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (addPreviewImg) addPreviewImg.src = data.cover_url;
       }
 
+      const dedupedTax = dedupeChallengeRymTags(
+        data.genres || [],
+        data.secondary_genres || [],
+        data.scenes || [],
+        data.movements || []
+      );
+
       // Tag Managers
       if (window.addGenresManager) {
-        window.addGenresManager.setTags(data.genres || []);
+        window.addGenresManager.setTags(dedupedTax.genres);
       }
       if (window.addSecondaryGenresManager) {
-        window.addSecondaryGenresManager.setTags(data.secondary_genres || []);
+        window.addSecondaryGenresManager.setTags(dedupedTax.secondary);
       }
       if (window.addDescriptorsManager) {
-        let cleanDescriptors = [];
-        if (Array.isArray(data.descriptors)) {
-          data.descriptors.forEach(d => {
-            if (!d) return;
-            const s = String(d).replace(/^\s*descriptors\s*:?\s*/i, "").trim();
-            if (!s || s.toLowerCase() === "descriptors") return;
-            if (s.split(/\s+/).length > 5 || s.length > 45) return;
-            if (!cleanDescriptors.includes(s)) cleanDescriptors.push(s);
-          });
-        }
-        window.addDescriptorsManager.setTags(cleanDescriptors);
+        window.addDescriptorsManager.setTags(cleanChallengeDescriptors(data.descriptors || []));
       }
-      if (window.addScenesManager && Array.isArray(data.scenes)) {
-        window.addScenesManager.setTags(data.scenes);
+      if (window.addScenesManager && Array.isArray(dedupedTax.scenes)) {
+        window.addScenesManager.setTags(dedupedTax.scenes);
       }
-      if (window.addMovementsManager && Array.isArray(data.movements)) {
-        window.addMovementsManager.setTags(data.movements);
+      if (window.addMovementsManager && Array.isArray(dedupedTax.movements)) {
+        window.addMovementsManager.setTags(dedupedTax.movements);
       }
 
-      // Visual success confirmation
-      const origHtml = rymImportBtn.innerHTML;
-      rymImportBtn.innerHTML = `<i class='bx bx-check'></i> Imported!`;
-      rymImportBtn.classList.add("btn-import-success");
-      setTimeout(() => {
-        rymImportBtn.innerHTML = origHtml;
-        rymImportBtn.classList.remove("btn-import-success");
-      }, 1800);
+      applyImportedTracksToChallengeModal(data, { preserveExistingRuntime: false });
+
+      captureChallengeSeedFromData(data, cleanArtist || addArtist?.value, cleanTitle || addTitle?.value);
+      flashChallengeRymButton(rymImportBtn, `<i class='bx bx-check'></i> Imported!`);
     });
   }
 
@@ -2377,7 +4740,61 @@ document.addEventListener("DOMContentLoaded", async () => {
     return { artist, title, label };
   }
 
-  function formatSpinMemoHtml(rawMemo) {
+  function normalizeTrackMatchKey(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/[“”"'`’‘]/g, "")
+      .replace(/…|\.{2,}/g, "")
+      .replace(/[.,;:!?]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function extractTrackTitleAliases(title) {
+    const raw = String(title || "").trim();
+    if (!raw) return [];
+    const keys = new Set();
+    const fullKey = normalizeTrackMatchKey(raw);
+    if (fullKey) keys.add(fullKey);
+
+    const parenMatch = raw.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    if (parenMatch) {
+      const outer = normalizeTrackMatchKey(parenMatch[1]);
+      const inner = normalizeTrackMatchKey(parenMatch[2]);
+      if (outer) keys.add(outer);
+      if (inner) keys.add(inner);
+      if (outer && inner) keys.add(`${outer} (${inner})`);
+    }
+    return Array.from(keys);
+  }
+
+  function findMatchingTrackRating(queryTitle, trackRatings) {
+    if (!queryTitle || !Array.isArray(trackRatings) || !trackRatings.length) return null;
+    const queryAliases = extractTrackTitleAliases(queryTitle);
+    if (!queryAliases.length) return null;
+
+    for (const tr of trackRatings) {
+      if (!tr || !tr.title) continue;
+      const trAliases = extractTrackTitleAliases(tr.title);
+      if (queryAliases.some(qa => trAliases.includes(qa))) {
+        return tr;
+      }
+    }
+    return null;
+  }
+
+  function resolveFavTrackUrl(trackName, explicitUrl, trackRatings) {
+    const cleanExplicit = String(explicitUrl || "").trim();
+    if (/^https?:\/\//i.test(cleanExplicit)) return cleanExplicit;
+    const matched = findMatchingTrackRating(trackName, trackRatings);
+    const trUrl = matched && matched.url ? String(matched.url).trim() : "";
+    if (/^https?:\/\//i.test(trUrl)) return trUrl;
+    return null;
+  }
+
+  const isLikelyInlineQuote = SOSA_SHARED.isLikelyInlineQuote;
+
+  function formatSpinMemoHtml(rawMemo, { trackRatings = [], favTracks = [] } = {}) {
     if (!rawMemo) return "";
     let cleanText = String(rawMemo)
       .replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s*relistened)?(?:\s*<br\s*\/?>)*/i, "")
@@ -2385,57 +4802,279 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (!cleanText) return "";
 
-    const spinPlaceholders = [];
-    cleanText = cleanText.replace(/\[\[spin:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
-      const parsed = parseEmbeddedSpinToken(payload);
-      if (!parsed.label) return "";
-      const marker = `__CHALLENGE_SPIN_EMBED_${spinPlaceholders.length}__`;
-      const spinHref = `sosaspins.html?recordArtist=${encodeURIComponent(parsed.artist)}&recordTitle=${encodeURIComponent(parsed.title)}`;
-      const tooltipTarget = parsed.artist && parsed.title
-        ? `${parsed.artist} — ${parsed.title}`
-        : parsed.label;
-      spinPlaceholders.push(
-        `<a href="${spinHref}" class="inline-spin-embed-link" title="View spins for ${escapeHtml(tooltipTarget)}"><i class='bx bx-disc'></i>${escapeHtml(parsed.label)}<span class="spin-embed-arr" aria-hidden="true">↗</span></a>`
-      );
-      return marker;
+    const trackList = Array.isArray(trackRatings) ? trackRatings : [];
+    const favList = Array.isArray(favTracks) ? favTracks : parseFavTracks(favTracks);
+    const favTrackMap = new Map();
+    favList.forEach(entry => {
+      const parts = String(entry || "").split("|");
+      const name = (parts[0] || "").trim().replace(/^["“]|["”]$/g, "");
+      const url = parts.length > 1 ? parts[1].trim() : "";
+      if (!name) return;
+      extractTrackTitleAliases(name).forEach(alias => {
+        if (!favTrackMap.has(alias)) favTrackMap.set(alias, { title: name, url });
+      });
     });
 
-    cleanText = cleanText.replace(
-      /(?<=^|[\s>(])["“]([^"”\n\r<]+)["”](?=[\s.,!?;:)<]|$)/g,
-      `<span class="inline-quoted-track">“$1”</span>`
-    );
+    const renderTrackPill = (displayLabel, lookupTitle = displayLabel, explicitUrl = "") => {
+      const matchedTr = findMatchingTrackRating(lookupTitle, trackList);
+      let favHit = null;
+      if (!matchedTr) {
+        const aliases = extractTrackTitleAliases(lookupTitle);
+        for (const al of aliases) {
+          if (favTrackMap.has(al)) {
+            favHit = favTrackMap.get(al);
+            break;
+          }
+        }
+      }
+      const resolvedUrl = /^https?:\/\//i.test(String(explicitUrl || "").trim())
+        ? String(explicitUrl).trim()
+        : (matchedTr && /^https?:\/\//i.test(String(matchedTr.url || "").trim())
+            ? String(matchedTr.url).trim()
+            : (favHit && /^https?:\/\//i.test(String(favHit.url || "").trim()) ? String(favHit.url).trim() : ""));
 
-    cleanText = cleanText.replace(
-      /\[(?:<span class="inline-quoted-track">)?["“]?([^"”]+?)["”]?(?:<\/span>)?\]\((https?:\/\/[^\s)]+)\)/g,
-      `<a href="$2" target="_blank" rel="noopener noreferrer" class="inline-quoted-track song-embed-link">“$1” ↗</a>`
-    );
+      const ratingNum = matchedTr && matchedTr.rating !== null && matchedTr.rating !== undefined && matchedTr.rating !== ""
+        ? parseFloat(matchedTr.rating)
+        : NaN;
+      const ratingNote = !Number.isNaN(ratingNum) ? ` · ★ ${ratingNum.toFixed(1)}` : "";
+      const durNote = matchedTr && matchedTr.duration ? ` (${matchedTr.duration})` : "";
+      const escapedLabel = escapeHtml(displayLabel);
 
-    // Lift data-song / data-track / data-from from child div to parent bilingual or blockquote
+      const longCls = displayLabel.length > 36 ? " is-long-track" : "";
+      if (resolvedUrl) {
+        return `<a href="${escapeHtml(resolvedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-quoted-track song-embed-link${longCls}" data-play-url="${escapeHtml(resolvedUrl)}" data-play-track="${escapedLabel}" onclick="event.preventDefault(); if (typeof window.playAudioTrackFromEl === 'function') window.playAudioTrackFromEl(this); else window.open(this.href, '_blank', 'noopener,noreferrer');" title="Play ${escapeHtml(displayLabel)}${escapeHtml(ratingNote + durNote)}"><span class="inline-track-play-orb" aria-hidden="true"></span>${escapedLabel}</a>`;
+      }
+      const titleAttr = ratingNote || durNote ? ` title="Track${escapeHtml(ratingNote + durNote)}"` : "";
+      return `<span class="inline-quoted-track${longCls}"${titleAttr}><i class='bx bx-music inline-track-ico' aria-hidden="true"></i>${escapedLabel}</span>`;
+    };
+
+    const renderInlineLyric = (text) =>
+      `<span class="inline-quoted-lyric"><span class="inline-lyric-qm">“</span>${escapeHtml(text)}<span class="inline-lyric-qm">”</span></span>`;
+
+    const tokens = [];
+    const stash = (html) => {
+      const marker = `__CHALLENGE_MEMO_TOK_${tokens.length}__`;
+      tokens.push(html);
+      return marker;
+    };
+
+    const sanitizeMemoBlockHtml = SOSA_SHARED.sanitizeMemoBlockHtml;
+    const sanitizeMemoInlineTag = SOSA_SHARED.sanitizeMemoInlineTag;
+
+    // 1. Normalize, sanitize & protect <blockquote> / <bilingual> blocks completely so quotes inside them are never altered
     cleanText = cleanText.replace(/<(bilingual|blockquote)([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
+      let blockHtml = match;
       if (!/data-(song|track|from)/i.test(attrs)) {
         const childMatch = inner.match(/data-(song|track|from)=["']([^"']+)["']/i);
         if (childMatch) {
-          return `<${tag}${attrs} data-song="${childMatch[2]}">${inner}</${tag}>`;
+          blockHtml = `<${tag}${attrs} data-song="${escapeHtml(childMatch[2])}">${inner}</${tag}>`;
         }
       }
-      return match;
+      return stash(sanitizeMemoBlockHtml(blockHtml));
     });
 
-    let formatted = cleanText.replace(/\r?\n/g, "<br>")
-      .replace(/<(blockquote|bilingual)([^>]*)>\s*<br\s*\/?>/gi, "<$1$2>")
-      .replace(/<br\s*\/?>\s*<\/(blockquote|bilingual)>/gi, "</$1>")
-      .replace(/<(div|p)([^>]*)>\s*<br\s*\/?>/gi, "<$1$2>")
-      .replace(/<br\s*\/?>\s*<\/(div|p)>/gi, "</$1>")
-      .replace(/<\/div>\s*<br\s*\/?>\s*<div/gi, "</div><div");
-
-    spinPlaceholders.forEach((html, idx) => {
-      formatted = formatted.replace(`__CHALLENGE_SPIN_EMBED_${idx}__`, html);
+    // 2. Protect [[spin:...]] embed tokens
+    cleanText = cleanText.replace(/\[\[spin:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
+      const parsed = parseEmbeddedSpinToken(payload);
+      if (!parsed.label) return "";
+      const spinHref = `/sosaspins?recordArtist=${encodeURIComponent(parsed.artist)}&recordTitle=${encodeURIComponent(parsed.title)}`;
+      const tooltipTarget = parsed.artist && parsed.title
+        ? `${parsed.artist} — ${parsed.title}`
+        : parsed.label;
+      return stash(
+        `<a href="${spinHref}" class="inline-spin-embed-link" title="View spins for ${escapeHtml(tooltipTarget)}"><i class='bx bx-disc'></i>${escapeHtml(parsed.label)}<span class="spin-embed-arr" aria-hidden="true">↗</span></a>`
+      );
     });
+
+    // 3. Explicit [[track:Name]] / [[track:Name|Label]] and [[quote:Text]] tokens
+    cleanText = cleanText.replace(/\[\[track:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
+      const pipeIdx = payload.indexOf("|");
+      const lookup = (pipeIdx >= 0 ? payload.slice(0, pipeIdx) : payload).trim();
+      const label = (pipeIdx >= 0 ? payload.slice(pipeIdx + 1) : lookup).trim();
+      if (!label) return "";
+      return stash(renderTrackPill(label, lookup));
+    });
+
+    cleanText = cleanText.replace(/\[\[quote:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
+      const txt = String(payload || "").trim();
+      return txt ? stash(renderInlineLyric(txt)) : "";
+    });
+
+    // 3b. Explicit [[img:URL|size|Caption]] and markdown ![Caption|size](URL) embeds
+    cleanText = cleanText.replace(/\[\[img:([^\]\r\n]+?)\]\]/gi, (_, payload) => {
+      const parsed = SOSA_SHARED.parseMemoImageTokenPayload(payload);
+      return stash(SOSA_SHARED.renderMemoMediaFigure(parsed.url, parsed.caption, parsed.sizeSpec));
+    });
+
+    cleanText = cleanText.replace(/!\[([^\]\r\n]*)\]\((https?:\/\/[^\s)]+|(?:\.\.\/)?assets\/[^\s)]+)\)/gi, (_, alt, url) => {
+      const parsed = SOSA_SHARED.parseMemoMarkdownAlt(alt);
+      return stash(SOSA_SHARED.renderMemoMediaFigure(url, parsed.caption, parsed.sizeSpec));
+    });
+
+    // 4. Legacy markdown audio links [Track](https://...) -> Playable Concept #3 pill
+    cleanText = cleanText.replace(
+      /\[["“]?([^"”\]]+?)["”]?(?=\])\s*\]\((https?:\/\/[^\s)]+)\)/g,
+      (_, label, url) => stash(renderTrackPill(String(label || "").trim(), String(label || "").trim(), url))
+    );
+
+    // 5. Strip dangerous script/style/iframe blocks and protect allowlisted inline HTML tags
+    cleanText = cleanText.replace(/<(script|style|iframe|object|embed|svg)\b[\s\S]*?<\/\1>/gi, "");
+    cleanText = cleanText.replace(/<[^>]+>/g, (tagHtml) => {
+      const safeTag = sanitizeMemoInlineTag(tagHtml);
+      return safeTag ? stash(safeTag) : "";
+    });
+
+    // 6. Format both curly (“...”) and straight ("...") quotes across all boundaries (including —, –, /, 's)
+    cleanText = cleanText.replace(
+      /(?<=^|[\s(>\[\/—–-])(?:“([^”\n\r]+)”|"([^"\n\r]+)")(?=[\s.,!?;:)\]'’\/—–-]|$)/g,
+      (_, curlyInner, straightInner) => {
+        const rawInner = (curlyInner !== undefined ? curlyInner : straightInner) || "";
+        const trimmed = rawInner.trim();
+        if (!trimmed) return rawInner;
+
+        const punctMatch = trimmed.match(/^(.+?)([.,])$/);
+        const candidateTitle = punctMatch ? punctMatch[1].trim() : trimmed;
+        const trailingPunct = punctMatch ? punctMatch[2] : "";
+
+        const matchedTrack = findMatchingTrackRating(candidateTitle, trackList);
+        const matchedFav = !matchedTrack && extractTrackTitleAliases(candidateTitle).some(al => favTrackMap.has(al));
+
+        if (matchedTrack || matchedFav) {
+          return stash(renderTrackPill(candidateTitle, candidateTitle)) + trailingPunct;
+        }
+
+        if (isLikelyInlineQuote(trimmed)) {
+          return stash(renderInlineLyric(trimmed));
+        }
+
+        return stash(renderTrackPill(candidateTitle, candidateTitle)) + trailingPunct;
+      }
+    );
+
+    let formatted = cleanText.replace(/\r?\n/g, "<br>");
+
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      formatted = formatted.replace(`__CHALLENGE_MEMO_TOK_${i}__`, () => tokens[i]);
+    }
+
+    formatted = formatted
+      .replace(/<(blockquote|bilingual)([^>]*)>(?:\s*<br\s*\/?>\s*)+/gi, "<$1$2>")
+      .replace(/(?:\s*<br\s*\/?>\s*)+<\/(blockquote|bilingual)>/gi, "</$1>")
+      .replace(/<\/(blockquote|bilingual)>\s*(?:<br\s*\/?>\s*)+<(blockquote|bilingual)\b/gi, "</$1><$2")
+      .replace(/(?:<br\s*\/?>\s*)+(<figure class="memo-embed-media")/gi, "$1")
+      .replace(/(<\/figure>)(?:\s*<br\s*\/?>)+/gi, "$1")
+      .replace(/<(div|p)([^>]*)>(?:\s*<br\s*\/?>\s*)+/gi, "<$1$2>")
+      .replace(/(?:\s*<br\s*\/?>\s*)+<\/(div|p)>/gi, "</$1>")
+      .replace(/<\/(div|p)>\s*(?:<br\s*\/?>\s*)+<(div|p)/gi, "</$1><$2");
 
     return formatted;
   }
 
-  function renderSpinHistoryHtml(spins, sectionTitle = "SPINS") {
+  // Memo lightbox is provided globally by SosaShared (window.openMemoMediaLightbox)
+
+  window.toggleChallengeTrackRatings = function(panelId, btn) {
+    const listEl = document.getElementById(panelId);
+    if (!listEl) return;
+    const isHidden = listEl.style.display === "none" || !listEl.style.display;
+    listEl.style.display = isHidden ? "flex" : "none";
+    if (btn) btn.classList.toggle("is-open", isHidden);
+  };
+
+  function renderChallengeTrackRatingsHtml(rawTracks, panelId = "challenge-detail-track-ratings", favTracksRaw = "", meta = {}) {
+    const tracks = Array.isArray(rawTracks)
+      ? rawTracks.filter(t => t && typeof t === "object" && String(t.title || "").trim())
+      : [];
+    if (!tracks.length) return "";
+    const metaArtist = escapeHtml(meta.artist || "");
+    const metaAlbum = escapeHtml(meta.album || "");
+    const metaCover = escapeHtml(meta.coverUrl || "");
+
+    const rawFavList = Array.isArray(favTracksRaw)
+      ? favTracksRaw
+      : (typeof favTracksRaw === "string" && favTracksRaw.trim()
+        ? favTracksRaw.split(/[\n;]+/).map(s => s.trim()).filter(Boolean)
+        : []);
+    const favTitleSet = new Set(
+      rawFavList.map(rawFav => {
+        const part = String(rawFav || "").split("|")[0].trim().replace(/^["“']|["”']$/g, "");
+        return part.toLowerCase();
+      }).filter(Boolean)
+    );
+
+    const ratedVals = tracks
+      .map(tr => parseFloat(tr && tr.rating))
+      .filter(n => !isNaN(n) && n > 0);
+    const avgNum = ratedVals.length
+      ? (ratedVals.reduce((a, b) => a + b, 0) / ratedVals.length).toFixed(1)
+      : "";
+    const avgBadgeHtml = avgNum
+      ? `<span class="track-ratings-avg">Avg <span class="track-avg-val">${avgNum}</span> ★</span>`
+      : "";
+
+    const rowsHtml = tracks.map((tr, tIdx) => {
+      const hasUrl = tr.url && String(tr.url).trim().length > 0;
+      const safeUrl = hasUrl ? escapeHtml(String(tr.url).trim()) : "";
+      const parsedRating = (tr.rating !== null && tr.rating !== undefined && tr.rating !== "") ? parseFloat(tr.rating) : NaN;
+      const hasTrRating = !isNaN(parsedRating);
+      const isFavTrack = favTitleSet.has(String(tr.title || "").trim().toLowerCase());
+      const scoreTierCls = !hasTrRating
+        ? "is-unrated"
+        : (parsedRating >= 5 ? "tier-5" : (parsedRating >= 4.5 ? "tier-45" : (parsedRating >= 3.5 ? "tier-4" : "tier-low")));
+      const durHtml = tr.duration ? `<span class="track-duration">${escapeHtml(tr.duration)}</span>` : "";
+      const favGutterStarHtml = isFavTrack
+        ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
+        : "";
+      const playDataAttrs = hasUrl
+        ? `data-play-url="${safeUrl}" data-play-track="${escapeHtml(tr.title || "")}" data-play-artist="${metaArtist}" data-play-album="${metaAlbum}" data-play-cover="${metaCover}" data-play-duration="${escapeHtml(tr.duration || "")}" onclick="event.preventDefault(); if (typeof window.playAudioTrackFromEl === 'function') window.playAudioTrackFromEl(this); else window.open(this.href, '_blank', 'noopener,noreferrer');"`
+        : "";
+      const playSlotHtml = hasUrl
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-play-slot has-play" ${playDataAttrs} title="Play ${escapeHtml(tr.title || "")}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></a>`
+        : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
+      const nameHtml = hasUrl
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="track-name song-embed-link" ${playDataAttrs}>${escapeHtml(tr.title || "")}</a>`
+        : `<span class="track-name">${escapeHtml(tr.title || "")}</span>`;
+
+      return `
+        <div class="track-rating-row ${isFavTrack ? "is-fav-track" : ""} ${parsedRating >= 5 ? "is-five-star" : ""}">
+          <span class="track-num">${favGutterStarHtml}${tIdx + 1}.</span>
+          ${playSlotHtml}
+          ${nameHtml}
+          <span class="track-leader" aria-hidden="true"></span>
+          ${durHtml}
+          ${hasTrRating ? `
+            <span class="track-stars">${getStarString(tr.rating)}</span>
+            <small class="track-score">${parsedRating.toFixed(1)}</small>
+          ` : `
+            <span class="track-stars is-empty-stars">${getStarString(0)}</span>
+            <small class="track-score is-unrated">—</small>
+          `}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="modal-detail-section">
+        <div class="track-ratings-wrapper">
+          <button type="button" class="track-ratings-toggle-btn" onclick="toggleChallengeTrackRatings('${panelId}', this)">
+            <span class="track-ratings-label"><i class='bx bx-list-ol'></i> Tracklist &amp; Ratings (${tracks.length})</span>
+            <span class="track-accordion-right">${avgBadgeHtml}<span class="ratings-arrow">▾</span></span>
+          </button>
+          <div class="track-ratings-list" id="${panelId}" style="display: none;">
+            <div class="track-ratings-list-head" aria-hidden="true">
+              <span class="tr-col-num">#</span>
+              <span class="tr-col-play"></span>
+              <span class="tr-col-title">Track Title</span>
+              <span class="tr-col-time">Time</span>
+              <span class="tr-col-rate">Rating</span>
+            </div>
+            ${rowsHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSpinHistoryHtml(spins, sectionTitle = "SPINS", { fallbackTrackRatings = [], fallbackFavTracks = "" } = {}) {
     if (!Array.isArray(spins) || !spins.length) return "";
 
     const total = spins.length;
@@ -2468,10 +5107,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         : "";
 
       const spinJumpHtml = spin.id
-        ? `<a href="sosaspins.html?highlight=${spin.id}" class="modal-spin-jump-btn" style="text-decoration: none;" title="Jump to this spin in timeline"><i class='bx bx-right-top-arrow-circle'></i> Jump</a>`
+        ? `<a href="/sosaspins?highlight=${spin.id}" class="modal-spin-jump-btn" style="text-decoration: none;" title="Jump to this spin in timeline"><i class='bx bx-right-top-arrow-circle'></i> Jump</a>`
         : "";
 
-      const memoHtml = formatSpinMemoHtml(spin.memo);
+      const spinTrackRatings = (Array.isArray(spin.track_ratings) && spin.track_ratings.length)
+        ? spin.track_ratings
+        : fallbackTrackRatings;
+      const memoHtml = formatSpinMemoHtml(spin.memo, {
+        trackRatings: spinTrackRatings,
+        favTracks: spin.fav_tracks || fallbackFavTracks
+      });
 
       return `
         <div class="modal-spin-entry ${isLatest ? "is-latest" : ""}">
@@ -2513,14 +5158,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const raw = String(artistStr || "").trim();
     if (!raw) return "";
     if (/^Tyler,\s*The Creator$/i.test(raw)) {
-      return `<a href="sosaspins.html?artist=${encodeURIComponent(raw)}" class="modal-detail-artist-link">${escapeHtml(raw)}</a>`;
+      return `<a href="/sosaspins?artist=${encodeURIComponent(raw)}" class="modal-detail-artist-link">${escapeHtml(raw)}</a>`;
     }
-    const parts = raw.split(/(\s*(?:,|&|feat\.?|ft\.?|with|x)\s*)/i);
+    const parts = raw.split(/(\s*,\s*|\s+(?:&|feat\.?|ft\.?|with|x)\s+)/i);
     return parts.map((part, idx) => {
       if (idx % 2 === 1) return `<span class="modal-artist-sep">${escapeHtml(part)}</span>`;
       const trimmed = part.trim();
       if (!trimmed) return escapeHtml(part);
-      return `<a href="sosaspins.html?artist=${encodeURIComponent(trimmed)}" class="modal-detail-artist-link" title="View ${escapeHtml(trimmed)} spins">${escapeHtml(trimmed)}</a>`;
+      return `<a href="/sosaspins?artist=${encodeURIComponent(trimmed)}" class="modal-detail-artist-link" title="View ${escapeHtml(trimmed)} spins">${escapeHtml(trimmed)}</a>`;
     }).join("");
   }
 
@@ -2530,7 +5175,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.closeChallengeDetailModal = closeChallengeDetailModal;
 
   // Detail Modal Logic
-  window.openAlbumDetail = function(albumId) {
+  window.openAlbumDetail = async function(albumId) {
     if (!detailModal || !modalBody) return;
 
     const album = backlogEntries.find(a => String(a.id) === String(albumId)) ||
@@ -2546,6 +5191,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const match = getMatchingSpin(album, isRecalibrate);
     const priorSpin = getPriorSpin(album);
     const allSpins = getAlbumSpins(album);
+
+    // Lazy-fetch memo & track_ratings for only this single release on demand
+    await hydrateReleaseRichFields(album, [match, priorSpin, ...allSpins]);
 
     let recalibrateHeroHtml = "";
     if (isRecalibrate && relistenReason) {
@@ -2589,14 +5237,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const releaseYear = (match && match.year) ? match.year : (album.release_year || album.year || (priorSpin ? priorSpin.year : ""));
     const yearHtml = releaseYear ? ` <span class="modal-detail-year">(${escapeHtml(String(releaseYear))})</span>` : "";
-    let rawReleaseType = (match && match.type) ? match.type : (album.type || (priorSpin ? priorSpin.type : "") || "Album");
-    rawReleaseType = String(rawReleaseType).trim() || "Album";
-    if (rawReleaseType.toLowerCase() === "ep") rawReleaseType = "EP";
+    const rawReleaseType = resolveChallengeReleaseType(album, match, priorSpin);
     const formatInlineHtml = `<span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(rawReleaseType)}</span>`;
 
-    const rymScore = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || null);
-    const rymHoverText = (rymScore !== null && rymScore !== undefined && rymScore !== "")
-      ? `RYM Avg: ${parseFloat(rymScore).toFixed(2)}`
+    const rawRymScore =
+      (album.rym_rating !== null && album.rym_rating !== undefined && album.rym_rating !== "")
+        ? album.rym_rating
+        : (match && match.rym_rating !== null && match.rym_rating !== undefined && match.rym_rating !== "")
+          ? match.rym_rating
+          : (priorSpin && priorSpin.rym_rating !== null && priorSpin.rym_rating !== undefined && priorSpin.rym_rating !== "")
+            ? priorSpin.rym_rating
+            : (getLocalRymRatings()[album.id] || null);
+    const parsedRym = rawRymScore !== null && rawRymScore !== undefined && rawRymScore !== ""
+      ? parseFloat(rawRymScore)
+      : NaN;
+    const rymFormatted = Number.isFinite(parsedRym) && parsedRym > 0 ? parsedRym.toFixed(2) : "";
+    const rymHoverText = rymFormatted ? `RYM Avg: ${rymFormatted}` : "";
+    const rymBadgeHtml = rymFormatted
+      ? `<span class="modal-rym-pill" title="RateYourMusic average rating"><i class='bx bxs-star' aria-hidden="true"></i> RYM ${escapeHtml(rymFormatted)}</span>`
       : "";
 
     try {
@@ -2658,15 +5316,19 @@ document.addEventListener("DOMContentLoaded", async () => {
           const rNum = parseFloat(match.rating);
           const rStr = isNaN(rNum) ? escapeHtml(String(match.rating)) : rNum.toFixed(1);
           ratingInlineHtml = `
-            <div class="modal-rating-inline" ${rymHoverText ? `title="${escapeHtml(rymHoverText)}"` : ""}>
-              ${rymHoverText ? `<span class="rym-rating-tooltip rym-side-tip"><i class='bx bxs-star'></i> ${escapeHtml(rymHoverText)}</span>` : ""}
+            <div class="modal-rating-inline">
               <span class="stars-gold">${getStarString(rNum)}</span>
               <span class="modal-rating-paren">(${rStr})</span>
+              ${rymBadgeHtml}
             </div>
           `;
-        } else if (rymHoverText) {
-          ratingInlineHtml = `<div class="modal-runtime-favfont">${escapeHtml(rymHoverText)}</div>`;
+        } else if (rymBadgeHtml) {
+          ratingInlineHtml = `<div class="modal-rating-inline">${rymBadgeHtml}</div>`;
         }
+
+        const matchedTrackRatings = (Array.isArray(match.track_ratings) && match.track_ratings.length)
+          ? match.track_ratings
+          : (Array.isArray(album.track_ratings) ? album.track_ratings : []);
 
         let favTracksSectionHtml = "";
         const favTracksList = parseFavTracks(match.fav_tracks);
@@ -2676,14 +5338,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             const first = favTracksList[0];
             const parts = first.split("|");
             const title = parts[0].trim().replace(/^["“]|["”]$/g, "");
-            const link = parts[1] ? parts[1].trim() : (first.startsWith("http") ? first.trim() : null);
+            const explicitLink = parts[1] ? parts[1].trim() : (first.startsWith("http") ? first.trim() : "");
+            const link = resolveFavTrackUrl(title, explicitLink, matchedTrackRatings);
             if (link) {
               favTracksSectionHtml = `
                 <div class="modal-detail-section">
                   <div class="fav-tracks-row">
                     <span class="fav-label">Audio:</span>
                     <div class="fav-tracks-chips">
-                      <a href="${link}" target="_blank" rel="noopener noreferrer" class="fav-track-chip single-play-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>
+                      <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip single-play-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>
                     </div>
                   </div>
                 </div>`;
@@ -2692,9 +5355,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             const cleanedTracks = favTracksList.map(t => {
               const parts = t.split("|");
               const title = parts[0].trim().replace(/^["“]|["”]$/g, "");
-              const link = parts[1] ? parts[1].trim() : null;
+              const link = resolveFavTrackUrl(title, parts[1] ? parts[1].trim() : "", matchedTrackRatings);
               return link
-                ? `<a href="${link}" target="_blank" rel="noopener noreferrer" class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>`
+                ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(title)}</a>`
                 : `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(title)}</span>`;
             }).join("");
 
@@ -2708,9 +5371,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
         }
 
+        const matchedTrackRatingsHtml = renderChallengeTrackRatingsHtml(
+          matchedTrackRatings,
+          `challenge-detail-tracks-${String(album.id || "item").replace(/[^a-zA-Z0-9_-]/g, "")}`,
+          match?.fav_tracks || "",
+          { artist: album.artist || "", album: album.title || "", coverUrl: album.cover_url || "" }
+        );
+
         const spinHistoryHtml = renderSpinHistoryHtml(
           allSpins.length ? allSpins : [match],
-          "SPINS"
+          "SPINS",
+          { fallbackTrackRatings: matchedTrackRatings, fallbackFavTracks: match.fav_tracks || "" }
         );
         const topDateHtml = match.log_date
           ? `<span class="modal-top-date" title="Most recent spin"><i class='bx bx-calendar'></i> ${escapeHtml(match.log_date)}</span>`
@@ -2722,18 +5393,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         let leftActionsHtml = "";
         if (isAdmin && isRecalibrate) {
           leftActionsHtml += `
-            <button type="button" class="aero-command-btn modal-recal-btn" onclick="importRelistenToSpin('${album.id}')">
+            <button type="button" class="aero-command-btn modal-recal-btn" data-album-id="${escapeHtml(album.id)}" onclick="importRelistenToSpin(this.dataset.albumId)">
               <i class='bx bx-revision'></i> Log Re-evaluation ➔
             </button>
           `;
         }
 
+        const safeResolvedCover = escapeHtml(resolvedCover);
+        const safeResolvedCoverCss = escapeHtml(String(resolvedCover || "").replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
+
         modalBody.innerHTML = `
           <div class="modal-detail-wrapper">
             <div class="modal-detail-header">
               <div class="modal-cover-wrap">
-                <img class="modal-detail-cover" src="${resolvedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
-                <div class="modal-cover-reflection" style="background-image: url('${resolvedCover}');" aria-hidden="true"></div>
+                <img class="modal-detail-cover" src="${safeResolvedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
+                <div class="modal-cover-reflection" style="background-image: url('${safeResolvedCoverCss}');" aria-hidden="true"></div>
               </div>
               <div class="modal-detail-meta">
                 <div class="modal-header-top-row">
@@ -2756,6 +5430,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="modal-detail-body">
               ${descriptorsSectionHtml}
               ${favTracksSectionHtml}
+              ${matchedTrackRatingsHtml}
               ${spinHistoryHtml}
             </div>
 
@@ -2831,16 +5506,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         let leftActionHtml = "";
         if (isAdmin) {
           leftActionHtml = isRecalibrate
-            ? `<button type="button" class="aero-command-btn modal-recal-btn" onclick="importRelistenToSpin('${String(album.id).replace(/'/g, "\\'")}')"><i class='bx bx-revision'></i> Log Re-evaluation ➔</button>`
-            : `<button type="button" class="aero-command-btn modal-primary-btn" onclick="importBacklogToSpin('${String(album.id).replace(/'/g, "\\'")}')"><i class='bx bx-plus-circle'></i> Log this Spin ➔</button>`;
+            ? `<button type="button" class="aero-command-btn modal-recal-btn" data-album-id="${escapeHtml(album.id)}" onclick="importRelistenToSpin(this.dataset.albumId)"><i class='bx bx-revision'></i> Log Re-evaluation ➔</button>`
+            : `<button type="button" class="aero-command-btn modal-primary-btn" data-album-id="${escapeHtml(album.id)}" onclick="importBacklogToSpin(this.dataset.albumId)"><i class='bx bx-plus-circle'></i> Log this Spin ➔</button>`;
         }
+
+        const safeUnloggedCover = escapeHtml(unloggedCover);
+        const safeUnloggedCoverCss = escapeHtml(String(unloggedCover || "").replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
 
         modalBody.innerHTML = `
           <div class="modal-detail-wrapper">
             <div class="modal-detail-header">
               <div class="modal-cover-wrap">
-                <img class="modal-detail-cover" src="${unloggedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
-                <div class="modal-cover-reflection" style="background-image: url('${unloggedCover}');" aria-hidden="true"></div>
+                <img class="modal-detail-cover" src="${safeUnloggedCover}" alt="${escapeHtml(displayTitle)}" decoding="async" onerror="this.onerror=null; this.src='${FALLBACK_PLACEHOLDER}'; if (this.nextElementSibling) this.nextElementSibling.style.backgroundImage='url(${FALLBACK_PLACEHOLDER})';">
+                <div class="modal-cover-reflection" style="background-image: url('${safeUnloggedCoverCss}');" aria-hidden="true"></div>
               </div>
               <div class="modal-detail-meta">
                 <div class="modal-header-top-row">
@@ -2855,6 +5533,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </div>
                 <div class="modal-detail-stats-row">
                   ${statusChipHtml}
+                  ${rymBadgeHtml}
                 </div>
                 ${unloggedGenresHtml}
               </div>
@@ -2864,6 +5543,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             <div class="modal-detail-body">
               ${unloggedDescHtml}
+              ${renderChallengeTrackRatingsHtml(
+                (Array.isArray(album.track_ratings) && album.track_ratings.length)
+                  ? album.track_ratings
+                  : (priorSpin && Array.isArray(priorSpin.track_ratings) ? priorSpin.track_ratings : []),
+                `challenge-detail-tracks-unlogged-${String(album.id || "item").replace(/[^a-zA-Z0-9_-]/g, "")}`,
+                "",
+                { artist: album.artist || "", album: album.title || "", coverUrl: album.cover_url || "" }
+              )}
               ${allSpins.length ? renderSpinHistoryHtml(allSpins, "SPINS") : ""}
               <div class="modal-unlistened-note">
                 ${isRecalibrate
@@ -2882,7 +5569,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } catch (err) {
       console.error("Error populating album detail modal:", err);
-      modalBody.innerHTML = `<div style="padding: 1rem; color: #ef4444;">Error loading entry details: ${err.message}</div>`;
+      modalBody.innerHTML = `<div style="padding: 1rem; color: #ef4444;">Error loading entry details: ${escapeHtml(err && err.message ? err.message : "Unknown error")}</div>`;
     }
 
     openAeroModal(detailModal);
@@ -2960,14 +5647,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  if (monthlyRecalSection) {
+    monthlyRecalSection.addEventListener("click", (e) => {
+      const pullBtn = e.target.closest("#openPullRecalBtn, [data-action='pull-recal']");
+      if (pullBtn) {
+        e.stopPropagation();
+        openPullRecalibrateModal();
+        return;
+      }
+
+      const actionBtn = e.target.closest("button[data-action]");
+      if (actionBtn) {
+        e.stopPropagation();
+        const action = actionBtn.getAttribute("data-action");
+        const id = actionBtn.getAttribute("data-id");
+        if (action === "edit") openEditModal(e, id);
+        if (action === "return-queue") returnAlbumToRecalibrateQueue(e, id);
+        if (action === "delete") deleteFromBacklog(e, id);
+        return;
+      }
+
+      const tile = e.target.closest(".topster-tile");
+      if (!tile) return;
+
+      const albumId = tile.getAttribute("data-id");
+      if (albumId) {
+        openAlbumDetail(albumId);
+      }
+    });
+
+    monthlyRecalSection.addEventListener("mouseover", (e) => {
+      const tile = e.target.closest(".topster-tile");
+      if (!tile || !statusBarStatus) return;
+
+      const id = tile.getAttribute("data-id");
+      const album = backlogEntries.find(a => String(a.id) === String(id));
+      if (album) {
+        statusBarStatus.textContent = `${album.artist} — ${album.title}`;
+      }
+    });
+
+    monthlyRecalSection.addEventListener("mouseout", (e) => {
+      const tile = e.target.closest(".topster-tile");
+      if (tile && statusBarStatus) {
+        statusBarStatus.textContent = "Ready";
+      }
+    });
+  }
+
   function closeAddChallengeModal() {
     closeAeroModal(addModal, () => {
-      if (artCandidatesContainer) {
-        artCandidatesContainer.style.display = "none";
-        artCandidatesContainer.classList.add("is-hidden");
-      }
-      if (artThumbnailsRow) artThumbnailsRow.innerHTML = "";
       closeCustomMonthMenu();
+      if (typeof resetAddModalSpinSearch === "function") resetAddModalSpinSearch();
+      isEditingRecalEntry = false;
     });
   }
 
@@ -2995,6 +5727,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cfPositionReadout = document.getElementById("cfPositionReadout");
 
   let isCoverFlowView = false;
+  let coverFlowDirty = true;
   let coverFlowIndex = 0;
   let currentMonthItems = [];
 
@@ -3016,6 +5749,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isCoverFlowView) {
       if (exportWrapper) exportWrapper.style.setProperty("display", "none", "important");
       if (gridSizeBtn) gridSizeBtn.style.display = "none";
+      if (coverFlowDirty) {
+        renderCoverFlow(currentMonthItems);
+        coverFlowDirty = false;
+      }
       if (coverFlowWrapper) {
         coverFlowWrapper.style.display = "flex";
         triggerExplorerViewTransition(coverFlowWrapper);
@@ -3031,7 +5768,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
         statusBarStatus.textContent = isRel
           ? (currentMonthItems.length === 0 ? "Queue Empty" : "Ready")
-          : (currentMonthItems.length === 36 ? "Month Full" : "Ready");
+          : (currentMonthItems.length > MAX_MONTHLY_ALBUMS
+              ? `+${currentMonthItems.length - MAX_MONTHLY_ALBUMS} Bonus`
+              : (currentMonthItems.length === MAX_MONTHLY_ALBUMS ? "Month Full" : "Ready"));
       }
     }
   }
@@ -3162,6 +5901,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       topsterGrid.classList.remove("size-standard", "size-compact", "size-fitsheet");
       topsterGrid.classList.add(current.className);
+      if (monthlyRecalSection) {
+        monthlyRecalSection.classList.remove("size-standard", "size-compact", "size-fitsheet");
+        monthlyRecalSection.classList.add(current.className);
+      }
       gridSizeBtn.innerHTML = `<i class='bx bx-grid-alt'></i> <span class="cmd-prefix">Size: </span><span id="gridSizeBtnLabel">${current.name}</span>`;
     });
   }
@@ -3211,63 +5954,372 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Export Image
-  if (exportImageBtn) {
-    exportImageBtn.addEventListener("click", async () => {
-      if (!window.htmlToImage) {
-        alert("Export library still loading. Try again in a moment.");
-        return;
-      }
+  // Export Studio Modal (Live Canvas 2D Poster Preview + Theme/Format Switcher)
+  const exportStudioModal = document.getElementById("exportStudioModal");
+  const closeExportStudioBtn = document.getElementById("closeExportStudioBtn");
+  const exportPreviewCanvas = document.getElementById("exportPreviewCanvas");
+  const exportPreviewLoading = document.getElementById("exportPreviewLoading");
+  const exportPreviewLoadingText = document.getElementById("exportPreviewLoadingText");
+  const exportDimReadout = document.getElementById("exportDimReadout");
+  const exportDownloadBtn = document.getElementById("exportDownloadBtn");
+  const exportCopyBtn = document.getElementById("exportCopyBtn");
 
-      exportImageBtn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> <span class="cmd-text-full">Rendering...</span><span class="cmd-text-short">Rendering...</span>`;
-      exportImageBtn.disabled = true;
+  let exportTheme = localStorage.getItem("sosa_export_theme") === "terminal" ? "terminal" : "aero";
+  let exportFormat = localStorage.getItem("sosa_export_format") === "story" ? "story" : "sheet";
+  let exportPayloadCache = null;
+  let exportRenderSeq = 0;
 
-      const wasHidden = exportWrapper && exportWrapper.style.display === "none";
-      if (wasHidden) {
-        exportWrapper.style.removeProperty("display");
-      }
-
-      try {
-        document.body.classList.remove("is-admin");
-
-        const dataUrl = await htmlToImage.toPng(exportWrapper, {
-          quality: 0.95,
-          pixelRatio: 2,
-          backgroundColor: "#0d1117",
-          style: {
-            margin: "0 auto",
-            padding: "16px"
-          }
-        });
-
-        const downloadLink = document.createElement("a");
-        const activeTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${activeMonth}"]`);
-        const activeYear = activeTabBtn ? activeTabBtn.getAttribute("data-year") : null;
-        const formattedMonth = formatMonthDisplay(activeMonth, activeYear).replace(/['\s]/g, "-");
-        downloadLink.download = `${formattedMonth}-Listening-Challenge-6x6.png`;
-        downloadLink.href = dataUrl;
-        downloadLink.click();
-      } catch (err) {
-        console.error("Export error:", err);
-        alert("Failed to render picture: " + err.message);
-      } finally {
-        if (wasHidden && exportWrapper) {
-          exportWrapper.style.setProperty("display", "none", "important");
-        }
-        if (isAdmin) document.body.classList.add("is-admin");
-        exportImageBtn.innerHTML = `<i class='bx bx-camera'></i> <span class="cmd-text-full">Export Image</span><span class="cmd-text-short">Export</span>`;
-        exportImageBtn.disabled = false;
-      }
+  function syncExportStudioButtons() {
+    if (!exportStudioModal) return;
+    exportStudioModal.querySelectorAll("[data-export-theme]").forEach((btn) => {
+      const isAct = btn.getAttribute("data-export-theme") === exportTheme;
+      btn.classList.toggle("is-active", isAct);
+      btn.setAttribute("aria-pressed", String(isAct));
+    });
+    exportStudioModal.querySelectorAll("[data-export-format]").forEach((btn) => {
+      const isAct = btn.getAttribute("data-export-format") === exportFormat;
+      btn.classList.toggle("is-active", isAct);
+      btn.setAttribute("aria-pressed", String(isAct));
     });
   }
 
+  function buildChallengeExportPayload() {
+    const trimmedSearch = (backlogSearchQuery || "").trim();
+    const isSearchActive = trimmedSearch.length > 0;
+    const isRelistenTab = (activeMonth === "recalibrate" || activeMonth === "relisten");
+    const isMonthlyView = !isSearchActive && !isRelistenTab;
+
+    const activeTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${activeMonth}"]`);
+    const activeYearAttr = activeTabBtn ? activeTabBtn.getAttribute("data-year") : null;
+    const yearNum = isMonthlyView
+      ? resolveBacklogMonthTabYear(activeMonth, activeYearAttr)
+      : new Date().getFullYear();
+    const yearShort = `'${String(yearNum).slice(-2)}`;
+    const monthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === activeMonth);
+    const monthNumStr = monthIdx >= 0 ? String(monthIdx + 1).padStart(2, "0") : "00";
+
+    const rawMonthName = isSearchActive
+      ? "Search Results"
+      : (isRelistenTab ? "Recalibrate" : (activeMonth.charAt(0).toUpperCase() + activeMonth.slice(1)));
+
+    const sourceList = Array.isArray(currentMonthItems) ? currentMonthItems : [];
+    const enriched = sourceList.map((album, idx) => {
+      const itemIsRel = isRelistenTab || isRecalEntry(album);
+      const match = getMatchingSpin(album, itemIsRel);
+      const priorSpin = getPriorSpin(album);
+      let cover = (match && match.cover_url) || album.cover_url || (priorSpin && priorSpin.cover_url) || FALLBACK_PLACEHOLDER;
+      if (cover.startsWith("../assets/")) cover = cover.replace(/^\.\.\//, "");
+      const ratingRaw = match && match.rating !== null && match.rating !== undefined && match.rating !== ""
+        ? Number(match.rating)
+        : null;
+      const logDateStr = (match && match.log_date) || "";
+      const spinTs = logDateStr ? (parseLogDate(logDateStr) || Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+      const rawRt = album.runtime || (match && match.runtime) || (priorSpin && priorSpin.runtime) || "";
+      const genres = safeToArray(
+        (match && match.genres && match.genres.length)
+          ? match.genres
+          : ((album.genres && album.genres.length) ? album.genres : (priorSpin ? priorSpin.genres : []))
+      );
+      const prevRating = itemIsRel ? getAlbumPrevRating(album) : null;
+      const reason = itemIsRel ? getAlbumRelistenReason(album) : "";
+
+      return {
+        id: album.id,
+        orderIdx: idx,
+        artist: (match && match.artist) || album.artist || "Unknown Artist",
+        title: (match && match.title) || album.title || "Untitled",
+        cover,
+        isRecal: isMonthlyView && itemIsRel,
+        rating: Number.isFinite(ratingRaw) ? ratingRaw : null,
+        prev_rating: prevRating,
+        relisten_reason: reason,
+        log_date: logDateStr,
+        spinTs,
+        runtimeSec: parseRuntimeSec(rawRt),
+        genres
+      };
+    });
+
+    const sortBySpinDate = (a, b) => {
+      if (a.spinTs !== b.spinTs) return a.spinTs - b.spinTs;
+      return a.orderIdx - b.orderIdx;
+    };
+
+    const discoveryItems = enriched.filter((x) => !x.isRecal).sort(sortBySpinDate);
+    const recalItems = enriched.filter((x) => x.isRecal).sort(sortBySpinDate);
+    const allSorted = [...discoveryItems, ...recalItems];
+
+    const completedCount = allSorted.filter((x) => x.rating !== null || x.spinTs < Number.MAX_SAFE_INTEGER).length;
+    const totalCount = allSorted.length;
+    const targetTotal = isMonthlyView ? Math.max(MAX_MONTHLY_ALBUMS, totalCount) : totalCount;
+    const bonusCount = isMonthlyView ? Math.max(0, totalCount - MAX_MONTHLY_ALBUMS) : 0;
+
+    // Runtime & mean score across completed records (or all records if none completed yet)
+    const metricPool = allSorted.filter((x) => x.rating !== null || x.spinTs < Number.MAX_SAFE_INTEGER);
+    const runtimePool = metricPool.length ? metricPool : allSorted;
+    const totalRuntimeSec = runtimePool.reduce((sum, x) => sum + (x.runtimeSec || 0), 0);
+    const runtimeShort = totalRuntimeSec > 0 ? formatDurationHm(totalRuntimeSec) : "—";
+    const avgMin = runtimePool.length > 0 && totalRuntimeSec > 0
+      ? Math.round((totalRuntimeSec / runtimePool.length) / 60)
+      : 0;
+    const runtimeLedgerText = totalRuntimeSec > 0
+      ? `${runtimeShort}${avgMin > 0 ? ` (~${avgMin}m avg)` : ""}`
+      : "—";
+
+    const ratedItems = allSorted.filter((x) => x.rating !== null);
+    const meanShort = ratedItems.length > 0
+      ? (ratedItems.reduce((s, x) => s + x.rating, 0) / ratedItems.length).toFixed(2)
+      : "—";
+    const fiveStars = [...allSorted].sort(sortBySpinDate).filter((x) => x.rating === 5);
+
+    const genreCounts = new Map();
+    allSorted.forEach((item) => {
+      item.genres.forEach((g) => {
+        const clean = String(g || "").trim();
+        if (clean) genreCounts.set(clean, (genreCounts.get(clean) || 0) + 1);
+      });
+    });
+    const topGenres = Array.from(genreCounts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 5);
+
+    const datedItems = allSorted.filter((x) => x.spinTs < Number.MAX_SAFE_INTEGER).sort(sortBySpinDate);
+    let sortBadgeText = "SORT: SPIN DATE";
+    if (datedItems.length >= 2) {
+      const fmtM = (ts) => {
+        const d = new Date(ts);
+        return `${MONTH_NAMES[d.getMonth()].slice(0, 3).toUpperCase()} ${String(d.getDate()).padStart(2, "0")}`;
+      };
+      sortBadgeText = `SORT: SPIN DATE (${fmtM(datedItems[0].spinTs)} → ${fmtM(datedItems[datedItems.length - 1].spinTs)})`;
+    }
+
+    const isComplete = targetTotal > 0 && completedCount >= targetTotal;
+    const statusPillText = isComplete
+      ? `✓ ${completedCount}/${targetTotal}${bonusCount > 0 ? ` · +${bonusCount} BONUS` : " · 100%"}`
+      : `${completedCount}/${targetTotal} SPUN${bonusCount > 0 ? ` · +${bonusCount} BONUS` : ""}`;
+
+    const completedLedgerText = `${completedCount} / ${targetTotal}${bonusCount > 0 ? ` (+${bonusCount} Bonus)` : ""}`;
+    const meanLedgerText = ratedItems.length > 0
+      ? `${meanShort}★ · ${fiveStars.length} five-star ${fiveStars.length === 1 ? "record" : "records"}`
+      : "No ratings logged yet";
+    const meanTerminalText = ratedItems.length > 0
+      ? `${meanShort}★ MEAN (${fiveStars.length} × 5.0★ GEMS)`
+      : "NO RATINGS LOGGED YET";
+
+    const statusTerminalText = isComplete
+      ? `${completedCount} / ${targetTotal} COMPLETE${bonusCount > 0 ? ` [+${bonusCount} BONUS]` : ""}`
+      : `${completedCount} / ${targetTotal} LOGGED${bonusCount > 0 ? ` [+${bonusCount} BONUS]` : ""}`;
+
+    const subtitleProse = isMonthlyView
+      ? (recalItems.length > 0
+          ? `${discoveryItems.length} new releases & ${recalItems.length} recalibrated relistens${totalRuntimeSec > 0 ? `, logged across ${runtimeShort} of listening.` : "."}`
+          : `${discoveryItems.length} albums queued${totalRuntimeSec > 0 ? `, ${runtimeShort} total runtime.` : "."}`)
+      : (isRelistenTab
+          ? `${totalCount} albums in Recalibrate Queue (${completedCount} recalibrated).`
+          : `${totalCount} matching backlog records for "${trimmedSearch}".`);
+
+    const subtitleTerminal = isMonthlyView
+      ? (recalItems.length > 0
+          ? `${discoveryItems.length} NEW RELEASES + ${recalItems.length} RECALIBRATED`
+          : `${discoveryItems.length} CHALLENGE RECORDS`)
+      : (isRelistenTab ? `${totalCount} RECALIBRATE QUEUE RECORDS` : `${totalCount} SEARCH MATCHES`);
+
+    const storySubline = isMonthlyView
+      ? (recalItems.length > 0
+          ? `${discoveryItems.length} New · ${recalItems.length} Recalibrated · ${fiveStars.length} Five-Stars`
+          : `${discoveryItems.length} Releases · ${fiveStars.length} Five-Stars`)
+      : `${totalCount} Records · ${fiveStars.length} Five-Stars`;
+
+    const fileBase = isSearchActive
+      ? "Backlog-Search"
+      : (isRelistenTab ? "Recalibrate-Queue" : `${rawMonthName}-${yearNum}`);
+
+    return {
+      monthName: rawMonthName,
+      yearLabel: isMonthlyView ? String(yearNum) : "Archive",
+      yearShort: isMonthlyView ? yearShort : "",
+      catalogCode: isMonthlyView ? `${yearNum}_${monthNumStr}` : (isRelistenTab ? "RECALIBRATE" : "SEARCH"),
+      windowTitle: isMonthlyView ? `${rawMonthName} ${yearNum} Listening Challenge` : `${rawMonthName} — Listening Challenge`,
+      kickerText: isMonthlyView ? "Monthly Listening Challenge" : (isRelistenTab ? "Album Recalibration Queue" : `Search: ${trimmedSearch}`),
+      mainSectionLabel: isMonthlyView
+        ? `New Releases (${discoveryItems.length})`
+        : (isRelistenTab ? `Recalibrate Queue (${discoveryItems.length})` : `Matching Records (${discoveryItems.length})`),
+      terminalSectionLabel: isMonthlyView
+        ? `NEW_RELEASES :: ${discoveryItems.length} RECORDS`
+        : (isRelistenTab ? `RECALIBRATE_QUEUE :: ${discoveryItems.length} RECORDS` : `SEARCH_RESULTS :: ${discoveryItems.length} RECORDS`),
+      statusPillText,
+      statusTerminalText,
+      completedCount,
+      targetTotal,
+      totalCount,
+      bonusCount,
+      completedLedgerText,
+      runtimeShort,
+      runtimeLedgerText,
+      meanShort,
+      meanLedgerText,
+      meanTerminalText,
+      subtitleProse,
+      subtitleTerminal,
+      storySubline,
+      sortBadgeText,
+      topGenres,
+      fiveStars,
+      discoveryItems,
+      recalItems,
+      fileBase
+    };
+  }
+
+  async function renderExportStudioPreview() {
+    if (!exportPreviewCanvas || !window.SosaChallengeExport || !exportPayloadCache) return;
+    const seq = ++exportRenderSeq;
+    if (exportPreviewLoading) exportPreviewLoading.style.display = "flex";
+    if (exportDimReadout) exportDimReadout.textContent = "Rendering high-DPI canvas...";
+
+    try {
+      const dims = await window.SosaChallengeExport.renderPoster(exportPreviewCanvas, exportPayloadCache, {
+        theme: exportTheme,
+        format: exportFormat,
+        scale: 2
+      });
+      if (seq !== exportRenderSeq) return;
+      if (exportPreviewCanvas) {
+        exportPreviewCanvas.dataset.logicalWidth = String(dims.logicalWidth || Math.round((dims.pixelWidth || 0) / 2));
+        exportPreviewCanvas.dataset.logicalHeight = String(dims.logicalHeight || Math.round((dims.pixelHeight || 0) / 2));
+      }
+      if (challengeExportViewer) challengeExportViewer.refresh();
+      if (exportDimReadout) {
+        const modeLabel = exportFormat === "story" ? "IG Story 9:16" : "Archive Sheet";
+        exportDimReadout.textContent = `${dims.pixelWidth} × ${dims.pixelHeight} px · ${modeLabel} · ${exportPayloadCache.totalCount} records`;
+      }
+    } catch (err) {
+      if (seq !== exportRenderSeq) return;
+      console.error("Export Studio render error:", err);
+      if (exportDimReadout) exportDimReadout.textContent = "Render error: " + (err && err.message ? err.message : "Unable to draw canvas");
+    } finally {
+      if (seq === exportRenderSeq && exportPreviewLoading) {
+        exportPreviewLoading.style.display = "none";
+      }
+    }
+  }
+
+  let challengeExportViewer = null;
+  function ensureChallengeExportViewer() {
+    if (challengeExportViewer || !window.SosaExportStudioUI) return challengeExportViewer;
+    challengeExportViewer = window.SosaExportStudioUI.attachViewer({
+      stageEl: document.getElementById("exportPreviewStage"),
+      canvasEl: exportPreviewCanvas,
+      zoomOutBtn: document.getElementById("exportZoomOutBtn"),
+      zoomInBtn: document.getElementById("exportZoomInBtn"),
+      zoomFitBtn: document.getElementById("exportZoomFitBtn"),
+      zoom100Btn: document.getElementById("exportZoom100Btn"),
+      zoomReadoutEl: document.getElementById("exportZoomReadout"),
+      openTabBtn: document.getElementById("exportOpenTabBtn"),
+      copyBtn: exportCopyBtn,
+      downloadBtn: exportDownloadBtn,
+      getFilename: () => {
+        const themeTag = exportTheme === "terminal" ? "CRT" : "Aero";
+        const fmtTag = exportFormat === "story" ? "Story" : "Sheet";
+        return `${(exportPayloadCache && exportPayloadCache.fileBase) || "sosaspins-challenge"}-${themeTag}-${fmtTag}.png`;
+      }
+    });
+    return challengeExportViewer;
+  }
+
+  async function openExportStudioModal() {
+    if (!exportStudioModal) return;
+    if (!window.SosaChallengeExport && typeof SOSA_SHARED.loadScriptOnce === "function") {
+      try {
+        await SOSA_SHARED.loadScriptOnce("assets/js/challenge-export.js?v=20261225a");
+      } catch (err) {
+        console.error("Failed to lazy-load challenge-export.js:", err);
+      }
+    }
+    if (!window.SosaChallengeExport) {
+      alert("Export renderer failed to load. Please check your connection and try again.");
+      return;
+    }
+    ensureChallengeExportViewer();
+    if (challengeExportViewer) challengeExportViewer.setFit();
+    exportPayloadCache = buildChallengeExportPayload();
+    syncExportStudioButtons();
+    openAeroModal(exportStudioModal);
+    renderExportStudioPreview();
+  }
+
+  function closeExportStudioModal() {
+    if (!exportStudioModal) return;
+    if (challengeExportViewer) challengeExportViewer.cleanup();
+    closeAeroModal(exportStudioModal);
+  }
+
+  if (exportImageBtn) {
+    exportImageBtn.addEventListener("click", openExportStudioModal);
+  }
+
+  if (closeExportStudioBtn) {
+    closeExportStudioBtn.addEventListener("click", closeExportStudioModal);
+  }
+
+  if (exportStudioModal) {
+    exportStudioModal.addEventListener("click", (e) => {
+      if (e.target === exportStudioModal) closeExportStudioModal();
+    });
+
+    exportStudioModal.querySelectorAll("[data-export-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextTheme = btn.getAttribute("data-export-theme");
+        if (!nextTheme || nextTheme === exportTheme) return;
+        exportTheme = nextTheme;
+        try { localStorage.setItem("sosa_export_theme", exportTheme); } catch (_) {}
+        syncExportStudioButtons();
+        renderExportStudioPreview();
+      });
+    });
+
+    exportStudioModal.querySelectorAll("[data-export-format]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextFmt = btn.getAttribute("data-export-format");
+        if (!nextFmt || nextFmt === exportFormat) return;
+        exportFormat = nextFmt;
+        try { localStorage.setItem("sosa_export_format", exportFormat); } catch (_) {}
+        syncExportStudioButtons();
+        renderExportStudioPreview();
+      });
+    });
+  }
+
+  // Copy / Download / Open-in-Tab are handled by SosaExportStudioUI when loaded; keep safe fallback if missing
+  if (!window.SosaExportStudioUI && exportDownloadBtn) {
+    exportDownloadBtn.addEventListener("click", () => {
+      if (challengeExportViewer || !exportPreviewCanvas || !exportPayloadCache) return;
+      const themeTag = exportTheme === "terminal" ? "CRT" : "Aero";
+      const fmtTag = exportFormat === "story" ? "Story" : "Sheet";
+      const link = document.createElement("a");
+      link.download = `${exportPayloadCache.fileBase}-${themeTag}-${fmtTag}.png`;
+      link.href = exportPreviewCanvas.toDataURL("image/png");
+      link.click();
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && exportStudioModal && exportStudioModal.style.display !== "none") {
+      closeExportStudioModal();
+    }
+  });
+
   // Local Cache for RYM Ratings (fallback if Supabase column rym_rating is not yet created)
   const LOCAL_RYM_KEY = "sosa_challenge_rym_ratings";
+  let _localRymRatingsCache = null;
   function getLocalRymRatings() {
+    if (_localRymRatingsCache) return _localRymRatingsCache;
     try {
-      return JSON.parse(localStorage.getItem(LOCAL_RYM_KEY) || "{}");
+      _localRymRatingsCache = JSON.parse(localStorage.getItem(LOCAL_RYM_KEY) || "{}") || {};
+      return _localRymRatingsCache;
     } catch (e) {
-      return {};
+      _localRymRatingsCache = {};
+      return _localRymRatingsCache;
     }
   }
   function saveLocalRymRating(id, rating) {
@@ -3279,30 +6331,184 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         delete map[id];
       }
+      _localRymRatingsCache = map;
       localStorage.setItem(LOCAL_RYM_KEY, JSON.stringify(map));
     } catch (e) {}
   }
 
-  // Load Data
-  async function loadData() {
+  // Local Cache for Challenge Tracklists / Ratings (fallback if sql/015 column track_ratings is not yet created)
+  const LOCAL_TRACKS_KEY = "sosa_challenge_track_ratings";
+  function getLocalChallengeTracks() {
     try {
-      const [backlogRes, spinsRes] = await Promise.all([
-        sb.from("challenge_backlog").select("*"),
-        sb.from("spins").select("*")
+      return JSON.parse(localStorage.getItem(LOCAL_TRACKS_KEY) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveLocalChallengeTracks(id, tracks) {
+    if (!id) return;
+    try {
+      const map = getLocalChallengeTracks();
+      if (Array.isArray(tracks) && tracks.length > 0) {
+        map[id] = tracks;
+      } else {
+        delete map[id];
+      }
+      localStorage.setItem(LOCAL_TRACKS_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  // Local Cache for Challenge Release Types (fallback if sql/018 column type is not yet created)
+  const LOCAL_TYPE_KEY = "sosa_challenge_release_types";
+  let _localTypesCache = null;
+  function getLocalChallengeTypes() {
+    if (_localTypesCache) return _localTypesCache;
+    try {
+      _localTypesCache = JSON.parse(localStorage.getItem(LOCAL_TYPE_KEY) || "{}") || {};
+      return _localTypesCache;
+    } catch (e) {
+      _localTypesCache = {};
+      return _localTypesCache;
+    }
+  }
+  function saveLocalChallengeType(id, typeVal) {
+    if (!id) return;
+    try {
+      const map = getLocalChallengeTypes();
+      const cleaned = normalizeChallengeReleaseType(typeVal);
+      if (cleaned) {
+        map[id] = cleaned;
+      } else {
+        delete map[id];
+      }
+      _localTypesCache = map;
+      localStorage.setItem(LOCAL_TYPE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  // Load Data (sequence-guarded against overlapping refreshes; omits heavy memo & track_ratings on boot)
+  const CHALLENGE_SPIN_COLS =
+    "id, artist, title, year, type, log_date, rating, rating_shift, relisten, relisten_pending, relisten_reason, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements, fav_tracks";
+  const CHALLENGE_BACKLOG_COLS =
+    "id, artist, title, month, year, release_year, type, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+  const CHALLENGE_BACKLOG_COLS_LEGACY =
+    "id, artist, title, month, year, release_year, cover_url, position, runtime, rym_rating, relisten_reason, prev_rating, genres, secondary_genres, descriptors, scenes, movements, created_at";
+
+  async function hydrateReleaseRichFields(album, spinsList = []) {
+    const tasks = [];
+    if (album && album.id && !String(album.id).startsWith("spin_") && !album._richLoaded) {
+      tasks.push(
+        sb.from("challenge_backlog")
+          .select("id, track_ratings")
+          .eq("id", album.id)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (!error && data && Array.isArray(data.track_ratings)) {
+              album.track_ratings = data.track_ratings;
+            }
+            album._richLoaded = true;
+          })
+          .catch(() => { album._richLoaded = true; })
+      );
+    }
+
+    const uniqueSpins = [];
+    const seenIds = new Set();
+    (spinsList || []).forEach((s) => {
+      if (!s || !s.id || s._richLoaded || seenIds.has(s.id)) return;
+      seenIds.add(s.id);
+      uniqueSpins.push(s);
+    });
+    if (uniqueSpins.length > 0) {
+      const spinIds = uniqueSpins.map((s) => s.id);
+      tasks.push(
+        sb.from("spins")
+          .select("id, memo, track_ratings")
+          .in("id", spinIds)
+          .then(({ data, error }) => {
+            if (!error && Array.isArray(data)) {
+              const byId = new Map(data.map((r) => [String(r.id), r]));
+              uniqueSpins.forEach((s) => {
+                const hit = byId.get(String(s.id));
+                if (hit) {
+                  s.memo = hit.memo ?? s.memo;
+                  if (Array.isArray(hit.track_ratings)) s.track_ratings = hit.track_ratings;
+                }
+                s._richLoaded = true;
+              });
+            } else {
+              uniqueSpins.forEach((s) => { s._richLoaded = true; });
+            }
+          })
+          .catch(() => { uniqueSpins.forEach((s) => { s._richLoaded = true; }); })
+      );
+    }
+
+    if (tasks.length) {
+      await Promise.all(tasks);
+    }
+  }
+
+  let loadDataSeq = 0;
+  async function loadData(preferredMonth = null, forceRefresh = false) {
+    const mySeq = ++loadDataSeq;
+    const wasDataLoaded = isDataLoaded;
+    const cacheApi = window.SosaDataCache;
+    try {
+      const fetchBacklog = async () => {
+        let res = await sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS);
+        if (res?.error && String(res.error.message || "").toLowerCase().includes("type")) {
+          res = await sb.from("challenge_backlog").select(CHALLENGE_BACKLOG_COLS_LEGACY);
+        }
+        if (res.error) throw res.error;
+        return res.data || [];
+      };
+      const fetchSpins = async () => {
+        const res = await sb.from("spins").select(CHALLENGE_SPIN_COLS);
+        if (res.error) throw res.error;
+        return res.data || [];
+      };
+
+      const [backlogRows, spinsRows] = await Promise.all([
+        cacheApi
+          ? cacheApi.getOrFetch("challenge_backlog", fetchBacklog, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+          : fetchBacklog(),
+        cacheApi
+          ? cacheApi.getOrFetch("spins", fetchSpins, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+          : fetchSpins()
       ]);
+      if (mySeq !== loadDataSeq) return;
+
+      const backlogRes = { data: backlogRows, error: null };
+      const spinsRes = { data: spinsRows, error: null };
 
       if (backlogRes.error) throw backlogRes.error;
       if (spinsRes.error) throw spinsRes.error;
 
       const localRyms = getLocalRymRatings();
+      const localTracksMap = getLocalChallengeTracks();
+      const localTypesMap = getLocalChallengeTypes();
       backlogEntries = (backlogRes.data || []).map(entry => {
+        if (entry.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+          entry.cover_url = normalizeLegacyStorageUrl(entry.cover_url);
+        }
         entry._raw_relisten_reason = entry.relisten_reason;
         if (entry.relisten_reason) {
           entry.relisten_reason = normalizeRelistenReason(entry.relisten_reason);
         }
+        if (!entry.type && localTypesMap[entry.id]) {
+          entry.type = localTypesMap[entry.id];
+        }
         if (entry.rym_rating === undefined || entry.rym_rating === null) {
           if (localRyms[entry.id] !== undefined) {
             entry.rym_rating = localRyms[entry.id];
+          }
+        }
+        if (!Array.isArray(entry.track_ratings) || entry.track_ratings.length === 0) {
+          if (Array.isArray(localTracksMap[entry.id]) && localTracksMap[entry.id].length > 0) {
+            entry.track_ratings = localTracksMap[entry.id];
+          } else if (!Array.isArray(entry.track_ratings)) {
+            entry.track_ratings = [];
           }
         }
         return entry;
@@ -3312,24 +6518,45 @@ document.addEventListener("DOMContentLoaded", async () => {
         return posA - posB;
       });
 
-      loggedSpins = (spinsRes.data || []).sort((a, b) => {
+      loggedSpins = (spinsRes.data || []).map(spin => {
+        if (spin && spin.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+          spin.cover_url = normalizeLegacyStorageUrl(spin.cover_url);
+        }
+        return spin;
+      }).sort((a, b) => {
         const timeA = parseLogDate(a.log_date);
         const timeB = parseLogDate(b.log_date);
         if (timeB !== timeA) return timeB - timeA;
         return (Number(b.id) || 0) - (Number(a.id) || 0);
       });
 
+      // Inherit tracklists/ratings from matching logged spins for any challenge entry without its own tracks
+      backlogEntries.forEach(entry => {
+        if (!Array.isArray(entry.track_ratings) || entry.track_ratings.length === 0) {
+          const spinTracks = getSpinTrackRatingsForAlbum(entry);
+          if (spinTracks.length > 0) {
+            entry.track_ratings = spinTracks;
+            entry._syncTracksFromSpin = true;
+            if (entry.id) saveLocalChallengeTracks(entry.id, spinTracks);
+          }
+        }
+      });
+
       isDataLoaded = true;
       syncMonthTabs();
 
-      const targetMonth = getInitialChallengeMonth();
+      const targetMonth = preferredMonth || (wasDataLoaded && activeMonth ? activeMonth : getInitialChallengeMonth());
       setActiveMonthTab(targetMonth);
 
       updateAdminVisibility();
       renderGrid();
+      if (typeof loadChallengeCrateData === "function") {
+        loadChallengeCrateData(forceRefresh).catch(() => {});
+      }
 
       if (isAdmin) {
         migrateLegacyReasonsInDatabase();
+        syncSpinTracksToBacklogDatabase();
       }
 
     } catch (err) {
@@ -3337,7 +6564,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       topsterGrid.innerHTML = `
         <div class="grid-loader" style="color: #ef4444; padding: 2rem;">
           <i class='bx bx-error-circle' style="font-size: 1.5rem; display: block; margin-bottom: 0.5rem;"></i>
-          Failed to load challenge backlog: ${err.message}
+          Failed to load challenge backlog: ${escapeHtml(err && err.message ? err.message : "Unknown error")}
         </div>
       `;
       if (statusBarSelection) statusBarSelection.textContent = "Error connecting to Supabase";
@@ -3356,20 +6583,61 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (legacyItems.length === 0) return;
 
       isMigratingReasons = true;
-      for (const item of legacyItems) {
-        const oldR = (item._raw_relisten_reason || "").toLowerCase().trim();
-        const newR = REASON_MIGRATION_MAP[oldR];
-        if (newR && item.id) {
-          item.relisten_reason = newR;
-          item._raw_relisten_reason = newR;
-          await sb.from("challenge_backlog").update({ relisten_reason: newR }).eq("id", item.id);
-          console.log(`[Recalibrate] Updated legacy reason for #${item.id} (${item.title}): "${oldR}" -> "${newR}"`);
-        }
+      const chunkSize = 5;
+      for (let i = 0; i < legacyItems.length; i += chunkSize) {
+        const chunk = legacyItems.slice(i, i + chunkSize);
+        await Promise.all(chunk.map(async (item) => {
+          const oldR = (item._raw_relisten_reason || "").toLowerCase().trim();
+          const newR = REASON_MIGRATION_MAP[oldR];
+          if (!newR || !item.id) return;
+          const { error: migErr } = await sb.from("challenge_backlog").update({ relisten_reason: newR }).eq("id", item.id);
+          if (migErr) {
+            console.warn(`[Recalibrate] Failed migrating legacy reason for #${item.id}:`, migErr);
+          } else {
+            item.relisten_reason = newR;
+            item._raw_relisten_reason = newR;
+          }
+        }));
       }
     } catch (err) {
       console.warn("Reason migration sync notice:", err);
     } finally {
       isMigratingReasons = false;
+    }
+  }
+
+  let isSyncingSpinTracks = false;
+  async function syncSpinTracksToBacklogDatabase() {
+    if (!sb || !isAdmin || isSyncingSpinTracks) return;
+    try {
+      const pending = (backlogEntries || []).filter(
+        e => e._syncTracksFromSpin && e.id && !String(e.id).startsWith("spin_") && Array.isArray(e.track_ratings) && e.track_ratings.length > 0
+      );
+      if (pending.length === 0) return;
+
+      isSyncingSpinTracks = true;
+      let missingTrackRatingsCol = false;
+      const chunkSize = 5;
+      for (let i = 0; i < pending.length && !missingTrackRatingsCol; i += chunkSize) {
+        const chunk = pending.slice(i, i + chunkSize);
+        await Promise.all(chunk.map(async (item) => {
+          const { error } = await sb
+            .from("challenge_backlog")
+            .update({ track_ratings: item.track_ratings })
+            .eq("id", item.id);
+          if (error) {
+            if (String(error.message || "").toLowerCase().includes("track_ratings")) {
+              missingTrackRatingsCol = true;
+            }
+          } else {
+            item._syncTracksFromSpin = false;
+          }
+        }));
+      }
+    } catch (err) {
+      console.warn("Spin track sync notice:", err);
+    } finally {
+      isSyncingSpinTracks = false;
     }
   }
 
@@ -3411,10 +6679,100 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderMonthPickerPopover();
   }
 
+  const CF_WINDOW_RADIUS = 10;
+  let cfCardNodesMap = new Map();
+  let cfCurrentListRef = [];
+
+  function buildChallengeCoverFlowCardEl(album, idx) {
+    const isRelTab = (activeMonth === "recalibrate" || activeMonth === "relisten" || (album.month || "").toLowerCase() === "recalibrate" || !!album.relisten_reason);
+    const match = getMatchingSpin(album, isRelTab);
+    const isDone = isAlbumDone(album, isRelTab);
+    const priorSpin = getPriorSpin(album);
+
+    let coverSrc = (isDone && match && match.cover_url) ? match.cover_url : (album.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER);
+    if (coverSrc.startsWith("../assets/")) coverSrc = coverSrc.replace(/^\.\.\//, "");
+
+    let ratingBadgeHtml = "";
+    if (isDone && match.rating !== null && match.rating !== undefined && match.rating !== "") {
+      const rNum = parseFloat(match.rating);
+      if (!isNaN(rNum)) {
+        ratingBadgeHtml = `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`;
+      }
+    }
+
+    const cfCrossOrigin =
+      typeof window.SosaShared?.r2CrossOriginAttr === "function"
+        ? window.SosaShared.r2CrossOriginAttr(coverSrc)
+        : "";
+
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = `
+      <div class="cf-card ${isDone ? 'is-completed' : ''}"
+           data-cf-index="${idx}"
+           data-id="${escapeHtml(album.id)}"
+           title="${escapeHtml(album.artist)} — ${escapeHtml(album.title)}">
+        <div class="cf-card-sleeve">
+          <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="cf-card-art" loading="lazy" decoding="async"${cfCrossOrigin}>
+          <div class="cf-card-gloss"></div>
+          ${isDone ? `
+            <div class="aero-completed-pill">
+              <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
+                <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"/>
+              </svg>
+              ${ratingBadgeHtml}
+            </div>
+          ` : ''}
+        </div>
+        <img src="${escapeHtml(coverSrc)}" alt="" class="cf-card-reflection" loading="lazy" decoding="async" aria-hidden="true">
+      </div>
+    `;
+    const card = wrapper.firstElementChild;
+    card.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const clickedIdx = parseInt(card.getAttribute("data-cf-index"), 10);
+      const albumId = card.getAttribute("data-id");
+      if (clickedIdx === coverFlowIndex) {
+        if (albumId) openAlbumDetail(albumId);
+      } else {
+        setCoverFlowIndex(clickedIdx);
+      }
+    });
+    return card;
+  }
+
+  function syncChallengeCoverFlowWindow() {
+    if (!coverFlowTrack || !cfCurrentListRef.length) return;
+    const minIdx = Math.max(0, coverFlowIndex - CF_WINDOW_RADIUS);
+    const maxIdx = Math.min(cfCurrentListRef.length - 1, coverFlowIndex + CF_WINDOW_RADIUS);
+
+    for (const [idx, node] of cfCardNodesMap.entries()) {
+      if (idx < minIdx || idx > maxIdx) {
+        if (node.parentNode === coverFlowTrack) coverFlowTrack.removeChild(node);
+        cfCardNodesMap.delete(idx);
+      }
+    }
+
+    for (let idx = minIdx; idx <= maxIdx; idx++) {
+      if (!cfCardNodesMap.has(idx)) {
+        const card = buildChallengeCoverFlowCardEl(cfCurrentListRef[idx], idx);
+        cfCardNodesMap.set(idx, card);
+        coverFlowTrack.appendChild(card);
+      }
+    }
+  }
+
   function renderCoverFlow(list) {
     if (!coverFlowTrack) return;
 
-    if (list.length === 0) {
+    cfCardNodesMap.clear();
+    cfCurrentListRef = Array.isArray(list) ? list : [];
+
+    if (cfCurrentListRef.length === 0) {
       coverFlowTrack.innerHTML = `<div class="cf-empty-state">No albums added for this month yet.</div>`;
       if (cfAlbumTitle) cfAlbumTitle.textContent = "No Albums Added Yet";
       if (cfAlbumArtist) cfAlbumArtist.textContent = "";
@@ -3430,81 +6788,26 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    if (coverFlowIndex >= list.length) {
-      coverFlowIndex = Math.max(0, Math.floor(list.length / 2));
+    if (coverFlowIndex >= cfCurrentListRef.length) {
+      coverFlowIndex = Math.max(0, Math.floor(cfCurrentListRef.length / 2));
     }
 
-    coverFlowTrack.innerHTML = list.map((album, idx) => {
-      const isRelTab = (activeMonth === "recalibrate" || activeMonth === "relisten" || (album.month || "").toLowerCase() === "recalibrate" || !!album.relisten_reason);
-      const match = getMatchingSpin(album, isRelTab);
-      const isDone = isAlbumDone(album, isRelTab);
-      const priorSpin = getPriorSpin(album);
-
-      let coverSrc = (isDone && match && match.cover_url) ? match.cover_url : (album.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER);
-      if (coverSrc.startsWith("../assets/")) coverSrc = coverSrc.replace(/^\.\.\//, "");
-
-      let ratingBadgeHtml = "";
-      if (isDone && match.rating !== null && match.rating !== undefined && match.rating !== "") {
-        const rNum = parseFloat(match.rating);
-        if (!isNaN(rNum)) {
-          ratingBadgeHtml = `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`;
-        }
-      }
-
-      const safeReflectUrl = coverSrc.replace(/'/g, "\\'");
-
-      return `
-        <div class="cf-card ${isDone ? 'is-completed' : ''}"
-             data-cf-index="${idx}"
-             data-id="${album.id}"
-             title="${album.artist} — ${album.title}">
-          <div class="cf-card-sleeve">
-            <img src="${coverSrc}" alt="${album.title}" class="cf-card-art" loading="lazy">
-            <div class="cf-card-gloss"></div>
-            ${isDone ? `
-              <div class="aero-completed-pill">
-                <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
-                  <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"/>
-                </svg>
-                ${ratingBadgeHtml}
-              </div>
-            ` : ''}
-          </div>
-          <div class="cf-card-reflection" style="background-image: url('${safeReflectUrl}');"></div>
-        </div>
-      `;
-    }).join("");
-
-    coverFlowTrack.querySelectorAll(".cf-card").forEach(card => {
-      card.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const clickedIdx = parseInt(card.getAttribute("data-cf-index"), 10);
-        const albumId = card.getAttribute("data-id");
-        if (clickedIdx === coverFlowIndex) {
-          if (albumId) openAlbumDetail(albumId);
-        } else {
-          setCoverFlowIndex(clickedIdx);
-        }
-      });
-    });
-
+    coverFlowTrack.innerHTML = "";
+    syncChallengeCoverFlowWindow();
     updateCoverFlowPositions();
   }
 
   function updateCoverFlowPositions() {
     if (!coverFlowTrack || !currentMonthItems.length) return;
+    syncChallengeCoverFlowWindow();
 
     const cards = coverFlowTrack.querySelectorAll(".cf-card");
     const isMobile = window.innerWidth <= 640;
     const baseOffset = isMobile ? 96 : 152;
     const stepX = isMobile ? 34 : 52;
 
-    cards.forEach((card, idx) => {
+    cards.forEach((card) => {
+      const idx = parseInt(card.getAttribute("data-cf-index"), 10);
       const offset = idx - coverFlowIndex;
       const absOffset = Math.abs(offset);
 
@@ -3550,10 +6853,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const priorSpin = getPriorSpin(activeAlbum);
 
     const releaseYear = (match && match.year) ? match.year : (activeAlbum.release_year || (priorSpin ? priorSpin.year : ""));
-    const yearSuffix = releaseYear ? ` <span class="cf-year">(${releaseYear})</span>` : "";
+    const yearSuffix = releaseYear ? ` <span class="cf-year">(${escapeHtml(String(releaseYear))})</span>` : "";
+    const cfReleaseType = resolveChallengeReleaseType(activeAlbum, match, priorSpin);
+    const cfFormatSuffix = ` <span class="spin-format-text"><span class="format-bullet">•</span> ${escapeHtml(cfReleaseType)}</span>`;
 
     if (cfAlbumTitle) {
-      cfAlbumTitle.innerHTML = `${activeAlbum.title}${yearSuffix}`;
+      cfAlbumTitle.innerHTML = `${escapeHtml(activeAlbum.title || "")}${yearSuffix}${cfFormatSuffix}`;
     }
     if (cfAlbumArtist) {
       cfAlbumArtist.textContent = activeAlbum.artist || "";
@@ -3628,6 +6933,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             `;
           }
         }
+        const isScheduledRecal = isRel && !isUnscheduledRecalEntry(activeAlbum);
         actionsHtml += `
           <button type="button" class="cf-action-btn" onclick="openEditModal(event, ${safeIdArg})">
             <i class='bx bx-edit-alt'></i> Edit
@@ -3636,7 +6942,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             <button type="button" class="cf-action-btn" onclick="openSwapAlbumModal(event, ${safeIdArg})">
               <i class='bx bx-transfer-alt'></i> Swap
             </button>
-          ` : ""}
+          ` : (isScheduledRecal ? `
+            <button type="button" class="cf-action-btn" onclick="returnAlbumToRecalibrateQueue(event, ${safeIdArg})">
+              <i class='bx bx-undo'></i> Return to Queue
+            </button>
+          ` : "")}
         `;
       }
       cfAlbumActions.innerHTML = actionsHtml;
@@ -3689,6 +6999,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (h > 0 || m > 0 || s > 0) return h * 3600 + m * 60 + s;
     }
     return 0;
+  }
+
+  function formatDurationHm(totalSec) {
+    if (!totalSec || totalSec <= 0) return "0m";
+    const totalMins = Math.round(totalSec / 60);
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
   }
 
   function getAlbumSpinRating(album) {
@@ -3761,7 +7081,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return copy.sort((a, b) => getAlbumRymRating(b) - getAlbumRymRating(a));
 
       case "status":
-        return copy.sort((a, b) => (isAlbumDone(b, isRelTab) ? 1 : 0) - (isAlbumDone(a, isRelTab) ? 1 : 0));
+        return copy.sort((a, b) => (isAlbumDone(b, isRelTab || isRecalEntry(b)) ? 1 : 0) - (isAlbumDone(a, isRelTab || isRecalEntry(a)) ? 1 : 0));
 
       case "default":
       default:
@@ -3823,43 +7143,179 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  function renderGrid() {
+  function renderTileMarkup(album, idx, { isMonthlyRecal = false, isSearchActive = false, isRelistenTab = false } = {}) {
+    const monthMeta = getEntryMonthMeta(album);
+    const itemIsRel = isMonthlyRecal || isRelistenTab || isRecalEntry(album);
+    const match = getMatchingSpin(album, itemIsRel);
+    const isDone = !!match;
+    const priorSpin = getPriorSpin(album);
+
+    let coverSrc = (isDone && match && match.cover_url)
+      ? match.cover_url
+      : (album.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER);
+    if (coverSrc.startsWith("../assets/")) coverSrc = coverSrc.replace(/^\.\.\//, "");
+
+    const rNum = (isDone && match && match.rating !== null && match.rating !== undefined && match.rating !== "")
+      ? parseFloat(match.rating)
+      : NaN;
+    let ratingBadgeHtml = "";
+    if (!isNaN(rNum)) {
+      ratingBadgeHtml = `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`;
+    }
+
+    const rymScore = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || null);
+    const rymTooltip = rymScore ? ` • RYM: ${parseFloat(rymScore).toFixed(2)} ★` : "";
+    const yearTooltip = (album.release_year || album.year) ? ` (${album.release_year || album.year})` : "";
+    const runtimeTooltip = album.runtime ? ` • ${album.runtime}` : "";
+
+    const reason = itemIsRel ? getAlbumRelistenReason(album) : "";
+    const prevRating = itemIsRel ? getAlbumPrevRating(album) : null;
+    const reasonTooltip = itemIsRel && reason ? ` [${reason}]` : "";
+    const monthTooltip = isSearchActive ? ` • ${monthMeta.label}` : "";
+
+    let badgeHtml = "";
+    if (isDone) {
+      if (isMonthlyRecal) {
+        const shiftTextHtml = !isNaN(rNum)
+          ? (prevRating !== null
+            ? `<span class="pill-rating"><span class="pill-prev-shift">${prevRating.toFixed(1)}→</span>${rNum.toFixed(1)}<span class="pill-star">★</span></span>`
+            : `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`)
+          : "";
+        badgeHtml = `
+          <div class="aero-completed-pill is-recal-done">
+            <i class='bx bx-revision pill-recal-icon' aria-hidden="true"></i>
+            ${shiftTextHtml}
+          </div>
+        `;
+      } else {
+        badgeHtml = `
+          <div class="aero-completed-pill">
+            <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
+              <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"/>
+            </svg>
+            ${ratingBadgeHtml}
+          </div>
+        `;
+      }
+    }
+
+    const monthBadgeHtml = isSearchActive ? `
+      <div class="tile-month-pill ${monthMeta.isRelisten ? "is-recal" : ""}" title="Backlog Month: ${escapeHtml(monthMeta.label)}">${escapeHtml(monthMeta.shortLabel)}</div>
+    ` : "";
+
+    const reasonPillHtml = (itemIsRel && reason) ? `
+      <div class="tile-reason-pill" title="Recalibration Reason: ${escapeHtml(reason)}">
+        <i class='bx ${isMonthlyRecal ? "bx-revision" : "bx-tag-alt"}'></i> ${escapeHtml(reason)}
+      </div>
+    ` : "";
+
+    const prevRatingTooltip = (itemIsRel && prevRating !== null) ? ` (Prior: ${prevRating.toFixed(1)} ★)` : "";
+    const canDrag = !isSearchActive && isAdmin && !isRelistenTab && currentSort === "default";
+
+    const tileClasses = [
+      "topster-tile",
+      isDone ? "is-completed" : (itemIsRel ? "is-relisten" : ""),
+      isMonthlyRecal ? "is-monthly-recal" : ""
+    ].filter(Boolean).join(" ");
+
+    let middleAdminBtn = "";
+    if (isMonthlyRecal) {
+      middleAdminBtn = `<button type="button" class="tile-icon-btn return-queue" data-action="return-queue" data-id="${escapeHtml(album.id)}" title="Return to Recalibrate Queue">↩</button>`;
+    } else if (!itemIsRel) {
+      middleAdminBtn = `<button type="button" class="tile-icon-btn swap" data-action="swap" data-id="${escapeHtml(album.id)}" title="Swap position with another album">⇄</button>`;
+    }
+
+    const tipMain = `${album.artist || ""} — ${album.title || ""}${yearTooltip}`.trim();
+    const tipMetaParts = [];
+    if (album.runtime) tipMetaParts.push(album.runtime);
+    if (rymScore) tipMetaParts.push(`RYM ${parseFloat(rymScore).toFixed(2)} ★`);
+    if (isSearchActive && monthMeta.label) tipMetaParts.push(monthMeta.label);
+    if (itemIsRel && prevRating !== null) tipMetaParts.push(`Prior ${prevRating.toFixed(1)} ★`);
+    if (itemIsRel && reason) tipMetaParts.push(reason);
+    const tipMeta = tipMetaParts.join(" · ");
+
+    return `
+      <div class="${tileClasses}"
+           draggable="${canDrag}"
+           data-id="${escapeHtml(album.id)}"
+           data-index="${idx}"
+           data-tile-group="${isMonthlyRecal ? "recal" : "discovery"}"
+           data-aero-tip-main="${escapeHtml(tipMain)}"
+           data-aero-tip-meta="${escapeHtml(tipMeta)}">
+
+        <div class="tile-admin-actions">
+          <button type="button" class="tile-icon-btn edit" data-action="edit" data-id="${escapeHtml(album.id)}" title="Edit">✎</button>
+          ${middleAdminBtn}
+          <button type="button" class="tile-icon-btn delete" data-action="delete" data-id="${escapeHtml(album.id)}" title="Remove">✕</button>
+        </div>
+
+        <img src="${escapeHtml(getCoverThumbUrl(coverSrc))}" data-full-src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy" decoding="async"${typeof window.SosaShared?.r2CrossOriginAttr === "function" ? window.SosaShared.r2CrossOriginAttr(coverSrc) : ""} onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+
+        ${monthBadgeHtml}
+        ${badgeHtml}
+        ${reasonPillHtml}
+
+        <div class="tile-tooltip">${escapeHtml(album.artist)} — ${escapeHtml(album.title)}${monthTooltip ? ` <span style="color:#a7f3d0;">(${escapeHtml(monthMeta.shortLabel)})</span>` : ""}${escapeHtml(prevRatingTooltip)}${escapeHtml(reasonTooltip)}</div>
+      </div>
+    `;
+  }
+
+  function renderGrid({ fromSearchInput = false } = {}) {
+    refreshMonthTabYearMap();
     const trimmedSearch = (backlogSearchQuery || "").trim();
     const isSearchActive = trimmedSearch.length > 0;
     const isRelistenTab = (activeMonth === "recalibrate" || activeMonth === "relisten");
-    let rawList;
+    const isMonthlyView = !isSearchActive && !isRelistenTab;
+
+    let discoveryList = [];
+    let recalList = [];
+    let list = [];
+
     if (isSearchActive) {
-      rawList = getAllSearchableBacklogEntries().filter(item => {
+      const searchTokens = normalizeSearchText(trimmedSearch).split(/\s+/).filter(Boolean);
+      const rawList = getAllSearchableBacklogEntries().filter(item => {
         const mMeta = getEntryMonthMeta(item);
-        return matchesBacklogSearch(item, mMeta, trimmedSearch);
+        return matchesBacklogSearchTokens(item, mMeta, searchTokens);
       });
+      if (currentSort === "default") {
+        list = [...rawList].sort((a, b) => {
+          const mA = getEntryMonthMeta(a);
+          const mB = getEntryMonthMeta(b);
+          if (mA.sortKey !== mB.sortKey) return mA.sortKey - mB.sortKey;
+          const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+          const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+          return posA - posB;
+        });
+      } else {
+        list = sortAlbums(rawList, currentSort);
+      }
+      discoveryList = list;
     } else if (isRelistenTab) {
       const allRelistens = getRelistenEntries();
-      if (activeRelistenReason !== "all") {
-        rawList = allRelistens.filter(a => getAlbumRelistenReason(a).toLowerCase() === activeRelistenReason.toLowerCase());
-      } else {
-        rawList = allRelistens;
-      }
+      const filtered = activeRelistenReason !== "all"
+        ? allRelistens.filter(a => getAlbumRelistenReason(a).toLowerCase() === activeRelistenReason.toLowerCase())
+        : allRelistens;
+      list = sortAlbums(filtered, currentSort);
+      discoveryList = list;
     } else {
-      rawList = backlogEntries.filter(item => (item.month || "").toLowerCase() === activeMonth);
+      const monthEntries = backlogEntries.filter(item => (item.month || "").toLowerCase() === activeMonth);
+      const rawDiscovery = monthEntries.filter(item => !isRecalEntry(item));
+      const rawRecal = monthEntries.filter(item => isRecalEntry(item));
+      const sortedRecal = sortAlbums(rawRecal, currentSort);
+      const sortedDiscovery = sortAlbums(rawDiscovery, currentSort);
+      recalList = sortedRecal;
+      discoveryList = sortedDiscovery;
+      list = [...discoveryList, ...recalList];
     }
 
-    let sorted;
-    if (isSearchActive && currentSort === "default") {
-      sorted = [...rawList].sort((a, b) => {
-        const mA = getEntryMonthMeta(a);
-        const mB = getEntryMonthMeta(b);
-        if (mA.sortKey !== mB.sortKey) return mA.sortKey - mB.sortKey;
-        const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
-        const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
-        return posA - posB;
-      });
-    } else {
-      sorted = sortAlbums(rawList, currentSort);
-    }
-
-    const list = (isSearchActive || isRelistenTab) ? sorted : sorted.slice(0, 36);
     currentMonthItems = list;
+    let discoveryDone = 0;
+    let recalDone = 0;
     let completedCount = 0;
 
     updateSearchSummaryBar(list, trimmedSearch);
@@ -3882,28 +7338,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     const currentCalendarMonth = MONTH_NAMES[now.getMonth()].toLowerCase();
     const currentCalendarYear = now.getFullYear();
     const activeYearNum = activeYear ? parseInt(activeYear, 10) : currentCalendarYear;
-    const isCurrentCalendarMonth = !isSearchActive && !isRelistenTab && (activeMonth === currentCalendarMonth) && (activeYearNum === currentCalendarYear);
+    const isCurrentCalendarMonth = isMonthlyView && (activeMonth === currentCalendarMonth) && (activeYearNum === currentCalendarYear);
     if (progressBox) {
       progressBox.style.removeProperty("display");
       progressBox.classList.toggle("is-collapsed", !isCurrentCalendarMonth);
     }
 
+    let completedRuntimeSec = 0;
+    let totalRuntimeSec = 0;
+
     list.forEach(album => {
-      const itemIsRel = isSearchActive ? getEntryMonthMeta(album).isRelisten : isRelistenTab;
-      const isDone = isAlbumDone(album, itemIsRel);
-      if (isDone) completedCount++;
+      const itemIsRel = isRelistenTab || isRecalEntry(album);
+      const spin = getMatchingSpin(album, itemIsRel);
+      const isDone = !!spin;
+      if (isDone) {
+        completedCount++;
+        if (isMonthlyView) {
+          if (itemIsRel) recalDone++;
+          else discoveryDone++;
+        }
+      }
+      if (isCurrentCalendarMonth) {
+        const rawRt = album.runtime || (spin && spin.runtime) || "";
+        const rtSec = parseRuntimeSec(rawRt);
+        if (rtSec > 0) {
+          totalRuntimeSec += rtSec;
+          if (isDone) completedRuntimeSec += rtSec;
+        }
+      }
     });
 
-    const total = (isSearchActive || isRelistenTab) ? list.length : 36;
+    const total = (isSearchActive || isRelistenTab) ? list.length : Math.max(MAX_MONTHLY_ALBUMS, list.length);
     const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
 
     if (counterEl) {
-      counterEl.textContent = isRelistenTab
-        ? `Recalibrated: ${completedCount} / ${total}`
-        : `Completed: ${completedCount} / ${total}`;
+      if (isRelistenTab) {
+        counterEl.textContent = `Recalibrated: ${completedCount} / ${total}`;
+      } else if (isMonthlyView && recalList.length > 0) {
+        counterEl.innerHTML = `Completed: ${completedCount} / ${total} <span class="progress-recal-split">(${discoveryDone} New &bull; ${recalDone} Recalibrate)</span>`;
+      } else {
+        counterEl.textContent = `Completed: ${completedCount} / ${total}`;
+      }
     }
     if (percentEl) percentEl.textContent = `${pct}%`;
     if (progressFill) progressFill.style.width = `${pct}%`;
+
+    updateCurrentMonthMetrics({ isCurrentCalendarMonth, list, completedCount, total, now });
+    if (typeof challengeCratesReady !== "undefined" && challengeCratesReady && typeof renderChallengeCratesCompanion === "function") {
+      renderChallengeCratesCompanion({ isMonthlyView, activeMonth, activeYearNum, displayMonth });
+    }
 
     if (statusBarSelection) {
       const sortSuffix = currentSort !== "default" ? ` • Sorted: ${SORT_LABELS[currentSort] || currentSort}` : "";
@@ -3913,9 +7396,25 @@ document.addEventListener("DOMContentLoaded", async () => {
           : `${list.length} backlog ${list.length === 1 ? "match" : "matches"} (${completedCount} completed)${sortSuffix}`;
       } else if (list.length === 0) {
         statusBarSelection.textContent = `0 items for ${displayMonth}`;
+      } else if (isRelistenTab) {
+        statusBarSelection.textContent = `${list.length} relistens (${completedCount} recalibrated)${sortSuffix}`;
+      } else if (recalList.length > 0) {
+        statusBarSelection.textContent = `${list.length} items (${discoveryList.length} new • ${recalList.length} recalibrate) • ${completedCount} completed${sortSuffix}`;
       } else {
-        const itemLabel = isRelistenTab ? `${list.length} relistens (${completedCount} recalibrated)` : `${list.length} items (${completedCount} completed)`;
-        statusBarSelection.textContent = `${itemLabel}${sortSuffix}`;
+        statusBarSelection.textContent = `${list.length} items (${completedCount} completed)${sortSuffix}`;
+      }
+    }
+
+    if (statusBarDuration) {
+      if (isCurrentCalendarMonth && totalRuntimeSec > 0) {
+        const compLabel = formatDurationHm(completedRuntimeSec);
+        const totLabel = formatDurationHm(totalRuntimeSec);
+        const durPct = Math.min(100, Math.round((completedRuntimeSec / totalRuntimeSec) * 100));
+        statusBarDuration.textContent = `Duration: ${compLabel} / ${totLabel}`;
+        statusBarDuration.title = `Completed ${compLabel} of ${totLabel} (${durPct}%) across this month's challenge records`;
+        statusBarDuration.style.display = "";
+      } else {
+        statusBarDuration.style.display = "none";
       }
     }
 
@@ -3925,128 +7424,150 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else if (isRelistenTab) {
         statusBarStatus.textContent = list.length === 0 ? "Queue Empty" : "Ready";
       } else {
-        statusBarStatus.textContent = list.length === 36 ? "Month Full" : "Ready";
+        statusBarStatus.textContent = list.length > MAX_MONTHLY_ALBUMS
+          ? `+${list.length - MAX_MONTHLY_ALBUMS} Bonus`
+          : (list.length === MAX_MONTHLY_ALBUMS ? "Month Full" : "Ready");
       }
     }
 
-    renderCoverFlow(list);
-    triggerExplorerViewTransition(isCoverFlowView ? coverFlowWrapper : topsterGrid);
+    renderCuratorDrawer({ isMonthlyView, activeYearNum, targetCount: list.length });
+
+    if (isCoverFlowView) {
+      renderCoverFlow(list);
+      coverFlowDirty = false;
+    } else {
+      coverFlowDirty = true;
+    }
+    if (!fromSearchInput) {
+      triggerExplorerViewTransition(isCoverFlowView ? coverFlowWrapper : topsterGrid);
+    }
 
     if (list.length === 0) {
+      topsterGrid.style.removeProperty("display");
       if (isSearchActive) {
         topsterGrid.innerHTML = `<div class="grid-loader">No albums, artists, or months match &ldquo;${escapeHtml(trimmedSearch)}&rdquo; in the backlog.</div>`;
       } else {
         topsterGrid.innerHTML = `<div class="grid-loader">${isRelistenTab ? "No albums in recalibrate queue for this filter." : `No albums added for ${displayMonth} yet.`}</div>`;
       }
-      updateRecalibrateTabVisibility();
+      if (monthlyRecalSection) {
+        if (isMonthlyView) {
+          monthlyRecalSection.classList.add("is-empty-admin");
+          monthlyRecalSection.style.display = "";
+          monthlyRecalSection.innerHTML = `
+            <div class="monthly-recal-header">
+              <span class="monthly-recal-line"></span>
+              <div class="monthly-recal-pull-footer">
+                <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)}">
+                  <i class='bx bx-plus'></i> Pull from Queue
+                </button>
+              </div>
+              <span class="monthly-recal-line is-right"></span>
+            </div>
+          `;
+        } else {
+          monthlyRecalSection.style.display = "none";
+          monthlyRecalSection.innerHTML = "";
+        }
+      }
+      if (!(fromSearchInput && isSearchActive)) {
+        updateRecalibrateTabVisibility();
+      }
       if (isSearchActive && recalibrateFilterBar) recalibrateFilterBar.style.display = "none";
       return;
     }
 
-    topsterGrid.innerHTML = list.map((album, idx) => {
-      const monthMeta = getEntryMonthMeta(album);
-      const itemIsRel = isSearchActive ? monthMeta.isRelisten : isRelistenTab;
-      const match = getMatchingSpin(album, itemIsRel);
-      const isDone = isAlbumDone(album, itemIsRel);
-      const priorSpin = getPriorSpin(album);
+    if (discoveryList.length > 0) {
+      topsterGrid.style.removeProperty("display");
+      topsterGrid.innerHTML = discoveryList.map((album, idx) =>
+        renderTileMarkup(album, idx, {
+          isMonthlyRecal: isSearchActive && !isUnscheduledRecalEntry(album) && isRecalEntry(album),
+          isSearchActive,
+          isRelistenTab
+        })
+      ).join("");
+    } else {
+      topsterGrid.innerHTML = "";
+      topsterGrid.style.display = "none";
+    }
 
-      let coverSrc = (isDone && match && match.cover_url)
-        ? match.cover_url
-        : (album.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER);
-      if (coverSrc.startsWith("../assets/")) coverSrc = coverSrc.replace(/^\.\.\//, "");
+    if (monthlyRecalSection) {
+      if (isMonthlyView) {
+        const hasRecal = recalList.length > 0;
+        const canPullMore = true;
+        monthlyRecalSection.classList.toggle("is-empty-admin", !hasRecal);
+        monthlyRecalSection.style.display = "";
 
-      let ratingBadgeHtml = "";
-      if (isDone && match && match.rating !== null && match.rating !== undefined && match.rating !== "") {
-        const rNum = parseFloat(match.rating);
-        if (!isNaN(rNum)) {
-          ratingBadgeHtml = `<span class="pill-rating">${rNum.toFixed(1)}<span class="pill-star">★</span></span>`;
-        }
-      }
-
-      const rymScore = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || null);
-      const rymTooltip = rymScore ? ` • RYM: ${parseFloat(rymScore).toFixed(2)} ★` : "";
-      const yearTooltip = (album.release_year || album.year) ? ` (${album.release_year || album.year})` : "";
-      const runtimeTooltip = album.runtime ? ` • ${album.runtime}` : "";
-
-      const reason = itemIsRel ? getAlbumRelistenReason(album) : "";
-      const prevRating = itemIsRel ? getAlbumPrevRating(album) : null;
-      const reasonTooltip = itemIsRel && reason ? ` [${reason}]` : "";
-      const monthTooltip = isSearchActive ? ` • ${monthMeta.label}` : "";
-
-      let badgeHtml = "";
-      if (itemIsRel) {
-        if (isDone) {
-          badgeHtml = `
-            <div class="aero-completed-pill">
-              <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
-                <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"/>
-              </svg>
-              ${ratingBadgeHtml}
+        if (hasRecal) {
+          const pullFooterHtml = canPullMore ? `
+            <div class="monthly-recal-pull-footer">
+              <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)} (${recalList.length} scheduled)">
+                <i class='bx bx-plus'></i> Pull from Queue
+              </button>
             </div>
+          ` : "";
+
+          monthlyRecalSection.innerHTML = `
+            <div class="monthly-recal-header">
+              <span class="monthly-recal-line"></span>
+              <div class="monthly-recal-header-meta">
+                <span class="monthly-recal-label"><i class='bx bx-revision'></i> Recalibrate (${recalList.length})</span>
+                <span class="monthly-recal-sub">${recalDone} / ${recalList.length} done</span>
+              </div>
+              <span class="monthly-recal-line is-right"></span>
+            </div>
+            <div class="monthly-recal-row" id="monthlyRecalRow">
+              ${recalList.map((album, idx) => renderTileMarkup(album, idx, { isMonthlyRecal: true, isSearchActive: false, isRelistenTab: false })).join("")}
+            </div>
+            ${pullFooterHtml}
           `;
         } else {
-          badgeHtml = "";
+          monthlyRecalSection.innerHTML = `
+            <div class="monthly-recal-header">
+              <span class="monthly-recal-line"></span>
+              <div class="monthly-recal-pull-footer">
+                <button type="button" id="openPullRecalBtn" class="monthly-recal-pull-btn" data-action="pull-recal" title="Pull albums from the Recalibrate Queue into ${escapeHtml(displayMonth)}">
+                  <i class='bx bx-plus'></i> Pull from Queue
+                </button>
+              </div>
+              <span class="monthly-recal-line is-right"></span>
+            </div>
+          `;
         }
-      } else if (isDone) {
-        badgeHtml = `
-          <div class="aero-completed-pill">
-            <svg viewBox="0 0 16 16" class="pill-check-icon" aria-hidden="true">
-              <path d="M2.75 8.25L6.25 11.75L13.25 4.25"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"/>
-            </svg>
-            ${ratingBadgeHtml}
-          </div>
-        `;
+      } else {
+        monthlyRecalSection.style.display = "none";
+        monthlyRecalSection.innerHTML = "";
       }
+    }
 
-      const monthBadgeHtml = isSearchActive ? `
-        <div class="tile-month-pill ${monthMeta.isRelisten ? "is-recal" : ""}" title="Backlog Month: ${escapeHtml(monthMeta.label)}">${escapeHtml(monthMeta.shortLabel)}</div>
-      ` : "";
-
-      const reasonPillHtml = (itemIsRel && reason) ? `
-        <div class="tile-reason-pill" title="Recalibration Reason: ${escapeHtml(reason)}">
-          <i class='bx bx-tag-alt'></i> ${escapeHtml(reason)}
-        </div>
-      ` : "";
-
-      const prevRatingTooltip = (itemIsRel && prevRating !== null) ? ` (Prior: ${prevRating.toFixed(1)} ★)` : "";
-
-      return `
-        <div class="topster-tile ${isDone ? 'is-completed' : (itemIsRel ? 'is-relisten' : '')}"
-             draggable="${!isSearchActive && isAdmin && !isRelistenTab && currentSort === 'default'}"
-             data-id="${escapeHtml(album.id)}"
-             data-index="${idx}"
-             title="${escapeHtml(album.artist)} — ${escapeHtml(album.title)}${escapeHtml(yearTooltip)}${escapeHtml(runtimeTooltip)}${escapeHtml(rymTooltip)}${escapeHtml(monthTooltip)}${escapeHtml(prevRatingTooltip)}${escapeHtml(reasonTooltip)}">
-
-          <div class="tile-admin-actions">
-            <button type="button" class="tile-icon-btn edit" data-action="edit" data-id="${escapeHtml(album.id)}" title="Edit">✎</button>
-            ${!itemIsRel ? `<button type="button" class="tile-icon-btn swap" data-action="swap" data-id="${escapeHtml(album.id)}" title="Swap position with another album">⇄</button>` : ""}
-            <button type="button" class="tile-icon-btn delete" data-action="delete" data-id="${escapeHtml(album.id)}" title="Remove">✕</button>
-          </div>
-
-          <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(album.title)}" class="tile-art" loading="lazy">
-
-          ${monthBadgeHtml}
-          ${badgeHtml}
-          ${reasonPillHtml}
-
-          <div class="tile-tooltip">${escapeHtml(album.artist)} — ${escapeHtml(album.title)}${monthTooltip ? ` <span style="color:#a7f3d0;">(${escapeHtml(monthMeta.shortLabel)})</span>` : ""}${escapeHtml(prevRatingTooltip)}${escapeHtml(reasonTooltip)}</div>
-        </div>
-      `;
-    }).join("");
-
-    if (!isSearchActive && isAdmin && !isRelistenTab && currentSort === "default") setupDragAndDrop();
-    updateRecalibrateTabVisibility();
+    if (isMonthlyView && isAdmin && currentSort === "default") {
+      setupDragAndDrop();
+      setupRecalRowDragAndDrop();
+    }
+    if (!(fromSearchInput && isSearchActive)) {
+      updateRecalibrateTabVisibility();
+    }
     if (isSearchActive && recalibrateFilterBar) recalibrateFilterBar.style.display = "none";
+  }
+
+  // Serialized, error-checked batch writer for challenge_backlog position/month mutations
+  let positionSaveQueue = Promise.resolve();
+  function enqueueChallengeBacklogUpdates(rowUpdates) {
+    const valid = (Array.isArray(rowUpdates) ? rowUpdates : []).filter(
+      (u) => u && u.id !== undefined && u.id !== null && !String(u.id).startsWith("spin_")
+    );
+    if (!valid.length) return Promise.resolve();
+    const run = async () => {
+      const results = await Promise.all(
+        valid.map(({ id, fields }) =>
+          sb.from("challenge_backlog").update(fields).eq("id", id)
+        )
+      );
+      const failed = results.find((r) => r && r.error);
+      if (failed) throw failed.error;
+    };
+    const next = positionSaveQueue.then(run, run);
+    positionSaveQueue = next.catch(() => {});
+    return next;
   }
 
   // Drag & Drop
@@ -4093,9 +7614,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const draggedId = parseInt(draggedEl.getAttribute("data-id"), 10);
         const targetId = parseInt(dropTarget.getAttribute("data-id"), 10);
+        draggedEl = null;
 
         const currentMonthList = backlogEntries.filter(
-          item => (item.month || "").toLowerCase() === activeMonth
+          item => (item.month || "").toLowerCase() === activeMonth && !isRecalEntry(item)
         );
 
         const fromIdx = currentMonthList.findIndex(item => item.id === draggedId);
@@ -4103,22 +7625,118 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (fromIdx === -1 || toIdx === -1) return;
 
+        const prevPositions = new Map(currentMonthList.map(item => [item.id, item.position]));
         const [movedItem] = currentMonthList.splice(fromIdx, 1);
         currentMonthList.splice(toIdx, 0, movedItem);
 
+        const changedUpdates = [];
         currentMonthList.forEach((item, index) => {
           item.position = index;
+          if (prevPositions.get(item.id) !== index) {
+            changedUpdates.push({ id: item.id, fields: { position: index } });
+          }
+        });
+
+        backlogEntries.sort((a, b) => {
+          const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+          const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+          return posA - posB;
         });
 
         renderGrid();
 
         try {
-          const updates = currentMonthList.map((item, index) =>
-            sb.from("challenge_backlog").update({ position: index }).eq("id", item.id)
-          );
-          await Promise.all(updates);
+          await enqueueChallengeBacklogUpdates(changedUpdates);
         } catch (err) {
           console.error("Failed to save reordered positions:", err);
+          alert("Could not save new order to Supabase: " + (err.message || "Unknown error"));
+          loadData(activeMonth);
+        }
+      });
+    });
+  }
+
+  function setupRecalRowDragAndDrop() {
+    if (!isAdmin || currentSort !== "default") return;
+    const recalRow = document.getElementById("monthlyRecalRow");
+    if (!recalRow) return;
+    let draggedRecalEl = null;
+    const tiles = recalRow.querySelectorAll(".topster-tile");
+    tiles.forEach(tile => {
+      tile.addEventListener("dragstart", (e) => {
+        draggedRecalEl = tile;
+        tile.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+      });
+
+      tile.addEventListener("dragend", () => {
+        if (draggedRecalEl) draggedRecalEl.classList.remove("dragging");
+        tiles.forEach(t => t.classList.remove("drag-over"));
+        draggedRecalEl = null;
+      });
+
+      tile.addEventListener("dragover", (e) => {
+        if (!draggedRecalEl) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const targetTile = e.target.closest(".topster-tile");
+        if (targetTile && targetTile !== draggedRecalEl && recalRow.contains(targetTile)) {
+          targetTile.classList.add("drag-over");
+        }
+      });
+
+      tile.addEventListener("dragleave", (e) => {
+        const targetTile = e.target.closest(".topster-tile");
+        if (targetTile) targetTile.classList.remove("drag-over");
+      });
+
+      tile.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const dropTarget = e.target.closest(".topster-tile");
+        if (dropTarget) dropTarget.classList.remove("drag-over");
+
+        if (!draggedRecalEl || !dropTarget || draggedRecalEl === dropTarget || !recalRow.contains(dropTarget)) return;
+
+        const draggedId = parseInt(draggedRecalEl.getAttribute("data-id"), 10);
+        const targetId = parseInt(dropTarget.getAttribute("data-id"), 10);
+        draggedRecalEl = null;
+
+        const currentRecalList = backlogEntries.filter(
+          item => (item.month || "").toLowerCase() === activeMonth && isRecalEntry(item)
+        );
+
+        const fromIdx = currentRecalList.findIndex(item => item.id === draggedId);
+        const toIdx = currentRecalList.findIndex(item => item.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+
+        const prevPositions = new Map(currentRecalList.map(item => [item.id, item.position]));
+        const [movedItem] = currentRecalList.splice(fromIdx, 1);
+        currentRecalList.splice(toIdx, 0, movedItem);
+
+        const changedUpdates = [];
+        currentRecalList.forEach((item, index) => {
+          item.position = index;
+          if (prevPositions.get(item.id) !== index) {
+            changedUpdates.push({ id: item.id, fields: { position: index } });
+          }
+        });
+
+        backlogEntries.sort((a, b) => {
+          const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+          const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+          return posA - posB;
+        });
+
+        renderGrid();
+
+        try {
+          await enqueueChallengeBacklogUpdates(changedUpdates);
+        } catch (err) {
+          console.error("Failed to save reordered recalibrate positions:", err);
+          alert("Could not save recalibrate order to Supabase: " + (err.message || "Unknown error"));
+          loadData(activeMonth);
         }
       });
     });
@@ -4156,12 +7774,90 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getOrderedMonthAlbums(monthKey) {
     const clean = (monthKey || "").toLowerCase().trim();
     return backlogEntries
-      .filter(a => (a.month || "").toLowerCase().trim() === clean)
+      .filter(a => (a.month || "").toLowerCase().trim() === clean && !isRecalEntry(a))
       .sort((a, b) => {
         const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
         const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
         return posA - posB;
       });
+  }
+
+  function getOrderedMonthRecalAlbums(monthKey) {
+    const clean = (monthKey || "").toLowerCase().trim();
+    return backlogEntries
+      .filter(a => (a.month || "").toLowerCase().trim() === clean && isRecalEntry(a))
+      .sort((a, b) => {
+        const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+        const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+        return posA - posB;
+      });
+  }
+
+  function computeMonthGenreMixScore(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const count = arr.length;
+    if (!count) return { score: 100, topGenre: "", topGenreCount: 0 };
+
+    const gMap = Object.create(null);
+    arr.forEach(item => {
+      safeToArray(item?.genres).forEach(g => {
+        const clean = String(g || "").trim();
+        if (clean) gMap[clean] = (gMap[clean] || 0) + 1;
+      });
+    });
+
+    const topGenres = Object.entries(gMap).sort((a, b) => b[1] - a[1]);
+    const maxGenreShare = topGenres.length ? topGenres[0][1] / count : 0;
+    const top2Set = new Set(topGenres.slice(0, 2).map(([g]) => g));
+    const top2UniqueAlbums = top2Set.size
+      ? arr.filter(it => safeToArray(it?.genres).some(g => top2Set.has(String(g || "").trim()))).length
+      : 0;
+    const top2Share = top2UniqueAlbums / count;
+    const repeatedGenreSlots = topGenres
+      .filter(([, c]) => c >= 3)
+      .reduce((sum, [, c]) => sum + (c - 2), 0);
+    const repeatDensity = repeatedGenreSlots / count;
+
+    const score = Math.max(
+      12,
+      Math.min(
+        99,
+        Math.round(
+          100
+            - (maxGenreShare * 108)
+            - Math.max(0, top2Share - 0.25) * 48
+            - (repeatDensity * 22)
+        )
+      )
+    );
+
+    return {
+      score,
+      topGenre: topGenres.length ? topGenres[0][0] : "",
+      topGenreCount: topGenres.length ? topGenres[0][1] : 0
+    };
+  }
+
+  let swapSortMode = "slot"; // "mix" | "slot"
+  let swapFromCuratorContext = false;
+  let swapOverflowMonth = "";
+
+  function findDefaultOverflowFutureMonth(excludeMonthKey, monthOptions) {
+    const cleanExclude = String(excludeMonthKey || "").toLowerCase().trim();
+    const excludeSortKey = getCuratorMonthSortKey(cleanExclude, resolveBacklogMonthTabYear(cleanExclude));
+    const laterOpen = monthOptions.find(o => {
+      if (o.key === cleanExclude) return false;
+      const sk = getCuratorMonthSortKey(o.key, o.year);
+      return sk > excludeSortKey && o.count < MAX_MONTHLY_ALBUMS;
+    });
+    if (laterOpen) return laterOpen.key;
+    const anyLater = monthOptions.find(o => {
+      if (o.key === cleanExclude) return false;
+      return getCuratorMonthSortKey(o.key, o.year) > excludeSortKey;
+    });
+    if (anyLater) return anyLater.key;
+    const anyOther = monthOptions.find(o => o.key !== cleanExclude);
+    return anyOther ? anyOther.key : cleanExclude;
   }
 
   function renderSwapModalContent() {
@@ -4170,7 +7866,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!sourceAlbum) return;
 
     const sourceMonth = (sourceAlbum.month || activeMonth).toLowerCase().trim();
-    const sourceMonthList = getOrderedMonthAlbums(sourceMonth);
+    const isSourceRecal = sourceMonth === "recalibrate" || sourceMonth === "relisten" || isRecalEntry(sourceAlbum);
+    const sourceMonthList = isSourceRecal
+      ? getOrderedMonthRecalAlbums(sourceMonth)
+      : getOrderedMonthAlbums(sourceMonth);
     const sourceSlotIdx = sourceMonthList.findIndex(a => String(a.id) === String(sourceAlbum.id));
     const sourceSlotNum = sourceSlotIdx !== -1 ? sourceSlotIdx + 1 : 1;
 
@@ -4193,64 +7892,262 @@ document.addEventListener("DOMContentLoaded", async () => {
       return { key: m, year: yr, label, count };
     });
 
-    if (!swapTargetMonth || !monthOptions.some(o => o.key === swapTargetMonth)) {
+    const unscheduledRecalQueue = backlogEntries.filter(a =>
+      a && !String(a.id || "").startsWith("spin_") &&
+      (String(a.month || "").toLowerCase() === "recalibrate" || String(a.month || "").toLowerCase() === "relisten") &&
+      !getMatchingSpin(a, true)
+    );
+    const canSwapNormalWithRecalQueue = !isSourceRecal && sourceMonth !== "recalibrate" && unscheduledRecalQueue.length > 0;
+
+    const validTargetKeys = new Set(monthOptions.map(o => o.key));
+    if (canSwapNormalWithRecalQueue) validTargetKeys.add("recalibrate");
+    if (!swapTargetMonth || !validTargetKeys.has(swapTargetMonth)) {
       const firstOther = monthOptions.find(o => o.key !== sourceMonth);
       swapTargetMonth = firstOther ? firstOther.key : sourceMonth;
     }
 
+    const isTargetRecalQueue = swapTargetMonth === "recalibrate";
     const sourceMonthObj = monthOptions.find(o => o.key === sourceMonth);
-    const sourceMonthLabel = sourceMonthObj ? sourceMonthObj.label : formatMonthDisplay(sourceMonth);
+    const sourceMonthLabel = sourceMonth === "recalibrate"
+      ? "Recalibrate Queue"
+      : (sourceMonthObj ? sourceMonthObj.label : formatMonthDisplay(sourceMonth));
     const targetMonthObj = monthOptions.find(o => o.key === swapTargetMonth);
-    const targetMonthLabel = targetMonthObj ? targetMonthObj.label : formatMonthDisplay(swapTargetMonth);
+    const targetMonthLabel = isTargetRecalQueue
+      ? "Recalibrate Queue"
+      : (targetMonthObj ? targetMonthObj.label : formatMonthDisplay(swapTargetMonth));
 
     let sourceCover = sourceAlbum.cover_url || FALLBACK_PLACEHOLDER;
     if (sourceCover.startsWith("../assets/")) sourceCover = sourceCover.replace(/^\.\.\//, "");
 
-    const monthPillsHtml = monthOptions.map(opt => {
-      const isAct = opt.key === swapTargetMonth;
-      const isSame = opt.key === sourceMonth;
-      return `
-        <button type="button" class="swap-m-pill${isAct ? " active" : ""}${isSame ? " is-source-month" : ""}" data-swap-month="${escapeHtml(opt.key)}">
-          <span>${escapeHtml(opt.label)}</span>
-          <span class="swap-m-count">(${opt.count})</span>
+    const monthPillsHtml = [
+      ...monthOptions.map(opt => {
+        const isAct = opt.key === swapTargetMonth;
+        const isSame = opt.key === sourceMonth;
+        return `
+          <button type="button" class="swap-m-pill${isAct ? " active" : ""}${isSame ? " is-source-month" : ""}" data-swap-month="${escapeHtml(opt.key)}">
+            <span>${escapeHtml(opt.label)}</span>
+            <span class="swap-m-count">(${opt.count})</span>
+          </button>
+        `;
+      }),
+      ...(canSwapNormalWithRecalQueue ? [`
+        <button type="button" class="swap-m-pill is-recal-pill${isTargetRecalQueue ? " active" : ""}" data-swap-month="recalibrate" title="Swap this normal challenge album with a Recalibrate Queue pick (+Mix Diversity Boost)">
+          <span>↻ Recalibrate Queue</span>
+          <span class="swap-m-count">(${unscheduledRecalQueue.length})</span>
         </button>
-      `;
-    }).join("");
+      `] : [])
+    ].join("");
 
-    const targetList = getOrderedMonthAlbums(swapTargetMonth);
+    const targetDiscoveryList = isTargetRecalQueue ? [] : getOrderedMonthAlbums(swapTargetMonth);
+    const targetRecalList = isTargetRecalQueue ? unscheduledRecalQueue : getOrderedMonthRecalAlbums(swapTargetMonth);
+    const targetFullList = isTargetRecalQueue ? unscheduledRecalQueue : [...targetDiscoveryList, ...targetRecalList];
+
+    const isCrossMonth = swapTargetMonth !== sourceMonth;
+
+    // Direction A: Recalibrate Queue -> Month (or cross-month recal swap) can swap with existing Recal slots AND (when Recal slots < 4) normal challenge entries!
+    const canRecalReplaceNormal = isSourceRecal && !isTargetRecalQueue && isCrossMonth;
+    const isCrossTypeSwapAvailable = canRecalReplaceNormal || isTargetRecalQueue;
+
+    // Pick default overflow destination month for any displaced normal challenge album
+    const hostMonthForReplace = isTargetRecalQueue ? sourceMonth : swapTargetMonth;
+    const overflowMonthOptions = monthOptions.filter(o => o.key !== hostMonthForReplace);
+    if (!swapOverflowMonth || swapOverflowMonth === hostMonthForReplace || !overflowMonthOptions.some(o => o.key === swapOverflowMonth)) {
+      swapOverflowMonth = findDefaultOverflowFutureMonth(hostMonthForReplace, monthOptions);
+    }
+    const overflowMonthObj = monthOptions.find(o => o.key === swapOverflowMonth);
+    const overflowMonthLabel = overflowMonthObj ? overflowMonthObj.label : formatMonthDisplay(swapOverflowMonth);
+
+    const sourceFullList = sourceMonth === "recalibrate"
+      ? sourceMonthList
+      : [...getOrderedMonthAlbums(sourceMonth), ...getOrderedMonthRecalAlbums(sourceMonth)];
+    const sourceMixBefore = computeMonthGenreMixScore(sourceFullList).score;
+    const targetMixBefore = computeMonthGenreMixScore(targetFullList).score;
+    const activeMixMonthLabel = isTargetRecalQueue ? sourceMonthLabel : targetMonthLabel;
+    const activeMixBefore = isTargetRecalQueue ? sourceMixBefore : targetMixBefore;
+
+    // Build candidate pool with slot labels and live Mix Score + Recalibrate Diversity Boost
+    let rawCandidates = [];
+    if (isTargetRecalQueue) {
+      rawCandidates = unscheduledRecalQueue.map((item, idx) => ({
+        item,
+        slotNum: idx + 1,
+        slotPrefix: "↻",
+        swapKind: "normal-to-recal" // sourceAlbum (normal in sourceMonth) replaced by item (recal from queue)
+      }));
+    } else if (isSourceRecal) {
+      rawCandidates = [
+        ...targetRecalList.map((item, idx) => ({
+          item,
+          slotNum: idx + 1,
+          slotPrefix: `Recal #${idx + 1}`,
+          swapKind: "recal-to-recal"
+        })),
+        ...(canRecalReplaceNormal
+          ? targetDiscoveryList.map((item, idx) => ({
+              item,
+              slotNum: idx + 1,
+              slotPrefix: `#${idx + 1}`,
+              swapKind: "recal-to-normal" // sourceAlbum (recal from queue) replaces item (normal in targetMonth)
+            }))
+          : [])
+      ];
+    } else {
+      rawCandidates = targetDiscoveryList.map((item, idx) => ({
+        item,
+        slotNum: idx + 1,
+        slotPrefix: `#${idx + 1}`,
+        swapKind: "normal-to-normal"
+      }));
+    }
+
     const qNorm = normalizeSearchText(swapSearchQuery);
-    const filteredList = targetList
-      .map((item, idx) => ({ item, slotNum: idx + 1 }))
+    let enrichedList = rawCandidates
+      .map(({ item, slotNum, slotPrefix, swapKind }) => {
+        const isDone = !!getMatchingSpin(item, isRecalEntry(item));
+        let genreDelta = 0;
+        let mixAfter = activeMixBefore;
+        let sourceDelta = 0;
+        let sourceAfter = sourceMixBefore;
+        let recalDiversityBoost = 0;
+
+        if (swapKind === "normal-to-recal") {
+          const simHost = sourceFullList.map(x => (String(x.id) === String(sourceAlbum.id) ? item : x));
+          mixAfter = computeMonthGenreMixScore(simHost).score;
+          genreDelta = mixAfter - sourceMixBefore;
+          recalDiversityBoost = genreDelta >= 0 ? 3 : 1;
+        } else if (swapKind === "recal-to-normal") {
+          const simTarget = targetFullList.map(x => (String(x.id) === String(item.id) ? sourceAlbum : x));
+          mixAfter = computeMonthGenreMixScore(simTarget).score;
+          genreDelta = mixAfter - targetMixBefore;
+          recalDiversityBoost = genreDelta >= 0 ? 3 : 1;
+        } else if (isCrossMonth) {
+          const simTarget = targetFullList.map(x => (String(x.id) === String(item.id) ? sourceAlbum : x));
+          mixAfter = computeMonthGenreMixScore(simTarget).score;
+          genreDelta = mixAfter - targetMixBefore;
+          if (sourceMonth !== "recalibrate") {
+            const simSource = sourceFullList.map(x => (String(x.id) === String(sourceAlbum.id) ? item : x));
+            sourceAfter = computeMonthGenreMixScore(simSource).score;
+            sourceDelta = sourceAfter - sourceMixBefore;
+          }
+        }
+
+        const totalDelta = genreDelta + recalDiversityBoost;
+        return {
+          item,
+          slotNum,
+          slotPrefix,
+          swapKind,
+          isDone,
+          genreDelta,
+          recalDiversityBoost,
+          targetDelta: totalDelta,
+          targetAfter: Math.min(99, mixAfter + recalDiversityBoost),
+          rawMixAfter: mixAfter,
+          sourceDelta,
+          sourceAfter
+        };
+      })
       .filter(({ item }) => {
         if (String(item.id) === String(sourceAlbum.id)) return false;
         if (!qNorm) return true;
-        const hay = normalizeSearchText(`${item.artist || ""} ${item.title || ""} ${item.release_year || ""}`);
+        const genreHay = safeToArray(item.genres).join(" ");
+        const reasonHay = isRecalEntry(item) ? getAlbumRelistenReason(item) : "";
+        const hay = normalizeSearchText(`${item.artist || ""} ${item.title || ""} ${item.release_year || ""} ${genreHay} ${reasonHay}`);
         return hay.includes(qNorm);
       });
 
-    const canMoveToOpenSlot = swapTargetMonth !== sourceMonth && targetList.length < 36;
+    if ((isCrossMonth || isTargetRecalQueue) && swapSortMode === "mix") {
+      enrichedList.sort((a, b) => {
+        if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
+        if (b.targetDelta !== a.targetDelta) return b.targetDelta - a.targetDelta;
+        if (b.sourceDelta !== a.sourceDelta) return b.sourceDelta - a.sourceDelta;
+        return a.slotNum - b.slotNum;
+      });
+    }
+
+    const targetTotalMonthCount = isTargetRecalQueue ? 0 : targetFullList.length;
+    const isTargetAtOrOverBase = targetTotalMonthCount >= MAX_MONTHLY_ALBUMS;
+    const canMoveToOpenSlot = isTargetRecalQueue
+      ? false
+      : isCrossMonth;
+    let moveMixBadge = "";
+    if (canMoveToOpenSlot) {
+      const moveAfter = computeMonthGenreMixScore([...targetFullList, sourceAlbum]).score;
+      const moveDelta = moveAfter - targetMixBefore;
+      const sign = moveDelta > 0 ? `+${moveDelta}` : `${moveDelta}`;
+      moveMixBadge = ` <span class="swap-move-delta ${moveDelta > 0 ? "is-pos" : (moveDelta < 0 ? "is-neg" : "")}">(${moveDelta === 0 ? "±0" : sign} Mix)</span>`;
+    }
     const moveDirectBtnHtml = canMoveToOpenSlot ? `
-      <button type="button" class="swap-move-open-btn" id="swapMoveToOpenSlotBtn" title="Move directly into Slot #${targetList.length + 1} of ${escapeHtml(targetMonthLabel)}">
-        <i class='bx bx-right-arrow-alt'></i> Move to Slot #${targetList.length + 1} in ${escapeHtml(targetMonthLabel)}
+      <button type="button" class="swap-move-open-btn" id="swapMoveToOpenSlotBtn" title="${isSourceRecal ? `Schedule into ${escapeHtml(targetMonthLabel)} Recalibrate Row (#${targetRecalList.length + 1})` : `Move directly into Slot #${targetDiscoveryList.length + 1} of ${escapeHtml(targetMonthLabel)} (no swap)`}">
+        <i class='bx ${isSourceRecal ? "bx-revision" : "bx-right-arrow-alt"}'></i> ${isSourceRecal ? `Add to Recal Row (#${targetRecalList.length + 1})` : `${isTargetAtOrOverBase ? "Add Bonus" : "Move to"} Slot #${targetDiscoveryList.length + 1}`}${moveMixBadge}
       </button>
     ` : "";
 
-    const candidatesHtml = filteredList.length
-      ? filteredList.map(({ item, slotNum }) => {
+    const fmtDeltaPill = (row) => {
+      if (!isCrossMonth && !isTargetRecalQueue) return "";
+      const { targetDelta, genreDelta, recalDiversityBoost, rawMixAfter, sourceAfter } = row;
+      const cls = targetDelta > 0 ? "is-pos" : (targetDelta < 0 ? "is-neg" : "is-flat");
+      const baseTxt = targetDelta > 0 ? `+${targetDelta} Mix` : (targetDelta < 0 ? `${targetDelta} Mix` : "±0 Mix");
+      const txt = recalDiversityBoost > 0 ? `${baseTxt} ↻` : baseTxt;
+      const tipParts = [`${activeMixMonthLabel} Genre Mix: ${activeMixBefore} → ${rawMixAfter} (${genreDelta >= 0 ? `+${genreDelta}` : genreDelta})`];
+      if (recalDiversityBoost > 0) {
+        tipParts.push(`+${recalDiversityBoost} Normal ⇄ Recalibrate diversity boost`);
+      } else if (sourceMonth !== "recalibrate" && !isTargetRecalQueue) {
+        tipParts.push(`${sourceMonthLabel} Mix: ${sourceMixBefore} → ${sourceAfter}`);
+      }
+      return `<span class="swap-mix-delta-pill ${cls}${recalDiversityBoost > 0 ? " is-recal-boost" : ""}" title="${escapeHtml(tipParts.join(" · "))}">${txt}</span>`;
+    };
+
+    const candidatesHtml = enrichedList.length
+      ? enrichedList.map((row) => {
+          const { item, slotPrefix, swapKind, isDone } = row;
           let cUrl = item.cover_url || FALLBACK_PLACEHOLDER;
           if (cUrl.startsWith("../assets/")) cUrl = cUrl.replace(/^\.\.\//, "");
+          const primGenresStr = safeToArray(item.genres).slice(0, 2).join(" · ");
+          const recalReasonTag = isRecalEntry(item) ? `↻ ${getAlbumRelistenReason(item)}` : "";
+          const deltaPillHtml = fmtDeltaPill(row);
+          const doneTagHtml = isDone ? `<span class="swap-done-chip" title="Already listened">✓</span>` : "";
+          const isCrossNormalRecal = swapKind === "recal-to-normal" || swapKind === "normal-to-recal";
+          const titleTip = swapKind === "recal-to-normal"
+            ? `Schedule ${sourceAlbum.title} into ${targetMonthLabel} Recalibrate Row and move ${item.title} to ${overflowMonthLabel}`
+            : (swapKind === "normal-to-recal"
+                ? `Schedule ${item.title} into ${sourceMonthLabel} Recalibrate Row and move ${sourceAlbum.title} to ${overflowMonthLabel}`
+                : `Swap with ${slotPrefix}: ${item.artist} — ${item.title}`);
           return `
-            <button type="button" class="swap-cand-card" data-swap-target-id="${escapeHtml(item.id)}" title="Swap with #${slotNum}: ${escapeHtml(item.artist)} — ${escapeHtml(item.title)}">
+            <button type="button" class="swap-cand-card ${isDone ? "is-listened-cand" : ""} ${isCrossNormalRecal ? "is-cross-recal-cand" : ""}" data-swap-target-id="${escapeHtml(item.id)}" data-swap-kind="${escapeHtml(swapKind)}" title="${escapeHtml(titleTip)}">
               <img src="${escapeHtml(cUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.src='${FALLBACK_PLACEHOLDER}'">
               <div class="swap-cand-meta">
-                <div class="swap-cand-title"><span class="swap-slot-num">#${slotNum}</span> • ${escapeHtml(item.title || "Untitled")}</div>
-                <div class="swap-cand-artist">${escapeHtml(item.artist || "Unknown Artist")}</div>
+                <div class="swap-cand-title"><span class="swap-slot-num">${escapeHtml(slotPrefix)}</span> • ${escapeHtml(item.title || "Untitled")} ${doneTagHtml}</div>
+                <div class="swap-cand-artist">${escapeHtml(item.artist || "Unknown Artist")}${primGenresStr ? ` <span class="swap-cand-genre">• ${escapeHtml(primGenresStr)}</span>` : ""}${recalReasonTag ? ` <span class="swap-recal-mini">${escapeHtml(recalReasonTag)}</span>` : ""}</div>
               </div>
+              ${deltaPillHtml}
               <span class="swap-cand-icon" aria-hidden="true"><i class='bx bx-transfer-alt'></i></span>
             </button>
           `;
         }).join("")
-      : `<div class="swap-empty-note">No matching albums found in ${escapeHtml(targetMonthLabel)}.</div>`;
+      : `<div class="swap-empty-note">${isSourceRecal
+          ? `No matching albums in ${escapeHtml(targetMonthLabel)}${canMoveToOpenSlot ? " — click “Add to Recal Row” above to schedule it!" : "."}`
+          : `No matching albums found in ${escapeHtml(targetMonthLabel)}.`}</div>`;
+
+    const overflowRowHtml = (isCrossTypeSwapAvailable && overflowMonthOptions.length) ? `
+      <div class="swap-overflow-bar">
+        <span class="swap-overflow-label"><i class='bx bx-revision'></i> Normal ⇄ Recalibrate (+Diversity Boost) · Send displaced normal album to:</span>
+        <select id="swapOverflowMonthSelect" class="swap-overflow-select" aria-label="Destination month for displaced normal album">
+          ${overflowMonthOptions.map(o => `<option value="${escapeHtml(o.key)}" ${o.key === swapOverflowMonth ? "selected" : ""}>${escapeHtml(o.label)} (${o.count}/${MAX_MONTHLY_ALBUMS})</option>`).join("")}
+        </select>
+      </div>
+    ` : "";
+
+    const sortToggleHtml = (isCrossMonth || isTargetRecalQueue) ? `
+      <div class="swap-sort-pills" role="group" aria-label="Sort swap candidates">
+        <button type="button" class="swap-sort-pill ${swapSortMode === "mix" ? "is-active" : ""}" data-swap-sort="mix" title="Show unlistened albums that best boost ${escapeHtml(activeMixMonthLabel)}'s Mix Score first">
+          <i class='bx bx-slider-alt'></i> Best Mix Fit
+        </button>
+        <button type="button" class="swap-sort-pill ${swapSortMode === "slot" ? "is-active" : ""}" data-swap-sort="slot">
+          <i class='bx bx-list-ol'></i> Slot Order
+        </button>
+      </div>
+    ` : "";
 
     swapModalBody.innerHTML = `
       <div class="swap-modal-inner">
@@ -4258,11 +8155,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="swap-source-left">
             <img src="${escapeHtml(sourceCover)}" alt="${escapeHtml(sourceAlbum.title)}" onerror="this.src='${FALLBACK_PLACEHOLDER}'">
             <div class="swap-source-text">
-              <div class="swap-source-kicker">Swapping From ${escapeHtml(sourceMonthLabel)} • Slot #${sourceSlotNum}</div>
+              <div class="swap-source-kicker">${swapFromCuratorContext ? "Curator Sonic Bridge · " : ""}Swapping From ${escapeHtml(sourceMonthLabel)} • Slot #${sourceSlotNum}</div>
               <div class="swap-source-title">${escapeHtml(sourceAlbum.artist)} — ${escapeHtml(sourceAlbum.title)}${sourceAlbum.release_year ? ` <span class="swap-source-year">(${escapeHtml(sourceAlbum.release_year)})</span>` : ""}</div>
             </div>
           </div>
           <div class="swap-source-right">
+            ${(isCrossMonth || isTargetRecalQueue) ? `<span class="swap-month-mix-pill" title="Current genre Mix Score for ${escapeHtml(activeMixMonthLabel)}">${escapeHtml(activeMixMonthLabel)} Mix: <b>${activeMixBefore}</b></span>` : ""}
             ${moveDirectBtnHtml || `<span class="swap-badge-hint"><i class='bx bx-transfer-alt'></i> Trades Month + Slot</span>`}
           </div>
         </div>
@@ -4271,9 +8169,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="swap-month-pills" role="tablist" aria-label="Target Month">
             ${monthPillsHtml}
           </div>
-          <div class="swap-search-wrap">
-            <i class='bx bx-search swap-search-icon'></i>
-            <input type="text" id="swapCandidateSearchInput" class="sosa-search-input swap-search-input" placeholder="Filter ${escapeHtml(targetMonthLabel)} albums..." value="${escapeHtml(swapSearchQuery)}">
+          ${overflowRowHtml}
+          <div class="swap-search-sort-row">
+            <div class="swap-search-wrap">
+              <i class='bx bx-search swap-search-icon'></i>
+              <input type="text" id="swapCandidateSearchInput" class="sosa-search-input swap-search-input" placeholder="Filter ${escapeHtml(targetMonthLabel)} albums or genres..." value="${escapeHtml(swapSearchQuery)}">
+            </div>
+            ${sortToggleHtml}
           </div>
         </div>
 
@@ -4290,6 +8192,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderSwapModalContent();
       });
     });
+
+    swapModalBody.querySelectorAll(".swap-sort-pill[data-swap-sort]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        swapSortMode = btn.getAttribute("data-swap-sort") || "slot";
+        renderSwapModalContent();
+      });
+    });
+
+    const overflowSelEl = document.getElementById("swapOverflowMonthSelect");
+    if (overflowSelEl) {
+      overflowSelEl.addEventListener("change", () => {
+        swapOverflowMonth = overflowSelEl.value || swapOverflowMonth;
+        renderSwapModalContent();
+      });
+    }
 
     const searchInputEl = document.getElementById("swapCandidateSearchInput");
     if (searchInputEl) {
@@ -4315,9 +8232,117 @@ document.addEventListener("DOMContentLoaded", async () => {
     swapModalBody.querySelectorAll(".swap-cand-card[data-swap-target-id]").forEach(card => {
       card.addEventListener("click", () => {
         const targetId = card.getAttribute("data-swap-target-id");
-        if (targetId) executeAlbumSwap(sourceAlbum.id, targetId);
+        const swapKind = card.getAttribute("data-swap-kind") || "normal-to-normal";
+        if (!targetId) return;
+        if (swapKind === "recal-to-normal") {
+          executeRecalibrateReplaceNormal(sourceAlbum.id, targetId, swapTargetMonth, swapOverflowMonth);
+        } else if (swapKind === "normal-to-recal") {
+          executeRecalibrateReplaceNormal(targetId, sourceAlbum.id, sourceMonth, swapOverflowMonth);
+        } else {
+          executeAlbumSwap(sourceAlbum.id, targetId);
+        }
       });
     });
+  }
+
+  async function executeRecalibrateReplaceNormal(recalAlbumId, normalAlbumId, hostMonthKey, overflowDestMonthKey) {
+    if (!isAdmin) return;
+    const recalAlbum = backlogEntries.find(a => String(a.id) === String(recalAlbumId));
+    const normalAlbum = backlogEntries.find(a => String(a.id) === String(normalAlbumId));
+    if (!recalAlbum || !normalAlbum) return;
+
+    const hostMonth = String(hostMonthKey || activeMonth).toLowerCase().trim();
+    const overflowMonth = String(overflowDestMonthKey || "").toLowerCase().trim();
+    if (!hostMonth || !overflowMonth || hostMonth === overflowMonth) return;
+
+    const recalPrevMonth = String(recalAlbum.month || "recalibrate").toLowerCase().trim();
+    const recalPrevYear = recalAlbum.year || (recalPrevMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(recalPrevMonth));
+    const recalPrevPos = recalAlbum.position;
+    const normalPrevPos = normalAlbum.position;
+    const normalPrevYear = normalAlbum.year || resolveBacklogMonthTabYear(hostMonth);
+
+    const hostRecalList = getOrderedMonthRecalAlbums(hostMonth).filter(a => String(a.id) !== String(recalAlbum.id));
+
+    const hostNormalList = getOrderedMonthAlbums(hostMonth).filter(a => String(a.id) !== String(normalAlbum.id));
+    const overflowNormalList = getOrderedMonthAlbums(overflowMonth).filter(a => String(a.id) !== String(normalAlbum.id));
+    const recalSourceList = recalPrevMonth === hostMonth
+      ? hostRecalList
+      : getOrderedMonthRecalAlbums(recalPrevMonth).filter(a => String(a.id) !== String(recalAlbum.id));
+
+    recalAlbum.month = hostMonth;
+    recalAlbum.year = resolveBacklogMonthTabYear(hostMonth);
+    recalAlbum.position = hostRecalList.length;
+    if (!recalAlbum.relisten_reason) {
+      recalAlbum.relisten_reason = getAlbumRelistenReason(recalAlbum);
+    }
+    hostRecalList.push(recalAlbum);
+
+    normalAlbum.month = overflowMonth;
+    normalAlbum.year = resolveBacklogMonthTabYear(overflowMonth);
+    normalAlbum.position = overflowNormalList.length;
+    overflowNormalList.push(normalAlbum);
+
+    hostRecalList.forEach((item, idx) => { item.position = idx; });
+    hostNormalList.forEach((item, idx) => { item.position = idx; });
+    overflowNormalList.forEach((item, idx) => { item.position = idx; });
+    if (recalPrevMonth !== hostMonth) {
+      recalSourceList.forEach((item, idx) => { item.position = idx; });
+    }
+
+    if (typeof curatorState === "object" && curatorState) {
+      curatorState.lastMove = {
+        type: "recal-replace",
+        albumId: recalAlbum.id,
+        normalAlbumId: normalAlbum.id,
+        artist: recalAlbum.artist || "",
+        title: recalAlbum.title || "",
+        targetArtist: normalAlbum.artist || "",
+        targetTitle: normalAlbum.title || "",
+        recalFromMonth: recalPrevMonth,
+        recalFromYear: recalPrevYear,
+        recalFromPos: recalPrevPos,
+        toMonth: hostMonth,
+        normalFromYear: normalPrevYear,
+        normalFromPos: normalPrevPos,
+        overflowMonth,
+        overflowYear: resolveBacklogMonthTabYear(overflowMonth)
+      };
+    }
+    swapFromCuratorContext = false;
+
+    backlogEntries.sort((a, b) => {
+      const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+      const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+      return posA - posB;
+    });
+
+    closeSwapAlbumModal();
+    updateMonthPillCounts();
+    renderGrid();
+
+    try {
+      const affectedMap = new Map();
+      [...hostRecalList, ...hostNormalList, ...overflowNormalList, ...recalSourceList].forEach(it => {
+        affectedMap.set(String(it.id), it);
+      });
+      await enqueueChallengeBacklogUpdates(
+        Array.from(affectedMap.values()).map(item => {
+          const payload = {
+            month: item.month,
+            year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+            position: item.position
+          };
+          if (String(item.id) === String(recalAlbum.id) && item.relisten_reason) {
+            payload.relisten_reason = item.relisten_reason;
+          }
+          return { id: item.id, fields: payload };
+        })
+      );
+    } catch (err) {
+      console.error("Failed to swap Recalibrate with normal album:", err);
+      alert("Failed to save Recalibrate swap: " + err.message);
+      await loadData();
+    }
   }
 
   async function executeAlbumSwap(sourceId, targetId) {
@@ -4328,9 +8353,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const sourceMonth = (sourceAlbum.month || activeMonth).toLowerCase().trim();
     const targetMonth = (targetAlbum.month || activeMonth).toLowerCase().trim();
+    const isRecalSwap = sourceMonth === "recalibrate" || targetMonth === "recalibrate" || isRecalEntry(sourceAlbum) || isRecalEntry(targetAlbum);
 
-    const sourceList = getOrderedMonthAlbums(sourceMonth);
-    const targetList = sourceMonth === targetMonth ? sourceList : getOrderedMonthAlbums(targetMonth);
+    const sourceList = isRecalSwap
+      ? getOrderedMonthRecalAlbums(sourceMonth)
+      : getOrderedMonthAlbums(sourceMonth);
+    const targetList = sourceMonth === targetMonth
+      ? sourceList
+      : (isRecalSwap ? getOrderedMonthRecalAlbums(targetMonth) : getOrderedMonthAlbums(targetMonth));
 
     // Ensure every item in both affected months has an explicit 0-based position index
     sourceList.forEach((item, idx) => { item.position = idx; });
@@ -4340,12 +8370,41 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const sourcePos = sourceAlbum.position;
     const targetPos = targetAlbum.position;
+    const sourceYearPrev = sourceAlbum.year || (sourceMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(sourceMonth));
+    const targetYearPrev = targetAlbum.year || (targetMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(targetMonth));
 
-    // Swap month and position in memory
+    // Keep year synchronized with the destination month tab when swapping across months
     sourceAlbum.month = targetMonth;
+    sourceAlbum.year = targetMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(targetMonth);
     sourceAlbum.position = targetPos;
+    if (isRecalSwap && !sourceAlbum.relisten_reason) {
+      sourceAlbum.relisten_reason = getAlbumRelistenReason(sourceAlbum);
+    }
     targetAlbum.month = sourceMonth;
+    targetAlbum.year = sourceMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(sourceMonth);
     targetAlbum.position = sourcePos;
+    if (isRecalSwap && !targetAlbum.relisten_reason) {
+      targetAlbum.relisten_reason = getAlbumRelistenReason(targetAlbum);
+    }
+
+    if (swapFromCuratorContext && typeof curatorState === "object" && curatorState) {
+      curatorState.lastMove = {
+        type: "swap",
+        albumId: sourceAlbum.id,
+        targetAlbumId: targetAlbum.id,
+        artist: sourceAlbum.artist || "",
+        title: sourceAlbum.title || "",
+        targetArtist: targetAlbum.artist || "",
+        targetTitle: targetAlbum.title || "",
+        fromMonth: sourceMonth,
+        fromYear: sourceYearPrev,
+        fromPosition: sourcePos,
+        toMonth: targetMonth,
+        toYear: targetYearPrev,
+        toPosition: targetPos
+      };
+    }
+    swapFromCuratorContext = false;
 
     backlogEntries.sort((a, b) => {
       const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
@@ -4361,16 +8420,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       const affectedItems = sourceMonth === targetMonth
         ? sourceList
         : [...sourceList, ...targetList];
-      await Promise.all(
-        affectedItems.map(item =>
-          sb.from("challenge_backlog")
-            .update({ month: item.month, position: item.position })
-            .eq("id", item.id)
-        )
+      await enqueueChallengeBacklogUpdates(
+        affectedItems.map(item => {
+          const payload = {
+            month: item.month,
+            year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+            position: item.position
+          };
+          if (isRecalEntry(item) && item.relisten_reason) {
+            payload.relisten_reason = item.relisten_reason;
+          }
+          return { id: item.id, fields: payload };
+        })
       );
     } catch (err) {
       console.error("Failed to save swapped albums:", err);
       alert("Failed to save swap to database: " + err.message);
+      await loadData();
     }
   }
 
@@ -4383,14 +8449,38 @@ document.addEventListener("DOMContentLoaded", async () => {
     const targetMonth = (destMonthKey || "").toLowerCase().trim();
     if (!targetMonth || sourceMonth === targetMonth) return;
 
-    const sourceList = getOrderedMonthAlbums(sourceMonth).filter(a => String(a.id) !== String(sourceAlbum.id));
-    const targetList = getOrderedMonthAlbums(targetMonth);
+    const isRecalMove = sourceMonth === "recalibrate" || targetMonth === "recalibrate" || isRecalEntry(sourceAlbum);
+    const sourceList = (isRecalMove ? getOrderedMonthRecalAlbums(sourceMonth) : getOrderedMonthAlbums(sourceMonth))
+      .filter(a => String(a.id) !== String(sourceAlbum.id));
+    const targetList = isRecalMove ? getOrderedMonthRecalAlbums(targetMonth) : getOrderedMonthAlbums(targetMonth);
 
     sourceList.forEach((item, idx) => { item.position = idx; });
     targetList.forEach((item, idx) => { item.position = idx; });
 
+    const sourcePosPrev = sourceAlbum.position;
+    const sourceYearPrev = sourceAlbum.year || (sourceMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(sourceMonth));
+
     sourceAlbum.month = targetMonth;
+    sourceAlbum.year = targetMonth === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(targetMonth);
     sourceAlbum.position = targetList.length;
+    if (isRecalMove && !sourceAlbum.relisten_reason) {
+      sourceAlbum.relisten_reason = getAlbumRelistenReason(sourceAlbum);
+    }
+
+    if (swapFromCuratorContext && typeof curatorState === "object" && curatorState) {
+      curatorState.lastMove = {
+        type: "move",
+        albumId: sourceAlbum.id,
+        artist: sourceAlbum.artist || "",
+        title: sourceAlbum.title || "",
+        fromMonth: sourceMonth,
+        fromYear: sourceYearPrev,
+        fromPosition: sourcePosPrev,
+        toMonth: targetMonth,
+        toYear: resolveBacklogMonthTabYear(targetMonth)
+      };
+    }
+    swapFromCuratorContext = false;
 
     backlogEntries.sort((a, b) => {
       const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
@@ -4404,17 +8494,964 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
       const affectedItems = [...sourceList, ...targetList, sourceAlbum];
-      await Promise.all(
-        affectedItems.map(item =>
-          sb.from("challenge_backlog")
-            .update({ month: item.month, position: item.position })
-            .eq("id", item.id)
-        )
+      await enqueueChallengeBacklogUpdates(
+        affectedItems.map(item => {
+          const payload = {
+            month: item.month,
+            year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+            position: item.position
+          };
+          if (isRecalEntry(item) && item.relisten_reason) {
+            payload.relisten_reason = item.relisten_reason;
+          }
+          return { id: item.id, fields: payload };
+        })
       );
     } catch (err) {
       console.error("Failed to move album:", err);
       alert("Failed to move album: " + err.message);
+      await loadData();
     }
+  }
+
+  // ============================================================
+  // ADMIN-ONLY TAILORED CHALLENGE CURATOR (CONCEPT 1B)
+  // Future-Backlog-Only Sonic Bridges + Past Challenge Dampeners
+  // ============================================================
+  const curatorDrawerEl = document.getElementById("curatorDrawer");
+  const CURATOR_STOP_DESCRIPTORS = new Set([
+    "male vocalist", "female vocalist", "melodic", "rhythmic",
+    "love", "urban", "playful", "energetic", "passionate", "warm"
+  ]);
+  const CURATOR_PAGE_SIZE = 3;
+  const curatorState = {
+    collapsed: (() => {
+      try { return localStorage.getItem("sosa_curator_drawer_collapsed") === "true"; } catch { return false; }
+    })(),
+    sourceScope: "all_past", // "all_past" | "last_2" | "prev_1"
+    soloSparkKey: null,
+    missCoolOff: true,
+    spreadSparks: true,
+    softMixNudge: false,
+    includeDives: false,
+    includeRecalibrate: true,
+    showCooled: false,
+    page: 0,
+    lastMonthKey: "",
+    skippedIds: new Set(),
+    lastMove: null,
+    isBusy: false
+  };
+
+  function getCuratorMonthSortKey(monthStr, yearVal) {
+    const ml = String(monthStr || "").trim().toLowerCase();
+    const mIdx = MONTH_NAMES.findIndex(n => n.toLowerCase() === ml);
+    if (mIdx < 0) return -1;
+    const yr = Number(yearVal) || resolveBacklogMonthTabYear(ml) || new Date().getFullYear();
+    return yr * 12 + mIdx;
+  }
+
+  function formatCuratorShortMonth(monthStr, yearVal) {
+    const ml = String(monthStr || "").trim().toLowerCase();
+    const mIdx = MONTH_NAMES.findIndex(n => n.toLowerCase() === ml);
+    const abbr = mIdx >= 0 ? MONTH_NAMES[mIdx].slice(0, 3) : (ml ? ml.slice(0, 3) : "");
+    const yr = Number(yearVal) || resolveBacklogMonthTabYear(ml) || "";
+    return yr ? `${abbr} ${yr}` : abbr;
+  }
+
+  function formatCuratorMonthAbbr(monthStr) {
+    const ml = String(monthStr || "").trim().toLowerCase();
+    const mIdx = MONTH_NAMES.findIndex(n => n.toLowerCase() === ml);
+    return mIdx >= 0 ? MONTH_NAMES[mIdx].slice(0, 3) : ml.slice(0, 3);
+  }
+
+  function computeCuratorRecommendations(targetMonthKey, targetYearNum) {
+    const targetSortKey = getCuratorMonthSortKey(targetMonthKey, targetYearNum);
+    if (targetSortKey < 0) return null;
+
+    // 1. Descriptor IDF across the full challenge backlog
+    const df = Object.create(null);
+    let docCount = 0;
+    backlogEntries.forEach(entry => {
+      const ds = safeToArray(entry?.descriptors);
+      if (!ds.length) return;
+      docCount++;
+      const seen = new Set();
+      ds.forEach(d => {
+        const k = String(d || "").trim().toLowerCase();
+        if (k && !seen.has(k)) {
+          seen.add(k);
+          df[k] = (df[k] || 0) + 1;
+        }
+      });
+    });
+    const N = Math.max(docCount, 1);
+    const idf = (d) => CURATOR_STOP_DESCRIPTORS.has(d)
+      ? 0.12
+      : Math.log((N + 1) / ((df[d] || 1) + 1));
+
+    // 2. Collect strictly past CHALLENGE albums (including monthly Recalibrate spins, sortKey < targetSortKey) with ratings
+    const allPastRated = [];
+    const pastMonthKeysSet = new Set();
+    backlogEntries.forEach(entry => {
+      if (!entry) return;
+      const mLower = String(entry.month || "").trim().toLowerCase();
+      if (!mLower || mLower === "recalibrate" || mLower === "relisten") return;
+      const sKey = getCuratorMonthSortKey(mLower, entry.year);
+      if (sKey < 0 || sKey >= targetSortKey) return;
+      const entryIsRecal = isRecalEntry(entry);
+      const spin = getMatchingSpin(entry, entryIsRecal);
+      if (!spin || spin.rating === null || spin.rating === undefined || spin.rating === "") return;
+      const ratingNum = parseFloat(spin.rating);
+      if (Number.isNaN(ratingNum)) return;
+
+      const primGenres = safeToArray(spin.genres && spin.genres.length ? spin.genres : entry.genres);
+      const secGenres = safeToArray(spin.secondary_genres && spin.secondary_genres.length ? spin.secondary_genres : entry.secondary_genres);
+      const descs = safeToArray(spin.descriptors && spin.descriptors.length ? spin.descriptors : entry.descriptors);
+      const scenes = safeToArray(spin.scenes && spin.scenes.length ? spin.scenes : entry.scenes);
+      const movements = safeToArray(spin.movements && spin.movements.length ? spin.movements : entry.movements);
+      let cov = spin.cover_url || entry.cover_url || FALLBACK_PLACEHOLDER;
+      if (cov.startsWith("../assets/")) cov = cov.replace(/^\.\.\//, "");
+
+      pastMonthKeysSet.add(sKey);
+      allPastRated.push({
+        id: entry.id,
+        key: `${String(entry.artist || "").trim().toLowerCase()}|||${String(entry.title || "").trim().toLowerCase()}`,
+        artist: entry.artist || spin.artist || "Unknown",
+        title: entry.title || spin.title || "Untitled",
+        month: mLower,
+        year: Number(entry.year) || resolveBacklogMonthTabYear(mLower),
+        sortKey: sKey,
+        isRecal: entryIsRecal,
+        rating: ratingNum,
+        genres: primGenres,
+        secondary_genres: secGenres,
+        descriptors: descs,
+        scenes,
+        movements,
+        cover_url: cov
+      });
+    });
+
+    const sortedPastMonthsDesc = Array.from(pastMonthKeysSet).sort((a, b) => b - a);
+    let allowedPastMonths = new Set(sortedPastMonthsDesc);
+    if (curatorState.sourceScope === "prev_1") {
+      allowedPastMonths = new Set(sortedPastMonthsDesc.slice(0, 1));
+    } else if (curatorState.sourceScope === "last_2") {
+      allowedPastMonths = new Set(sortedPastMonthsDesc.slice(0, 2));
+    }
+
+    // Gentle recency decay by ordinal position among past challenge months
+    const monthRecencyMap = new Map();
+    sortedPastMonthsDesc.forEach((sk, idx) => {
+      monthRecencyMap.set(sk, idx === 0 ? 1.0 : (idx === 1 ? 0.78 : 0.6));
+    });
+
+    const scopedPast = allPastRated
+      .filter(x => allowedPastMonths.has(x.sortKey))
+      .map(x => ({ ...x, recency: monthRecencyMap.get(x.sortKey) || 0.6 }));
+
+    const allSparks = scopedPast
+      .filter(x => x.rating >= 4.0)
+      .sort((a, b) => (b.rating !== a.rating ? b.rating - a.rating : b.sortKey - a.sortKey));
+
+    const misses = scopedPast
+      .filter(x => x.rating <= 2.5)
+      .sort((a, b) => (a.rating !== b.rating ? a.rating - b.rating : b.sortKey - a.sortKey));
+
+    if (curatorState.soloSparkKey && !allSparks.some(s => s.key === curatorState.soloSparkKey)) {
+      curatorState.soloSparkKey = null;
+    }
+    const activeSparks = curatorState.soloSparkKey
+      ? allSparks.filter(s => s.key === curatorState.soloSparkKey)
+      : allSparks;
+
+    // 3. Target-month genre counts (used ONLY for optional whisper-light Soft Mix Nudge)
+    const targetGenreCounts = Object.create(null);
+    backlogEntries.forEach(entry => {
+      if (!entry || isRecalEntry(entry)) return;
+      if (String(entry.month || "").trim().toLowerCase() !== targetMonthKey) return;
+      safeToArray(entry.genres).forEach(g => {
+        const gl = String(g || "").trim().toLowerCase();
+        if (gl) targetGenreCounts[gl] = (targetGenreCounts[gl] || 0) + 1;
+      });
+    });
+
+    // 4. Collect future-vault candidates in LATER months (sortKey > targetSortKey) + optionally Recalibrate Queue
+    const futureCandidates = backlogEntries.filter(entry => {
+      if (!entry || String(entry.id || "").startsWith("spin_")) return false;
+      if (curatorState.skippedIds.has(String(entry.id))) return false;
+      const mLower = String(entry.month || "").trim().toLowerCase();
+      if (mLower === "recalibrate" || mLower === "relisten") {
+        if (!curatorState.includeRecalibrate) return false;
+        // Skip if already recalibrated
+        if (getMatchingSpin(entry, true)) return false;
+        return true;
+      }
+      if (isRecalEntry(entry)) return false;
+      const sKey = getCuratorMonthSortKey(mLower, entry.year);
+      if (sKey <= targetSortKey) return false;
+      // Don't recommend something already listened to
+      if (getMatchingSpin(entry, false)) return false;
+      return true;
+    });
+
+    const bridges = [];
+    const dives = [];
+    const cooledList = [];
+
+    futureCandidates.forEach(cand => {
+      const cArtLower = String(cand.artist || "").trim().toLowerCase();
+      const cPrimList = safeToArray(cand.genres);
+      const cSecList = safeToArray(cand.secondary_genres);
+      const cPrim = new Set(cPrimList.map(g => String(g).trim().toLowerCase()).filter(Boolean));
+      const cSec = new Set(cSecList.map(g => String(g).trim().toLowerCase()).filter(Boolean));
+      const cAllG = new Set([...cPrim, ...cSec]);
+      const cDesc = new Set(safeToArray(cand.descriptors).map(d => String(d).trim().toLowerCase()).filter(Boolean));
+      const cScenes = new Set([...safeToArray(cand.scenes), ...safeToArray(cand.movements)].map(x => String(x).trim().toLowerCase()).filter(Boolean));
+
+      let bestBridge = null, bestBridgeScore = 0, bridgeGenres = [], bridgeRare = [];
+      let bestDive = null, bestDiveScore = 0, diveGenres = [], diveRare = [];
+
+      for (const seed of activeSparks) {
+        const sameArtist = String(seed.artist || "").trim().toLowerCase() === cArtLower;
+        const seedWeight = (seed.rating >= 5 ? 1.35 : (seed.rating >= 4.5 ? 1.15 : 1.0)) * seed.recency;
+
+        let sc = 0;
+        const gHits = [];
+        seed.genres.forEach(g => {
+          const gl = String(g || "").trim().toLowerCase();
+          if (!gl) return;
+          if (cPrim.has(gl)) { sc += 4.2; gHits.push(g); }
+          else if (cSec.has(gl)) { sc += 2.0; gHits.push(g); }
+        });
+        seed.secondary_genres.forEach(g => {
+          const gl = String(g || "").trim().toLowerCase();
+          if (!gl) return;
+          if (cPrim.has(gl)) { sc += 2.2; gHits.push(g); }
+          else if (cSec.has(gl)) { sc += 1.0; gHits.push(g); }
+        });
+        [...seed.scenes, ...seed.movements].forEach(sm => {
+          const sml = String(sm || "").trim().toLowerCase();
+          if (sml && cScenes.has(sml)) { sc += 2.0; gHits.push(sm); }
+        });
+
+        const dHits = seed.descriptors
+          .map(d => String(d || "").trim().toLowerCase())
+          .filter(d => d && cDesc.has(d))
+          .map(d => ({ d, w: idf(d) }))
+          .sort((a, b) => b.w - a.w);
+        const seenD = new Set();
+        const uniqD = [];
+        for (const item of dHits) {
+          if (seenD.has(item.d)) continue;
+          seenD.add(item.d);
+          uniqD.push(item);
+          if (uniqD.length >= 6) break;
+        }
+        uniqD.forEach(x => { sc += x.w * 1.05; });
+
+        if (sameArtist) {
+          sc = (sc + 5.5) * seedWeight;
+          if (sc > bestDiveScore) {
+            bestDiveScore = sc;
+            bestDive = seed;
+            diveGenres = Array.from(new Set(gHits)).slice(0, 2);
+            diveRare = uniqD.filter(x => !CURATOR_STOP_DESCRIPTORS.has(x.d)).slice(0, 3).map(x => x.d);
+          }
+        } else {
+          sc *= seedWeight;
+          if (sc > bestBridgeScore) {
+            bestBridgeScore = sc;
+            bestBridge = seed;
+            bridgeGenres = Array.from(new Set(gHits)).slice(0, 2);
+            bridgeRare = uniqD.filter(x => !CURATOR_STOP_DESCRIPTORS.has(x.d)).slice(0, 3).map(x => x.d);
+          }
+        }
+      }
+
+      // Gated Miss Cool-Off (<= 2.5★ past challenge misses)
+      // Only fires when sharing same artist OR a genre OR >= 3 rare descriptors (idf >= 2.2)
+      let missPenalty = 0;
+      let missSeed = null;
+      let missReasons = [];
+      if (misses.length) {
+        for (const m of misses) {
+          const mSameArtist = String(m.artist || "").trim().toLowerCase() === cArtLower;
+          let sharedGenreCount = 0;
+          let pen = 0;
+          const reasons = [];
+          if (mSameArtist) {
+            pen += 4.5;
+            reasons.push("Same artist");
+          }
+          m.genres.forEach(g => {
+            const gl = String(g || "").trim().toLowerCase();
+            if (gl && cPrim.has(gl)) { pen += 3.5; sharedGenreCount++; reasons.push(g); }
+            else if (gl && cSec.has(gl)) { pen += 1.8; sharedGenreCount++; reasons.push(g); }
+          });
+          m.secondary_genres.forEach(g => {
+            const gl = String(g || "").trim().toLowerCase();
+            if (gl && cAllG.has(gl)) { pen += 1.2; sharedGenreCount++; reasons.push(g); }
+          });
+
+          const mdHits = m.descriptors
+            .map(d => String(d || "").trim().toLowerCase())
+            .filter(d => d && cDesc.has(d) && !CURATOR_STOP_DESCRIPTORS.has(d))
+            .map(d => ({ d, w: idf(d) }))
+            .sort((a, b) => b.w - a.w);
+          const rareMissCount = mdHits.filter(x => x.w >= 2.2).length;
+
+          if (!mSameArtist && sharedGenreCount === 0 && rareMissCount < 3) continue;
+
+          mdHits.slice(0, 3).forEach(x => {
+            pen += x.w * 0.7;
+            reasons.push(x.d);
+          });
+          const sev = (m.rating <= 2.0 ? 1.2 : 0.85) * m.recency;
+          pen *= sev;
+
+          if (pen > missPenalty) {
+            missPenalty = pen;
+            missSeed = m;
+            missReasons = Array.from(new Set(reasons)).slice(0, 4);
+          }
+        }
+      }
+
+      // Whisper-light optional Soft Mix Nudge (off by default)
+      let maxTargetGenreCount = 0;
+      cPrim.forEach(gl => {
+        if ((targetGenreCounts[gl] || 0) > maxTargetGenreCount) {
+          maxTargetGenreCount = targetGenreCounts[gl];
+        }
+      });
+      const softMixPenalty = (curatorState.softMixNudge && maxTargetGenreCount >= 4) ? 1.5 : 0;
+      const effectiveMissPenalty = curatorState.missCoolOff ? missPenalty : 0;
+
+      let cov = cand.cover_url || FALLBACK_PLACEHOLDER;
+      if (cov.startsWith("../assets/")) cov = cov.replace(/^\.\.\//, "");
+
+      const isDiveCandidate = bestDive !== null;
+      const chosenSeed = isDiveCandidate ? bestDive : bestBridge;
+      const chosenRaw = isDiveCandidate ? bestDiveScore : bestBridgeScore;
+      const chosenGenres = isDiveCandidate ? diveGenres : bridgeGenres;
+      const chosenRare = isDiveCandidate ? diveRare : bridgeRare;
+
+      if (!chosenSeed || chosenRaw <= 3.5) {
+        if (missPenalty >= 3.5 && missSeed) {
+          cooledList.push({
+            album: cand,
+            cover_url: cov,
+            missPenalty: Number(missPenalty.toFixed(1)),
+            missSeed,
+            missReasons
+          });
+        }
+        return;
+      }
+
+      const isRecalCand = String(cand.month || "").trim().toLowerCase() === "recalibrate" || String(cand.month || "").trim().toLowerCase() === "relisten";
+      const netScore = chosenRaw - effectiveMissPenalty * 0.75 - softMixPenalty;
+      const entryObj = {
+        album: cand,
+        cover_url: cov,
+        isDive: isDiveCandidate,
+        isRecalQueue: isRecalCand,
+        recalReason: isRecalCand ? getAlbumRelistenReason(cand) : "",
+        seed: chosenSeed,
+        rawScore: Number(chosenRaw.toFixed(1)),
+        netScore: Number(netScore.toFixed(1)),
+        matchedGenres: chosenGenres.length ? chosenGenres : cPrimList.slice(0, 2),
+        matchedRare: chosenRare,
+        missPenalty: Number(missPenalty.toFixed(1)),
+        missSeed,
+        missReasons
+      };
+
+      if (curatorState.missCoolOff && missPenalty >= 3.5 && missSeed) {
+        cooledList.push({
+          album: cand,
+          cover_url: cov,
+          missPenalty: Number(missPenalty.toFixed(1)),
+          missSeed,
+          missReasons
+        });
+      }
+
+      if (isDiveCandidate) {
+        dives.push(entryObj);
+      } else {
+        bridges.push(entryObj);
+      }
+    });
+
+    bridges.sort((a, b) => b.netScore - a.netScore);
+    dives.sort((a, b) => b.netScore - a.netScore);
+    cooledList.sort((a, b) => b.missPenalty - a.missPenalty);
+
+    let combined = curatorState.includeDives
+      ? [...bridges, ...dives].sort((a, b) => b.netScore - a.netScore)
+      : [...bridges];
+
+    // If Miss Cool-Off is ON, hide strongly cooled-off albums (penalty >= 5.0) from main picks so they live cleanly in "cooled off"
+    if (curatorState.missCoolOff) {
+      combined = combined.filter(item => item.missPenalty < 5.0);
+    }
+
+    // Spread Sparks Cap (max 2 per spark unless soloing a specific spark)
+    if (curatorState.spreadSparks && !curatorState.soloSparkKey) {
+      const sparkCounts = new Map();
+      const spread = [];
+      for (const item of combined) {
+        const sk = item.seed.key;
+        const cnt = sparkCounts.get(sk) || 0;
+        if (cnt >= 2) continue;
+        sparkCounts.set(sk, cnt + 1);
+        spread.push(item);
+      }
+      combined = spread;
+    }
+
+    // Scope label for header dropdown
+    const pastMonthAbbrs = sortedPastMonthsDesc
+      .filter(sk => allowedPastMonths.has(sk))
+      .reverse()
+      .map(sk => MONTH_NAMES[sk % 12].slice(0, 3));
+    const rangeStr = pastMonthAbbrs.length > 1
+      ? `${pastMonthAbbrs[0]}–${pastMonthAbbrs[pastMonthAbbrs.length - 1]}`
+      : (pastMonthAbbrs[0] || "Past");
+
+    return {
+      targetMonthKey,
+      targetYearNum,
+      scopedPastCount: scopedPast.length,
+      pastRangeLabel: rangeStr,
+      sparks: allSparks,
+      misses,
+      recommendations: combined,
+      cooledList,
+      futureCount: futureCandidates.length
+    };
+  }
+
+  async function pullCuratorAlbumToActiveMonth(albumId) {
+    if (!isAdmin || curatorState.isBusy) return;
+    const sourceAlbum = backlogEntries.find(a => String(a.id) === String(albumId));
+    if (!sourceAlbum) return;
+
+    const targetMonth = String(activeMonth || "").toLowerCase().trim();
+    if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
+
+    const sourceMonth = String(sourceAlbum.month || "").toLowerCase().trim();
+    const sourceYear = sourceAlbum.year || resolveBacklogMonthTabYear(sourceMonth);
+    const sourcePosition = sourceAlbum.position;
+    if (!sourceMonth || sourceMonth === targetMonth) return;
+
+    curatorState.isBusy = true;
+    try {
+      const sourceList = getOrderedMonthAlbums(sourceMonth).filter(a => String(a.id) !== String(sourceAlbum.id));
+      const targetList = getOrderedMonthAlbums(targetMonth);
+
+      sourceList.forEach((item, idx) => { item.position = idx; });
+      targetList.forEach((item, idx) => { item.position = idx; });
+
+      const targetYear = resolveBacklogMonthTabYear(targetMonth);
+      sourceAlbum.month = targetMonth;
+      sourceAlbum.year = targetYear;
+      sourceAlbum.position = targetList.length;
+
+      curatorState.lastMove = {
+        albumId: sourceAlbum.id,
+        artist: sourceAlbum.artist || "",
+        title: sourceAlbum.title || "",
+        fromMonth: sourceMonth,
+        fromYear: sourceYear,
+        fromPosition: sourcePosition,
+        toMonth: targetMonth,
+        toYear: targetYear
+      };
+
+      backlogEntries.sort((a, b) => {
+        const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+        const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+        return posA - posB;
+      });
+
+      updateMonthPillCounts();
+      renderGrid();
+
+      const affectedItems = [...sourceList, ...targetList, sourceAlbum];
+      await enqueueChallengeBacklogUpdates(
+        affectedItems.map(item => {
+          const payload = {
+            month: item.month,
+            year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+            position: item.position
+          };
+          if (isRecalEntry(item) && item.relisten_reason) {
+            payload.relisten_reason = item.relisten_reason;
+          }
+          return { id: item.id, fields: payload };
+        })
+      );
+    } catch (err) {
+      console.error("Failed to pull recommended album:", err);
+      alert("Failed to pull album into month: " + err.message);
+      await loadData();
+    } finally {
+      curatorState.isBusy = false;
+    }
+  }
+
+  function openCuratorSwapModal(albumId) {
+    if (!isAdmin || !swapAlbumModal) return;
+    const album = backlogEntries.find(a => String(a.id) === String(albumId));
+    if (!album) return;
+    swapSourceAlbumId = album.id;
+    swapTargetMonth = String(activeMonth || "").toLowerCase().trim();
+    swapSearchQuery = "";
+    swapSortMode = "mix";
+    swapFromCuratorContext = true;
+    renderSwapModalContent();
+    openAeroModal(swapAlbumModal);
+  }
+
+  async function undoLastCuratorPull() {
+    if (!isAdmin || curatorState.isBusy || !curatorState.lastMove) return;
+    const mv = curatorState.lastMove;
+    const album = backlogEntries.find(a => String(a.id) === String(mv.albumId));
+    if (!album) {
+      curatorState.lastMove = null;
+      renderCuratorDrawer();
+      return;
+    }
+
+    if (mv.type === "swap" && mv.targetAlbumId) {
+      curatorState.lastMove = null;
+      swapFromCuratorContext = false;
+      await executeAlbumSwap(mv.albumId, mv.targetAlbumId);
+      return;
+    }
+
+    if (mv.type === "recal-replace" && mv.normalAlbumId) {
+      const normalAlbum = backlogEntries.find(a => String(a.id) === String(mv.normalAlbumId));
+      curatorState.isBusy = true;
+      try {
+        const hostRecalList = getOrderedMonthRecalAlbums(mv.toMonth).filter(a => String(a.id) !== String(album.id));
+        const recalRestoreList = getOrderedMonthRecalAlbums(mv.recalFromMonth).filter(a => String(a.id) !== String(album.id));
+        const recalIdx = Math.max(0, Math.min(Number.isFinite(Number(mv.recalFromPos)) ? Number(mv.recalFromPos) : recalRestoreList.length, recalRestoreList.length));
+        album.month = mv.recalFromMonth;
+        album.year = mv.recalFromMonth === "recalibrate" ? 2026 : (mv.recalFromYear || resolveBacklogMonthTabYear(mv.recalFromMonth));
+        recalRestoreList.splice(recalIdx, 0, album);
+
+        const affected = [...hostRecalList, ...recalRestoreList];
+        if (normalAlbum) {
+          const overflowList = getOrderedMonthAlbums(mv.overflowMonth).filter(a => String(a.id) !== String(normalAlbum.id));
+          const hostNormalList = getOrderedMonthAlbums(mv.toMonth).filter(a => String(a.id) !== String(normalAlbum.id));
+          const normIdx = Math.max(0, Math.min(Number.isFinite(Number(mv.normalFromPos)) ? Number(mv.normalFromPos) : hostNormalList.length, hostNormalList.length));
+          normalAlbum.month = mv.toMonth;
+          normalAlbum.year = mv.normalFromYear || resolveBacklogMonthTabYear(mv.toMonth);
+          hostNormalList.splice(normIdx, 0, normalAlbum);
+          overflowList.forEach((it, idx) => { it.position = idx; });
+          hostNormalList.forEach((it, idx) => { it.position = idx; });
+          affected.push(...overflowList, ...hostNormalList);
+        }
+        hostRecalList.forEach((it, idx) => { it.position = idx; });
+        recalRestoreList.forEach((it, idx) => { it.position = idx; });
+
+        curatorState.lastMove = null;
+        backlogEntries.sort((a, b) => {
+          const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+          const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+          return posA - posB;
+        });
+        updateMonthPillCounts();
+        renderGrid();
+
+        const dedup = new Map();
+        affected.forEach(it => dedup.set(String(it.id), it));
+        await enqueueChallengeBacklogUpdates(
+          Array.from(dedup.values()).map(item => ({
+            id: item.id,
+            fields: {
+              month: item.month,
+              year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+              position: item.position
+            }
+          }))
+        );
+      } catch (err) {
+        console.error("Failed to undo Recalibrate swap:", err);
+        alert("Failed to undo swap: " + err.message);
+        await loadData();
+      } finally {
+        curatorState.isBusy = false;
+      }
+      return;
+    }
+
+    curatorState.isBusy = true;
+    try {
+      const isRecalUndo = mv.fromMonth === "recalibrate" || mv.toMonth === "recalibrate" || isRecalEntry(album);
+      const fromList = (isRecalUndo ? getOrderedMonthRecalAlbums(mv.toMonth) : getOrderedMonthAlbums(mv.toMonth))
+        .filter(a => String(a.id) !== String(album.id));
+      const restoreList = (isRecalUndo ? getOrderedMonthRecalAlbums(mv.fromMonth) : getOrderedMonthAlbums(mv.fromMonth))
+        .filter(a => String(a.id) !== String(album.id));
+      const insertIdx = Math.max(0, Math.min(Number.isFinite(Number(mv.fromPosition)) ? Number(mv.fromPosition) : restoreList.length, restoreList.length));
+      restoreList.splice(insertIdx, 0, album);
+
+      album.month = mv.fromMonth;
+      album.year = mv.fromMonth === "recalibrate" ? 2026 : (mv.fromYear || resolveBacklogMonthTabYear(mv.fromMonth));
+
+      fromList.forEach((item, idx) => { item.position = idx; });
+      restoreList.forEach((item, idx) => { item.position = idx; });
+
+      curatorState.lastMove = null;
+      backlogEntries.sort((a, b) => {
+        const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+        const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+        return posA - posB;
+      });
+
+      updateMonthPillCounts();
+      renderGrid();
+
+      const affectedItems = [...fromList, ...restoreList];
+      await enqueueChallengeBacklogUpdates(
+        affectedItems.map(item => {
+          const payload = {
+            month: item.month,
+            year: String(item.month || "").toLowerCase() === "recalibrate" ? 2026 : resolveBacklogMonthTabYear(item.month),
+            position: item.position
+          };
+          if (isRecalEntry(item) && item.relisten_reason) {
+            payload.relisten_reason = item.relisten_reason;
+          }
+          return { id: item.id, fields: payload };
+        })
+      );
+    } catch (err) {
+      console.error("Failed to undo curator pull:", err);
+      alert("Failed to undo pull: " + err.message);
+      await loadData();
+    } finally {
+      curatorState.isBusy = false;
+    }
+  }
+
+  function renderCuratorDrawer(opts = null) {
+    if (!curatorDrawerEl) return;
+
+    const trimmedSearch = (backlogSearchQuery || "").trim();
+    const isRelistenTab = (activeMonth === "recalibrate" || activeMonth === "relisten");
+    const isMonthlyView = opts ? !!opts.isMonthlyView : (!trimmedSearch && !isRelistenTab);
+
+    if (!isAdmin || !isDataLoaded || !isMonthlyView) {
+      curatorDrawerEl.style.display = "none";
+      return;
+    }
+
+    const now = new Date();
+    const currentCalendarSortKey = now.getFullYear() * 12 + now.getMonth();
+    const activeTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${activeMonth}"]`);
+    const activeYearNum = (opts && opts.activeYearNum)
+      ? opts.activeYearNum
+      : (activeTabBtn && activeTabBtn.getAttribute("data-year")
+          ? parseInt(activeTabBtn.getAttribute("data-year"), 10)
+          : resolveBacklogMonthTabYear(activeMonth));
+
+    const targetSortKey = getCuratorMonthSortKey(activeMonth, activeYearNum);
+    if (targetSortKey < currentCalendarSortKey) {
+      curatorDrawerEl.style.display = "none";
+      return;
+    }
+
+    const monthIdentity = `${activeMonth}-${activeYearNum}`;
+    if (curatorState.lastMonthKey !== monthIdentity) {
+      curatorState.lastMonthKey = monthIdentity;
+      curatorState.page = 0;
+      curatorState.soloSparkKey = null;
+    }
+
+    const data = computeCuratorRecommendations(activeMonth, activeYearNum);
+    if (!data || !data.sparks.length || data.futureCount === 0) {
+      curatorDrawerEl.style.display = "none";
+      return;
+    }
+
+    const targetCount = (opts && typeof opts.targetCount === "number")
+      ? opts.targetCount
+      : backlogEntries.filter(item => String(item.month || "").toLowerCase() === activeMonth).length;
+    const openSlots = Math.max(0, MAX_MONTHLY_ALBUMS - targetCount);
+    const displayMonth = formatMonthDisplay(activeMonth, activeYearNum);
+    const shortTargetName = activeMonth.charAt(0).toUpperCase() + activeMonth.slice(1);
+
+    const totalRecs = data.recommendations.length;
+    const totalPages = Math.max(1, Math.ceil(totalRecs / CURATOR_PAGE_SIZE));
+    if (curatorState.page >= totalPages) curatorState.page = totalPages - 1;
+    if (curatorState.page < 0) curatorState.page = 0;
+    const pageSlice = data.recommendations.slice(
+      curatorState.page * CURATOR_PAGE_SIZE,
+      (curatorState.page + 1) * CURATOR_PAGE_SIZE
+    );
+
+    const sparkChipsHtml = [
+      `<button type="button" class="curator-spark-chip is-all ${!curatorState.soloSparkKey ? "is-active" : ""}" data-curator-spark="">All Past ≥4★ (${data.sparks.length})</button>`,
+      ...data.sparks.slice(0, 14).map(sp => {
+        const isActive = curatorState.soloSparkKey === sp.key;
+        const shortTitle = sp.title.length > 20 ? sp.title.slice(0, 19).trim() + "…" : sp.title;
+        return `
+          <button type="button" class="curator-spark-chip ${isActive ? "is-active" : ""}" data-curator-spark="${escapeHtml(sp.key)}" title="${escapeHtml(`${sp.artist} — ${sp.title} (${sp.rating.toFixed(1)}★ · ${sp.isRecal ? "Recalibrate · " : ""}${formatCuratorMonthAbbr(sp.month)})`)}">
+            <img src="${escapeHtml(sp.cover_url)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+            <span>${escapeHtml(shortTitle)}</span>
+            <em>${Number.isInteger(sp.rating) ? sp.rating : sp.rating.toFixed(1)}★</em>
+            <small>${sp.isRecal ? "↻ " : ""}${escapeHtml(formatCuratorMonthAbbr(sp.month))}</small>
+          </button>`;
+      })
+    ].join("");
+
+    const cardsHtml = pageSlice.length
+      ? pageSlice.map(rec => {
+          const alb = rec.album;
+          const rymStr = alb.rym_rating ? ` · RYM ${parseFloat(alb.rym_rating).toFixed(2)}` : "";
+          const fromLabel = formatCuratorShortMonth(alb.month, alb.year);
+          const seedMonthAbbr = formatCuratorMonthAbbr(rec.seed.month);
+          const seedStar = Number.isInteger(rec.seed.rating) ? rec.seed.rating : rec.seed.rating.toFixed(1);
+          const genresPills = rec.matchedGenres.length
+            ? rec.matchedGenres.map(g => `<span class="curator-dna-pill is-genre">${escapeHtml(g)}</span>`).join("")
+            : "";
+          const rarePills = rec.matchedRare.length
+            ? rec.matchedRare.map(d => `<span class="curator-dna-pill is-rare">✦ ${escapeHtml(d)}</span>`).join("")
+            : "";
+
+          const isRecalCard = !!rec.isRecalQueue;
+          const badgeCls = isRecalCard ? "is-recal" : (rec.isDive ? "is-dive" : "");
+          const badgeText = isRecalCard
+            ? `↻ ${rec.recalReason || "Recalibrate"}`
+            : (rec.isDive ? `Dive · ${fromLabel}` : `${fromLabel}${rymStr}`);
+          const bridgeGlyph = isRecalCard ? "↻" : (rec.isDive ? "♪" : "⇄");
+
+          return `
+            <div class="curator-card ${isRecalCard ? "is-recal-card" : ""}">
+              <div class="curator-card-media">
+                <div class="curator-pair-art" data-curator-open="${escapeHtml(String(alb.id))}" title="Inspect ${escapeHtml(alb.artist)} — ${escapeHtml(alb.title)}">
+                  <img src="${escapeHtml(rec.cover_url)}" alt="${escapeHtml(alb.title)}" class="curator-main-cov" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+                  <img src="${escapeHtml(rec.seed.cover_url)}" alt="" class="curator-spark-pip" title="Spark: ${escapeHtml(rec.seed.artist)} — ${escapeHtml(rec.seed.title)} (${seedStar}★, ${seedMonthAbbr})" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+                  <span class="curator-bridge-dot ${badgeCls}" aria-hidden="true">${bridgeGlyph}</span>
+                </div>
+                <div class="curator-card-meta">
+                  <div class="curator-card-meta-top">
+                    <span class="curator-month-tag ${badgeCls}">${escapeHtml(badgeText)}</span>
+                    <button type="button" class="curator-skip-btn" data-curator-skip="${escapeHtml(String(alb.id))}" title="Skip for now">&times;</button>
+                  </div>
+                  <div class="curator-card-title" data-curator-open="${escapeHtml(String(alb.id))}" title="${escapeHtml(alb.title)}">${escapeHtml(alb.title)}</div>
+                  <div class="curator-card-artist">${escapeHtml(alb.artist)}${alb.release_year ? ` · ${escapeHtml(String(alb.release_year))}` : ""}</div>
+                  <div class="curator-card-spark-ref">from <b>${escapeHtml(rec.seed.title)}</b> (${seedStar}★ · ${rec.seed.isRecal ? "↻ " : ""}${escapeHtml(seedMonthAbbr)})</div>
+                </div>
+              </div>
+              <div class="curator-dna-box">
+                ${genresPills ? `<div class="curator-dna-line"><span class="curator-dna-key">${rec.isDive ? "DIVE" : "GENRES"}</span>${genresPills}</div>` : ""}
+                ${rarePills ? `<div class="curator-dna-line"><span class="curator-dna-key">RARE DNA</span>${rarePills}</div>` : ""}
+              </div>
+              <button type="button" class="curator-pull-btn ${isRecalCard ? "is-recal" : ""}" data-curator-swap="${escapeHtml(String(alb.id))}">
+                ${isRecalCard ? `Swap / Add Recal ⇄` : `Swap into ${escapeHtml(shortTargetName)} ⇄`}
+              </button>
+            </div>`;
+        }).join("")
+      : `<div class="curator-empty-note">No future-vault Sonic Bridges match these exact filters. Try clearing the solo spark or enabling Discog Dives.</div>`;
+
+    const cooledCount = data.cooledList.length;
+    const cooledPanelHtml = (curatorState.showCooled && cooledCount > 0)
+      ? `
+        <div class="curator-cooled-panel">
+          <div class="curator-cooled-head">
+            <span class="curator-cooled-title">❄️ Cooled Off by Past Challenge Misses (≤ 2.5★)</span>
+            <div class="curator-cooled-seeds">
+              ${data.misses.slice(0, 3).map(m => `
+                <span class="curator-cooled-seed-pill">
+                  <img src="${escapeHtml(m.cover_url)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+                  ${escapeHtml(m.artist)} — <b>${escapeHtml(m.title)}</b> (${m.rating.toFixed(1)}★ · ${escapeHtml(formatCuratorMonthAbbr(m.month))})
+                </span>`).join("")}
+            </div>
+          </div>
+          <div class="curator-cooled-list">
+            ${data.cooledList.slice(0, 6).map(item => `
+              <div class="curator-cooled-row">
+                <img src="${escapeHtml(item.cover_url)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_PLACEHOLDER}';">
+                <div class="curator-cooled-name" title="${escapeHtml(item.album.artist)} — ${escapeHtml(item.album.title)}">
+                  <b>${escapeHtml(item.album.artist)} — ${escapeHtml(item.album.title)}</b> <span>(${escapeHtml(formatCuratorShortMonth(item.album.month, item.album.year))})</span>
+                </div>
+                <div class="curator-cooled-why">−${item.missPenalty.toFixed(1)} · ${escapeHtml(item.missReasons.join(", "))}</div>
+                <button type="button" class="curator-override-btn" data-curator-swap="${escapeHtml(String(item.album.id))}">Swap anyway ⇄</button>
+              </div>`).join("")}
+          </div>
+        </div>`
+      : "";
+
+    const undoBannerHtml = (curatorState.lastMove && curatorState.lastMove.toMonth === activeMonth)
+      ? `
+        <div class="curator-undo-banner">
+          <span>${curatorState.lastMove.type === "recal-replace"
+            ? `Scheduled <b>${escapeHtml(curatorState.lastMove.artist)} — ${escapeHtml(curatorState.lastMove.title)}</b> (↻ Recal) &amp; moved <b>${escapeHtml(curatorState.lastMove.targetArtist)} — ${escapeHtml(curatorState.lastMove.targetTitle)}</b> to ${escapeHtml(formatCuratorShortMonth(curatorState.lastMove.overflowMonth, curatorState.lastMove.overflowYear))}.`
+            : (curatorState.lastMove.type === "swap"
+                ? `Swapped <b>${escapeHtml(curatorState.lastMove.artist)} — ${escapeHtml(curatorState.lastMove.title)}</b> (${escapeHtml(formatCuratorShortMonth(curatorState.lastMove.fromMonth, curatorState.lastMove.fromYear))}) ⇄ <b>${escapeHtml(curatorState.lastMove.targetArtist)} — ${escapeHtml(curatorState.lastMove.targetTitle)}</b>.`
+                : `Moved <b>${escapeHtml(curatorState.lastMove.artist)} — ${escapeHtml(curatorState.lastMove.title)}</b> from ${escapeHtml(formatCuratorShortMonth(curatorState.lastMove.fromMonth, curatorState.lastMove.fromYear))} into ${escapeHtml(shortTargetName)}.`)
+          }</span>
+          <button type="button" class="curator-undo-btn" data-curator-action="undo">Undo</button>
+        </div>`
+      : "";
+
+    curatorDrawerEl.classList.toggle("is-collapsed", curatorState.collapsed);
+    curatorDrawerEl.style.display = "block";
+    curatorDrawerEl.innerHTML = `
+      <div class="curator-header-bar">
+        <div class="curator-header-left">
+          <span class="curator-admin-badge"><i class='bx bx-lock-open-alt'></i> Admin</span>
+          <span class="curator-title"><b>Tailored for ${escapeHtml(displayMonth)}</b> · Vault Sonic Bridges</span>
+        </div>
+        <div class="curator-header-right">
+          <select class="curator-scope-select" data-curator-scope aria-label="Past challenge source scope">
+            <option value="all_past" ${curatorState.sourceScope === "all_past" ? "selected" : ""}>Source: All Past Challenge (${escapeHtml(data.pastRangeLabel)} · ${data.scopedPastCount})</option>
+            <option value="last_2" ${curatorState.sourceScope === "last_2" ? "selected" : ""}>Source: Last 2 Months</option>
+            <option value="prev_1" ${curatorState.sourceScope === "prev_1" ? "selected" : ""}>Source: Previous Month Only</option>
+          </select>
+          <span class="curator-slots-pill ${openSlots === 0 ? "is-full" : ""}">${targetCount} / ${MAX_MONTHLY_ALBUMS} · <b>${targetCount > MAX_MONTHLY_ALBUMS ? `+${targetCount - MAX_MONTHLY_ALBUMS} Bonus` : (openSlots === 0 ? "Full" : `${openSlots} Open`)}</b></span>
+          <button type="button" class="curator-collapse-btn" data-curator-action="toggle-collapse" aria-expanded="${!curatorState.collapsed}">
+            ${curatorState.collapsed ? "Show ▾" : "Hide ▴"}
+          </button>
+        </div>
+      </div>
+      ${curatorState.collapsed ? "" : `
+        <div class="curator-body">
+          ${undoBannerHtml}
+          <div class="curator-spark-row">
+            <span class="curator-row-lbl">SPARKS:</span>
+            <div class="curator-spark-track">${sparkChipsHtml}</div>
+          </div>
+          <div class="curator-damp-row">
+            <span class="curator-row-lbl">DAMPENERS:</span>
+            <button type="button" class="curator-toggle-chip ${curatorState.missCoolOff ? "is-on" : ""}" data-curator-toggle="missCoolOff" title="Softly cool off future albums sharing an artist or genre with ≤2.5★ past challenge misses">
+              ${curatorState.missCoolOff ? "✓ " : ""}Miss Cool-Off <small>(≤2.5★ · ${data.misses.length} active)</small>
+            </button>
+            <button type="button" class="curator-toggle-chip ${curatorState.spreadSparks ? "is-on" : ""}" data-curator-toggle="spreadSparks" title="Cap each spark album at max 2 cards unless soloed">
+              ${curatorState.spreadSparks ? "✓ " : ""}Spread Sparks <small>(max 2)</small>
+            </button>
+            <button type="button" class="curator-toggle-chip is-soft ${curatorState.softMixNudge ? "is-on" : ""}" data-curator-toggle="softMixNudge" title="Optional light tie-breaker when a genre already appears 4+ times in ${escapeHtml(shortTargetName)}">
+              ${curatorState.softMixNudge ? "✓ " : ""}Soft Mix Nudge <small>(${curatorState.softMixNudge ? "on" : "off"})</small>
+            </button>
+            <button type="button" class="curator-toggle-chip is-dive ${curatorState.includeDives ? "is-on" : ""}" data-curator-toggle="includeDives" title="Include same-artist Discog Dive continuations alongside cross-artist Sonic Bridges">
+              ${curatorState.includeDives ? "✓ " : ""}Include Discog Dives
+            </button>
+            <button type="button" class="curator-toggle-chip is-recal-tog ${curatorState.includeRecalibrate ? "is-on" : ""}" data-curator-toggle="includeRecalibrate" title="Include queued Recalibrate albums as Sonic Bridge candidates">
+              ${curatorState.includeRecalibrate ? "✓ " : ""}Include Recalibrate
+            </button>
+            ${cooledCount > 0 ? `
+              <button type="button" class="curator-cooled-peek-btn" data-curator-action="toggle-cooled">
+                ${cooledCount} cooled off ${curatorState.showCooled ? "▴" : "▾"}
+              </button>` : ""}
+          </div>
+          <div class="curator-cards-grid">${cardsHtml}</div>
+          ${totalRecs > 0 ? `
+            <div class="curator-pager-row">
+              <span class="curator-pager-meta">Showing ${curatorState.page * CURATOR_PAGE_SIZE + 1}–${Math.min((curatorState.page + 1) * CURATOR_PAGE_SIZE, totalRecs)} of ${totalRecs} future-vault ${curatorState.includeDives ? "picks" : "Sonic Bridges"} (${escapeHtml(data.pastRangeLabel)})</span>
+              <div class="curator-pager-controls">
+                <button type="button" class="curator-pg-btn" data-curator-action="prev-page" ${curatorState.page === 0 ? "disabled" : ""}>◂ Prev</button>
+                <span class="curator-pager-meta">${curatorState.page + 1} / ${totalPages}</span>
+                <button type="button" class="curator-pg-btn" data-curator-action="next-page" ${curatorState.page >= totalPages - 1 ? "disabled" : ""}>Next ▸</button>
+              </div>
+            </div>` : ""}
+          ${cooledPanelHtml}
+        </div>
+      `}
+    `;
+  }
+
+  if (curatorDrawerEl) {
+    curatorDrawerEl.addEventListener("change", (e) => {
+      const sel = e.target.closest("[data-curator-scope]");
+      if (!sel) return;
+      curatorState.sourceScope = sel.value || "all_past";
+      curatorState.page = 0;
+      curatorState.soloSparkKey = null;
+      renderCuratorDrawer();
+    });
+
+    curatorDrawerEl.addEventListener("click", (e) => {
+      const actionBtn = e.target.closest("[data-curator-action]");
+      if (actionBtn) {
+        const act = actionBtn.getAttribute("data-curator-action");
+        if (act === "toggle-collapse") {
+          curatorState.collapsed = !curatorState.collapsed;
+          try { localStorage.setItem("sosa_curator_drawer_collapsed", String(curatorState.collapsed)); } catch {}
+          renderCuratorDrawer();
+        } else if (act === "toggle-cooled") {
+          curatorState.showCooled = !curatorState.showCooled;
+          renderCuratorDrawer();
+        } else if (act === "prev-page") {
+          curatorState.page = Math.max(0, curatorState.page - 1);
+          renderCuratorDrawer();
+        } else if (act === "next-page") {
+          curatorState.page += 1;
+          renderCuratorDrawer();
+        } else if (act === "undo") {
+          undoLastCuratorPull();
+        }
+        return;
+      }
+
+      const sparkBtn = e.target.closest("[data-curator-spark]");
+      if (sparkBtn) {
+        const key = sparkBtn.getAttribute("data-curator-spark") || "";
+        curatorState.soloSparkKey = (key && curatorState.soloSparkKey === key) ? null : (key || null);
+        curatorState.page = 0;
+        renderCuratorDrawer();
+        return;
+      }
+
+      const toggleBtn = e.target.closest("[data-curator-toggle]");
+      if (toggleBtn) {
+        const prop = toggleBtn.getAttribute("data-curator-toggle");
+        if (prop && Object.prototype.hasOwnProperty.call(curatorState, prop)) {
+          curatorState[prop] = !curatorState[prop];
+          curatorState.page = 0;
+          renderCuratorDrawer();
+        }
+        return;
+      }
+
+      const skipBtn = e.target.closest("[data-curator-skip]");
+      if (skipBtn) {
+        const skipId = skipBtn.getAttribute("data-curator-skip");
+        if (skipId) {
+          curatorState.skippedIds.add(String(skipId));
+          renderCuratorDrawer();
+        }
+        return;
+      }
+
+      const swapBtn = e.target.closest("[data-curator-swap]");
+      if (swapBtn && !swapBtn.disabled) {
+        const swapId = swapBtn.getAttribute("data-curator-swap");
+        if (swapId) openCuratorSwapModal(swapId);
+        return;
+      }
+
+      const pullBtn = e.target.closest("[data-curator-pull]");
+      if (pullBtn && !pullBtn.disabled) {
+        const pullId = pullBtn.getAttribute("data-curator-pull");
+        if (pullId) pullCuratorAlbumToActiveMonth(pullId);
+        return;
+      }
+
+      const openTarget = e.target.closest("[data-curator-open]");
+      if (openTarget) {
+        const albId = openTarget.getAttribute("data-curator-open");
+        if (albId && typeof window.openAlbumDetail === "function") {
+          window.openAlbumDetail(albId);
+        }
+      }
+    });
   }
 
   window.openSwapAlbumModal = function(e, albumId) {
@@ -4426,6 +9463,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     swapSourceAlbumId = album.id;
     swapSearchQuery = "";
+    swapSortMode = "mix";
+    swapFromCuratorContext = false;
     const srcMonth = (album.month || activeMonth).toLowerCase().trim();
     if (!swapTargetMonth || swapTargetMonth === srcMonth) {
       swapTargetMonth = "";
@@ -4434,8 +9473,813 @@ document.addEventListener("DOMContentLoaded", async () => {
     openAeroModal(swapAlbumModal);
   };
 
+  // ============================================================
+  // PULL FROM RECALIBRATE QUEUE & HISTORICAL SPINS SEARCH (ADMIN)
+  // ============================================================
+  const pullRecalibrateModal = document.getElementById("pullRecalibrateModal");
+  const pullRecalModalBody = document.getElementById("pullRecalModalBody");
+  const closePullRecalModalBtn = document.getElementById("closePullRecalModalBtn");
+  let pullRecalSearchQuery = "";
+  let pullRecalReasonFilter = "all";
+  let pullRecalMode = "queue"; // "queue" | "spins"
+  let pullRecalSpinQuery = "";
+  let pullRecalSelectedReason = "Hazy";
+  let pullRecalSpinResults = [];
+  let pullRecalSpinLoading = false;
+  let pullRecalSpinError = "";
+  let pullRecalSpinDebounceTimer = null;
+  let pullRecalSpinSearchSeq = 0;
+
+  // Shared server-side historical spins search (Issue #111)
+  const HISTORICAL_SPIN_SEARCH_COLS =
+    "id, artist, title, year, type, log_date, rating, rym_rating, cover_url, runtime, genres, secondary_genres, descriptors, scenes, movements";
+  const HISTORICAL_SPIN_SEARCH_LIMIT = 25;
+  const historicalSpinSearchCache = new Map();
+
+  function sanitizePostgrestIlikeTerm(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[,()]/g, " ")
+      .replace(/[%_\\]/g, (ch) => `\\${ch}`)
+      .replace(/\s+/g, " ")
+      .slice(0, 80);
+  }
+
+  async function searchHistoricalSpins(rawQuery) {
+    const cleaned = sanitizePostgrestIlikeTerm(rawQuery);
+    if (!cleaned || !sb) return [];
+    const cacheKey = cleaned.toLowerCase();
+    if (historicalSpinSearchCache.has(cacheKey)) {
+      return historicalSpinSearchCache.get(cacheKey);
+    }
+
+    const pattern = `%${cleaned}%`;
+    const { data, error } = await sb
+      .from("spins")
+      .select(HISTORICAL_SPIN_SEARCH_COLS)
+      .or(`title.ilike.${pattern},artist.ilike.${pattern}`)
+      .order("id", { ascending: false })
+      .limit(HISTORICAL_SPIN_SEARCH_LIMIT);
+
+    if (error) throw error;
+
+    const normalized = (data || []).map((row) => ({
+      ...row,
+      cover_url: row && row.cover_url && typeof normalizeLegacyStorageUrl === "function"
+        ? normalizeLegacyStorageUrl(row.cover_url)
+        : (row ? row.cover_url : "")
+    }));
+
+    if (historicalSpinSearchCache.size >= 30) {
+      const oldestKey = historicalSpinSearchCache.keys().next().value;
+      if (oldestKey !== undefined) historicalSpinSearchCache.delete(oldestKey);
+    }
+    historicalSpinSearchCache.set(cacheKey, normalized);
+    return normalized;
+  }
+
+  function formatSpinRatingBadge(rating) {
+    if (rating === null || rating === undefined || rating === "") return "";
+    const n = Number(rating);
+    if (!Number.isFinite(n)) return "";
+    return `${n.toFixed(1)}★`;
+  }
+
+  async function autofillAddModalFromSpin(spin) {
+    if (!spin) return;
+    if (addArtist) addArtist.value = spin.artist || "";
+    if (addTitle) addTitle.value = spin.title || "";
+    if (addReleaseYear) addReleaseYear.value = spin.year || "";
+    if (addRuntime) addRuntime.value = spin.runtime || "";
+    if (addRymRating) {
+      addRymRating.value = spin.rym_rating !== null && spin.rym_rating !== undefined ? spin.rym_rating : "";
+    }
+    if (addPrevRating) {
+      const rNum = spin.rating !== null && spin.rating !== undefined && spin.rating !== "" ? Number(spin.rating) : NaN;
+      addPrevRating.value = Number.isFinite(rNum) ? rNum.toFixed(1) : "";
+      syncRymStarPicker(addPrevRating);
+    }
+    if (addReleaseType) {
+      const resolvedType = normalizeChallengeReleaseType(spin.type || "Album");
+      let matched = false;
+      for (const opt of addReleaseType.options) {
+        if (opt.value.toLowerCase() === resolvedType.toLowerCase()) {
+          addReleaseType.value = opt.value;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) addReleaseType.value = "Album";
+    }
+
+    let fullCover = normalizeLegacyStorageUrl(spin.cover_url || "") || "";
+    if (fullCover.startsWith("../assets/")) fullCover = fullCover.replace(/^\.\.\//, "");
+    if (addCoverUrl) addCoverUrl.value = fullCover;
+    if (addPreviewImg) addPreviewImg.src = fullCover || FALLBACK_PLACEHOLDER;
+
+    if (window.addGenresManager) window.addGenresManager.setTags(safeToArray(spin.genres));
+    if (window.addSecondaryGenresManager) window.addSecondaryGenresManager.setTags(safeToArray(spin.secondary_genres));
+    if (window.addDescriptorsManager) window.addDescriptorsManager.setTags(safeToArray(spin.descriptors));
+    if (window.addScenesManager) window.addScenesManager.setTags(safeToArray(spin.scenes));
+    if (window.addMovementsManager) window.addMovementsManager.setTags(safeToArray(spin.movements));
+
+    const statusEl = document.getElementById("recalSpinSearchStatus");
+    if (statusEl) {
+      const dateSuffix = spin.log_date ? ` (${spin.log_date})` : "";
+      statusEl.textContent = `Autofilled${dateSuffix}`;
+      statusEl.classList.add("is-success");
+    }
+
+    // Lazily hydrate single-spin track_ratings without bloating search payloads
+    if (spin.id && sb) {
+      try {
+        const { data: richSpin } = await sb
+          .from("spins")
+          .select("track_ratings")
+          .eq("id", spin.id)
+          .maybeSingle();
+        if (richSpin && Array.isArray(richSpin.track_ratings) && richSpin.track_ratings.length) {
+          setChallengeModalTrackRows(richSpin.track_ratings);
+        }
+      } catch (_) {}
+    }
+  }
+
+  // Bind #addModal Recalibrate Historical Spins Autofill Search
+  const recalSpinSearchInput = document.getElementById("recalSpinSearchInput");
+  const recalSpinSearchResults = document.getElementById("recalSpinSearchResults");
+  const recalSpinSearchStatus = document.getElementById("recalSpinSearchStatus");
+  const recalSpinSearchClearBtn = document.getElementById("recalSpinSearchClearBtn");
+  let addModalSpinDebounceTimer = null;
+  let addModalSpinSearchSeq = 0;
+
+  function resetAddModalSpinSearch() {
+    clearTimeout(addModalSpinDebounceTimer);
+    addModalSpinSearchSeq++;
+    if (recalSpinSearchInput) recalSpinSearchInput.value = "";
+    if (recalSpinSearchClearBtn) recalSpinSearchClearBtn.style.display = "none";
+    if (recalSpinSearchResults) {
+      recalSpinSearchResults.innerHTML = "";
+      recalSpinSearchResults.style.display = "none";
+    }
+    if (recalSpinSearchStatus) {
+      recalSpinSearchStatus.textContent = "";
+      recalSpinSearchStatus.classList.remove("is-success");
+    }
+  }
+
+  function renderAddModalSpinDropdown(rows, queryText) {
+    if (!recalSpinSearchResults) return;
+    if (!rows.length) {
+      recalSpinSearchResults.innerHTML = `<div class="recal-spin-empty">No past spins matched "${escapeHtml(queryText)}".</div>`;
+      recalSpinSearchResults.style.display = "block";
+      return;
+    }
+
+    recalSpinSearchResults.innerHTML = rows
+      .map((spin, idx) => {
+        const fullCover = spin.cover_url || FALLBACK_PLACEHOLDER;
+        const thumbCover = getCoverThumbUrl(fullCover);
+        const yearStr = spin.year ? ` (${escapeHtml(spin.year)})` : "";
+        const ratingBadge = formatSpinRatingBadge(spin.rating);
+        const dateStr = spin.log_date ? escapeHtml(spin.log_date) : "Unlogged date";
+        return `
+          <button type="button" class="recal-spin-result-row" role="option" data-spin-idx="${idx}">
+            <img class="recal-spin-result-cover" src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
+            <div class="recal-spin-result-info">
+              <div class="recal-spin-result-title">${escapeHtml(spin.title || "Untitled")}${yearStr}</div>
+              <div class="recal-spin-result-artist">${escapeHtml(spin.artist || "Unknown Artist")}</div>
+            </div>
+            <div class="recal-spin-result-badges">
+              ${ratingBadge ? `<span class="recal-spin-rating-chip">${escapeHtml(ratingBadge)}</span>` : ""}
+              <span class="recal-spin-date-chip">${dateStr}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join("");
+    recalSpinSearchResults.style.display = "block";
+
+    recalSpinSearchResults.querySelectorAll(".recal-spin-result-row[data-spin-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = rows[Number(btn.getAttribute("data-spin-idx"))];
+        if (!picked) return;
+        recalSpinSearchResults.style.display = "none";
+        if (recalSpinSearchInput) recalSpinSearchInput.value = `${picked.artist || ""} — ${picked.title || ""}`.trim();
+        if (recalSpinSearchClearBtn) recalSpinSearchClearBtn.style.display = "inline-flex";
+        autofillAddModalFromSpin(picked);
+      });
+    });
+  }
+
+  if (recalSpinSearchInput) {
+    recalSpinSearchInput.addEventListener("input", () => {
+      const q = (recalSpinSearchInput.value || "").trim();
+      if (recalSpinSearchClearBtn) recalSpinSearchClearBtn.style.display = q ? "inline-flex" : "none";
+      clearTimeout(addModalSpinDebounceTimer);
+      if (recalSpinSearchStatus) recalSpinSearchStatus.classList.remove("is-success");
+
+      if (q.length < 2) {
+        addModalSpinSearchSeq++;
+        if (recalSpinSearchResults) recalSpinSearchResults.style.display = "none";
+        if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = q.length === 1 ? "Type 2+ chars..." : "";
+        return;
+      }
+
+      if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = "Searching...";
+      const seq = ++addModalSpinSearchSeq;
+      addModalSpinDebounceTimer = setTimeout(async () => {
+        try {
+          const rows = await searchHistoricalSpins(q);
+          if (seq !== addModalSpinSearchSeq) return;
+          if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = `${rows.length} match${rows.length === 1 ? "" : "es"}`;
+          renderAddModalSpinDropdown(rows, q);
+        } catch (err) {
+          if (seq !== addModalSpinSearchSeq) return;
+          if (recalSpinSearchStatus) recalSpinSearchStatus.textContent = "Search failed";
+          if (recalSpinSearchResults) {
+            recalSpinSearchResults.innerHTML = `<div class="recal-spin-empty">Could not search spins: ${escapeHtml(err.message || "Error")}</div>`;
+            recalSpinSearchResults.style.display = "block";
+          }
+        }
+      }, 260);
+    });
+  }
+
+  if (recalSpinSearchClearBtn) {
+    recalSpinSearchClearBtn.addEventListener("click", () => {
+      resetAddModalSpinSearch();
+      if (recalSpinSearchInput) recalSpinSearchInput.focus();
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (recalSpinSearchResults && recalSpinSearchResults.style.display !== "none") {
+      const wrap = document.getElementById("recalSpinSearchWrap");
+      if (wrap && !wrap.contains(e.target)) {
+        recalSpinSearchResults.style.display = "none";
+      }
+    }
+  });
+
+  function closePullRecalibrateModal() {
+    clearTimeout(pullRecalSpinDebounceTimer);
+    pullRecalSpinSearchSeq++;
+    closeAeroModal(pullRecalibrateModal, () => {
+      pullRecalSearchQuery = "";
+      pullRecalReasonFilter = "all";
+      pullRecalMode = "queue";
+      pullRecalSpinQuery = "";
+      pullRecalSpinResults = [];
+      pullRecalSpinLoading = false;
+      pullRecalSpinError = "";
+    });
+  }
+
+  if (closePullRecalModalBtn) {
+    closePullRecalModalBtn.addEventListener("click", closePullRecalibrateModal);
+  }
+  if (pullRecalibrateModal) {
+    pullRecalibrateModal.addEventListener("click", (e) => {
+      if (e.target === pullRecalibrateModal) closePullRecalibrateModal();
+    });
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && pullRecalibrateModal && pullRecalibrateModal.style.display === "flex") {
+      closePullRecalibrateModal();
+    }
+  });
+
+  function renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel) {
+    const gridEl = document.getElementById("pullRecalCandidatesGrid");
+    if (!gridEl) return;
+
+    const q = (pullRecalSpinQuery || "").trim();
+    if (pullRecalSpinLoading) {
+      gridEl.innerHTML = `<div class="swap-empty-note"><span class="w7-spinner"></span> Searching all historical spins...</div>`;
+      return;
+    }
+    if (pullRecalSpinError) {
+      gridEl.innerHTML = `<div class="swap-empty-note">Search failed: ${escapeHtml(pullRecalSpinError)}</div>`;
+      return;
+    }
+    if (q.length < 2) {
+      gridEl.innerHTML = `<div class="swap-empty-note">Type at least 2 characters to search across your entire historical <code>spins</code> archive (returns up to ${HISTORICAL_SPIN_SEARCH_LIMIT} matches).</div>`;
+      return;
+    }
+    if (!pullRecalSpinResults.length) {
+      gridEl.innerHTML = `<div class="swap-empty-note">No historical spins matched "${escapeHtml(q)}".</div>`;
+      return;
+    }
+
+    const monthKeys = new Set(
+      backlogEntries
+        .filter((a) => (a.month || "").toLowerCase().trim() === targetMonth)
+        .map((a) => `${(a.artist || "").trim().toLowerCase()}::${(a.title || "").trim().toLowerCase()}`)
+    );
+
+    gridEl.innerHTML = pullRecalSpinResults
+      .map((spin, idx) => {
+        const fullCover = spin.cover_url || FALLBACK_PLACEHOLDER;
+        const thumbCover = getCoverThumbUrl(fullCover);
+        const yearStr = spin.year ? ` (${escapeHtml(spin.year)})` : "";
+        const ratingBadge = formatSpinRatingBadge(spin.rating);
+        const dateStr = spin.log_date ? escapeHtml(spin.log_date) : "No date";
+        const dupKey = `${(spin.artist || "").trim().toLowerCase()}::${(spin.title || "").trim().toLowerCase()}`;
+        const alreadyInMonth = monthKeys.has(dupKey);
+        const disabledAttr = !canPull || alreadyInMonth ? "disabled" : "";
+        return `
+          <div class="pull-recal-spin-card-wrap">
+            <button type="button" class="swap-cand-card" data-pull-spin-idx="${idx}" ${disabledAttr} title="${alreadyInMonth ? "Already in " + escapeHtml(targetMonthLabel) : "Add " + escapeHtml(spin.artist) + " — " + escapeHtml(spin.title) + " to " + escapeHtml(targetMonthLabel) + " Recalibrate"}">
+              <img src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="${escapeHtml(spin.title || "")}" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
+              <div class="swap-cand-meta">
+                <div class="swap-cand-title">${escapeHtml(spin.title || "Untitled")}${yearStr}</div>
+                <div class="swap-cand-artist">${escapeHtml(spin.artist || "Unknown Artist")}</div>
+                <div class="pull-recal-spin-submeta">
+                  ${ratingBadge ? `<span class="recal-spin-rating-chip">${escapeHtml(ratingBadge)}</span>` : ""}
+                  <span class="recal-spin-date-chip">${dateStr}</span>
+                  ${alreadyInMonth ? `<span class="swap-done-chip">In Month</span>` : ""}
+                </div>
+              </div>
+              <span class="swap-cand-icon" aria-hidden="true"><i class='bx ${alreadyInMonth ? "bx-check-circle" : "bx-plus-circle"}'></i></span>
+            </button>
+            <button type="button" class="pull-recal-spin-edit-btn" data-edit-spin-idx="${idx}" ${!canPull ? "disabled" : ""} title="Autofill in Backlog Form to edit before saving" aria-label="Edit before saving">
+              <i class='bx bx-edit-alt'></i>
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    gridEl.querySelectorAll(".swap-cand-card[data-pull-spin-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = pullRecalSpinResults[Number(btn.getAttribute("data-pull-spin-idx"))];
+        if (picked) executeAddHistoricalSpinToMonthRecalibrate(picked, btn);
+      });
+    });
+
+    gridEl.querySelectorAll(".pull-recal-spin-edit-btn[data-edit-spin-idx]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const picked = pullRecalSpinResults[Number(btn.getAttribute("data-edit-spin-idx"))];
+        if (picked) openAddModalPrefilledFromHistoricalSpin(picked, targetMonth);
+      });
+    });
+  }
+
+  function openAddModalPrefilledFromHistoricalSpin(spin, targetMonth) {
+    closePullRecalibrateModal();
+    if (!isAdmin || !addModal) return;
+    populateMonthSelectOptions();
+    if (editEntryId) editEntryId.value = "";
+    if (addAlbumForm) addAlbumForm.reset();
+    resetAddModalSpinSearch();
+    if (addMonth) addMonth.value = targetMonth;
+    isEditingRecalEntry = true;
+    if (relistenFieldsContainer) relistenFieldsContainer.style.display = "block";
+    if (addRelistenReason) {
+      addRelistenReason.value = pullRecalSelectedReason || "Hazy";
+      syncRelistenReasonDropdown(addRelistenReason);
+    }
+    closeCustomMonthMenu();
+    syncCustomMonthDropdownUI();
+    if (submitAddAlbumBtn) submitAddAlbumBtn.textContent = "Save to Recalibrate";
+    openAeroModal(addModal);
+    autofillAddModalFromSpin(spin);
+  }
+
+  async function executeAddHistoricalSpinToMonthRecalibrate(spin, triggerBtn) {
+    if (!isAdmin || !spin) return;
+    const targetMonth = (activeMonth || "").toLowerCase().trim();
+    if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
+
+    const monthEntries = backlogEntries.filter((a) => (a.month || "").toLowerCase().trim() === targetMonth);
+
+    if (triggerBtn) triggerBtn.disabled = true;
+
+    const targetYear = resolveBacklogMonthTabYear(targetMonth);
+    const maxPos = monthEntries.reduce(
+      (max, entry) => Math.max(max, entry.position !== null && entry.position !== undefined ? entry.position : -1),
+      -1
+    );
+    const parsedYear = spin.year ? parseInt(spin.year, 10) : NaN;
+    const parsedPrev = spin.rating !== null && spin.rating !== undefined && spin.rating !== "" ? parseFloat(spin.rating) : NaN;
+    const parsedRym = spin.rym_rating !== null && spin.rym_rating !== undefined && spin.rym_rating !== "" ? parseFloat(spin.rym_rating) : NaN;
+
+    let spinTracks = [];
+    if (spin.id && sb) {
+      try {
+        const { data: richSpin } = await sb
+          .from("spins")
+          .select("track_ratings")
+          .eq("id", spin.id)
+          .maybeSingle();
+        if (richSpin && Array.isArray(richSpin.track_ratings)) spinTracks = richSpin.track_ratings;
+      } catch (_) {}
+    }
+
+    const newRecord = {
+      artist: (spin.artist || "").trim(),
+      title: (spin.title || "").trim(),
+      release_year: Number.isFinite(parsedYear) ? parsedYear : null,
+      type: normalizeChallengeReleaseType(spin.type || "Album"),
+      cover_url: normalizeLegacyStorageUrl(spin.cover_url || "") || "",
+      runtime: (spin.runtime || "").trim(),
+      rym_rating: Number.isFinite(parsedRym) ? parsedRym : null,
+      month: targetMonth,
+      year: targetYear,
+      position: maxPos + 1,
+      relisten_reason: pullRecalSelectedReason || "Hazy",
+      prev_rating: Number.isFinite(parsedPrev) ? parsedPrev : null,
+      genres: safeToArray(spin.genres),
+      secondary_genres: safeToArray(spin.secondary_genres),
+      descriptors: safeToArray(spin.descriptors),
+      scenes: safeToArray(spin.scenes),
+      movements: safeToArray(spin.movements),
+      track_ratings: spinTracks
+    };
+
+    try {
+      const { data: inserted, error } = await sb.from("challenge_backlog").insert([newRecord]).select();
+      if (error) throw error;
+      if (inserted && inserted[0]) {
+        const row = inserted[0];
+        if (row.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+          row.cover_url = normalizeLegacyStorageUrl(row.cover_url);
+        }
+        backlogEntries.push(row);
+        saveLocalRelistenMeta(row.id, {
+          relisten_reason: newRecord.relisten_reason,
+          prev_rating: newRecord.prev_rating
+        });
+      }
+      updateMonthPillCounts();
+      renderGrid();
+      renderPullRecalibrateModalContent();
+    } catch (err) {
+      console.error("Failed to add historical spin to Recalibrate:", err);
+      alert("Failed to add historical spin: " + (err.message || "Unknown error"));
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  function renderPullRecalibrateModalContent() {
+    if (!pullRecalModalBody) return;
+    const targetMonth = (activeMonth || "").toLowerCase().trim();
+    if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
+
+    const activeTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${targetMonth}"]`);
+    const targetYear = activeTabBtn ? activeTabBtn.getAttribute("data-year") : null;
+    const targetMonthLabel = formatMonthDisplay(targetMonth, targetYear);
+
+    const monthEntries = backlogEntries.filter(a => (a.month || "").toLowerCase().trim() === targetMonth);
+    const currentRecalCount = monthEntries.filter(a => isRecalEntry(a)).length;
+    const currentTotalCount = monthEntries.length;
+    const canPull = true;
+
+    // Only real challenge_backlog rows in the unscheduled Recalibrate queue can be moved directly
+    const queueEntries = getRelistenEntries().filter(item => !String(item.id).startsWith("spin_"));
+
+    const fullNoticeHtml = "";
+
+    const modeTabsHtml = `
+      <div class="pull-recal-mode-bar">
+        <div class="pull-recal-mode-tabs" role="tablist" aria-label="Recalibrate Picker Source">
+          <button type="button" class="pull-recal-mode-btn${pullRecalMode === "queue" ? " active" : ""}" data-pull-mode="queue" role="tab" aria-selected="${pullRecalMode === "queue"}">
+            <i class='bx bx-revision'></i> Recalibrate Queue (${queueEntries.length})
+          </button>
+          <button type="button" class="pull-recal-mode-btn${pullRecalMode === "spins" ? " active" : ""}" data-pull-mode="spins" role="tab" aria-selected="${pullRecalMode === "spins"}">
+            <i class='bx bx-history'></i> Search All Past Spins
+          </button>
+        </div>
+        ${pullRecalMode === "spins" ? (() => {
+          const selMeta = getRelistenReasonMeta(pullRecalSelectedReason || "Hazy");
+          return `
+          <div class="pull-recal-reason-select-wrap">
+            <span>Reason:</span>
+            <div class="recal-reason-dd is-compact" id="pullRecalReasonDropdown">
+              <input type="hidden" id="pullRecalReasonSelect" value="${escapeHtml(selMeta.value)}">
+              <button type="button" class="recal-reason-trigger" aria-haspopup="listbox" aria-expanded="false">
+                <span class="recal-reason-trig-left">
+                  <span class="recal-reason-ico"><i class='bx ${selMeta.icon}' aria-hidden="true"></i></span>
+                  <span class="recal-reason-trig-text">${escapeHtml(selMeta.value)}</span>
+                </span>
+                <i class='bx bx-chevron-down recal-reason-chev' aria-hidden="true"></i>
+              </button>
+              <div class="recal-reason-menu" role="listbox" aria-label="Relisten Reason" hidden></div>
+            </div>
+          </div>
+          `;
+        })() : ""}
+      </div>
+    `;
+
+    let controlsHtml = "";
+    let candidatesHtml = "";
+
+    if (pullRecalMode === "queue") {
+      const reasonCounts = new Map();
+      queueEntries.forEach(item => {
+        const r = getAlbumRelistenReason(item);
+        reasonCounts.set(r, (reasonCounts.get(r) || 0) + 1);
+      });
+
+      const reasonPillsHtml = [
+        `<button type="button" class="swap-m-pill${pullRecalReasonFilter === "all" ? " active" : ""}" data-pull-reason="all"><span>All</span> <span class="swap-m-count">(${queueEntries.length})</span></button>`,
+        ...RELISTEN_REASONS
+          .filter(r => (reasonCounts.get(r) || 0) > 0)
+          .map(r => `
+            <button type="button" class="swap-m-pill${pullRecalReasonFilter === r ? " active" : ""}" data-pull-reason="${escapeHtml(r)}">
+              <span>${escapeHtml(r)}</span> <span class="swap-m-count">(${reasonCounts.get(r)})</span>
+            </button>
+          `)
+      ].join("");
+
+      const qNorm = normalizeSearchText(pullRecalSearchQuery);
+      const filteredQueue = queueEntries.filter(item => {
+        if (pullRecalReasonFilter !== "all" && getAlbumRelistenReason(item).toLowerCase() !== pullRecalReasonFilter.toLowerCase()) {
+          return false;
+        }
+        if (!qNorm) return true;
+        const hay = normalizeSearchText(`${item.artist || ""} ${item.title || ""} ${item.release_year || ""} ${getAlbumRelistenReason(item)}`);
+        return hay.includes(qNorm);
+      });
+
+      controlsHtml = `
+        <div class="swap-controls-row">
+          <div class="swap-month-pills" role="tablist" aria-label="Filter by Relisten Reason">
+            ${reasonPillsHtml}
+          </div>
+          <div class="swap-search-wrap">
+            <i class='bx bx-search swap-search-icon'></i>
+            <input type="text" id="pullRecalSearchInput" class="sosa-search-input swap-search-input" placeholder="Search Recalibrate queue by artist, title, or reason..." value="${escapeHtml(pullRecalSearchQuery)}">
+          </div>
+        </div>
+      `;
+
+      candidatesHtml = filteredQueue.length
+        ? filteredQueue.map(item => {
+            const priorSpin = getPriorSpin(item);
+            let cUrl = item.cover_url || (priorSpin ? priorSpin.cover_url : "") || FALLBACK_PLACEHOLDER;
+            if (cUrl.startsWith("../assets/")) cUrl = cUrl.replace(/^\.\.\//, "");
+            const thumbUrl = getCoverThumbUrl(cUrl);
+            const reason = getAlbumRelistenReason(item);
+            const prevR = getAlbumPrevRating(item);
+            const prevStr = prevR !== null ? ` • ${prevR.toFixed(1)}★` : "";
+            return `
+              <button type="button" class="swap-cand-card" data-pull-recal-id="${escapeHtml(item.id)}" ${canPull ? "" : "disabled"} title="Add ${escapeHtml(item.artist)} — ${escapeHtml(item.title)} to ${escapeHtml(targetMonthLabel)}">
+                <img src="${escapeHtml(thumbUrl)}" data-full-src="${escapeHtml(cUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='${FALLBACK_PLACEHOLDER}');">
+                <div class="swap-cand-meta">
+                  <div class="swap-cand-title">${escapeHtml(item.title || "Untitled")}</div>
+                  <div class="swap-cand-artist">${escapeHtml(item.artist || "Unknown Artist")}</div>
+                  <div class="pull-recal-cand-reason"><i class='bx bx-revision'></i> ${escapeHtml(reason)}${escapeHtml(prevStr)}</div>
+                </div>
+                <span class="swap-cand-icon" aria-hidden="true"><i class='bx bx-plus-circle'></i></span>
+              </button>
+            `;
+          }).join("")
+        : `<div class="swap-empty-note">${queueEntries.length === 0 ? "Your Recalibrate Queue is empty — switch to \"Search All Past Spins\" above to pull any historical spin!" : "No queued relistens match this filter."}</div>`;
+    } else {
+      controlsHtml = `
+        <div class="swap-controls-row">
+          <div class="swap-search-wrap" style="flex: 1;">
+            <i class='bx bx-search swap-search-icon'></i>
+            <input type="text" id="pullRecalSpinSearchInput" class="sosa-search-input swap-search-input" placeholder="Search all historical spins by album title or artist..." value="${escapeHtml(pullRecalSpinQuery)}" autocomplete="off">
+          </div>
+        </div>
+      `;
+    }
+
+    pullRecalModalBody.innerHTML = `
+      <div class="swap-modal-inner">
+        <div class="swap-source-banner pull-recal-banner">
+          <div class="swap-source-left">
+            <div class="swap-source-text">
+              <div class="swap-source-kicker">Scheduling Into ${escapeHtml(targetMonthLabel)}</div>
+              <div class="swap-source-title">${pullRecalMode === "spins" ? "Search entire spins history to autofill a Recalibrate slot" : "Pick albums from your Recalibrate Queue"}</div>
+            </div>
+          </div>
+          <div class="pull-recal-cap-pills">
+            <span class="pull-cap-pill"><i class='bx bx-revision'></i> ${currentRecalCount} Recal</span>
+            <span class="pull-cap-pill"><i class='bx bx-grid-alt'></i> ${currentTotalCount} Total</span>
+          </div>
+        </div>
+
+        ${fullNoticeHtml}
+        ${modeTabsHtml}
+        ${controlsHtml}
+
+        <div class="swap-candidates-grid" id="pullRecalCandidatesGrid">
+          ${candidatesHtml}
+        </div>
+      </div>
+    `;
+
+    pullRecalModalBody.querySelectorAll(".pull-recal-mode-btn[data-pull-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.getAttribute("data-pull-mode") || "queue";
+        if (nextMode === pullRecalMode) return;
+        pullRecalMode = nextMode;
+        renderPullRecalibrateModalContent();
+        if (pullRecalMode === "spins") {
+          const inp = document.getElementById("pullRecalSpinSearchInput");
+          if (inp) inp.focus();
+        }
+      });
+    });
+
+    if (pullRecalMode === "queue") {
+      pullRecalModalBody.querySelectorAll(".swap-m-pill[data-pull-reason]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          pullRecalReasonFilter = btn.getAttribute("data-pull-reason") || "all";
+          renderPullRecalibrateModalContent();
+        });
+      });
+
+      const searchEl = document.getElementById("pullRecalSearchInput");
+      if (searchEl) {
+        searchEl.addEventListener("input", () => {
+          pullRecalSearchQuery = searchEl.value || "";
+          const caret = searchEl.selectionStart;
+          renderPullRecalibrateModalContent();
+          const nextInput = document.getElementById("pullRecalSearchInput");
+          if (nextInput) {
+            nextInput.focus();
+            try { nextInput.setSelectionRange(caret, caret); } catch (_) {}
+          }
+        });
+      }
+
+      pullRecalModalBody.querySelectorAll(".swap-cand-card[data-pull-recal-id]").forEach(card => {
+        card.addEventListener("click", () => {
+          const albumId = card.getAttribute("data-pull-recal-id");
+          if (albumId) executePullFromRecalibrateQueue(albumId);
+        });
+      });
+    } else {
+      const pullReasonDd = document.getElementById("pullRecalReasonDropdown");
+      if (pullReasonDd) {
+        initRelistenReasonDropdown(pullReasonDd, {
+          onChange: (val) => {
+            pullRecalSelectedReason = val || "Hazy";
+          }
+        });
+      }
+
+      renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+
+      const spinSearchEl = document.getElementById("pullRecalSpinSearchInput");
+      if (spinSearchEl) {
+        spinSearchEl.addEventListener("input", () => {
+          pullRecalSpinQuery = spinSearchEl.value || "";
+          clearTimeout(pullRecalSpinDebounceTimer);
+          const q = pullRecalSpinQuery.trim();
+          pullRecalSpinError = "";
+
+          if (q.length < 2) {
+            pullRecalSpinSearchSeq++;
+            pullRecalSpinLoading = false;
+            pullRecalSpinResults = [];
+            renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+            return;
+          }
+
+          pullRecalSpinLoading = true;
+          renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+          const seq = ++pullRecalSpinSearchSeq;
+          pullRecalSpinDebounceTimer = setTimeout(async () => {
+            try {
+              const rows = await searchHistoricalSpins(q);
+              if (seq !== pullRecalSpinSearchSeq) return;
+              pullRecalSpinResults = rows;
+              pullRecalSpinLoading = false;
+              renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+            } catch (err) {
+              if (seq !== pullRecalSpinSearchSeq) return;
+              pullRecalSpinLoading = false;
+              pullRecalSpinError = err.message || "Search failed";
+              renderPullRecalSpinResultsIntoGrid(canPull, targetMonth, targetMonthLabel);
+            }
+          }, 260);
+        });
+      }
+    }
+  }
+
+  function openPullRecalibrateModal() {
+    if (!isAdmin || !pullRecalibrateModal) return;
+    if (activeMonth === "recalibrate" || activeMonth === "relisten") return;
+    pullRecalSearchQuery = "";
+    pullRecalReasonFilter = "all";
+    pullRecalMode = "queue";
+    pullRecalSpinQuery = "";
+    pullRecalSpinResults = [];
+    pullRecalSpinLoading = false;
+    pullRecalSpinError = "";
+    renderPullRecalibrateModalContent();
+    openAeroModal(pullRecalibrateModal);
+  }
+  window.openPullRecalibrateModal = openPullRecalibrateModal;
+
+  async function executePullFromRecalibrateQueue(albumId) {
+    if (!isAdmin) return;
+    const targetMonth = (activeMonth || "").toLowerCase().trim();
+    if (!targetMonth || targetMonth === "recalibrate" || targetMonth === "relisten") return;
+
+    const album = backlogEntries.find(a => String(a.id) === String(albumId));
+    if (!album) return;
+
+    const monthEntries = backlogEntries.filter(a => (a.month || "").toLowerCase().trim() === targetMonth);
+    const currentRecalList = monthEntries.filter(a => isRecalEntry(a));
+
+    const ensuredReason = getAlbumRelistenReason(album);
+    const maxPos = currentRecalList.reduce(
+      (max, entry) => Math.max(max, entry.position !== null && entry.position !== undefined ? entry.position : -1),
+      -1
+    );
+    const targetYear = resolveBacklogMonthTabYear(targetMonth);
+    const nextPos = maxPos + 1;
+
+    album.month = targetMonth;
+    album.year = targetYear;
+    album.position = nextPos;
+    album.relisten_reason = ensuredReason;
+
+    backlogEntries.sort((a, b) => {
+      const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+      const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+      return posA - posB;
+    });
+
+    updateMonthPillCounts();
+    renderGrid();
+    renderPullRecalibrateModalContent();
+
+    try {
+      const { error } = await sb
+        .from("challenge_backlog")
+        .update({
+          month: targetMonth,
+          year: targetYear,
+          position: nextPos,
+          relisten_reason: ensuredReason
+        })
+        .eq("id", album.id);
+      if (error) throw error;
+    } catch (err) {
+      console.error("Failed to pull album from Recalibrate Queue:", err);
+      alert("Failed to save to database: " + err.message);
+      await loadData(targetMonth);
+    }
+  }
+
+  window.returnAlbumToRecalibrateQueue = async function(e, albumId) {
+    if (e) e.stopPropagation();
+    if (!isAdmin) return;
+    const album = backlogEntries.find(a => String(a.id) === String(albumId));
+    if (!album) return;
+
+    const currentMonthKey = activeMonth;
+    const queueEntries = backlogEntries.filter(a => {
+      const m = (a.month || "").toLowerCase().trim();
+      return m === "recalibrate" || m === "relisten";
+    });
+    const maxPos = queueEntries.reduce(
+      (max, entry) => Math.max(max, entry.position !== null && entry.position !== undefined ? entry.position : -1),
+      -1
+    );
+    const nextPos = maxPos + 1;
+
+    album.month = "recalibrate";
+    album.year = 2026;
+    album.position = nextPos;
+
+    backlogEntries.sort((a, b) => {
+      const posA = a.position !== null && a.position !== undefined ? a.position : (Number(a.id) || 0);
+      const posB = b.position !== null && b.position !== undefined ? b.position : (Number(b.id) || 0);
+      return posA - posB;
+    });
+
+    updateMonthPillCounts();
+    renderGrid();
+
+    try {
+      const { error } = await sb
+        .from("challenge_backlog")
+        .update({ month: "recalibrate", year: 2026, position: nextPos })
+        .eq("id", album.id);
+      if (error) throw error;
+    } catch (err) {
+      console.error("Failed to return album to Recalibrate Queue:", err);
+      alert("Failed to return album to Recalibrate Queue: " + err.message);
+      await loadData(currentMonthKey);
+    }
+  };
+
+  let isEditingRecalEntry = false;
+
   // Admin Modal Logic
-  window.openEditModal = function(e, albumId) {
+  window.openEditModal = async function(e, albumId) {
     if (e) e.stopPropagation();
     if (!isAdmin) return;
 
@@ -4447,6 +10291,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const album = backlogEntries.find(a => String(a.id) === String(albumId));
     if (!album) return;
 
+    const albumMonthInit = (album.month || activeMonth).toLowerCase();
+    const isRelInit = albumMonthInit === "recalibrate" || isRecalEntry(album);
+    await hydrateReleaseRichFields(album, [getMatchingSpin(album, isRelInit), getPriorSpin(album)]);
+
     populateMonthSelectOptions();
 
     if (editEntryId) editEntryId.value = album.id;
@@ -4455,6 +10303,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (addReleaseYear) addReleaseYear.value = album.release_year || "";
     if (addCoverUrl) addCoverUrl.value = album.cover_url || "";
     if (addRuntime) addRuntime.value = album.runtime || "";
+    if (addReleaseType) {
+      const albumMonthForMatch = (album.month || activeMonth).toLowerCase();
+      const isRelForMatch = albumMonthForMatch === "recalibrate" || isRecalEntry(album);
+      const editMatch = getMatchingSpin(album, isRelForMatch);
+      const editPrior = getPriorSpin(album);
+      const resolvedType = resolveChallengeReleaseType(album, editMatch, editPrior);
+      let matchedOpt = false;
+      for (const opt of addReleaseType.options) {
+        if (opt.value.toLowerCase() === resolvedType.toLowerCase()) {
+          addReleaseType.value = opt.value;
+          matchedOpt = true;
+          break;
+        }
+      }
+      if (!matchedOpt) addReleaseType.value = "Album";
+    }
     if (addRymRating) {
       const rym = album.rym_rating !== null && album.rym_rating !== undefined ? album.rym_rating : (getLocalRymRatings()[album.id] || "");
       addRymRating.value = rym;
@@ -4462,12 +10326,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const albumMonth = (album.month || activeMonth).toLowerCase();
     if (addMonth) addMonth.value = albumMonth;
 
-    const isRel = albumMonth === "recalibrate" || !!album.relisten_reason;
+    const isRel = albumMonth === "recalibrate" || isRecalEntry(album);
+    isEditingRecalEntry = isRel;
     if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
-    if (addRelistenReason) addRelistenReason.value = getAlbumRelistenReason(album);
+    if (addRelistenReason) {
+      addRelistenReason.value = getAlbumRelistenReason(album);
+      syncRelistenReasonDropdown(addRelistenReason);
+    }
     if (addPrevRating) {
       const p = getAlbumPrevRating(album);
       addPrevRating.value = p !== null ? p : "";
+      syncRymStarPicker(addPrevRating);
     }
 
     window.addGenresManager.setTags(album.genres);
@@ -4475,16 +10344,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.addDescriptorsManager.setTags(album.descriptors);
     if (window.addScenesManager) window.addScenesManager.setTags(album.scenes || []);
     if (window.addMovementsManager) window.addMovementsManager.setTags(album.movements || []);
+    const localEditTracks = getLocalChallengeTracks()[album.id] || [];
+    const editTrackRows = (Array.isArray(album.track_ratings) && album.track_ratings.length)
+      ? album.track_ratings
+      : (localEditTracks.length ? localEditTracks : getSpinTrackRatingsForAlbum(album));
+    setChallengeModalTrackRows(editTrackRows);
 
     let displayCover = album.cover_url || FALLBACK_PLACEHOLDER;
     if (displayCover.startsWith("../assets/")) displayCover = displayCover.replace(/^\.\.\//, "");
     if (addPreviewImg) addPreviewImg.src = displayCover;
 
-    if (artCandidatesContainer) {
-      artCandidatesContainer.style.display = "none";
-      artCandidatesContainer.classList.add("is-hidden");
-    }
-    if (artThumbnailsRow) artThumbnailsRow.innerHTML = "";
     closeCustomMonthMenu();
     syncCustomMonthDropdownUI();
 
@@ -4517,26 +10386,31 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (editEntryId) editEntryId.value = "";
       if (addAlbumForm) addAlbumForm.reset();
       if (addReleaseYear) addReleaseYear.value = "";
+      if (addReleaseType) addReleaseType.value = "Album";
       if (addRymRating) addRymRating.value = "";
       if (addPreviewImg) addPreviewImg.src = FALLBACK_PLACEHOLDER;
       if (addMonth) addMonth.value = activeMonth.toLowerCase();
 
       const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
+      isEditingRecalEntry = false;
+      resetAddModalSpinSearch();
       if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
-      if (addRelistenReason) addRelistenReason.value = "Memory Fog";
-      if (addPrevRating) addPrevRating.value = "";
+      if (addRelistenReason) {
+        addRelistenReason.value = "Hazy";
+        syncRelistenReasonDropdown(addRelistenReason);
+      }
+      if (addPrevRating) {
+        addPrevRating.value = "";
+        syncRymStarPicker(addPrevRating);
+      }
 
       window.addGenresManager.setTags([]);
       window.addSecondaryGenresManager.setTags([]);
       window.addDescriptorsManager.setTags([]);
       if (window.addScenesManager) window.addScenesManager.setTags([]);
       if (window.addMovementsManager) window.addMovementsManager.setTags([]);
+      setChallengeModalTrackRows([]);
 
-      if (artCandidatesContainer) {
-        artCandidatesContainer.style.display = "none";
-        artCandidatesContainer.classList.add("is-hidden");
-      }
-      if (artThumbnailsRow) artThumbnailsRow.innerHTML = "";
       closeCustomMonthMenu();
       syncCustomMonthDropdownUI();
 
@@ -4547,7 +10421,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (addMonth) {
     addMonth.addEventListener("change", () => {
-      const isRel = (addMonth.value || "").toLowerCase() === "recalibrate";
+      const isRel = (addMonth.value || "").toLowerCase() === "recalibrate" || isEditingRecalEntry;
       if (relistenFieldsContainer) relistenFieldsContainer.style.display = isRel ? "block" : "none";
       syncCustomMonthDropdownUI();
     });
@@ -4562,6 +10436,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (addAlbumForm) {
     addAlbumForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!isAdmin) {
+        alert("Admin login required.");
+        return;
+      }
 
       const submitBtn = document.getElementById("submitAddAlbumBtn");
       if (submitBtn) {
@@ -4574,18 +10452,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         const artist = (addArtist.value || "").trim();
         const title = (addTitle.value || "").trim();
         let cover = (addCoverUrl.value || "").trim();
+        const releaseTypeVal = normalizeChallengeReleaseType(addReleaseType ? addReleaseType.value : "Album");
         const runtime = (addRuntime.value || "").trim();
 
-        const releaseYearVal = addReleaseYear && addReleaseYear.value
+        const parsedYear = addReleaseYear && addReleaseYear.value
           ? parseInt(addReleaseYear.value.trim(), 10)
-          : null;
+          : NaN;
+        const releaseYearVal = Number.isFinite(parsedYear) ? parsedYear : null;
 
         const targetMonth = addMonth && addMonth.value
           ? addMonth.value.trim().toLowerCase()
           : activeMonth.toLowerCase();
 
-        const relistenReasonVal = addRelistenReason ? addRelistenReason.value : "Memory Fog";
-        const prevRatingVal = (addPrevRating && addPrevRating.value.trim()) ? parseFloat(addPrevRating.value.trim()) : null;
+        const relistenReasonVal = addRelistenReason ? addRelistenReason.value : "Hazy";
+        const parsedPrev = (addPrevRating && addPrevRating.value.trim()) ? parseFloat(addPrevRating.value.trim()) : NaN;
+        const prevRatingVal = Number.isFinite(parsedPrev) ? parsedPrev : null;
 
         if (window.addGenresManager) window.addGenresManager.addCurrentTag();
         if (window.addSecondaryGenresManager) window.addSecondaryGenresManager.addCurrentTag();
@@ -4598,13 +10479,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         const descriptors = window.addDescriptorsManager.getTags();
         const scenes = window.addScenesManager ? window.addScenesManager.getTags() : [];
         const movements = window.addMovementsManager ? window.addMovementsManager.getTags() : [];
+        const trackRatings = collectTrackRatingRows();
 
         if (!cover || cover.includes("placeholder.png")) {
           cover = "";
         }
 
         const isEditing = !!editEntryId.value;
-        const rymRatingVal = addRymRating && addRymRating.value.trim() ? parseFloat(addRymRating.value) : null;
+        const parsedRym = addRymRating && addRymRating.value.trim() ? parseFloat(addRymRating.value) : NaN;
+        const rymRatingVal = Number.isFinite(parsedRym) ? parsedRym : null;
 
         if (isEditing) {
           const currentAlbum = backlogEntries.find(a => String(a.id) === String(editEntryId.value));
@@ -4615,6 +10498,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             artist,
             title,
             release_year: releaseYearVal,
+            type: releaseTypeVal,
             cover_url: cover,
             runtime,
             rym_rating: rymRatingVal,
@@ -4623,10 +10507,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             descriptors,
             scenes,
             movements,
+            track_ratings: trackRatings,
             month: targetMonth
           };
 
-          if (targetMonth === "recalibrate") {
+          const shouldSaveRelistenMeta = targetMonth === "recalibrate" || (currentAlbum && isRecalEntry(currentAlbum));
+          if (shouldSaveRelistenMeta) {
             updatePayload.relisten_reason = relistenReasonVal;
             updatePayload.prev_rating = prevRatingVal;
           }
@@ -4640,15 +10526,11 @@ document.addEventListener("DOMContentLoaded", async () => {
               -1
             );
             updatePayload.position = maxPos + 1;
-
-            const selectedOption = addMonth ? addMonth.options[addMonth.selectedIndex] : null;
-            const optYear = selectedOption ? selectedOption.getAttribute("data-year") : null;
-            const targetTabBtn = document.querySelector(`menu.w7-month-tabs button[data-month="${targetMonth}"]`);
-            const tabYear = targetTabBtn ? targetTabBtn.getAttribute("data-year") : null;
-            const monthIdx = MONTH_NAMES.findIndex(m => m.toLowerCase() === targetMonth);
-            const resolvedYear = optYear ? parseInt(optYear, 10) : (tabYear ? parseInt(tabYear, 10) : (monthIdx !== -1 && monthIdx < 9 ? 2027 : 2026));
-            updatePayload.year = resolvedYear;
           }
+
+          const selectedOption = addMonth ? addMonth.options[addMonth.selectedIndex] : null;
+          const optYear = selectedOption ? selectedOption.getAttribute("data-year") : null;
+          updatePayload.year = resolveBacklogMonthTabYear(targetMonth, optYear);
 
           try {
             const { error } = await sb
@@ -4660,10 +10542,14 @@ document.addEventListener("DOMContentLoaded", async () => {
               const errMsg = String(error.message || "").toLowerCase();
               const hasEmptyScenes = !scenes || !scenes.length;
               const hasEmptyMovements = !movements || !movements.length;
-              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
+              const hasTrackErr = errMsg.includes("track_ratings");
+              const hasTypeErr = errMsg.includes("type");
+              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || hasTrackErr || hasTypeErr || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
                 if (errMsg.includes("rym_rating")) delete updatePayload.rym_rating;
                 if (errMsg.includes("relisten_reason")) delete updatePayload.relisten_reason;
                 if (errMsg.includes("prev_rating")) delete updatePayload.prev_rating;
+                if (hasTrackErr) delete updatePayload.track_ratings;
+                if (hasTypeErr) delete updatePayload.type;
                 if (errMsg.includes("scenes") && hasEmptyScenes) delete updatePayload.scenes;
                 if (errMsg.includes("movements") && hasEmptyMovements) delete updatePayload.movements;
                 const { error: retryErr } = await sb
@@ -4680,7 +10566,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
 
           saveLocalRymRating(editEntryId.value, rymRatingVal);
-          if (targetMonth === "recalibrate") {
+          saveLocalChallengeTracks(editEntryId.value, trackRatings);
+          saveLocalChallengeType(editEntryId.value, releaseTypeVal);
+          if (shouldSaveRelistenMeta) {
             saveLocalRelistenMeta(editEntryId.value, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
           }
 
@@ -4707,6 +10595,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             artist,
             title,
             release_year: releaseYearVal,
+            type: releaseTypeVal,
             cover_url: cover,
             runtime,
             rym_rating: rymRatingVal,
@@ -4717,10 +10606,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             secondary_genres,
             descriptors,
             scenes,
-            movements
+            movements,
+            track_ratings: trackRatings
           };
 
-          if (targetMonth === "recalibrate") {
+          const shouldSaveNewRelistenMeta = targetMonth === "recalibrate" || isEditingRecalEntry;
+          if (shouldSaveNewRelistenMeta) {
             newRecord.relisten_reason = relistenReasonVal;
             newRecord.prev_rating = prevRatingVal;
           }
@@ -4731,17 +10622,23 @@ document.addEventListener("DOMContentLoaded", async () => {
               const errMsg = String(error.message || "").toLowerCase();
               const hasEmptyScenes = !scenes || !scenes.length;
               const hasEmptyMovements = !movements || !movements.length;
-              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
+              const hasTrackErr = errMsg.includes("track_ratings");
+              const hasTypeErr = errMsg.includes("type");
+              if (errMsg.includes("rym_rating") || errMsg.includes("relisten_reason") || errMsg.includes("prev_rating") || hasTrackErr || hasTypeErr || (errMsg.includes("scenes") && hasEmptyScenes) || (errMsg.includes("movements") && hasEmptyMovements)) {
                 if (errMsg.includes("rym_rating")) delete newRecord.rym_rating;
                 if (errMsg.includes("relisten_reason")) delete newRecord.relisten_reason;
                 if (errMsg.includes("prev_rating")) delete newRecord.prev_rating;
+                if (hasTrackErr) delete newRecord.track_ratings;
+                if (hasTypeErr) delete newRecord.type;
                 if (errMsg.includes("scenes") && hasEmptyScenes) delete newRecord.scenes;
                 if (errMsg.includes("movements") && hasEmptyMovements) delete newRecord.movements;
                 const { data: retryInserted, error: retryErr } = await sb.from("challenge_backlog").insert([newRecord]).select();
                 if (retryErr) throw retryErr;
                 if (retryInserted && retryInserted[0]) {
                   saveLocalRymRating(retryInserted[0].id, rymRatingVal);
-                  if (targetMonth === "recalibrate") {
+                  saveLocalChallengeTracks(retryInserted[0].id, trackRatings);
+                  saveLocalChallengeType(retryInserted[0].id, releaseTypeVal);
+                  if (shouldSaveNewRelistenMeta) {
                     saveLocalRelistenMeta(retryInserted[0].id, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
                   }
                 }
@@ -4750,6 +10647,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               }
             } else if (inserted && inserted[0]) {
               saveLocalRymRating(inserted[0].id, rymRatingVal);
+              saveLocalChallengeTracks(inserted[0].id, trackRatings);
+              saveLocalChallengeType(inserted[0].id, releaseTypeVal);
               if (targetMonth === "recalibrate") {
                 saveLocalRelistenMeta(inserted[0].id, { relisten_reason: relistenReasonVal, prev_rating: prevRatingVal });
               }
@@ -4766,17 +10665,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         closeAddChallengeModal();
         addAlbumForm.reset();
         editEntryId.value = "";
+        if (addReleaseType) addReleaseType.value = "Album";
         if (addRymRating) addRymRating.value = "";
-          if (addPrevRating) addPrevRating.value = "";
+        if (addPrevRating) {
+          addPrevRating.value = "";
+          syncRymStarPicker(addPrevRating);
+        }
+        if (addRelistenReason) {
+          addRelistenReason.value = "Hazy";
+          syncRelistenReasonDropdown(addRelistenReason);
+        }
+        isEditingRecalEntry = false;
+        resetAddModalSpinSearch();
         if (relistenFieldsContainer) relistenFieldsContainer.style.display = "none";
         window.addGenresManager.setTags([]);
         window.addSecondaryGenresManager.setTags([]);
         window.addDescriptorsManager.setTags([]);
         if (window.addScenesManager) window.addScenesManager.setTags([]);
         if (window.addMovementsManager) window.addMovementsManager.setTags([]);
-          if (addPreviewImg) addPreviewImg.src = FALLBACK_PLACEHOLDER;
+        setChallengeModalTrackRows([]);
+        if (addPreviewImg) addPreviewImg.src = FALLBACK_PLACEHOLDER;
 
-        await loadData();
+        await loadData(targetMonth);
 
       } catch (err) {
         console.error("Save error:", err);
@@ -4797,6 +10707,575 @@ document.addEventListener("DOMContentLoaded", async () => {
       activeMonth = btn.getAttribute("data-month").toLowerCase();
       renderGrid();
     });
+  });
+
+  // Floating Windows 7 Aero Glass Tooltip for Challenge Grid Tiles
+  (function initChallengeTileAeroTooltip() {
+    if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
+    let tipEl = document.getElementById("challengeAeroTileTooltip");
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.id = "challengeAeroTileTooltip";
+      tipEl.className = "challenge-aero-tile-tooltip";
+      tipEl.setAttribute("role", "tooltip");
+      tipEl.innerHTML = `<div class="catt-main"></div><div class="catt-meta"></div>`;
+      document.body.appendChild(tipEl);
+    }
+    const mainEl = tipEl.querySelector(".catt-main");
+    const metaEl = tipEl.querySelector(".catt-meta");
+    let activeTile = null;
+
+    function hideTip() {
+      activeTile = null;
+      tipEl.classList.remove("is-visible");
+    }
+
+    function positionTip(tile) {
+      const rect = tile.getBoundingClientRect();
+      const tipRect = tipEl.getBoundingClientRect();
+      const pad = 10;
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(pad, Math.min(left, window.innerWidth - tipRect.width - pad));
+
+      let top = rect.top - tipRect.height - 9;
+      let below = false;
+      if (top < pad) {
+        top = rect.bottom + 9;
+        below = true;
+      }
+
+      const arrowX = Math.max(12, Math.min(rect.left + rect.width / 2 - left, tipRect.width - 12));
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+      tipEl.style.setProperty("--catt-arrow-x", `${Math.round(arrowX)}px`);
+      tipEl.classList.toggle("is-below", below);
+    }
+
+    document.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
+      const tile = e.target && e.target.closest ? e.target.closest(".topster-tile[data-aero-tip-main]") : null;
+      if (!tile) {
+        if (activeTile) hideTip();
+        return;
+      }
+      if (tile === activeTile) return;
+      activeTile = tile;
+      const mainText = tile.getAttribute("data-aero-tip-main") || "";
+      const metaText = tile.getAttribute("data-aero-tip-meta") || "";
+      if (mainEl) mainEl.textContent = mainText;
+      if (metaEl) {
+        metaEl.textContent = metaText;
+        metaEl.style.display = metaText ? "" : "none";
+      }
+      positionTip(tile);
+      tipEl.classList.add("is-visible");
+    });
+
+    document.addEventListener("pointerout", (e) => {
+      if (!activeTile) return;
+      const nextTile = e.relatedTarget && e.relatedTarget.closest
+        ? e.relatedTarget.closest(".topster-tile[data-aero-tip-main]")
+        : null;
+      if (nextTile !== activeTile) hideTip();
+    });
+
+    window.addEventListener("scroll", hideTip, { passive: true });
+    document.addEventListener("dragstart", hideTip, true);
+    document.addEventListener("mousedown", hideTip, true);
+  })();
+
+  // ============================================================
+  // APPROACH A: MONTHLY 7" CRATES QUOTA & RECESSED SLEEVE STRIP
+  // ============================================================
+  const crateQuotaProgressRow = document.getElementById("crateQuotaProgressRow");
+  const crateSpunCounter = document.getElementById("crateSpunCounter");
+  const crateSpunPercent = document.getElementById("crateSpunPercent");
+  const crateProgressFill = document.getElementById("crateProgressFill");
+  const crateQuotaStepper = document.getElementById("crateQuotaStepper");
+  const crateQuotaValueEl = document.getElementById("crateQuotaValue");
+  const crateQuotaDecBtn = document.getElementById("crateQuotaDecBtn");
+  const crateQuotaIncBtn = document.getElementById("crateQuotaIncBtn");
+  const challengeCratesStrip = document.getElementById("challengeCratesStrip");
+  const challengeCratesStripTitle = document.getElementById("challengeCratesStripTitle");
+  const challengeCratesStripQuota = document.getElementById("challengeCratesStripQuota");
+  const challengeCratesSleevesRow = document.getElementById("challengeCratesSleevesRow");
+  const challengeSpinRandomCrateBtn = document.getElementById("challengeSpinRandomCrateBtn");
+  const challengeCrateSpinModal = document.getElementById("challengeCrateSpinModal");
+  const challengeCrateSpinTitle = document.getElementById("challengeCrateSpinTitle");
+  const challengeCrateSpinBody = document.getElementById("challengeCrateSpinBody");
+  const closeChallengeCrateSpinModalBtn = document.getElementById("closeChallengeCrateSpinModalBtn");
+
+  const CRATE_QUOTA_LOCAL_KEY = "sosa_challenge_crate_quotas_v1";
+  const DEFAULT_CRATE_QUOTA = 10;
+  let challengeCrateSingles = [];
+  let challengeCrateQuotasMap = {};
+  let challengeCratesLoaded = false;
+  let crateQuotaSaveTimer = null;
+  let lastCratesRenderCtx = null;
+  const challengeCrateSpinCache = new Map();
+  var challengeCratesReady = true;
+
+  function readLocalCrateQuotas() {
+    try {
+      const raw = localStorage.getItem(CRATE_QUOTA_LOCAL_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeLocalCrateQuotas(map) {
+    try {
+      localStorage.setItem(CRATE_QUOTA_LOCAL_KEY, JSON.stringify(map || {}));
+    } catch (_) {}
+  }
+
+  function getCrateQuotaKey(monthLower, yearNum) {
+    return `${String(monthLower || "").toLowerCase()}-${Number(yearNum) || new Date().getFullYear()}`;
+  }
+
+  function getCrateQuotaForMonth(monthLower, yearNum) {
+    const key = getCrateQuotaKey(monthLower, yearNum);
+    const val = Number(challengeCrateQuotasMap[key]);
+    return Number.isFinite(val) && val >= 1 ? Math.min(100, Math.round(val)) : DEFAULT_CRATE_QUOTA;
+  }
+
+  function normCrateKey(artist, title) {
+    const norm = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    const a = norm(artist);
+    const t = norm(title);
+    return a && t ? `${a}::${t}` : "";
+  }
+
+  function getDateMonthYear(dateInput) {
+    if (!dateInput) return null;
+    const str = String(dateInput).trim();
+    // Support ISO timestamps ("2026-12-13T...")
+    const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      const y = parseInt(iso[1], 10);
+      const m = parseInt(iso[2], 10) - 1;
+      if (m >= 0 && m < 12) return { month: MONTH_NAMES[m].toLowerCase(), year: y };
+    }
+    // Support SosaSpins log_date ("MM/DD/YY" or "MM/DD/YYYY")
+    const slash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (slash) {
+      const m = parseInt(slash[1], 10) - 1;
+      let y = parseInt(slash[3], 10);
+      if (y < 100) y += 2000;
+      if (m >= 0 && m < 12) return { month: MONTH_NAMES[m].toLowerCase(), year: y };
+    }
+    const ts = Date.parse(str);
+    if (!Number.isNaN(ts)) {
+      const d = new Date(ts);
+      return { month: MONTH_NAMES[d.getMonth()].toLowerCase(), year: d.getFullYear() };
+    }
+    return null;
+  }
+
+  function buildLoggedSpinsLookupForCrates() {
+    const byId = new Map();
+    const byKey = new Map();
+    (loggedSpins || []).forEach((sp) => {
+      if (!sp) return;
+      if (sp.id !== undefined && sp.id !== null) byId.set(String(sp.id), sp);
+      const k = normCrateKey(sp.artist, sp.title);
+      if (k) {
+        const prev = byKey.get(k);
+        const isSingle = String(sp.type || "").trim().toLowerCase() === "single";
+        const prevSingle = prev && String(prev.type || "").trim().toLowerCase() === "single";
+        if (!prev || (isSingle && !prevSingle)) byKey.set(k, sp);
+      }
+    });
+    return { byId, byKey };
+  }
+
+  function resolveCrateSpin(single, lookup) {
+    if (!single) return null;
+    if (single.spin_id !== null && single.spin_id !== undefined && single.spin_id !== "") {
+      const direct = lookup.byId.get(String(single.spin_id));
+      if (direct) return direct;
+    }
+    const k = normCrateKey(single.artist, single.title);
+    return k ? (lookup.byKey.get(k) || null) : null;
+  }
+
+  function getCratesSpunForMonth(monthLower, yearNum) {
+    const targetMonth = String(monthLower || "").toLowerCase();
+    const targetYear = Number(yearNum) || new Date().getFullYear();
+    const lookup = buildLoggedSpinsLookupForCrates();
+    const spun = [];
+
+    for (const single of challengeCrateSingles) {
+      if (!single) continue;
+      const linkedSpin = resolveCrateSpin(single, lookup);
+      let matched = false;
+      let sortTs = 0;
+
+      // Any non-unplayed single triaged in this month counts as Spun
+      if (single.status && single.status !== "unplayed" && single.triaged_at) {
+        const my = getDateMonthYear(single.triaged_at);
+        if (my && my.month === targetMonth && my.year === targetYear) {
+          matched = true;
+          sortTs = Date.parse(single.triaged_at) || 0;
+        }
+      }
+      // Or any single whose matched spin log_date falls in this month
+      if (!matched && linkedSpin && linkedSpin.log_date) {
+        const my = getDateMonthYear(linkedSpin.log_date);
+        if (my && my.month === targetMonth && my.year === targetYear) {
+          matched = true;
+          sortTs = parseLogDate(linkedSpin.log_date) || 0;
+        }
+      }
+
+      if (matched) {
+        spun.push({ single, linkedSpin, sortTs });
+      }
+    }
+
+    spun.sort((a, b) => (b.sortTs - a.sortTs) || (Number(b.single.id) - Number(a.single.id)));
+    return spun;
+  }
+
+  function getUnspunCrateSingles() {
+    const lookup = buildLoggedSpinsLookupForCrates();
+    return challengeCrateSingles.filter((single) => {
+      if (!single) return false;
+      if (single.status && single.status !== "unplayed") return false;
+      return !resolveCrateSpin(single, lookup);
+    });
+  }
+
+  async function loadChallengeCrateData(forceRefresh = false) {
+    if (!sb) return;
+    challengeCrateQuotasMap = { ...readLocalCrateQuotas(), ...challengeCrateQuotasMap };
+
+    const fetchCrates = async () => {
+      const { data, error } = await sb
+        .from("crate_singles")
+        .select("id,artist,title,b_side_title,release_year,cover_url,audio_url,label_color,status,spin_id,triaged_at,notes,genres,descriptors")
+        .order("queued_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    };
+
+    const fetchQuotas = async () => {
+      const { data, error } = await sb
+        .from("challenge_crate_quotas")
+        .select("month,year,quota");
+      if (error) throw error;
+      return data || [];
+    };
+
+    const cacheApi = window.SosaDataCache;
+    const [cratesRes, quotasRes] = await Promise.allSettled([
+      cacheApi
+        ? cacheApi.getOrFetch("crate_singles", fetchCrates, { minTier: "lite", tier: "lite", force: forceRefresh, allowEmpty: true }).then((r) => r.data)
+        : fetchCrates(),
+      fetchQuotas()
+    ]);
+
+    if (cratesRes.status === "fulfilled" && Array.isArray(cratesRes.value)) {
+      challengeCrateSingles = cratesRes.value.map((row) => ({
+        ...row,
+        cover_url: (row.cover_url && typeof normalizeLegacyStorageUrl === "function")
+          ? normalizeLegacyStorageUrl(row.cover_url)
+          : (row.cover_url || "")
+      }));
+      challengeCratesLoaded = true;
+    }
+
+    if (quotasRes.status === "fulfilled" && Array.isArray(quotasRes.value)) {
+      quotasRes.value.forEach((row) => {
+        if (row && row.month && row.year && row.quota) {
+          challengeCrateQuotasMap[getCrateQuotaKey(row.month, row.year)] = Number(row.quota);
+        }
+      });
+      writeLocalCrateQuotas(challengeCrateQuotasMap);
+    }
+
+    if (lastCratesRenderCtx) {
+      renderChallengeCratesCompanion(lastCratesRenderCtx);
+    }
+  }
+
+  function renderChallengeCratesCompanion(ctx) {
+    if (!ctx) return;
+    lastCratesRenderCtx = ctx;
+    const { isMonthlyView, activeMonth: mLower, activeYearNum, displayMonth } = ctx;
+
+    const now = new Date();
+    const curYM = now.getFullYear() * 12 + now.getMonth();
+    const targetMonthIdx = MONTH_NAMES.findIndex((m) => m.toLowerCase() === String(mLower || "").toLowerCase());
+    const targetYM = (Number(activeYearNum) || now.getFullYear()) * 12 + (targetMonthIdx >= 0 ? targetMonthIdx : now.getMonth());
+    const isFutureMonth = targetYM > curYM;
+
+    if (!isMonthlyView || isFutureMonth) {
+      if (crateQuotaProgressRow) crateQuotaProgressRow.style.display = "none";
+      if (challengeCratesStrip) challengeCratesStrip.style.display = "none";
+      return;
+    }
+
+    const quota = getCrateQuotaForMonth(mLower, activeYearNum);
+    const spunEntries = getCratesSpunForMonth(mLower, activeYearNum);
+    const unspunPool = getUnspunCrateSingles();
+    const spunCount = spunEntries.length;
+
+    if (crateQuotaValueEl) crateQuotaValueEl.textContent = String(quota);
+    if (crateQuotaStepper) {
+      crateQuotaStepper.style.display = isAdmin ? "inline-flex" : "none";
+    }
+
+    if (!challengeCratesStrip || !challengeCratesSleevesRow) return;
+    const shouldShowStrip = challengeCratesLoaded && (spunCount > 0 || unspunPool.length > 0 || isAdmin);
+    challengeCratesStrip.style.display = shouldShowStrip ? "block" : "none";
+    if (!shouldShowStrip) return;
+
+    const cleanMonthName = String(displayMonth || mLower || "").replace(/\s+\d{4}$/, "");
+    if (challengeCratesStripTitle) {
+      challengeCratesStripTitle.textContent = `${cleanMonthName} 7" Singles Spun`;
+    }
+    if (challengeCratesStripQuota) {
+      challengeCratesStripQuota.textContent = `(${spunCount} / ${quota} quota)`;
+    }
+    if (challengeSpinRandomCrateBtn) {
+      challengeSpinRandomCrateBtn.disabled = unspunPool.length === 0;
+      challengeSpinRandomCrateBtn.title = unspunPool.length > 0
+        ? `Pull & spin 1 of ${unspunPool.length} unplayed 7" singles`
+        : "All 7\" singles in Crates have been spun!";
+    }
+
+    let html = spunEntries.map(({ single, linkedSpin }, idx) => {
+      const fullCover = single.cover_url || "assets/images/spins/placeholder.png";
+      const thumbCover = typeof getCoverThumbUrl === "function" ? getCoverThumbUrl(fullCover) : fullCover;
+      const lblColor = single.label_color || "#f59e0b";
+      const hasAudio = !!(single.audio_url && /^https?:\/\//i.test(single.audio_url));
+      const ratingNum = linkedSpin && linkedSpin.rating !== null && linkedSpin.rating !== undefined && Number(linkedSpin.rating) > 0
+        ? Number(linkedSpin.rating)
+        : null;
+      const ratingBadge = ratingNum !== null ? ` (${ratingNum.toFixed(1)}★)` : "";
+      const stickerHtml = `<span class="crate-ledge-sticker-spun" aria-hidden="true"><span class="crate-ledge-spun-val">${ratingNum !== null ? `${ratingNum.toFixed(1)}<span class="crate-ledge-spun-star">★</span>` : `<i class='bx bx-check'></i>`}</span></span>`;
+      return `
+        <button type="button" class="crate-strip-sleeve-item" data-crate-spun-idx="${idx}" title="${escapeHtml(single.artist)} — ${escapeHtml(single.title)}${escapeHtml(ratingBadge)}">
+          <div class="crate-strip-art-wrap">
+            <span class="crate-strip-vinyl-peek" style="--vinyl-lbl:${escapeHtml(lblColor)};" aria-hidden="true"></span>
+            <img src="${escapeHtml(thumbCover)}" data-full-src="${escapeHtml(fullCover)}" alt="${escapeHtml(single.title)}" class="crate-strip-cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+            ${stickerHtml}
+            ${hasAudio ? `<span class="crate-strip-play-chip" aria-hidden="true"><i class='bx bx-play'></i></span>` : ""}
+          </div>
+          <span class="crate-strip-title">${escapeHtml(single.title)}</span>
+          <span class="crate-strip-artist">${escapeHtml(single.artist)}</span>
+        </button>
+      `;
+    });
+
+    const itemCards = Array.isArray(html) ? html : [];
+    const remainingSlots = Math.max(0, quota - spunCount);
+    const maxGhostRender = Math.min(remainingSlots, 12);
+    for (let i = 0; i < maxGhostRender; i++) {
+      const slotNum = spunCount + i + 1;
+      itemCards.push(`
+        <div class="crate-strip-ghost-slot" aria-hidden="true">
+          <div class="crate-strip-ghost-box">
+            <i class='bx bx-disc' style="font-size:1.1rem; opacity:0.65;"></i>
+            <span>#${slotNum}</span>
+          </div>
+          <span class="crate-strip-ghost-label">Open slot</span>
+        </div>
+      `);
+    }
+    if (remainingSlots > maxGhostRender) {
+      itemCards.push(`
+        <div class="crate-strip-ghost-slot" aria-hidden="true">
+          <div class="crate-strip-ghost-box">
+            <span>+${remainingSlots - maxGhostRender}</span>
+            <span>more</span>
+          </div>
+          <span class="crate-strip-ghost-label">Quota</span>
+        </div>
+      `);
+    }
+
+    const ROW_SIZE = 10;
+    const rowsHtml = [];
+    for (let i = 0; i < itemCards.length; i += ROW_SIZE) {
+      const slice = itemCards.slice(i, i + ROW_SIZE);
+      rowsHtml.push(`
+        <div class="crate-strip-wall-row">
+          <div class="crate-strip-oak-ledge" aria-hidden="true"></div>
+          <div class="crate-strip-wall-items">${slice.join("")}</div>
+        </div>
+      `);
+    }
+
+    challengeCratesSleevesRow.innerHTML = rowsHtml.join("");
+    challengeCratesSleevesRow._spunEntries = spunEntries;
+  }
+
+  function adjustChallengeCrateQuota(delta) {
+    if (!isAdmin || !lastCratesRenderCtx) return;
+    const { activeMonth: mLower, activeYearNum } = lastCratesRenderCtx;
+    const key = getCrateQuotaKey(mLower, activeYearNum);
+    const current = getCrateQuotaForMonth(mLower, activeYearNum);
+    const next = Math.max(1, Math.min(100, current + delta));
+    if (next === current) return;
+
+    challengeCrateQuotasMap[key] = next;
+    writeLocalCrateQuotas(challengeCrateQuotasMap);
+    renderChallengeCratesCompanion(lastCratesRenderCtx);
+
+    clearTimeout(crateQuotaSaveTimer);
+    crateQuotaSaveTimer = setTimeout(async () => {
+      if (!sb || !isAdmin) return;
+      try {
+        await sb.from("challenge_crate_quotas").upsert(
+          { month: String(mLower).toLowerCase(), year: Number(activeYearNum), quota: next, updated_at: new Date().toISOString() },
+          { onConflict: "month,year" }
+        );
+      } catch (err) {
+        console.warn("challenge_crate_quotas upsert skipped:", err && err.message ? err.message : err);
+      }
+    }, 320);
+  }
+
+  function closeChallengeCrateSpinModal() {
+    if (challengeCrateSpinModal) challengeCrateSpinModal.style.display = "none";
+  }
+
+  async function openChallengeCrateSpinModal(single, linkedSpin) {
+    if (!single || !challengeCrateSpinModal || !challengeCrateSpinBody) return;
+    challengeCrateSpinModal.style.display = "flex";
+    if (challengeCrateSpinTitle) {
+      challengeCrateSpinTitle.innerHTML = `<i class='bx bx-disc' style="color:#f59e0b; margin-right:4px;"></i> ${escapeHtml(single.artist)} &mdash; ${escapeHtml(single.title)}`;
+    }
+
+    let fullSpin = linkedSpin || null;
+    const spinIdToFetch = (linkedSpin && linkedSpin.id) || single.spin_id || null;
+    if (spinIdToFetch && sb) {
+      const k = String(spinIdToFetch);
+      if (challengeCrateSpinCache.has(k)) {
+        fullSpin = challengeCrateSpinCache.get(k);
+      } else {
+        challengeCrateSpinBody.innerHTML = `<div style="padding: 24px; text-align: center; font-size: 0.84rem; color: #64748b; display: flex; align-items: center; justify-content: center; gap: 9px;"><span class="w7-spinner"></span><span>Loading spin details…</span></div>`;
+        try {
+          const { data } = await sb
+            .from("spins")
+            .select("id,artist,title,year,type,cover_url,log_date,rating,rym_rating,runtime,genres,secondary_genres,descriptors,scenes,movements,memo,relisten")
+            .eq("id", Number(spinIdToFetch))
+            .single();
+          if (data) {
+            fullSpin = data;
+            challengeCrateSpinCache.set(k, data);
+          }
+        } catch (_) {}
+      }
+    }
+
+    const cover = single.cover_url || (fullSpin && fullSpin.cover_url) || "assets/images/spins/placeholder.png";
+    const year = single.release_year || (fullSpin && fullSpin.year) || "";
+    const ratingVal = fullSpin && fullSpin.rating ? Number(fullSpin.rating).toFixed(1) : "";
+    const rymVal = (fullSpin && fullSpin.rym_rating) || single.rym_rating ? Number((fullSpin && fullSpin.rym_rating) || single.rym_rating).toFixed(2) : "";
+    const primGenres = safeToArray((fullSpin && fullSpin.genres && fullSpin.genres.length) ? fullSpin.genres : single.genres);
+    const secGenres = safeToArray((fullSpin && fullSpin.secondary_genres && fullSpin.secondary_genres.length) ? fullSpin.secondary_genres : single.secondary_genres);
+    const descs = safeToArray((fullSpin && fullSpin.descriptors && fullSpin.descriptors.length) ? fullSpin.descriptors : single.descriptors);
+    const scenes = safeToArray((fullSpin && fullSpin.scenes && fullSpin.scenes.length) ? fullSpin.scenes : single.scenes);
+    const movements = safeToArray((fullSpin && fullSpin.movements && fullSpin.movements.length) ? fullSpin.movements : single.movements);
+    const rawMemo = (fullSpin && fullSpin.memo) ? String(fullSpin.memo).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim() : String(single.notes || "").trim();
+    const hasAudio = !!(single.audio_url && /^https?:\/\//i.test(single.audio_url));
+
+    challengeCrateSpinBody.innerHTML = `
+      <div class="chal-crate-modal-head">
+        <img src="${escapeHtml(cover)}" alt="${escapeHtml(single.title)}" class="chal-crate-modal-cover" onerror="this.onerror=null;this.src='assets/images/spins/placeholder.png';">
+        <div class="chal-crate-modal-meta">
+          <div class="chal-crate-modal-title">${escapeHtml(single.title)}</div>
+          <div class="chal-crate-modal-artist">${escapeHtml(single.artist)}</div>
+          <div class="chal-crate-modal-sub">
+            ${year ? `<span>${escapeHtml(year)}</span>` : ""}
+            <span>7&quot; Single</span>
+            ${single.b_side_title ? `<span>B-Side: ${escapeHtml(single.b_side_title)}</span>` : ""}
+            ${fullSpin && fullSpin.log_date ? `<span>Logged ${escapeHtml(fullSpin.log_date)}</span>` : ""}
+          </div>
+          ${(ratingVal || rymVal) ? `
+            <div class="chal-crate-modal-rating-row">
+              ${ratingVal ? `<span class="chal-crate-modal-stars">★ ${escapeHtml(ratingVal)}</span>` : ""}
+              ${rymVal ? `<span class="chal-crate-modal-rym">RYM ★ ${escapeHtml(rymVal)}</span>` : ""}
+            </div>
+          ` : ""}
+          ${(primGenres.length || secGenres.length) ? `
+            <div class="chal-crate-modal-pills">
+              ${primGenres.map(g => `<span class="chal-crate-pill is-primary">${escapeHtml(g)}</span>`).join("")}
+              ${secGenres.map(g => `<span class="chal-crate-pill is-secondary">${escapeHtml(g)}</span>`).join("")}
+            </div>
+          ` : ""}
+          ${descs.length ? `
+            <div class="chal-crate-modal-pills is-meta-line">
+              <span class="chal-crate-kicker">descriptors:</span>
+              ${descs.slice(0, 8).map(d => `<span class="chal-crate-pill is-desc">${escapeHtml(d)}</span>`).join("")}
+            </div>
+          ` : ""}
+          ${(scenes.length || movements.length) ? `
+            <div class="chal-crate-modal-pills is-meta-line">
+              ${scenes.length ? `<span class="chal-crate-kicker">scene:</span>${scenes.map(s => `<span class="chal-crate-pill is-scene">${escapeHtml(s)}</span>`).join("")}` : ""}
+              ${movements.length ? `<span class="chal-crate-kicker">movement:</span>${movements.map(m => `<span class="chal-crate-pill is-movement">${escapeHtml(m)}</span>`).join("")}` : ""}
+            </div>
+          ` : ""}
+        </div>
+      </div>
+      ${rawMemo ? `<div class="chal-crate-modal-memo">${escapeHtml(rawMemo)}</div>` : ""}
+      <div class="chal-crate-modal-footer">
+        ${hasAudio ? `<button type="button" class="aero-command-btn crates-strip-amber-btn" id="chalCrateModalPlayBtn"><i class='bx bx-play'></i> Play 7&quot;</button>` : ""}
+        ${fullSpin && fullSpin.id ? `<a href="/sosaspins#spin-row-${encodeURIComponent(fullSpin.id)}" class="aero-command-btn"><i class='bx bx-disc'></i> View Spin</a>` : ""}
+        <a href="/crates" class="aero-command-btn"><i class='bx bx-link-external'></i> Open in Crates</a>
+        <button type="button" class="aero-command-btn" id="chalCrateModalCloseBtn">Close</button>
+      </div>
+    `;
+
+    document.getElementById("chalCrateModalCloseBtn")?.addEventListener("click", closeChallengeCrateSpinModal);
+    document.getElementById("chalCrateModalPlayBtn")?.addEventListener("click", () => {
+      if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playTrack === "function") {
+        window.SosaMiniPlayer.playTrack(single.audio_url, single.title, single.artist, "7\" Crates", cover);
+      }
+    });
+  }
+
+  crateQuotaDecBtn?.addEventListener("click", () => adjustChallengeCrateQuota(-1));
+  crateQuotaIncBtn?.addEventListener("click", () => adjustChallengeCrateQuota(1));
+
+  challengeCratesSleevesRow?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-crate-spun-idx]");
+    if (!btn) return;
+    const idx = parseInt(btn.getAttribute("data-crate-spun-idx"), 10);
+    const list = challengeCratesSleevesRow._spunEntries || [];
+    const entry = list[idx];
+    if (!entry) return;
+    openChallengeCrateSpinModal(entry.single, entry.linkedSpin);
+  });
+
+  challengeSpinRandomCrateBtn?.addEventListener("click", () => {
+    const pool = getUnspunCrateSingles();
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick.audio_url && /^https?:\/\//i.test(pick.audio_url) && window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playTrack === "function") {
+      window.SosaMiniPlayer.playTrack(pick.audio_url, pick.title, pick.artist, "7\" Crates", pick.cover_url || "assets/images/spins/placeholder.png");
+    }
+    openChallengeCrateSpinModal(pick, null);
+  });
+
+  closeChallengeCrateSpinModalBtn?.addEventListener("click", closeChallengeCrateSpinModal);
+  challengeCrateSpinModal?.addEventListener("click", (e) => {
+    if (e.target === challengeCrateSpinModal) closeChallengeCrateSpinModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && challengeCrateSpinModal && challengeCrateSpinModal.style.display === "flex") {
+      closeChallengeCrateSpinModal();
+    }
   });
 
   updateAdminVisibility();

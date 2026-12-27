@@ -77,7 +77,6 @@ sosaspeaks.github.io/
 * **Design Inspiration:** Microsoft Windows 7 / Windows Vista Aero Glass design language.
 * **Iconography:** Authentic Aero system icons and [Boxicons](https://boxicons.com/).
 * **Typography:** [Google Fonts](https://fonts.google.com/) (*Plus Jakarta Sans*, *Cinzel*, *Noto Sans Mono*, *Silkscreen*, *ZCOOL QingKe HuangYou*).
-* **Site Loader:** [Afif13](https://github.com/Afif13/).
 
 ---
 <picture>

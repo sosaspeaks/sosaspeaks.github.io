@@ -1,12 +1,12 @@
-// Phase 1: Download all existing objects verbatim from Supabase Storage ("covers" & "artists").
-// Does NOT resize, compress, or convert formats.
+// Phase 1: Download all existing objects verbatim from Supabase Storage ("covers", "artists", "article-images").
+// Supports nested folders (e.g., article-images/<slug>/<file>) without resizing, compressing, or converting.
 import fs from "node:fs";
 import path from "node:path";
 
 const SB_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
 const SB_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
 const OUT_DIR = path.resolve("r2-migration");
-const BUCKETS = ["covers", "artists"];
+const BUCKETS = ["covers", "artists", "article-images"];
 const CONCURRENCY = 6;
 
 const apiHeaders = {
@@ -15,24 +15,31 @@ const apiHeaders = {
   "Content-Type": "application/json",
 };
 
-async function listBucket(bucket) {
+async function listBucketPrefix(bucket, prefix = "") {
   const files = [];
   let offset = 0;
   while (true) {
     const res = await fetch(`${SB_URL}/storage/v1/object/list/${bucket}`, {
       method: "POST",
       headers: apiHeaders,
-      body: JSON.stringify({ prefix: "", limit: 1000, offset }),
+      body: JSON.stringify({ prefix, limit: 1000, offset }),
     });
-    if (!res.ok) throw new Error(`Failed to list ${bucket}: HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`Failed to list ${bucket}/${prefix}: HTTP ${res.status}`);
     const page = await res.json();
     if (!Array.isArray(page) || page.length === 0) break;
 
     for (const item of page) {
-      if (!item.name || item.name === ".emptyFolderPlaceholder" || !item.metadata?.size) continue;
+      if (!item.name || item.name === ".emptyFolderPlaceholder") continue;
+      const fullName = prefix ? `${prefix}/${item.name}` : item.name;
+      // Folder entries returned by Supabase Storage list API have null id/metadata
+      if (!item.id || !item.metadata || !item.metadata.size) {
+        const nested = await listBucketPrefix(bucket, fullName);
+        files.push(...nested);
+        continue;
+      }
       files.push({
         bucket,
-        name: item.name,
+        name: fullName,
         size: Number(item.metadata.size),
         mimetype: item.metadata.mimetype || null,
       });
@@ -43,16 +50,20 @@ async function listBucket(bucket) {
   return files;
 }
 
+async function listBucket(bucket) {
+  return listBucketPrefix(bucket, "");
+}
+
 async function downloadOne(item) {
-  const destDir = path.join(OUT_DIR, item.bucket);
-  fs.mkdirSync(destDir, { recursive: true });
-  const destPath = path.join(destDir, item.name);
+  const destPath = path.join(OUT_DIR, item.bucket, ...item.name.split("/"));
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
 
   if (fs.existsSync(destPath) && fs.statSync(destPath).size === item.size) {
     return { ...item, destPath, skipped: true };
   }
 
-  const publicUrl = `${SB_URL}/storage/v1/object/public/${item.bucket}/${encodeURIComponent(item.name)}`;
+  const encodedPath = item.name.split("/").map(encodeURIComponent).join("/");
+  const publicUrl = `${SB_URL}/storage/v1/object/public/${item.bucket}/${encodedPath}`;
   let lastErr;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {

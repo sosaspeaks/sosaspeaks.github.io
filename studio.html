@@ -17,10 +17,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Writing Studio — SosaSpeaks</title>
     <meta name="description" content="SosaSpeaks Admin Writing Studio">
-    <link rel="icon" type="favicon" href="assets/images/homepics/Sosa-Icon-V3.png">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261116j">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body class="studio-body">
 
@@ -28,22 +36,30 @@
     <header class="studio-header">
         <div class="studio-nav">
             <div class="studio-nav-left">
-                <a href="index.html" title="Back to SosaSpeaks Home" style="display:inline-flex;align-items:center;text-decoration:none;gap:10px;">
+                <a href="/" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Back to SosaSpeaks Home" style="display:inline-flex;align-items:center;text-decoration:none;gap:10px;">
                     <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks" class="logo-icon">
                     <span class="studio-brand-title">SosaSpeaks</span>
                 </a>
-                <span class="studio-nav-badge">Writing Studio</span>
+                <span id="studioNavBadge" class="studio-nav-badge">Writing Studio</span>
+                <div id="studioModeSwitcher" class="aero-filter-capsule is-compact studio-view-capsule studio-mode-switcher" role="tablist" aria-label="Studio workspace" style="display: none;">
+                    <button type="button" class="filter-item is-active" role="tab" aria-selected="true" data-studio-mode="writing">
+                        <i class="bx bx-edit-alt" aria-hidden="true"></i> Writing
+                    </button>
+                    <button type="button" class="filter-item" role="tab" aria-selected="false" data-studio-mode="invoices">
+                        <i class="bx bx-receipt" aria-hidden="true"></i> Invoices
+                    </button>
+                </div>
             </div>
             <div class="studio-nav-right">
                 <span id="studioUserPill" class="studio-user-pill" style="display: none;">
                     <i class="bx bxs-user-check"></i>
                     <span id="studioUserEmail">admin</span>
                 </span>
-                <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Authentication">
+                <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Authentication" aria-label="Admin Authentication">
                     <img id="adminLockIcon" src="assets/icons/aero/lock_closed.png" alt="Admin Status" class="nav-custom-icon">
                 </button>
-                <a href="sosaspins.html" title="SosaSpins" style="display:inline-flex;align-items:center;">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon" alt="SosaSpins">
+                <a href="/sosaspins" data-nav-tooltip="SosaSpins" aria-label="SosaSpins" style="display:inline-flex;align-items:center;">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon" alt="SosaSpins">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" id="studioThemeToggle" aria-label="Toggle Studio Theme" title="Toggle Studio Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -68,8 +84,8 @@
                     <div class="w7-auth-header-row">
                         <img src="assets/icons/aero/lock_closed.png" alt="Security Lock" class="w7-auth-hero-icon">
                         <div>
-                            <div class="w7-auth-heading">Writing Studio Locked</div>
-                            <div class="w7-auth-subtext">Sign in with your Supabase administrator account to access drafts and publish essays.</div>
+                            <div class="w7-auth-heading">SosaSpeaks Studio Locked</div>
+                            <div class="w7-auth-subtext">Sign in with your SosaSpeaks Studio account to access your workspace.</div>
                         </div>
                     </div>
 
@@ -110,7 +126,7 @@
                     </div>
 
                     <div class="w7-auth-footer">
-                        <a href="index.html" class="aero-command-btn" style="text-decoration:none;">Return Home</a>
+                        <a href="/" class="aero-command-btn" style="text-decoration:none;">Return Home</a>
                         <button type="submit" id="submitAuthBtn" class="aero-command-btn is-primary">
                             <i class="bx bx-log-in"></i> Log On
                         </button>
@@ -126,7 +142,7 @@
             <!-- Window Title Bar -->
             <div class="title-bar">
                 <div class="title-bar-text">
-                    <img src="assets/icons/aero/edit.ico" alt="" class="w7-title-icon">
+                    <img src="assets/icons/aero/edit.png" alt="" class="w7-title-icon">
                     <span>Windows Journal — SosaSpeaks Writing Studio</span>
                     <span id="activeDocStatusBadge" class="status-badge-pill is-draft" style="margin-left:6px;">New Draft</span>
                 </div>
@@ -153,11 +169,14 @@
                     <button type="button" id="unpublishBtn" class="aero-command-btn" style="display: none;" title="Revert to Private Draft">
                         <i class="bx bx-hide"></i> Unpublish
                     </button>
-                    <a id="viewLiveBtn" href="article.html" target="_blank" rel="noopener" class="aero-command-btn" style="display: none;" title="Open in Dynamic Reader">
+                    <a id="viewLiveBtn" href="/article" target="_blank" rel="noopener" class="aero-command-btn" style="display: none;" title="Open in Dynamic Reader">
                         <i class="bx bx-link-external"></i> View Reader
                     </a>
+                    <button type="button" id="openExportStudioBtn" class="aero-command-btn is-export-trigger" title="Open Instagram Story & Social Export Studio">
+                        <i class="bx bx-image"></i> Export story
+                    </button>
                     <button type="button" id="deleteEssayBtn" class="aero-command-btn is-danger" style="display: none;" title="Delete Essay">
-                        <img src="assets/icons/aero/delete-empty.ico" alt=""> Delete
+                        <img src="assets/icons/aero/delete-empty.png" alt=""> Delete
                     </button>
                 </div>
 
@@ -205,7 +224,14 @@
                             <label class="meta-label" for="metaTitle">
                                 <span>Title <small style="font-weight:500;opacity:0.75;">(supports &lt;i&gt;...&lt;/i&gt;)</small></span>
                             </label>
-                            <input type="text" id="metaTitle" class="studio-input" placeholder="e.g. An Argument For Empiricism">
+                            <input type="text" id="metaTitle" class="studio-input" placeholder="e.g. The Architecture of Public Dissent">
+                        </div>
+
+                        <div class="meta-field is-full">
+                            <label class="meta-label" for="metaTitleSubtitle">
+                                <span>Title Subtitle <small style="font-weight:500;opacity:0.75;">(optional, italicized second line under title)</small></span>
+                            </label>
+                            <input type="text" id="metaTitleSubtitle" class="studio-input" placeholder="e.g. A Study of Civic Space in Postwar California">
                         </div>
 
                         <div class="meta-field">
@@ -335,11 +361,11 @@
                         </div>
 
                         <div class="meta-field">
-                            <label class="meta-label" for="metaHeroUrl">
-                                <span>Hero Image URL</span>
+                            <div class="meta-label">
+                                <label for="metaHeroUrl">Hero Image URL</label>
                                 <label for="heroImageFileInput" class="mini-aero-btn" style="cursor:pointer;">Upload</label>
-                                <input type="file" id="heroImageFileInput" accept="image/*" style="display:none;">
-                            </label>
+                                <input type="file" id="heroImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
+                            </div>
                             <input type="text" id="metaHeroUrl" class="studio-input" placeholder="assets/images/featured/...">
                         </div>
 
@@ -372,6 +398,69 @@
                                     </span>
                                 </label>
                             </div>
+                        </div>
+
+                        <!-- Optional Companion Song / Poem Soundtrack (Spin Quick-Pick + Manual) -->
+                        <div class="meta-field is-full">
+                            <details id="companionSongDetails" class="companion-song-details">
+                                <summary class="companion-song-summary">
+                                    <span class="companion-song-summary-left">
+                                        <i class="bx bx-music"></i>
+                                        <span>Companion Song / Poem Soundtrack</span>
+                                        <span id="companionSongBadge" class="companion-song-badge" style="display:none;">Attached</span>
+                                    </span>
+                                    <span class="companion-song-summary-hint">Optional · Pre-load from SosaSpins</span>
+                                </summary>
+                                <div class="companion-song-body">
+                                    <div class="companion-spin-picker">
+                                        <label class="meta-label" for="metaSongSpinSearch">
+                                            <span>Quick-Pick from Logged Spins</span>
+                                            <button type="button" id="clearCompanionSongBtn" class="mini-aero-btn" style="display:none;">Clear Song</button>
+                                        </label>
+                                        <div class="companion-spin-search-wrap">
+                                            <input type="text" id="metaSongSpinSearch" class="studio-input" placeholder="Search a logged track, album, or artist from SosaSpins..." autocomplete="off">
+                                            <div id="metaSongSpinResults" class="companion-spin-results" style="display:none;"></div>
+                                        </div>
+                                    </div>
+
+                                    <div id="metaSongPreviewCard" class="companion-song-preview-card" style="display:none;">
+                                        <img id="metaSongPreviewCover" class="companion-song-preview-cover" src="assets/images/spins/placeholder.png" alt="">
+                                        <div class="companion-song-preview-info">
+                                            <div id="metaSongPreviewTitle" class="companion-song-preview-title"></div>
+                                            <div id="metaSongPreviewSub" class="companion-song-preview-sub"></div>
+                                        </div>
+                                        <span id="metaSongPreviewAudioPill" class="companion-song-audio-pill"></span>
+                                    </div>
+
+                                    <div class="companion-song-fields-grid">
+                                        <div>
+                                            <label class="meta-label" for="metaSongTitle">Song Title</label>
+                                            <input type="text" id="metaSongTitle" class="studio-input" placeholder="e.g. Self Control">
+                                        </div>
+                                        <div>
+                                            <label class="meta-label" for="metaSongArtist">Artist</label>
+                                            <input type="text" id="metaSongArtist" class="studio-input" placeholder="e.g. Frank Ocean">
+                                        </div>
+                                        <div>
+                                            <label class="meta-label" for="metaSongAlbum">Album (opt)</label>
+                                            <input type="text" id="metaSongAlbum" class="studio-input" placeholder="e.g. Blonde">
+                                        </div>
+                                        <div>
+                                            <label class="meta-label" for="metaSongYear">Year (opt)</label>
+                                            <input type="number" id="metaSongYear" class="studio-input" placeholder="2016">
+                                        </div>
+                                        <div class="is-span2">
+                                            <label class="meta-label" for="metaSongAudioUrl">Audio / Stream URL (SoundCloud, YouTube, Bandcamp, MP3)</label>
+                                            <input type="url" id="metaSongAudioUrl" class="studio-input" placeholder="https://...">
+                                        </div>
+                                        <div class="is-span2">
+                                            <label class="meta-label" for="metaSongCoverUrl">Cover Art URL (auto-filled from Spin)</label>
+                                            <input type="url" id="metaSongCoverUrl" class="studio-input" placeholder="https://assets.sosaspeaks.org/covers/...">
+                                        </div>
+                                        <input type="hidden" id="metaSongSpinId" value="">
+                                    </div>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
@@ -447,7 +536,7 @@
                                 <button type="button" class="ribbon-btn" id="uploadInlineImageBtn" title="Upload Image to Supabase &amp; Wrap in Aero Frame">
                                     <i class="bx bx-image-add"></i><span>Image</span>
                                 </button>
-                                <input type="file" id="inlineImageFileInput" accept="image/*" style="display:none;">
+                                <input type="file" id="inlineImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
                                 <button type="button" class="ribbon-btn" id="openAnnotationModalBtn" title="Insert Genius-Style Line Annotation (with optional image)">
                                     <i class="bx bx-comment-detail"></i><span>Annotate</span>
                                 </button>
@@ -546,9 +635,223 @@
                             <i class="bx bx-moon"></i> Preview Dark Mode
                         </button>
                     </div>
-                    <iframe id="livePreviewFrame" title="Live Article Preview"></iframe>
+                    <iframe id="livePreviewFrame" title="Live Article Preview" sandbox="allow-same-origin"></iframe>
                 </section>
 
+            </div>
+        </div>
+    </main>
+
+    <!-- AUTHENTICATED WORKSPACE: SOSASPEAKS STUDIO INVOICE BUILDER -->
+    <main id="invoiceWorkspace" class="studio-workspace invoice-workspace" style="display: none;">
+        <div class="w7-window studio-main-window">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="" class="w7-title-icon">
+                    <span>SosaSpeaks Studio — Commission Invoice Builder</span>
+                    <span id="invoiceHeaderNumBadge" class="status-badge-pill is-published" style="margin-left:6px;font-family:'JetBrains Mono',monospace;">INV-2026-001</span>
+                </div>
+                <div class="title-bar-text" style="font-size:0.75rem;opacity:0.8;">
+                    <span>US Letter · 8.5×11in · 0.5in Margins</span>
+                </div>
+            </div>
+
+            <div class="studio-command-bar">
+                <div class="studio-cmd-group">
+                    <button type="button" id="invNewClientBtn" class="aero-command-btn" title="Reset client & line items while keeping saved payment handles">
+                        <i class="bx bx-user-plus"></i> New Client
+                    </button>
+                    <button type="button" id="invResetAllBtn" class="aero-command-btn" title="Reset all fields and payment handles to generic defaults">
+                        <i class="bx bx-reset"></i> Reset All
+                    </button>
+                    <button type="button" id="invExportPdfBtn" class="aero-command-btn is-primary" title="Export clean US Letter PDF (Ctrl+P)">
+                        <i class="bx bx-printer"></i> Export PDF (Ctrl+P)
+                    </button>
+                </div>
+                <div class="studio-cmd-group">
+                    <span id="invSaveStatusPill" class="studio-save-status">
+                        <i class="bx bx-hdd"></i>
+                        <span id="invSaveStatusText">Saved locally</span>
+                    </span>
+                    <div class="aero-filter-capsule is-compact studio-view-capsule" id="invoiceLayoutCapsule" role="group" aria-label="Invoice layout mode">
+                        <button type="button" class="filter-item is-active" data-inv-layout="split">Split</button>
+                        <button type="button" class="filter-item" data-inv-layout="form">Form</button>
+                        <button type="button" class="filter-item" data-inv-layout="preview">Preview</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="invoiceSplitBody" class="invoice-split-body">
+                <!-- LEFT PANE: Editable Form Controls -->
+                <section class="invoice-editor-pane" aria-label="Invoice fields">
+                    <!-- 1. Invoice Metadata -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-hash"></i> Invoice Metadata</span>
+                        </div>
+                        <div class="inv-form-grid">
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invNumber">Invoice Number</label>
+                                <input type="text" id="invNumber" class="studio-input inv-form-mono-input" placeholder="INV-2026-001">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invIssueDate">Issue Date</label>
+                                <input type="date" id="invIssueDate" class="studio-input inv-form-mono-input">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invDueDate">Due Date</label>
+                                <input type="date" id="invDueDate" class="studio-input inv-form-mono-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Billed To / Client -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-user"></i> Billed To</span>
+                        </div>
+                        <div class="inv-form-grid">
+                            <div class="meta-field">
+                                <label class="meta-label" for="invClientName">Client Name</label>
+                                <input type="text" id="invClientName" class="studio-input" placeholder="Client Name">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invClientDomain">Website / Brand</label>
+                                <input type="text" id="invClientDomain" class="studio-input inv-form-mono-input" placeholder="clientdomain.com">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invClientEmail">Client Email (optional)</label>
+                                <input type="email" id="invClientEmail" class="studio-input" placeholder="client@example.com">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invProjectSummary">Project Scope</label>
+                                <input type="text" id="invProjectSummary" class="studio-input" placeholder="Web Design & Static Prototype Build">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Itemized Line Items -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-list-ul"></i> Line Items &amp; Discounts</span>
+                        </div>
+                        <div id="invItemsList" class="inv-items-list">
+                            <!-- Dynamically populated by studio-invoice.js -->
+                        </div>
+                        <div class="inv-item-actions-bar">
+                            <button type="button" id="invAddItemBtn" class="mini-aero-btn">
+                                <i class="bx bx-plus"></i> Add Line Item
+                            </button>
+                            <button type="button" id="invAddDiscountBtn" class="mini-aero-btn">
+                                <i class="bx bx-purchase-tag"></i> Add Discount
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Payment Schedule Breakdown -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-calendar-check"></i> Payment Schedule</span>
+                            <label class="inv-toggle-label">
+                                <input type="checkbox" id="invScheduleEnabled" checked>
+                                Show Box
+                            </label>
+                        </div>
+                        <div id="invScheduleFields" class="inv-form-grid">
+                            <div class="meta-field">
+                                <label class="meta-label" for="invDepositPct">Deposit Split (%)</label>
+                                <input type="number" id="invDepositPct" class="studio-input inv-form-mono-input" min="0" max="100" step="5" value="50">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label">Balance Split (%)</label>
+                                <input type="text" id="invBalancePctReadout" class="studio-input inv-form-mono-input" value="50%" readonly>
+                            </div>
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invDepositLabel">Deposit Milestone Label</label>
+                                <input type="text" id="invDepositLabel" class="studio-input" placeholder="Deposit Due Upon Kickoff">
+                            </div>
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invBalanceLabel">Final Milestone Label</label>
+                                <input type="text" id="invBalanceLabel" class="studio-input" placeholder="Balance Due Upon Launch">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Optional Ongoing Maintenance Note -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-wrench"></i> Post-Launch Care Note</span>
+                            <label class="inv-toggle-label">
+                                <input type="checkbox" id="invMaintEnabled" checked>
+                                Show Note
+                            </label>
+                        </div>
+                        <div id="invMaintFields" class="inv-form-grid">
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invMaintSelectedOption">Checkbox State</label>
+                                <select id="invMaintSelectedOption" class="studio-input">
+                                    <option value="none">Leave Unchecked (Client Selects)</option>
+                                    <option value="retainer">Pre-Check Monthly Care Retainer</option>
+                                    <option value="hourly">Pre-Check Pay-As-You-Go</option>
+                                </select>
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invMaintRetainerRate">Care Retainer Rate</label>
+                                <input type="text" id="invMaintRetainerRate" class="studio-input inv-form-mono-input" placeholder="$35.00/mo">
+                            </div>
+                            <div class="meta-field">
+                                <label class="meta-label" for="invMaintHourlyRate">Pay-As-You-Go Rate</label>
+                                <input type="text" id="invMaintHourlyRate" class="studio-input inv-form-mono-input" placeholder="$30.00/hr">
+                            </div>
+                            <div class="meta-field is-full">
+                                <label class="meta-label" for="invMaintRetainerDetails">Retainer Scope</label>
+                                <input type="text" id="invMaintRetainerDetails" class="studio-input" placeholder="minor content updates, backups, uptime checks">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 6. Payment Methods & Footer -->
+                    <div class="inv-form-card">
+                        <div class="inv-form-card-header">
+                            <span class="inv-form-card-title"><i class="bx bx-credit-card"></i> Payment Methods &amp; Footer</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <div class="inv-handle-row">
+                                <input type="checkbox" id="invShowZelle" checked aria-label="Show Zelle">
+                                <label class="inv-handle-label" for="invZelle">Zelle</label>
+                                <input type="text" id="invZelle" class="studio-input inv-form-mono-input" placeholder="phone or email">
+                            </div>
+                            <div class="inv-handle-row">
+                                <input type="checkbox" id="invShowVenmo" checked aria-label="Show Venmo">
+                                <label class="inv-handle-label" for="invVenmo">Venmo</label>
+                                <input type="text" id="invVenmo" class="studio-input inv-form-mono-input" placeholder="@handle">
+                            </div>
+                            <div class="inv-handle-row">
+                                <input type="checkbox" id="invShowCashApp" checked aria-label="Show Cash App">
+                                <label class="inv-handle-label" for="invCashApp">Cash App</label>
+                                <input type="text" id="invCashApp" class="studio-input inv-form-mono-input" placeholder="$cashtag">
+                            </div>
+                            <p class="inv-editor-hint">Payment handles are saved only in this browser's localStorage and survive "New Client" resets.</p>
+                            <div class="meta-field" style="margin-top:4px;">
+                                <label class="meta-label" for="invFooterNote">Closing Line</label>
+                                <input type="text" id="invFooterNote" class="studio-input" placeholder="Thank you for working with SosaSpeaks Studio.">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- RIGHT PANE: Live US Letter Paper Preview -->
+                <section class="invoice-preview-pane" aria-label="Live US Letter invoice preview">
+                    <div class="invoice-preview-toolbar">
+                        <span><i class="bx bx-file"></i> Live US Letter Preview</span>
+                        <span class="invoice-preview-spec-tag" id="invScaleIndicator">8.5 × 11 in · 100%</span>
+                    </div>
+                    <div id="invoicePreviewScroll" class="invoice-preview-scroll">
+                        <div id="invoicePaperScaleWrap" class="invoice-paper-scale-wrap">
+                            <article id="invoiceSheet" class="invoice-sheet" aria-label="Invoice Document"></article>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     </main>
@@ -558,13 +861,13 @@
         <div class="w7-window w7-auth-window">
             <div class="title-bar">
                 <div class="title-bar-text">
-                    <img src="assets/icons/aero/delete-full.ico" alt="" class="w7-title-icon">
+                    <img src="assets/icons/aero/delete-full.png" alt="" class="w7-title-icon">
                     <span>Confirm Permanent Delete</span>
                 </div>
             </div>
             <div class="window-body">
                 <div class="w7-auth-header-row">
-                    <img src="assets/icons/aero/delete-full.ico" alt="" class="w7-auth-hero-icon">
+                    <img src="assets/icons/aero/delete-full.png" alt="" class="w7-auth-hero-icon">
                     <div>
                         <div class="w7-auth-heading">Delete this essay?</div>
                         <div class="w7-auth-subtext" id="deleteConfirmMessage">This will permanently remove the article from Supabase.</div>
@@ -583,7 +886,7 @@
         <div class="w7-window w7-auth-window" style="max-width: 480px;">
             <div class="title-bar">
                 <div class="title-bar-text">
-                    <img src="assets/icons/aero/edit.ico" alt="" class="w7-title-icon">
+                    <img src="assets/icons/aero/edit.png" alt="" class="w7-title-icon">
                     <span>Insert Line Annotation</span>
                 </div>
             </div>
@@ -598,11 +901,11 @@
                         <textarea id="annotNoteInput" class="studio-input" rows="4" style="resize:vertical;font-family:inherit;line-height:1.45;" placeholder="What inspired this line, memory, or reference..."></textarea>
                     </div>
                     <div class="meta-field">
-                        <label class="meta-label" for="annotImageUrlInput">
-                            <span>Optional Image URL (or multiple separated by comma)</span>
+                        <div class="meta-label">
+                            <label for="annotImageUrlInput">Optional Image URL (or multiple separated by comma)</label>
                             <label for="annotImageFileInput" class="mini-aero-btn" style="cursor:pointer;">Upload</label>
-                            <input type="file" id="annotImageFileInput" accept="image/*" style="display:none;">
-                        </label>
+                            <input type="file" id="annotImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
+                        </div>
                         <input type="text" id="annotImageUrlInput" class="studio-input" placeholder="https://... (optional)">
                     </div>
                     <div class="meta-field">
@@ -618,10 +921,191 @@
         </div>
     </div>
 
+    <!-- Article Export Studio Modal (Instagram Story / Feed / Square) -->
+    <div id="articleExportModal" class="studio-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="articleExportModalTitle">
+        <div class="w7-window export-studio-window article-export-window">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <i class="bx bx-image" aria-hidden="true" style="color:#059669;font-size:1.05rem;"></i>
+                    <span id="articleExportModalTitle">Article Export Studio</span>
+                    <span id="articleExportSubtitle" class="article-export-title-sub">unsaved-essay · Standard essay</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeArticleExportBtn" class="is-close" aria-label="Close Article Export Studio"></button>
+                </div>
+            </div>
+
+            <div class="window-body article-export-body">
+                <div class="article-export-workspace">
+                    <!-- Left Inspector Rail -->
+                    <aside class="article-export-inspector" aria-label="Export controls">
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <span class="ae-label">Aspect format</span>
+                                <span id="aeFormatDimHint" class="ae-hint">1080 × 1920 px</span>
+                            </div>
+                            <div class="export-segmented ae-seg-3" role="group" aria-label="Aspect format">
+                                <button type="button" class="export-seg-btn is-active" data-ae-format="story">Story 9:16</button>
+                                <button type="button" class="export-seg-btn" data-ae-format="post">Post 4:5</button>
+                                <button type="button" class="export-seg-btn" data-ae-format="square">Square 1:1</button>
+                            </div>
+                        </div>
+
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <span class="ae-label">Visual theme</span>
+                                <span class="ae-hint">5 themes</span>
+                            </div>
+                            <div class="ae-theme-grid" role="group" aria-label="Visual theme">
+                                <button type="button" class="ae-theme-card is-active" data-ae-theme="editorial">
+                                    <span class="ae-swatch is-editorial" aria-hidden="true"></span>
+                                    <span>Editorial Print</span>
+                                </button>
+                                <button type="button" class="ae-theme-card" data-ae-theme="aero">
+                                    <span class="ae-swatch is-aero" aria-hidden="true"></span>
+                                    <span>Aero Glass</span>
+                                </button>
+                                <button type="button" class="ae-theme-card" data-ae-theme="chapbook">
+                                    <span class="ae-swatch is-chapbook" aria-hidden="true"></span>
+                                    <span>Chapbook</span>
+                                </button>
+                                <button type="button" class="ae-theme-card" data-ae-theme="obsidian">
+                                    <span class="ae-swatch is-obsidian" aria-hidden="true"></span>
+                                    <span>Obsidian</span>
+                                </button>
+                                <button type="button" class="ae-theme-card is-full-row" data-ae-theme="terminal">
+                                    <span class="ae-swatch is-terminal" aria-hidden="true"></span>
+                                    <span>Retro CRT</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <span class="ae-label">Card layout</span>
+                                <span class="ae-hint">Auto from post type</span>
+                            </div>
+                            <div class="export-segmented ae-seg-4" role="group" aria-label="Card layout">
+                                <button type="button" class="export-seg-btn is-active" data-ae-layout="essay">Essay</button>
+                                <button type="button" class="export-seg-btn" data-ae-layout="poetry">Poetry</button>
+                                <button type="button" class="export-seg-btn" data-ae-layout="study">Study</button>
+                                <button type="button" class="export-seg-btn" data-ae-layout="minimal">Minimal</button>
+                            </div>
+                        </div>
+
+                        <div class="ae-ctrl-group">
+                            <div class="ae-label-row">
+                                <label class="ae-label" for="aeExcerptInput">Featured excerpt</label>
+                                <span class="ae-hint">Auto-extracted</span>
+                            </div>
+                            <div class="ae-chip-row" role="group" aria-label="Excerpt source">
+                                <button type="button" class="ae-source-chip is-active" data-ae-excerpt-src="subtitle">Subtitle</button>
+                                <button type="button" class="ae-source-chip" data-ae-excerpt-src="quote1">Quote #1</button>
+                                <button type="button" class="ae-source-chip" data-ae-excerpt-src="opening">Opening lines</button>
+                                <button type="button" class="ae-source-chip" data-ae-excerpt-src="none">None</button>
+                            </div>
+                            <textarea id="aeExcerptInput" class="ae-excerpt-input" rows="4" placeholder="Write or paste a pull-quote or stanza..."></textarea>
+                        </div>
+
+                        <div class="ae-toggle-list">
+                            <label class="ae-toggle-row" for="aeUseHeroTint">
+                                <span>Use article hero tint</span>
+                                <input type="checkbox" id="aeUseHeroTint" class="ae-switch-input" checked>
+                            </label>
+                            <label class="ae-toggle-row" for="aeShowSafeZone">
+                                <span>Show Instagram safe-zone guide</span>
+                                <input type="checkbox" id="aeShowSafeZone" class="ae-switch-input" checked>
+                            </label>
+                            <label class="ae-toggle-row" for="aeShowMeta">
+                                <span>Show read time &amp; date</span>
+                                <input type="checkbox" id="aeShowMeta" class="ae-switch-input" checked>
+                            </label>
+                        </div>
+
+                        <details class="ae-more-details">
+                            <summary class="ae-more-summary">
+                                <span>More options (kicker, CTA, crop)</span>
+                                <i class="bx bx-chevron-down" aria-hidden="true"></i>
+                            </summary>
+                            <div class="ae-more-body">
+                                <div class="ae-more-field">
+                                    <label class="ae-sub-label" for="aeCustomKicker">Custom kicker</label>
+                                    <input type="text" id="aeCustomKicker" class="studio-input" placeholder="Auto (e.g. NEW ESSAY · ETHICS)">
+                                </div>
+                                <div class="ae-more-field">
+                                    <label class="ae-sub-label" for="aeCustomCta">Footer CTA line</label>
+                                    <input type="text" id="aeCustomCta" class="studio-input" placeholder="Auto (e.g. READ AT SOSASPEAKS.ORG →)">
+                                </div>
+                                <div class="ae-more-field">
+                                    <span class="ae-sub-label">Photo vertical crop</span>
+                                    <div class="export-segmented ae-seg-3" role="group" aria-label="Photo vertical crop">
+                                        <button type="button" class="export-seg-btn" data-ae-focal="top">Top</button>
+                                        <button type="button" class="export-seg-btn is-active" data-ae-focal="center">Center</button>
+                                        <button type="button" class="export-seg-btn" data-ae-focal="bottom">Bottom</button>
+                                    </div>
+                                </div>
+                                <label class="ae-toggle-row" for="aeShowRating">
+                                    <span>Show star rating (when set)</span>
+                                    <input type="checkbox" id="aeShowRating" class="ae-switch-input" checked>
+                                </label>
+                            </div>
+                        </details>
+                    </aside>
+
+                    <!-- Right Live Canvas Preview Stage -->
+                    <section class="article-export-stage-wrap" aria-label="Live export preview">
+                        <div id="articleExportStage" class="export-canvas-stage article-export-stage">
+                            <div class="article-export-canvas-box">
+                                <canvas id="articleExportCanvas" class="export-preview-canvas"></canvas>
+                                <div id="aeSafeZoneOverlay" class="ae-safe-zone-overlay" aria-hidden="true">
+                                    <div class="ae-safe-top"><span>IG header safe zone</span></div>
+                                    <div class="ae-safe-bottom"><span class="ae-sticker-pill">IG LINK STICKER ZONE</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="export-zoom-hud" role="toolbar" aria-label="Preview zoom controls">
+                            <button type="button" id="aeZoomFitBtn" class="export-zoom-btn is-active">Fit</button>
+                            <button type="button" id="aeZoom100Btn" class="export-zoom-btn">100%</button>
+                            <span class="export-zoom-sep" aria-hidden="true"></span>
+                            <button type="button" id="aeZoomOutBtn" class="export-zoom-btn" aria-label="Zoom out">−</button>
+                            <span id="aeZoomReadout" class="export-zoom-readout">Fit</span>
+                            <button type="button" id="aeZoomInBtn" class="export-zoom-btn" aria-label="Zoom in">+</button>
+                            <span class="export-zoom-sep" aria-hidden="true"></span>
+                            <span id="aeResolutionReadout" class="ae-res-readout">1080 × 1920 PNG</span>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="article-export-footer">
+                    <span id="aeStatusText" class="ae-footer-meta">Rendered client-side via Canvas 2D · Zero server upload</span>
+                    <div class="ae-footer-actions">
+                        <button type="button" id="aeOpenTabBtn" class="aero-command-btn">
+                            <i class="bx bx-link-external" aria-hidden="true"></i> Open in tab
+                        </button>
+                        <button type="button" id="aeCopyBtn" class="aero-command-btn">
+                            <i class="bx bx-copy" aria-hidden="true"></i> Copy image
+                        </button>
+                        <button type="button" id="aeDownloadBtn" class="aero-command-btn is-primary">
+                            <i class="bx bx-download" aria-hidden="true"></i> Download PNG
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/studio.js?v=20261116i"></script>
-    <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
+    <script src="assets/js/site-config.js?v=20261206a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+    <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
+    <script src="assets/js/studio.js?v=20261225b"></script>
+    <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
+    <script src="assets/js/studio-invoice.js?v=20261207f"></script>
+    <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
+    <script src="assets/js/aero-select.js?v=20261219a" defer></script>
 </body>
 </html>

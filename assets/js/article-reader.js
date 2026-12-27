@@ -7,7 +7,9 @@
 
   const sb =
     window.supabaseClient ||
-    (window.supabase && window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    (typeof window.createSosaSupabaseClient === "function"
+      ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : window.supabase && window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
 
   if (sb && !window.supabaseClient) {
     window.supabaseClient = sb;
@@ -86,9 +88,29 @@
     return (tmp.textContent || tmp.innerText || "").trim();
   }
 
+  const R2_PUBLIC_BASE = "https://assets.sosaspeaks.org";
+  const LEGACY_STORAGE_PREFIX =
+    "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+
+  function normalizeLegacyStorageUrl(url) {
+    if (!url) return "";
+    const raw = String(url).trim();
+    if (raw.startsWith(LEGACY_STORAGE_PREFIX)) {
+      const rest = raw.slice(LEGACY_STORAGE_PREFIX.length);
+      if (
+        rest.startsWith("covers/") ||
+        rest.startsWith("artists/") ||
+        rest.startsWith("article-images/")
+      ) {
+        return `${R2_PUBLIC_BASE}/${rest}`;
+      }
+    }
+    return raw;
+  }
+
   function normalizeAssetPath(url) {
     if (!url) return "";
-    const trimmed = String(url).trim();
+    const trimmed = normalizeLegacyStorageUrl(url);
     if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
     return trimmed
       .replace(/^(\.\.\/)+assets\//i, "assets/")
@@ -97,10 +119,15 @@
 
   function normalizeBodyHtmlAssets(html) {
     if (!html) return "";
-    return String(html).replace(
-      /(src|href)=["']((?:\.\.\/)+|\/)?assets\//gi,
-      '$1="assets/'
-    );
+    return String(html)
+      .replace(
+        /https:\/\/gxgfuomkjrhixcjfvhvj\.supabase\.co\/storage\/v1\/object\/public\/(covers|artists|article-images)\//gi,
+        `${R2_PUBLIC_BASE}/$1/`
+      )
+      .replace(
+        /(src|href)=["']((?:\.\.\/)+|\/)?assets\//gi,
+        '$1="assets/'
+      );
   }
 
   function preservePoetryLeadingSpaces(line) {
@@ -351,34 +378,41 @@
   function showErrorWindow({ title, heading, message, isAdmin = false, slug = "" }) {
     document.title = `${heading} — SosaSpeaks`;
     if (statusTitleText) statusTitleText.textContent = title || "SosaSpeaks Archive — Error";
-    if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/close.ico";
-    if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/close.ico";
+    if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/close.png";
+    if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/close.png";
     if (statusHeading) statusHeading.textContent = heading || "Article Not Found";
     if (statusCopy) statusCopy.textContent = message || "This article could not be loaded.";
     if (statusProgressTrack) statusProgressTrack.style.display = "none";
     if (statusFooter) statusFooter.style.display = "flex";
     if (statusStudioBtn && isAdmin) {
       statusStudioBtn.style.display = "inline-flex";
-      statusStudioBtn.href = slug ? `studio.html?slug=${encodeURIComponent(slug)}` : "studio.html";
+      statusStudioBtn.href = slug ? `/studio?slug=${encodeURIComponent(slug)}` : "/studio";
     }
     if (statusStage) statusStage.style.display = "flex";
     if (articleRoot) articleRoot.style.display = "none";
   }
 
   function buildAuthorsMarkup(authorsRaw) {
+    const siteCfg = window.SOSA_SITE_CONFIG;
+    const defaultAvatar = siteCfg?.DEFAULT_AUTHOR_AVATAR || "assets/images/authors/sosaicon2.jpg";
     let authors = Array.isArray(authorsRaw) ? authorsRaw : [];
     if (authors.length === 0) {
-      authors = [{ name: "Sosa", avatar_url: "assets/images/authors/sosaicon1.png" }];
+      authors = [{ name: "Sosa", avatar_url: defaultAvatar }];
     }
 
     const avatarsHtml = authors
       .map((a) => {
-        const avatar = normalizeAssetPath(a.avatar_url || "assets/images/authors/sosaicon1.png");
-        const name = escapeHtml(a.name || "Sosa");
+        const rawName = a.name || "Sosa";
+        const resolved =
+          siteCfg && typeof siteCfg.resolveAuthorAvatar === "function"
+            ? siteCfg.resolveAuthorAvatar(rawName, a.avatar_url)
+            : a.avatar_url || defaultAvatar;
+        const avatar = normalizeAssetPath(resolved || defaultAvatar);
+        const name = escapeHtml(rawName);
         return `
           <div class="profile-img-frame">
             <div class="aero-glare"></div>
-            <img src="${escapeHtml(avatar)}" alt="${name}" class="profile-img">
+            <img src="${escapeHtml(avatar)}" alt="${name}" class="profile-img" data-author-avatar="${name}">
           </div>
         `;
       })
@@ -444,13 +478,21 @@
         : "";
 
     const heroUrl = normalizeAssetPath(article.hero_image_url);
+    const isCorsOrigin =
+      window.location &&
+      (window.location.origin === "https://sosaspeaks.org" ||
+        window.location.origin === "https://sosaspeaks.github.io");
+    const heroCrossOrigin =
+      isCorsOrigin && /^https:\/\/assets\.sosaspeaks\.org\//i.test(heroUrl)
+        ? ' crossorigin="anonymous"'
+        : "";
     const heroCaption = (article.hero_image_caption || "").trim();
     const heroOrigCls = article.hero_original_dimensions ? " is-original-hero" : "";
     const heroHtml = heroUrl
       ? `
         <div class="post-image-wrapper aero-media-window is-hero-window${heroOrigCls}${heroCaption ? " has-caption" : ""}" data-aero-enhanced="1">
           <div class="aero-media-viewport">
-            <img src="${escapeHtml(heroUrl)}" alt="${escapeHtml(stripHtml(article.title))}" class="header-img">
+            <img src="${escapeHtml(heroUrl)}" alt="${escapeHtml(stripHtml(article.title))}" class="header-img"${heroCrossOrigin}>
           </div>
           ${
             heroCaption
@@ -464,10 +506,17 @@
       `
       : "";
 
+    const titleSubHtml = article.title_subtitle
+      ? sanitizeInlineTitle(article.title_subtitle)
+      : "";
+
     headerSection.innerHTML = `
       <div class="header-content post-container">
-        <a href="index.html" class="back-home">Back To Home</a>
-        <h1 class="header-title">${sanitizeInlineTitle(article.title)}</h1>
+        <a href="/" class="back-home">Back To Home</a>
+        <h1 class="header-title${titleSubHtml ? " has-title-subtitle" : ""}">
+          <span class="header-title-main">${sanitizeInlineTitle(article.title)}</span>
+          ${titleSubHtml ? `<span class="header-title-sub">${titleSubHtml}</span>` : ""}
+        </h1>
         ${dateStr ? `<h2 class="post-date">${escapeHtml(dateStr)}</h2>` : ""}
         ${
           article.subtitle
@@ -507,6 +556,14 @@
     const album = escapeHtml(article.study_album || stripHtml(article.title));
     const year = article.study_year ? `(${escapeHtml(article.study_year)})` : "";
     const coverUrl = normalizeAssetPath(article.hero_image_url || "assets/images/spins/placeholder.png");
+    const isCorsOrigin =
+      window.location &&
+      (window.location.origin === "https://sosaspeaks.org" ||
+        window.location.origin === "https://sosaspeaks.github.io");
+    const coverCrossOrigin =
+      isCorsOrigin && /^https:\/\/assets\.sosaspeaks\.org\//i.test(coverUrl)
+        ? ' crossorigin="anonymous"'
+        : "";
     const dateStr = formatDisplayDate(article.published_at || article.created_at);
     const categories = Array.isArray(article.categories) && article.categories.length > 0
       ? article.categories
@@ -522,7 +579,7 @@
 
     headerSection.innerHTML = `
       <div class="header-content post-container">
-        <a href="index.html" class="back-home">Back To Home</a>
+        <a href="/" class="back-home">Back To Home</a>
         <div class="study-series-badge">A Sosa Study</div>
         <div class="study-subheading-wrap">
           <h2 class="post-subheading study-subheading-artist" id="studySubheadingArtist">${artist}</h2>
@@ -533,7 +590,7 @@
         <div class="study-cover-frame">
           <div class="study-cover-stage">
             <div class="study-cover-sleeve">
-              <img src="${escapeHtml(coverUrl)}" alt="${artist} — ${album}" class="study-album-cover" id="studyCoverImg">
+              <img src="${escapeHtml(coverUrl)}" alt="${artist} — ${album}" class="study-album-cover" id="studyCoverImg"${coverCrossOrigin}>
               <div class="study-cover-gloss"></div>
             </div>
             <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('${escapeHtml(coverUrl)}');"></div>
@@ -545,7 +602,9 @@
           <div id="studyPrimaryGenres" class="study-genre-row primary-genres-row"></div>
           <div id="studySecondaryGenres" class="study-genre-row secondary-genres-row"></div>
           <div id="studyDescriptors" class="study-desc-row"></div>
+          <div id="studyContextSlot" class="study-context-row"></div>
           <div id="studyFavTracksSlot" class="study-fav-tracks-row"></div>
+          <div id="studyTrackRatingsSlot" class="study-track-ratings-wrap"></div>
         </div>
 
         <div class="article-metadata-row">
@@ -573,6 +632,86 @@
     `;
   }
 
+  function mountCompanionSoundtrackBar(container, rawSong) {
+    if (!container || !rawSong || typeof rawSong !== "object") return;
+    const title = String(rawSong.title || "").trim();
+    const artist = String(rawSong.artist || "").trim();
+    const album = String(rawSong.album || "").trim();
+    const year = rawSong.year ? String(rawSong.year).trim() : "";
+    const coverUrl = rawSong.cover_url
+      ? normalizeAssetPath(rawSong.cover_url)
+      : "assets/images/spins/placeholder.png";
+    const audioUrl = String(rawSong.audio_url || "").trim();
+    const spinId = rawSong.spin_id ? parseInt(rawSong.spin_id, 10) : null;
+
+    if (!title && !artist) return;
+
+    const albumLabel = album ? (year ? `${album} (${year})` : album) : year;
+    const metaText = [artist, albumLabel].filter(Boolean).join(" — ");
+    const spinHref = Number.isFinite(spinId)
+      ? (window.SosaCleanUrls && typeof window.SosaCleanUrls.resolvePageUrl === "function"
+          ? window.SosaCleanUrls.resolvePageUrl(`/sosaspins?highlight=${encodeURIComponent(spinId)}`)
+          : `/sosaspins?highlight=${encodeURIComponent(spinId)}`)
+      : "";
+
+    const aside = document.createElement("aside");
+    aside.className = "poem-soundtrack-bar";
+    aside.setAttribute("aria-label", "Companion Soundtrack");
+
+    const coverEl = spinHref
+      ? `<a href="${escapeHtml(spinHref)}" class="poem-soundtrack-cover-link" title="View in SosaSpins"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(album || title)}" class="poem-soundtrack-cover" loading="lazy" decoding="async"></a>`
+      : `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(album || title)}" class="poem-soundtrack-cover" loading="lazy" decoding="async">`;
+
+    const metaEl = spinHref
+      ? `<a href="${escapeHtml(spinHref)}" class="poem-soundtrack-meta is-link" title="Open logged spin in SosaSpins">${escapeHtml(metaText)}</a>`
+      : `<div class="poem-soundtrack-meta">${escapeHtml(metaText)}</div>`;
+
+    aside.innerHTML = `
+      ${coverEl}
+      <div class="poem-soundtrack-info">
+        <div class="poem-soundtrack-eyebrow">ACCOMPANIMENT &middot; PLAY WHILE READING</div>
+        <div class="poem-soundtrack-title">${escapeHtml(title || "Companion Track")}</div>
+        ${metaEl}
+      </div>
+      ${
+        audioUrl
+          ? `<button type="button" class="poem-soundtrack-btn" aria-label="Listen to ${escapeHtml(title || "companion track")}">
+               <i class="bx bx-play" aria-hidden="true"></i>
+               <span>Listen</span>
+             </button>`
+          : (spinHref
+              ? `<a href="${escapeHtml(spinHref)}" class="poem-soundtrack-btn is-secondary"><span>View Spin</span></a>`
+              : "")
+      }
+    `;
+
+    const listenBtn = aside.querySelector(".poem-soundtrack-btn[type='button']");
+    if (listenBtn && audioUrl) {
+      listenBtn.addEventListener("click", async () => {
+        try {
+          if (typeof window.SosaMiniPlayer === "undefined" && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
+            await Promise.all([
+              window.SosaShared.loadStylesheetOnce("assets/css/miniplayer.css?v=20261129d"),
+              window.SosaShared.loadScriptOnce("assets/js/miniplayer.js?v=20261208a")
+            ]);
+            window.SosaShared.loadScriptOnce("assets/js/miniplayer-drag.js?v=20261123a").catch(() => {});
+          }
+          if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.play === "function") {
+            window.SosaMiniPlayer.play(audioUrl, title || "Companion Track", artist, album, coverUrl);
+          } else if (typeof window.playAudioTrack === "function") {
+            window.playAudioTrack(audioUrl, title || "Companion Track", artist, album, coverUrl);
+          }
+          aside.classList.add("is-playing");
+          listenBtn.innerHTML = `<i class="bx bx-volume-full" aria-hidden="true"></i><span>Playing</span>`;
+        } catch (err) {
+          console.warn("Could not play companion soundtrack:", err);
+        }
+      });
+    }
+
+    container.insertBefore(aside, container.firstChild);
+  }
+
   // --- MAIN EXECUTION ---
   if (!sb) {
     showErrorWindow({
@@ -586,7 +725,10 @@
   let isAdmin = false;
   try {
     const { data: { session } } = await sb.auth.getSession();
-    isAdmin = !!session;
+    isAdmin =
+      typeof window.sosaIsFullAdminSession === "function"
+        ? window.sosaIsFullAdminSession(session)
+        : !!session;
   } catch (e) {
     isAdmin = false;
   }
@@ -642,7 +784,7 @@
       if (editInStudioLink) {
         if (isAdmin) {
           editInStudioLink.style.display = "inline-flex";
-          editInStudioLink.href = `studio.html?slug=${encodeURIComponent(article.slug)}`;
+          editInStudioLink.href = `/studio?slug=${encodeURIComponent(article.slug)}`;
         } else {
           editInStudioLink.style.display = "none";
         }
@@ -651,9 +793,26 @@
 
     const isStudy = article.post_type === "sosa-study";
     const isPoetry = article.post_type === "poetry";
+    const hasCompanionAudio = !!(article.companion_song && article.companion_song.audio_url);
+    const needsMiniPlayer =
+      isStudy ||
+      hasCompanionAudio ||
+      /video-embed|song-embed-link|playAudioTrack|<video\b|<audio\b/i.test(article.body_html || "");
+
+    if (needsMiniPlayer && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
+      try {
+        await Promise.all([
+          window.SosaShared.loadStylesheetOnce("assets/css/miniplayer.css?v=20261129d"),
+          window.SosaShared.loadScriptOnce("assets/js/miniplayer.js?v=20261208a")
+        ]);
+        window.SosaShared.loadScriptOnce("assets/js/miniplayer-drag.js?v=20261123a").catch(() => {});
+      } catch (mpErr) {
+        console.warn("Could not lazy-load miniplayer bundle:", mpErr);
+      }
+    }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261116a");
+      await swapStylesheet("assets/css/review.css?v=20261208b");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -661,9 +820,15 @@
 
     bodySection.classList.toggle("is-poetry-mode", isPoetry);
     mountPoemPrefaceAndBody(bodySection, article.body_html || "", isPoetry, { doc: document });
+    mountCompanionSoundtrackBar(bodySection, article.companion_song);
     enhancePoetryStanzas(bodySection);
     setupPoetryAnnotations(bodySection);
     enhanceAeroArticleMedia(bodySection, { isStudy });
+
+    document.body.dataset.heroTintEnabled = article.hero_tint_enabled ? "1" : "0";
+    document.body.dataset.heroTintColor = article.hero_tint_color ? String(article.hero_tint_color) : "";
+    window.__applyHeroColorTint = applyHeroColorTint;
+    window.__extractHeroAccentColor = extractHeroAccentColor;
 
     if (article.hero_tint_enabled) {
       if (article.hero_tint_color) {
@@ -681,7 +846,7 @@
 
     if (article.post_type === "sosa-study") {
       try {
-        await loadScript("assets/js/sosa-study.js?v=20261116a");
+        await loadScript("assets/js/sosa-study.js?v=20261208a");
       } catch (scriptErr) {
         console.warn("Could not load sosa-study.js:", scriptErr);
       }
@@ -1070,7 +1235,12 @@
       fig.classList.add("aero-media-window", "aero-video-window");
       video.removeAttribute("style");
       video.removeAttribute("controls");
+      video.controls = false;
+      video.disablePictureInPicture = true;
       video.setAttribute("playsinline", "");
+      video.setAttribute("disablepictureinpicture", "");
+      video.setAttribute("disableremoteplayback", "");
+      video.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
       video.classList.add("aero-video-element");
 
       const captionEl = fig.querySelector("figcaption");
@@ -1105,8 +1275,8 @@
               <i class='bx bx-rewind'></i>
             </button>
             <button type="button" class="aero-vid-orb-btn js-vid-play-btn" title="Play / Pause" aria-label="Play or Pause">
-              <img src="assets/icons/aero/play.ico" alt="Play" class="js-vid-play-icon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="js-vid-pause-icon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="js-vid-play-icon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="js-vid-pause-icon" style="display: none;">
             </button>
             <button type="button" class="wmp-ctrl-btn aero-vid-ctrl-sm js-vid-ff" title="Forward 10s" aria-label="Forward 10 seconds">
               <i class='bx bx-fast-forward'></i>

@@ -13,7 +13,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE-edge">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SosaSpins — Music Listening Archive</title>
     <meta name="description" content="SosaSpins — Personal music listening log, album ratings, track reviews, and audio archive.">
@@ -25,10 +25,19 @@
     <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
     <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
     <!-- Link to CSS -->
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261118k">
-    <link rel="stylesheet" href="assets/css/dock.css?v=20261119b">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261220d">
+    <link rel="stylesheet" href="assets/css/genre-hierarchy.css?v=20261216a">
+    <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
+    <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
     <!-- Box icons -->
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body>
     <!-- Header -->
@@ -36,11 +45,11 @@
         <!-- Nav -->
         <div class="nav container">
             <!-- Logo -->
-            <a href="index.html" class="nav-logo-link">
+            <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
                 <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
             </a>
             <div class="nav-right-group">
-              <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Mode">
+              <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Mode" aria-label="Admin Mode">
                   <img
                     id="adminLockIcon"
                     src="assets/icons/aero/lock_closed.png"
@@ -48,11 +57,11 @@
                     class="aero-lock-icon nav-custom-icon"
                   />
                 </button>
-                <a href="sosaspins.html" class="nav-custom-link" title="SosaSpins">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
-                <a href="about.html" class="nav-custom-link" title="About">
-                    <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+                    <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -118,7 +127,7 @@
               <button type="button" id="composerPrompt" class="aero-admin-icon-btn admin-log-btn admin-only" style="display: none;" aria-label="Log a Spin">
                 <span class="taskbar-tooltip admin-tooltip">Log a Spin</span>
                 <div class="admin-icon-stage admin-stage-emerald">
-                  <img src="assets/icons/aero/log.ico" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <img src="assets/icons/aero/log.png" alt="" class="aero-admin-icon" aria-hidden="true">
                   <div class="admin-icon-reflection admin-refl-log" aria-hidden="true"></div>
                 </div>
               </button>
@@ -139,18 +148,25 @@
                   </div>
                 </div>
               </button>
-              <a href="studio.html" class="aero-admin-icon-btn admin-studio-btn admin-only" style="display: none; text-decoration: none;" aria-label="Writing Studio">
+              <a href="/studio" class="aero-admin-icon-btn admin-studio-btn admin-only" style="display: none; text-decoration: none;" aria-label="Writing Studio">
                 <span class="taskbar-tooltip admin-tooltip">Writing Studio</span>
                 <div class="admin-icon-stage admin-stage-emerald">
-                  <img src="assets/icons/aero/edit.ico" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <img src="assets/icons/aero/edit.png" alt="" class="aero-admin-icon" aria-hidden="true">
                   <div class="admin-icon-reflection admin-refl-studio" aria-hidden="true"></div>
                 </div>
               </a>
               <button type="button" id="openArtistDirectoryBtn" class="aero-admin-icon-btn admin-artists-btn admin-only" style="display: none;" aria-label="Artist Directory">
                 <span class="taskbar-tooltip admin-tooltip">Artist Directory</span>
                 <div class="admin-icon-stage admin-stage-sky">
-                  <img src="assets/icons/aero/wlm.ico" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <img src="assets/icons/aero/wlm.png" alt="" class="aero-admin-icon" aria-hidden="true">
                   <div class="admin-icon-reflection admin-refl-queue" aria-hidden="true"></div>
+                </div>
+              </button>
+              <button type="button" id="openGenreHierarchyBtn" class="aero-admin-icon-btn admin-genres-btn admin-only" style="display: none;" aria-label="Genre Hierarchy">
+                <span class="taskbar-tooltip admin-tooltip">Genre Hierarchy</span>
+                <div class="admin-icon-stage admin-stage-emerald">
+                  <img src="assets/icons/aero/shell32_271.png" alt="" class="aero-admin-icon" aria-hidden="true">
+                  <div class="admin-icon-reflection admin-refl-log" aria-hidden="true"></div>
                 </div>
               </button>
             </div>
@@ -171,6 +187,9 @@
             <button type="button" class="filter-item" data-filter="Extra">Extras</button>
         </div>
     </div>
+
+    <!-- Responsive Song of the Day Mount Slot (below filter switcher on <= 980px, outside Widgets tray) -->
+    <div class="sotd-mobile-slot container" id="sotdMobileSlot" style="display: none;"></div>
     <!-- Feed -->
     <section class="spins-layout-grid container">
         <div class="spins-feed-column">
@@ -266,6 +285,7 @@
           <div class="cf-album-meta" id="spinsCfMeta"></div>
           <div class="cf-fav-tracks-wrap" id="spinsCfFavTracks" style="display: none;"></div>
           <div class="cf-memo-preview" id="spinsCfMemo" style="display: none;"></div>
+          <button type="button" id="spinsCfMemoExpandBtn" class="cf-memo-expand-btn" style="display: none;"></button>
           <div class="cf-album-actions" id="spinsCfActions"></div>
         </div>
 
@@ -283,8 +303,34 @@
         </div>
       </section>
 
-      <section id="timelineFeed" class="timeline-continuous-sheet">
-        <div class="review-action-btn" style="padding: 2rem; text-align: center; color: var(--text-color); opacity: 0.7;">Loading archive...</div>
+      <section id="timelineFeed" class="timeline-continuous-sheet" aria-busy="true">
+        <div class="spins-skeleton-list" role="status" aria-label="Loading listening archive">
+          <div class="spins-skeleton-row" aria-hidden="true">
+            <div class="spins-skeleton-cover"></div>
+            <div class="spins-skeleton-lines">
+              <div class="spins-skeleton-bar is-title"></div>
+              <div class="spins-skeleton-bar is-sub"></div>
+              <div class="spins-skeleton-bar is-body"></div>
+              <div class="spins-skeleton-bar is-body-short"></div>
+            </div>
+          </div>
+          <div class="spins-skeleton-row" aria-hidden="true">
+            <div class="spins-skeleton-cover"></div>
+            <div class="spins-skeleton-lines">
+              <div class="spins-skeleton-bar is-title"></div>
+              <div class="spins-skeleton-bar is-sub"></div>
+              <div class="spins-skeleton-bar is-body"></div>
+            </div>
+          </div>
+          <div class="spins-skeleton-row" aria-hidden="true">
+            <div class="spins-skeleton-cover"></div>
+            <div class="spins-skeleton-lines">
+              <div class="spins-skeleton-bar is-title"></div>
+              <div class="spins-skeleton-bar is-sub"></div>
+              <div class="spins-skeleton-bar is-body"></div>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -300,9 +346,38 @@
         </button>
       </div>
 
-      <div class="sidebar-card">
-        <h3 class="sidebar-heading">Search</h3>
-        <input type="text" id="searchInput" placeholder="Search spins..." class="sosa-search-input">
+      <!-- Compact Top Search Bar (Concept 1 Aero Rail) -->
+      <div class="sidebar-card sidebar-search-card">
+        <div class="sidebar-search-field">
+          <i class='bx bx-search sidebar-search-icon' aria-hidden="true"></i>
+          <input type="text" id="searchInput" placeholder="Search spins, artists, genres..." aria-label="Search spins, artists, genres" class="sosa-search-input">
+        </div>
+      </div>
+
+      <!-- Song of the Day Sidebar Widget (Widget 3: Today + 7-Day Mini Strip) -->
+      <div class="sidebar-card aero-card sotd-sidebar-widget" id="sotdSidebarWidget" aria-busy="true">
+        <div class="sotd-w-head">
+          <h3 class="sidebar-heading"><i class='bx bxs-music' style="color:#10b981;"></i> Song of the Day</h3>
+          <a href="/sotd" class="sotd-w-cal-link">Full Calendar ↗</a>
+        </div>
+        <div class="sotd-w-row" role="status" aria-label="Loading Song of the Day">
+          <div class="sotd-skel-art portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sotd-w-meta sotd-skel-meta" aria-hidden="true">
+            <div class="sotd-skel-bar is-date portal-skel-shimmer"></div>
+            <div class="sotd-skel-bar is-title portal-skel-shimmer"></div>
+            <div class="sotd-skel-bar is-artist portal-skel-shimmer"></div>
+          </div>
+          <div class="sotd-skel-orb portal-skel-shimmer" aria-hidden="true"></div>
+        </div>
+        <div class="sotd-w-strip sotd-skel-strip" aria-hidden="true">
+          <div class="sotd-skel-day"><span class="sotd-w-dow">S</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">M</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">T</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">W</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">T</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">F</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+          <div class="sotd-skel-day"><span class="sotd-w-dow">S</span><div class="sotd-skel-thumb portal-skel-shimmer"></div></div>
+        </div>
       </div>
       <div class="sidebar-card aero-card">
         <div class="top-artists-header">
@@ -313,33 +388,78 @@
           </div>
         </div>
         <div id="topArtistsList" class="top-artists-container">
+          <div class="sidebar-skel-stack" aria-hidden="true">
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+            <div class="sidebar-skel-row portal-skel-shimmer"></div>
+          </div>
         </div>
       </div>
             <!-- Artist Cloud Widget -->
       <div class="sidebar-card aero-card">
         <h3 class="sidebar-heading">Artists</h3>
         <div id="artistCloud" class="cloud-container">
-          <!-- Artist Cloud (Content) -->
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 96px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 74px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 82px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 68px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 90px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 78px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 64px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 86px;" aria-hidden="true"></span>
         </div>
       </div>
       <!-- Rating Scale & Distribution Widget -->
       <div class="sidebar-card aero-card">
         <h3 class="sidebar-heading"><i class='bx bxs-star-half'></i> Rating Scale</h3>
         <div id="ratingDistributionWidget" class="rating-dist-list">
-          <!-- rating distribution rows injected here -->
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
+          <div class="sidebar-skel-rating portal-skel-shimmer" aria-hidden="true"></div>
         </div>
       </div>
       <div class="sidebar-card aero-card">
-        <h3 class="sidebar-heading">Top Genres</h3>
-        <div class="cloud-container" id="genreCloud"></div>
+        <div class="top-artists-header">
+          <h3 class="sidebar-heading">Top Genres</h3>
+          <a href="/genres" class="aero-command-btn" style="padding: 3px 10px; font-size: 0.72rem; text-decoration: none;" title="Open interactive RYM Genre Hierarchy Atlas">
+            <i class='bx bx-git-branch' aria-hidden="true"></i> Atlas ↗
+          </a>
+        </div>
+        <div class="cloud-container" id="genreCloud">
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 88px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 112px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 66px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 76px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 94px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 84px;" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="sidebar-card aero-card">
         <h3 class="sidebar-heading">Descriptors</h3>
-        <div class="cloud-container" id="descriptorCloud"></div>
+        <div class="cloud-container" id="descriptorCloud">
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 78px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 92px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 70px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 84px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 68px;" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip portal-skel-shimmer" style="width: 96px;" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="sidebar-card">
         <h3 class="sidebar-heading">Release Years</h3>
-        <div class="category-group" id="yearCloud"></div>
+        <div class="category-group" id="yearCloud">
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+          <span class="sidebar-skel-chip is-year portal-skel-shimmer" aria-hidden="true"></span>
+        </div>
       </div>
     </aside>
   </section>
@@ -386,10 +506,17 @@
             <div class="modal-top-section">
               <div class="modal-cover-preview">
                 <img id="previewImg" src="assets/images/spins/placeholder.png" alt="Preview" onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
-                <button type="button" id="fetchCoverBtn" class="review-action-btn" style="width: 100%; justify-content: center;">Fetch Art</button>
-                <button type="button" id="rymImportBtn" class="review-action-btn rym-import-btn" style="width: 100%; justify-content: center; margin-top: 4px;" title="Import release data from Rate Your Music clipboard">
-                  <i class='bx bx-clipboard'></i> Import RYM
-                </button>
+                <input type="file" id="spinCoverFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display: none;">
+                <div class="modal-cover-btns">
+                  <button type="button" id="uploadSpinCoverBtn" class="aero-btn-action modal-cover-icon-btn" aria-label="Upload Cover to R2">
+                    <i class='bx bx-upload'></i>
+                    <span class="aero-icon-tooltip">Upload to R2</span>
+                  </button>
+                  <button type="button" id="rymImportBtn" class="aero-btn-action rym-import-btn modal-cover-icon-btn" aria-label="Import RYM">
+                    <i class='bx bx-clipboard'></i>
+                    <span class="aero-icon-tooltip">Import RYM</span>
+                  </button>
+                </div>
               </div>
 
               <div class="modal-main-inputs">
@@ -398,7 +525,7 @@
                   <input type="text" id="logTitle" placeholder="Release Title" required class="sosa-search-input">
                 </div>
 
-                <div class="input-row triple">
+                <div class="input-row triple type-year-rating-row">
                   <select id="logType" class="sosa-search-input">
                     <option value="Album">Album</option>
                     <option value="EP">EP</option>
@@ -408,7 +535,17 @@
                     <option value="Extra">Extra</option>
                   </select>
                   <input type="number" id="logYear" placeholder="Year" class="sosa-search-input">
-                  <input type="number" id="logRating" placeholder="Rating (0.5–5.0)" min="0.5" max="5.0" step="0.5" class="sosa-search-input">
+                  <div class="rym-star-picker is-spin-picker" id="logRatingPicker" tabindex="0" role="slider" aria-label="Spin Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" title="Hover &amp; click stars to rate (click active star to clear)">
+                    <input type="hidden" id="logRating" value="">
+                    <div class="rym-stars-strip">
+                      <i class="bx bx-star" data-star="1"></i>
+                      <i class="bx bx-star" data-star="2"></i>
+                      <i class="bx bx-star" data-star="3"></i>
+                      <i class="bx bx-star" data-star="4"></i>
+                      <i class="bx bx-star" data-star="5"></i>
+                    </div>
+                    <span class="rym-star-readout is-empty">—</span>
+                  </div>
                 </div>
 
                 <!-- Runtime | Date | Relisten Checkbox -->
@@ -459,10 +596,14 @@
               <input type="hidden" id="logSecondaryGenres" value="">
 
               <!-- Descriptors Tag Box -->
-              <div class="tag-field-row">
-                <div class="tag-input-box" id="descriptorsTagBox">
+              <div class="tag-field-row has-floating-paste-row">
+                <div class="tag-input-box has-floating-paste is-compact-descriptors" id="descriptorsTagBox">
                   <input type="text" id="logDescriptorsInput" class="tag-inline-input" placeholder="Add Descriptor..." autocomplete="off">
                 </div>
+                <button type="button" id="pasteDescriptorsBtn" class="box-floating-paste-btn" aria-label="Paste RYM Descriptors">
+                  <i class='bx bx-clipboard'></i>
+                  <span class="aero-icon-tooltip">Paste Descriptors</span>
+                </button>
                 <div class="aero-autocomplete-menu" id="descriptorsDropdown" style="display: none;"></div>
               </div>
               <input type="hidden" id="logDescriptors" value="">
@@ -490,6 +631,17 @@
           </div>
 
           <div class="spin-modal-col-right">
+            <div class="single-audio-mode-bar" id="singleAudioModeBar" style="display: none;">
+              <span class="single-audio-mode-label"><i class='bx bx-disc'></i> Single Audio</span>
+              <div class="single-audio-seg" role="group" aria-label="Single Audio Input Mode">
+                <button type="button" class="single-audio-seg-btn is-active" data-single-audio-mode="stream" aria-pressed="true">
+                  <i class='bx bx-link'></i> Stream Link
+                </button>
+                <button type="button" class="single-audio-seg-btn" data-single-audio-mode="tracks" aria-pressed="false">
+                  <i class='bx bx-list-ul'></i> Fav Tracks
+                </button>
+              </div>
+            </div>
             <div class="tag-field-row fav-tracks-field-row" id="favTracksFieldWrap">
               <div class="tag-input-box fav-tracks-tag-box" id="favTracksTagBox" title="Type or pick a track from tracklist + Enter; click any chip to attach a link">
                 <input type="text" id="logFavTracksInput" class="tag-inline-input" placeholder="Favorite Track + Enter (click chip to add link)..." autocomplete="off">
@@ -517,11 +669,64 @@
                   </div>
                   <div class="memo-ribbon-group">
                     <button type="button" class="memo-ribbon-btn" data-memo-snippet="blockquote" title="Insert Blockquote"><i class="bx bxs-quote-left"></i><span>Quote</span></button>
+                    <button type="button" class="memo-ribbon-btn" data-memo-snippet="inlinequote" title="Wrap as Inline Spoken/Lyric Quote ([[quote:...]])"><i class="bx bx-message-rounded-dots"></i><span>Lyric</span></button>
                     <button type="button" class="memo-ribbon-btn" data-memo-snippet="bilingual" title="Insert Side-by-Side Bilingual Block"><i class="bx bx-globe"></i><span>Bilingual</span></button>
+                  </div>
+                  <div class="memo-ribbon-group">
+                    <button type="button" class="memo-ribbon-btn is-embed-track" id="memoEmbedTrackBtn" title="Insert Track Reference (Auto-pulls stream link from Track Ratings)"><i class="bx bx-music"></i><span>Track</span></button>
                     <button type="button" class="memo-ribbon-btn is-embed-spin" id="memoEmbedSpinBtn" title="Hyperlink &amp; Embed an Album Spin"><i class="bx bx-disc"></i><span>Embed Spin</span></button>
+                    <button type="button" class="memo-ribbon-btn is-embed-img" id="memoEmbedImgBtn" title="Embed an Image or GIF (URL, Upload, or Paste into Memo)"><i class="bx bx-image-add"></i><span>Image / GIF</span></button>
                   </div>
                 </div>
-                <textarea id="logMemo" placeholder="Notes &amp; Thoughts..." rows="6" class="sosa-search-input spin-memo-textarea"></textarea>
+                <textarea id="logMemo" placeholder="Notes &amp; Thoughts... (Paste or drop an image/GIF to upload)" rows="6" class="sosa-search-input spin-memo-textarea"></textarea>
+              </div>
+              <div class="memo-embed-popover memo-img-popover" id="memoEmbedImgPopover" style="display: none;">
+                <div class="memo-embed-popover-header">
+                  <span><i class="bx bx-image-add"></i> Embed Image or GIF</span>
+                  <button type="button" id="memoImgCloseBtn" class="memo-embed-close-btn" title="Close">&times;</button>
+                </div>
+                <div class="memo-img-popover-body">
+                  <div class="memo-img-input-row">
+                    <input type="url" id="memoImgUrlInput" class="sosa-search-input memo-embed-search-input" placeholder="Paste image or GIF URL (https://...)..." autocomplete="off">
+                    <button type="button" id="memoImgUploadBtn" class="memo-ribbon-btn is-embed-img" title="Upload local image or GIF to R2 CDN"><i class="bx bx-upload"></i><span>Upload</span></button>
+                    <input type="file" id="memoImgFileInput" accept="image/*,.gif,.webp,.avif" style="display: none;">
+                  </div>
+                  <div class="memo-img-input-row">
+                    <input type="text" id="memoImgCaptionInput" class="sosa-search-input memo-embed-search-input" placeholder="Optional caption..." autocomplete="off">
+                    <button type="button" id="memoImgInsertBtn" class="memo-img-insert-btn">Insert</button>
+                  </div>
+                  <div class="memo-img-size-row">
+                    <span class="memo-img-size-lbl">Size</span>
+                    <div class="memo-img-size-group" id="memoImgSizeGroup" role="group" aria-label="Image size">
+                      <button type="button" class="memo-img-size-btn" data-img-size="sm" title="Small (220px)">S</button>
+                      <button type="button" class="memo-img-size-btn is-active" data-img-size="md" title="Medium (420px, default)">M</button>
+                      <button type="button" class="memo-img-size-btn" data-img-size="lg" title="Large (620px)">L</button>
+                      <button type="button" class="memo-img-size-btn" data-img-size="full" title="Full width (100%)">Full</button>
+                    </div>
+                    <label class="memo-img-custom-w" title="Optional custom width in pixels (80–900px)">
+                      <input type="number" id="memoImgWidthInput" class="memo-img-width-input" min="80" max="900" step="10" placeholder="420" aria-label="Custom width in pixels">
+                      <span class="memo-img-unit">px</span>
+                    </label>
+                  </div>
+                  <div class="memo-img-footer-row">
+                    <label class="memo-img-mirror-lbl" title="Mirror external URLs to assets.sosaspeaks.org so images/GIFs never link-rot">
+                      <input type="checkbox" id="memoImgMirrorR2" checked>
+                      <span>Save copy to R2 CDN</span>
+                    </label>
+                    <span class="memo-img-status" id="memoImgStatus"></span>
+                  </div>
+                  <div class="memo-img-preview-box" id="memoImgPreviewBox" style="display: none;">
+                    <img id="memoImgPreviewThumb" alt="Preview">
+                  </div>
+                </div>
+              </div>
+              <div class="memo-embed-popover" id="memoEmbedTrackPopover" style="display: none;">
+                <div class="memo-embed-search-row">
+                  <i class="bx bx-music"></i>
+                  <input type="text" id="memoTrackSearchInput" class="sosa-search-input memo-embed-search-input" placeholder="Pick from tracklist or type a track title + Enter..." autocomplete="off">
+                  <button type="button" id="memoTrackCloseBtn" class="fav-track-link-clear" title="Close">&times;</button>
+                </div>
+                <div class="memo-embed-results" id="memoTrackResults"></div>
               </div>
               <div class="memo-embed-popover" id="memoEmbedSpinPopover" style="display: none;">
                 <div class="memo-embed-search-row">
@@ -537,7 +742,11 @@
             <div class="modal-form-group spin-track-ratings-card">
               <label>
                 <span class="tr-header-title">Tracklist &amp; Ratings <span id="trackRatingsCountBadge" class="tr-count-badge" style="display: none;">0</span></span>
-                <button type="button" id="addTrackRatingRowBtn" class="add-track-btn">+ Add Track</button>
+                <span class="tr-header-actions">
+                  <button type="button" id="fetchTrackUrlsBtn" class="add-track-btn tr-fetch-btn" title="Auto-fetch song URLs for empty track rows (Bandcamp, YouTube, or iTunes 30s fallback)"><i class='bx bx-link-alt'></i> Fetch URLs</button>
+                  <button type="button" id="pasteTrackRatingsBtn" class="add-track-btn tr-paste-btn" title="Paste RYM Tracklist &amp; Track Ratings from clipboard"><i class='bx bx-clipboard'></i> Paste Tracks</button>
+                  <button type="button" id="addTrackRatingRowBtn" class="add-track-btn">+ Add Track</button>
+                </span>
               </label>
               <div id="trListHeader" class="tr-list-header" style="display: none;" aria-hidden="true">
                 <span class="tr-col-num">#</span>
@@ -684,7 +893,7 @@
     <div class="window glass w7-modal-window artist-dir-window" role="dialog" aria-modal="true" aria-labelledby="artistDirTitle">
       <div class="title-bar">
         <div class="title-bar-text" id="artistDirTitle">
-          <img src="assets/icons/aero/wlm.ico" alt="" class="w7-title-icon">
+          <img src="assets/icons/aero/wlm.png" alt="" class="w7-title-icon">
           <span>Artist Directory &amp; Metadata Manager</span>
         </div>
         <div class="title-bar-controls">
@@ -891,22 +1100,47 @@
     </div>
   </div>
 
-    </section>
     <!-- Footer -->
-    <footer class="footer container">
-        <p class="footer-copyright">
-            &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
-        </p>
-
-        <p class="footer-links">
-            <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener">
-                <i class='bx bxl-github'></i> Source code via GitHub
-            </a>
-            <span class="footer-divider">&middot;</span>
-            <a href="mailto:sosa@sosaspeaks.org">
-                <i class='bx bx-envelope'></i> sosa@sosaspeaks.org
-            </a>
-        </p>
+    <footer class="footer container sosa-global-footer">
+        <div class="sosa-footer-main">
+            <div class="sosa-footer-brand">
+                <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+                </a>
+                <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+            </div>
+            <div>
+                <div class="sosa-footer-col-title">Portals</div>
+                <nav class="sosa-footer-portals" aria-label="Footer portals">
+                    <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+                    <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+                    <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+                    <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+                    <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+                    <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+                </nav>
+            </div>
+            <div class="sosa-footer-connect">
+                <div class="sosa-footer-col-title">Connect</div>
+                <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+                    <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+                </a>
+                <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+                    <i class="bx bxl-github"></i> Source on GitHub
+                </a>
+            </div>
+        </div>
+        <div class="sosa-footer-statusbar">
+            <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+            <span class="sosa-footer-status-meta">
+                <a href="/sotd">SOTD</a>
+                <span>&middot;</span>
+                <a href="/about">About</a>
+                <span>&middot;</span>
+                <span>sosaspeaks.org</span>
+            </span>
+        </div>
     </footer>
     <!-- Aero Glass Mini-Player Dock -->
     <div id="miniPlayerDock" class="aero-player-dock" style="display: none;">
@@ -919,7 +1153,7 @@
           <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
         </div>
         <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-          <img src="assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
+          <img src="assets/icons/aero/close.png" alt="Close" class="mini-close-icon">
         </button>
       </div>
 
@@ -960,8 +1194,8 @@
           <div class="wmp-orb-stage">
             <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
               <div class="wmp-orb-glass-reflection"></div>
-              <img src="assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
             </button>
           </div>
 
@@ -988,67 +1222,85 @@
       </div>
     </div>
 
-    <div id="miniPlayerFrameWrap" class="aero-player-frame-wrap"></div>
-    </div>
-    <!-- JQuery Link -->
-    <script
-			  src="https://code.jquery.com/jquery-3.7.1.js"
-			  integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4="
-			  crossorigin="anonymous"></script>
     <!-- Link to JS -->
-    <button class="to-top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
+    <button type="button" class="to-top" aria-label="Scroll to top"><i class='bx bx-up-arrow-alt' style="scale: 250%;"></i></button>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+<script src="assets/js/sosa-shared.js?v=20261223a"></script>
+<script src="assets/js/aero-select.js?v=20261219a" defer></script>
+<script src="assets/js/miniplayer.js?v=20261208a"></script>
     <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
       <!-- Windows 7 Start Orb (Timeline Feed / Home) -->
-      <a href="sosaspins.html" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
+      <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
         <span class="taskbar-tooltip">Timeline Feed</span>
         <div class="start-orb-glass">
           <div class="start-orb-reflection"></div>
-          <img src="assets/images/homepics/Folder203.ico" alt="Timeline Feed" class="start-orb-icon">
+          <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
         </div>
       </a>
 
       <!-- Superbar App Buttons -->
       <div class="taskbar-apps" role="toolbar" aria-label="Running Portals">
-        <a href="challenge.html" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
+        <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
           <span class="taskbar-tooltip">Challenge Grid</span>
           <div class="app-btn-plate">
-            <img src="assets/icons/aero/challenge.ico" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+            <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
           </div>
         </a>
-        <a href="top100.html" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
+        <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
           <span class="taskbar-tooltip">Top 100 Showcase</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
           </div>
         </a>
-        <a href="sosacore.html" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
+        <a href="/sosacore" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
           <span class="taskbar-tooltip">Sosa-Core</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core" class="win7-app-icon sosacore-icon">
           </div>
         </a>
-        <a href="lyrics.html" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
+        <a href="/lyrics" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
           <span class="taskbar-tooltip">Wall of Lyrics</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/audio.png" alt="Wall of Lyrics" class="win7-app-icon lyrics-icon">
           </div>
         </a>
-        <a href="stats.html" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
+        <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
           <span class="taskbar-tooltip">Listening Stats</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/stats.png" alt="Listening Stats" class="win7-app-icon stats-icon">
+          </div>
+        </a>
+        <a href="/sotd" class="taskbar-app-btn" data-portal="sotd" aria-label="Song of the Day">
+          <span class="taskbar-tooltip">Song of the Day</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/calendar.png" alt="Song of the Day" class="win7-app-icon sotd-icon">
+          </div>
+        </a>
+        <a href="/crates" class="taskbar-app-btn" data-portal="crates" aria-label="7&quot; Crates">
+          <span class="taskbar-tooltip">7&quot; Crates</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
+          </div>
+        </a>
+        <a href="/genres" class="taskbar-app-btn" data-portal="genres" aria-label="Genre Atlas">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
           </div>
         </a>
       </div>
     </div>
   </nav>
 
-  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
-  <script src="assets/js/sosaspins.js?v=20261119a"></script>
-  <script src="assets/js/dock.js?v=20261119b"></script>
-  <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
+  <script src="assets/js/crates-core.js?v=20261219a"></script>
+  <script src="assets/js/genre-hierarchy-modal.js?v=20261219a"></script>
+  <script src="assets/js/sosaspins.js?v=20261225a"></script>
+  <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
+  <script src="assets/js/dock.js?v=20261219a"></script>
+  <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

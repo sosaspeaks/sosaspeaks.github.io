@@ -26,12 +26,19 @@
     <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
 
     <!-- Style sheets -->
-    <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261116w">
-    <link rel="stylesheet" href="assets/css/stats.css?v=20261118e">
-    <link rel="stylesheet" href="assets/css/dock.css?v=20261119b">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/aero-shell.css?v=20261215a">
+    <link rel="stylesheet" href="assets/css/stats.css?v=20261221b">
+    <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
 
     <!-- Box icons -->
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body class="stats-view-active">
     <script>
@@ -44,11 +51,11 @@
         <!-- Nav -->
         <div class="nav container">
             <!-- Logo -->
-            <a href="index.html" class="nav-logo-link">
+            <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
                 <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
             </a>
             <div class="nav-right-group">
-                <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Mode">
+                <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Mode" aria-label="Admin Mode">
                   <img
                     id="adminLockIcon"
                     src="assets/icons/aero/lock_closed.png"
@@ -56,11 +63,11 @@
                     class="aero-lock-icon nav-custom-icon"
                   />
                 </button>
-                <a href="sosaspins.html" class="nav-custom-link" title="SosaSpins">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
-                <a href="about.html" class="nav-custom-link" title="About">
-                    <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+                    <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -86,46 +93,32 @@
             <div class="title-bar">
                 <div class="title-bar-text">
                     <img src="assets/icons/aero/stats.png" alt="" class="stats-title-icon">
-                    <span>SosaSpins — Performance &amp; Library Monitor</span>
+                    <span>SosaSpins — Listening Analytics</span>
                 </div>
-                <div class="title-bar-controls"></div>
+                <div class="title-bar-controls stats-titlebar-meta">
+                    <span id="statsBreadcrumbView">Overview</span>
+                    <span aria-hidden="true">·</span>
+                    <strong id="statsBreadcrumbScope">All spins</strong>
+                </div>
             </div>
 
-            <!-- Windows 7 Explorer Address & Command Bar -->
-            <div class="explorer-address-bar">
-                <div class="explorer-breadcrumb" aria-label="Explorer Breadcrumb">
-                    <i class='bx bx-hdd'></i>
-                    <span>SosaSpins Library</span>
-                    <span class="crumb-sep">▸</span>
-                    <span>Analytics</span>
-                    <span class="crumb-sep">▸</span>
-                    <span id="statsBreadcrumbView">Overview</span>
-                    <span class="crumb-sep">▸</span>
-                    <strong id="statsBreadcrumbScope">All Spins</strong>
-                </div>
-
+            <!-- Refined Single-Row Aero Command Bar -->
+            <div class="explorer-address-bar is-refined">
                 <div class="explorer-cmd-controls">
                     <div class="aero-filter-capsule is-compact stats-filter-capsule" role="group" aria-label="Filter Spins">
-                        <button type="button" class="stats-filter-btn active" data-filter="all">
-                            <i class='bx bx-collection'></i> All Spins
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="albums">
-                            <i class='bx bx-disc'></i> Albums
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="singles">
-                            <i class='bx bx-music'></i> Singles &amp; EPs
-                        </button>
-                        <button type="button" class="stats-filter-btn" data-filter="relistens">
-                            <i class='bx bx-revision'></i> Relistens
-                        </button>
+                        <button type="button" class="stats-filter-btn active" data-filter="all">All spins</button>
+                        <button type="button" class="stats-filter-btn" data-filter="albums">Albums</button>
+                        <button type="button" class="stats-filter-btn" data-filter="singles">Singles &amp; EPs</button>
+                        <button type="button" class="stats-filter-btn" data-filter="relistens">Relistens</button>
+                        <button type="button" class="stats-filter-btn" data-filter="backlog">Challenge backlog</button>
                     </div>
 
                     <div class="stats-actions-group">
-                        <button type="button" id="statsRefreshBtn" class="aero-command-btn" title="Refresh Live Data">
+                        <button type="button" id="statsRefreshBtn" class="aero-command-btn" title="Refresh live data">
                             <i class='bx bx-refresh'></i> <span>Refresh</span>
                         </button>
-                        <button type="button" id="statsExportBtn" class="aero-command-btn" title="Print / Export Report">
-                            <i class='bx bx-printer'></i> <span>Print</span>
+                        <button type="button" id="statsExportBtn" class="aero-command-btn" title="Print or export report">
+                            <i class='bx bx-printer'></i> <span>Print report</span>
                         </button>
                     </div>
                 </div>
@@ -133,247 +126,192 @@
 
             <!-- Window Body -->
             <div class="stats-window-body">
-                <!-- Windows 7 Indeterminate Marquee Loader -->
-                <div id="statsLoader" class="stats-loading-zone">
-                    <div class="stats-marquee-track">
-                        <div class="stats-marquee-block"></div>
+                <!-- Layout-Matched Aero Skeleton Loader -->
+                <div id="statsLoader" class="stats-loading-zone" role="status" aria-label="Loading listening analytics">
+                    <div class="portal-skel-wrap">
+                        <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Querying Supabase spins ledger...</div>
+                        <div class="portal-skel-stats-kpis" aria-hidden="true">
+                            <div class="portal-skel-kpi portal-skel-shimmer"></div>
+                            <div class="portal-skel-kpi portal-skel-shimmer"></div>
+                            <div class="portal-skel-kpi portal-skel-shimmer"></div>
+                            <div class="portal-skel-kpi portal-skel-shimmer"></div>
+                        </div>
+                        <div class="portal-skel-stats-charts" aria-hidden="true">
+                            <div class="portal-skel-chart portal-skel-shimmer"></div>
+                            <div class="portal-skel-chart portal-skel-shimmer"></div>
+                        </div>
                     </div>
-                    <div class="stats-loading-text">Querying Supabase spins ledger...</div>
                 </div>
 
                 <!-- Explorer Shell -->
                 <div id="statsDashboardContent" class="explorer-shell" style="display: none;">
-                    <!-- Left Navigation Pane + Resource Telemetry Monitor -->
-                    <aside class="explorer-nav-pane" aria-label="Analytics Views">
+                    <!-- Left Navigation Pane + Compact Library Summary -->
+                    <aside class="explorer-nav-pane" aria-label="Analytics views">
                         <div class="explorer-nav-section">
-                            <div class="explorer-nav-heading">Explorer Views</div>
-                            <nav class="explorer-nav-list" role="tablist" aria-label="Stats Sections">
+                            <div class="explorer-nav-heading">Views</div>
+                            <nav class="explorer-nav-list" role="tablist" aria-label="Stats sections">
                                 <button type="button" class="explorer-nav-btn active" data-view="overview" role="tab" aria-selected="true">
                                     <span class="nav-btn-left"><i class='bx bx-pulse'></i><span>Overview</span></span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="monthly" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-calendar-star'></i><span>Monthly Recap</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-calendar-star'></i><span>Monthly recap</span></span>
                                     <span class="nav-btn-count" id="navMonthlyBadge">—</span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="clouds" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-cloud'></i><span>Clouds &amp; Tags</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-cloud'></i><span>Clouds &amp; tags</span></span>
                                     <span class="nav-btn-count" id="navCloudsCount">0</span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="years" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-time-five'></i><span>Years &amp; Eras</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-time-five'></i><span>Years &amp; eras</span></span>
                                     <span class="nav-btn-count" id="navYearsCount">0</span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="calendar" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-calendar-check'></i><span>Calendar &amp; Velocity</span></span>
-                                    <span class="nav-btn-count is-flame" id="navStreakCount"><span aria-hidden="true">🔥</span> <span id="navStreakDays">0d</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-calendar-check'></i><span>Calendar &amp; velocity</span></span>
+                                    <span class="nav-btn-count is-flame" id="navStreakCount"><span id="navStreakDays">0d</span></span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="artists" role="tab" aria-selected="false">
                                     <span class="nav-btn-left"><i class='bx bx-user-voice'></i><span>Artists</span></span>
                                 </button>
                                 <button type="button" class="explorer-nav-btn" data-view="challenge" role="tab" aria-selected="false">
-                                    <span class="nav-btn-left"><i class='bx bx-grid-alt'></i><span>Challenge Backlog</span></span>
+                                    <span class="nav-btn-left"><i class='bx bx-grid-alt'></i><span>Challenge backlog</span></span>
                                     <span class="nav-btn-count" id="navChallengeCount">—</span>
                                 </button>
                             </nav>
                         </div>
 
-                        <!-- Windows 7 Dark Phosphor Resource Telemetry Monitor -->
-                        <div class="resource-telemetry-box" id="resourceTelemetryBox" aria-label="Library Telemetry">
-                            <div class="tele-head">
-                                <span>RESOURCE MONITOR</span>
-                                <span class="tele-live-dot" title="Live Supabase Ledger">LIVE</span>
+                        <!-- Compact Library Summary (Secondary Telemetry) -->
+                        <div class="sidebar-ledger-summary" id="resourceTelemetryBox" aria-label="Library summary">
+                            <div class="sls-row">
+                                <span>Top artist</span>
+                                <strong id="snapTopArtist">—</strong>
                             </div>
-
-                            <div class="tele-metric">
-                                <div class="tele-row">
-                                    <span>SPINS LOGGED</span>
-                                    <strong id="teleSpins">—</strong>
-                                </div>
-                                <div class="phosphor-bar-track"><div class="phosphor-bar-fill" id="teleBarSpins" style="width: 0%;"></div></div>
-                                <div class="tele-sub" id="teleSpinsSub">Loading...</div>
+                            <div class="sls-row">
+                                <span>Top genre</span>
+                                <strong id="snapTopGenre">—</strong>
                             </div>
-
-                            <div class="tele-metric">
-                                <div class="tele-row">
-                                    <span>TOTAL RUNTIME</span>
-                                    <strong id="teleRuntime">—</strong>
-                                </div>
-                                <div class="phosphor-bar-track"><div class="phosphor-bar-fill is-sky" id="teleBarRuntime" style="width: 0%;"></div></div>
-                                <div class="tele-sub" id="teleRuntimeSub">Avg runtime: —</div>
+                            <div class="sls-row">
+                                <span>Artists / genres</span>
+                                <strong id="teleLibraryMix">— / —</strong>
                             </div>
-
-                            <div class="tele-metric">
-                                <div class="tele-row">
-                                    <span>MEAN RATING</span>
-                                    <strong id="teleRating" class="is-amber">—</strong>
-                                </div>
-                                <div class="phosphor-bar-track"><div class="phosphor-bar-fill is-amber" id="teleBarRating" style="width: 0%;"></div></div>
-                                <div class="tele-sub" id="teleRatingSub">Std Dev: ±0.00</div>
+                            <div class="sls-row">
+                                <span>Re-spin rate</span>
+                                <strong id="teleRelisten">—</strong>
                             </div>
-
-                            <div class="tele-metric">
-                                <div class="tele-row">
-                                    <span>ACTIVE STREAK</span>
-                                    <strong id="teleStreak">—</strong>
-                                </div>
-                                <div class="phosphor-bar-track"><div class="phosphor-bar-fill" id="teleBarStreak" style="width: 0%;"></div></div>
-                                <div class="tele-sub" id="teleStreakSub">Best: 0 days</div>
-                            </div>
-
-                            <div class="tele-footer-grid">
-                                <div class="tele-mini-cell">
-                                    <span>ARTISTS / GENRES</span>
-                                    <strong id="teleLibraryMix">— / —</strong>
-                                </div>
-                                <div class="tele-mini-cell">
-                                    <span>RE-SPIN RATE</span>
-                                    <strong id="teleRelisten">—</strong>
-                                </div>
+                            <div class="sls-row">
+                                <span>Std deviation</span>
+                                <strong id="teleStdDev">±0.00</strong>
                             </div>
                         </div>
                     </aside>
 
                     <!-- Right Explorer Workspace -->
                     <div class="explorer-workspace">
-                        <!-- VIEW 1: OVERVIEW -->
+                        <!-- VIEW 1: OVERVIEW (DESKTOP CONCEPT 1 — REFINED AERO LEDGER) -->
                         <section class="explorer-view-panel active" data-view="overview" aria-label="Overview">
-                            <div class="overview-monitor-strip">
-                                <!-- Rating Distribution -->
-                                <div class="aero-panel explorer-card">
-                                    <div class="panel-header">
-                                        <div class="panel-title">
-                                            <i class='bx bx-bar-chart-alt-2'></i> Rating Distribution
-                                        </div>
-                                        <span class="panel-badge" id="ratingSpreadBadge">0.5 – 5.0★</span>
+                            <div class="ledger-overview">
+                                <!-- Row 1: 5-Column Tabular KPI Strip -->
+                                <div class="ledger-kpi-strip" aria-label="Headline listening metrics">
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Spins logged</span>
+                                        <strong class="ledger-kpi-val" id="teleSpins">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleSpinsSub">Loading…</span>
                                     </div>
-                                    <div class="chart-wrapper chart-wrapper-compact">
-                                        <canvas id="ratingDistChart"></canvas>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Total runtime</span>
+                                        <strong class="ledger-kpi-val" id="teleRuntime">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleRuntimeSub">Avg runtime: —</span>
                                     </div>
-                                    <div class="strictness-breakdown">
-                                        <div class="multi-progress-bar" id="strictnessProgressBar" title="Strictness Breakdown">
-                                            <div class="progress-seg seg-5" id="seg5" style="width: 0%;"></div>
-                                            <div class="progress-seg seg-4" id="seg4" style="width: 0%;"></div>
-                                            <div class="progress-seg seg-3" id="seg3" style="width: 0%;"></div>
-                                            <div class="progress-seg seg-sub3" id="segSub3" style="width: 0%;"></div>
-                                        </div>
-                                        <div class="strictness-legend">
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-5"></span>
-                                                <span>5.0★: <strong id="leg5Count">0</strong></span>
-                                            </div>
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-4"></span>
-                                                <span>4.0–4.5★: <strong id="leg4Count">0</strong></span>
-                                            </div>
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-3"></span>
-                                                <span>3.0–3.5★: <strong id="leg3Count">0</strong></span>
-                                            </div>
-                                            <div class="legend-item">
-                                                <span class="legend-dot seg-sub3"></span>
-                                                <span>&lt;3.0★: <strong id="legSub3Count">0</strong></span>
-                                            </div>
-                                        </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Mean rating</span>
+                                        <strong class="ledger-kpi-val is-amber" id="teleRating">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleRatingSub">Spread: ±0.00</span>
+                                    </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Sosa vs. RYM avg</span>
+                                        <strong class="ledger-kpi-val is-emerald" id="ovRymDeltaVal">—</strong>
+                                        <span class="ledger-kpi-sub" id="ovRymDeltaSub">Comparing rated spins…</span>
+                                    </div>
+                                    <div class="ledger-kpi-cell">
+                                        <span class="ledger-kpi-label">Active streak</span>
+                                        <strong class="ledger-kpi-val" id="teleStreak">—</strong>
+                                        <span class="ledger-kpi-sub" id="teleStreakSub">Best: 0 days</span>
                                     </div>
                                 </div>
 
-                                <!-- Rotation, Streak & Activity Snapshot -->
-                                <div class="aero-panel explorer-card snapshot-panel">
-                                    <div class="panel-header">
-                                        <div class="panel-title">
-                                            <i class='bx bx-pulse'></i> Rotation &amp; Streak Snapshot
+                                <!-- Row 2: 3-Column Dense Telemetry Grid -->
+                                <div class="ledger-mid-grid">
+                                    <!-- Col 1: Rating Distribution -->
+                                    <div class="ledger-zone">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">Rating distribution</h3>
+                                            <span class="ledger-sec-meta" id="ratingSpreadBadge">0.5 – 5.0★</span>
                                         </div>
-                                        <span class="panel-badge" id="snapshotEraBadge">Live Ledger</span>
-                                    </div>
-
-                                    <div class="snapshot-metrics-grid">
-                                        <div class="snapshot-cell">
-                                            <span class="snapshot-label">Current Streak</span>
-                                            <strong class="snapshot-val is-retro" id="snapCurrentStreak">0 days</strong>
-                                            <span class="snapshot-sub" id="snapLongestStreak">Best: 0 days</span>
-                                        </div>
-                                        <div class="snapshot-cell">
-                                            <span class="snapshot-label">Active Log Days</span>
-                                            <strong class="snapshot-val is-retro" id="snapActiveDays">0</strong>
-                                            <span class="snapshot-sub" id="snapPeakDay">Peak: —</span>
-                                        </div>
-                                        <div class="snapshot-cell">
-                                            <span class="snapshot-label">Most Spun Artist</span>
-                                            <strong class="snapshot-val" id="snapTopArtist">—</strong>
-                                            <span class="snapshot-sub" id="snapTopArtistSub">—</span>
-                                        </div>
-                                        <div class="snapshot-cell">
-                                            <span class="snapshot-label">Dominant Genre</span>
-                                            <strong class="snapshot-val" id="snapTopGenre">—</strong>
-                                            <span class="snapshot-sub" id="snapTopGenreSub">—</span>
+                                        <div class="aero-rating-bars is-ledger" id="overviewRatingBars" aria-label="Rating distribution chart"></div>
+                                        <div class="strictness-breakdown is-compact">
+                                            <div class="multi-progress-bar" id="strictnessProgressBar" title="Strictness breakdown">
+                                                <div class="progress-seg seg-5" id="seg5" style="width: 0%;"></div>
+                                                <div class="progress-seg seg-4" id="seg4" style="width: 0%;"></div>
+                                                <div class="progress-seg seg-3" id="seg3" style="width: 0%;"></div>
+                                                <div class="progress-seg seg-sub3" id="segSub3" style="width: 0%;"></div>
+                                            </div>
+                                            <div class="strictness-legend">
+                                                <div class="legend-item"><span class="legend-dot seg-5"></span><span>5.0★: <strong id="leg5Count">0</strong></span></div>
+                                                <div class="legend-item"><span class="legend-dot seg-4"></span><span>4–4.5★: <strong id="leg4Count">0</strong></span></div>
+                                                <div class="legend-item"><span class="legend-dot seg-3"></span><span>3–3.5★: <strong id="leg3Count">0</strong></span></div>
+                                                <div class="legend-item"><span class="legend-dot seg-sub3"></span><span>&lt;3★: <strong id="legSub3Count">0</strong></span></div>
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <div class="snapshot-mini-calendar-wrap">
-                                        <div class="snapshot-mini-cal-head">
-                                            <span>Recent 12 Weeks Activity</span>
-                                            <div class="snapshot-quick-links">
-                                                <button type="button" class="explorer-link-btn" id="jumpToCloudsBtn">
-                                                    <i class='bx bx-cloud'></i> Clouds &amp; Tags ▸
-                                                </button>
-                                                <button type="button" class="explorer-link-btn" id="jumpToCalendarBtn">
-                                                    <i class='bx bx-calendar'></i> Full Calendar ▸
+                                    <!-- Col 2: Era Gravity & Sonic DNA -->
+                                    <div class="ledger-zone is-bordered-left">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">Era gravity &amp; sonic DNA</h3>
+                                            <span class="ledger-sec-meta" id="overviewEraMedian">Median: —</span>
+                                        </div>
+                                        <div class="ledger-era-bars" id="overviewEraBars" aria-label="Decade breakdown"></div>
+                                        <div class="ledger-sonic-dna" id="overviewSonicDna" aria-label="Top genres and descriptors"></div>
+                                    </div>
+
+                                    <!-- Col 3: 12-Week Listening Pulse & Challenge Matrix -->
+                                    <div class="ledger-zone is-bordered-left">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">12-week listening pulse</h3>
+                                            <span class="ledger-sec-meta is-emerald" id="overviewPaceMeta">—</span>
+                                        </div>
+                                        <div class="ledger-mini-heatmap" id="overviewMiniHeatmap" aria-label="Recent 12-week activity heatmap"></div>
+
+                                        <div class="ledger-chal-block">
+                                            <div class="ledger-sec-head" style="margin-bottom:4px;">
+                                                <h3 class="ledger-sec-title">Challenge backlog</h3>
+                                                <button type="button" class="ledger-link-btn" id="jumpToChallengeBtn">
+                                                    <span id="ovChallengeHeadline">—</span> (<span id="ovChallengeMeta">—</span>) →
                                                 </button>
                                             </div>
+                                            <div class="ledger-chal-dots" id="overviewMiniChalDots" aria-label="Challenge completion matrix"></div>
+                                            <div class="multi-progress-bar challenge-progress-track" style="margin-top:6px;height:5px;">
+                                                <div class="progress-seg seg-5" id="ovChallengeBar" style="width: 0%;"></div>
+                                            </div>
                                         </div>
-                                        <div class="mini-heatmap-strip" id="overviewMiniHeatmap" aria-label="Recent 12 weeks listening heatmap"></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Row 2 Overview: Format Mix & Challenge Backlog Pulse -->
-                            <div class="overview-secondary-strip">
-                                <div class="aero-panel explorer-card">
-                                    <div class="panel-header">
-                                        <div class="panel-title">
-                                            <i class='bx bx-pie-chart-alt-2'></i> Format &amp; Re-Spin Breakdown
-                                        </div>
-                                        <span class="panel-badge" id="formatMixBadge">Library Split</span>
-                                    </div>
-                                    <div class="format-mix-layout">
-                                        <div class="format-chart-box">
-                                            <canvas id="formatMixChart"></canvas>
-                                        </div>
-                                        <div class="format-summary-list" id="formatStatsSummary"></div>
                                     </div>
                                 </div>
 
-                                <div class="aero-panel explorer-card challenge-pulse-card">
-                                    <div class="panel-header">
-                                        <div class="panel-title">
-                                            <i class='bx bx-grid-alt'></i> Challenge Backlog Pulse
+                                <!-- Row 3: 5.0★ Hall of Fame + Sosa vs. RYM Outliers -->
+                                <div class="ledger-bot-grid">
+                                    <div class="ledger-zone">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">5.0★ hall of fame</h3>
+                                            <span class="ledger-sec-meta" id="overviewHallOfFameBadge">0 perfect records</span>
                                         </div>
-                                        <button type="button" class="explorer-link-btn" id="jumpToChallengeBtn">
-                                            Open Backlog ▸
-                                        </button>
+                                        <div class="overview-hof-grid is-ledger-6" id="overviewHallOfFameGrid"></div>
                                     </div>
-                                    <div class="challenge-pulse-top">
-                                        <div>
-                                            <span class="snapshot-label">Overall Completion</span>
-                                            <div class="challenge-pulse-big" id="ovChallengeHeadline">—</div>
-                                            <div class="challenge-pulse-sub" id="ovChallengeSub">Syncing challenge_backlog...</div>
+
+                                    <div class="ledger-zone is-bordered-left">
+                                        <div class="ledger-sec-head">
+                                            <h3 class="ledger-sec-title">Sosa vs. RYM outliers</h3>
+                                            <span class="ledger-sec-meta">Biggest rating deltas</span>
                                         </div>
-                                        <span class="panel-badge" id="ovChallengePct">0%</span>
-                                    </div>
-                                    <div class="multi-progress-bar challenge-progress-track">
-                                        <div class="progress-seg seg-5" id="ovChallengeBar" style="width: 0%;"></div>
-                                    </div>
-                                    <div class="challenge-pulse-grid">
-                                        <div class="snapshot-cell">
-                                            <span class="snapshot-label">Remaining Runtime</span>
-                                            <strong class="snapshot-val" id="ovChallengeRuntime">—</strong>
-                                            <span class="snapshot-sub" id="ovChallengeRuntimeSub">—</span>
-                                        </div>
-                                        <div class="snapshot-cell">
-                                            <span class="snapshot-label">RYM vs My ★</span>
-                                            <strong class="snapshot-val" id="ovChallengeDelta">—</strong>
-                                            <span class="snapshot-sub" id="ovChallengeRecal">Recalibrate: —</span>
-                                        </div>
+                                        <div class="ledger-outliers-stack" id="overviewRymOutliers"></div>
                                     </div>
                                 </div>
                             </div>
@@ -717,6 +655,19 @@
 
                         <!-- VIEW 5: ARTISTS -->
                         <section class="explorer-view-panel" data-view="artists" aria-label="Artists" style="display: none;">
+                            <div class="artists-subview-bar">
+                                <div class="aero-segmented-control" role="tablist" aria-label="Artists view mode">
+                                    <button type="button" class="segmented-btn active" id="btnArtistsSubAnalytics" data-artists-sub="analytics" role="tab" aria-selected="true">
+                                        <i class='bx bx-bar-chart-alt-2'></i> Analytics
+                                    </button>
+                                    <button type="button" class="segmented-btn" id="btnArtistsSubGallery" data-artists-sub="gallery" role="tab" aria-selected="false">
+                                        <i class='bx bx-grid-alt'></i> Artist Gallery
+                                    </button>
+                                </div>
+                                <span class="panel-badge" id="artistsGalleryCountBadge">0 Artists</span>
+                            </div>
+
+                            <div id="artistsAnalyticsPane">
                             <div class="artists-grid-layout">
                                 <div class="aero-panel explorer-card">
                                     <div class="panel-header">
@@ -774,6 +725,81 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Radial Artist Constellations Orbit Map -->
+                            <div class="aero-panel explorer-card constellation-panel" id="artistConstellationPanel">
+                                <div class="panel-header constellation-panel-header">
+                                    <div class="panel-title">
+                                        <i class='bx bx-planet'></i> Artist Constellations
+                                    </div>
+                                    <div class="constellation-header-meta">
+                                        <span class="panel-badge" id="constellationSummaryBadge">0 Connected Artists</span>
+                                    </div>
+                                </div>
+                                <div class="orbit-controls-bar">
+                                    <div class="orbit-nav-left">
+                                        <button type="button" class="orbit-back-btn" id="orbitBackBtn" disabled title="Previous artist">
+                                            <i class='bx bx-arrow-back'></i> Back
+                                        </button>
+                                        <div class="orbit-search-wrap">
+                                            <i class='bx bx-search'></i>
+                                            <input type="search" id="orbitArtistSearch" class="orbit-search-input" placeholder="Jump to artist..." autocomplete="off" list="orbitArtistsDatalist">
+                                            <datalist id="orbitArtistsDatalist"></datalist>
+                                        </div>
+                                        <a href="/sosaspins" id="orbitOpenSpinsLink" class="orbit-open-link" target="_blank" rel="noopener" hidden>
+                                            View Spins <i class='bx bx-link-external'></i>
+                                        </a>
+                                    </div>
+                                    <div class="constellation-filter-group" role="toolbar" aria-label="Orbit layers">
+                                        <button type="button" class="constellation-chip is-active" data-const-edge="lineage" aria-pressed="true">Lineage</button>
+                                        <button type="button" class="constellation-chip is-active" data-const-edge="collab" aria-pressed="true">+ Collabs</button>
+                                        <button type="button" class="constellation-chip" data-const-edge="scene" aria-pressed="false">+ Scenes</button>
+                                    </div>
+                                </div>
+                                <div class="orbit-hub-pills" id="orbitHubPills" aria-label="Top connected artists"></div>
+                                <div class="constellation-stage is-orbit" id="constellationStage">
+                                    <div class="orbit-svg-wrap" id="orbitSvgWrap" aria-label="Interactive radial artist orbit map"></div>
+                                    <div class="constellation-empty" id="constellationEmpty" hidden>
+                                        <i class='bx bx-planet'></i>
+                                        <span>No connected artists found for the active layers.</span>
+                                    </div>
+                                    <div class="constellation-legend" aria-hidden="true">
+                                        <span><i class="const-dot is-cyan"></i>Alias / Lineage</span>
+                                        <span><i class="const-dot is-amber"></i>Collab</span>
+                                        <span><i class="const-dot is-emerald"></i>Shared Scene</span>
+                                        <span class="const-legend-hint">Click any orbiting artist to re-center</span>
+                                    </div>
+                                </div>
+                            </div>
+                            </div>
+
+                            <!-- Sub-View 2: Option B Aero Artist Gallery -->
+                            <div id="artistsGalleryPane" hidden>
+                                <div class="aero-panel explorer-card artist-gallery-panel">
+                                    <div class="artist-gallery-toolbar">
+                                        <div class="artist-gallery-search-wrap">
+                                            <i class='bx bx-search' aria-hidden="true"></i>
+                                            <input type="search" id="artistGallerySearch" class="artist-gallery-search" placeholder="Search artists..." autocomplete="off">
+                                        </div>
+                                        <div class="artist-gallery-controls-right">
+                                            <div class="artist-gallery-sort-group" role="group" aria-label="Sort artists">
+                                                <button type="button" class="artist-gallery-pill is-active" data-ag-sort="spins">Spins</button>
+                                                <button type="button" class="artist-gallery-pill" data-ag-sort="rating">Rating</button>
+                                                <button type="button" class="artist-gallery-pill" data-ag-sort="hours">Hours</button>
+                                                <button type="button" class="artist-gallery-pill" data-ag-sort="az">A–Z</button>
+                                            </div>
+                                            <button type="button" class="artist-gallery-pill is-toggle" id="artistGalleryPortraitsToggle" aria-pressed="false" title="Show only artists with saved portraits">
+                                                <i class='bx bx-image'></i> Portraits Only
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="artist-gallery-grid" id="artistGalleryGrid"></div>
+                                    <div class="artist-gallery-empty" id="artistGalleryEmpty" hidden>
+                                        <i class='bx bx-user-x'></i>
+                                        <span>No artists match your filter.</span>
+                                    </div>
+                                </div>
+                            </div>
                         </section>
 
                         <!-- VIEW 6: CHALLENGE BACKLOG -->
@@ -824,6 +850,41 @@
                                     <div class="chart-wrapper">
                                         <canvas id="challengeDeltaChart"></canvas>
                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- Hybrid A: Monthly Backlog Diversity Studio (Master-Detail + Admin Rebalancer) -->
+                            <div class="aero-panel explorer-card chal-studio-panel" id="chalDiversityStudio">
+                                <div class="panel-header chal-studio-header">
+                                    <div class="panel-title">
+                                        <i class='bx bx-layout'></i> Monthly Backlog Diversity Studio
+                                    </div>
+                                    <div class="chal-studio-toolbar">
+                                        <span class="chal-studio-kbd" title="Use Up/Down arrow keys while focused on a month to step instantaneously">↑ ↓ step</span>
+                                        <div class="aero-segmented-control" role="tablist" aria-label="Sort Months">
+                                            <button type="button" class="segmented-btn active" id="btnChalStudioSortCluster" role="tab" aria-selected="true">
+                                                Most Clustered
+                                            </button>
+                                            <button type="button" class="segmented-btn" id="btnChalStudioSortCal" role="tab" aria-selected="false">
+                                                Calendar Order
+                                            </button>
+                                        </div>
+                                        <div class="aero-segmented-control" role="tablist" aria-label="Studio Album Scope">
+                                            <button type="button" class="segmented-btn active" id="btnChalStudioScopeAll" role="tab" aria-selected="true">
+                                                All
+                                            </button>
+                                            <button type="button" class="segmented-btn" id="btnChalStudioScopeRemaining" role="tab" aria-selected="false">
+                                                Remaining
+                                            </button>
+                                            <button type="button" class="segmented-btn" id="btnChalStudioScopeDone" role="tab" aria-selected="false">
+                                                Done
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chal-studio-split">
+                                    <div class="chal-studio-rail" id="chalStudioRail" role="listbox" aria-label="Challenge Months"></div>
+                                    <div class="chal-studio-inspector" id="chalStudioInspector" aria-live="polite"></div>
                                 </div>
                             </div>
 
@@ -920,62 +981,62 @@
                                 <div class="monthly-months-bar" id="monthlyMonthsBar" role="tablist" aria-label="Select Month"></div>
                             </div>
 
-                            <!-- Aero Zine Dark Spotlight Hero -->
+                            <!-- Frosted Album-Art Glass Spotlight Hero -->
                             <div class="monthly-zine-hero" id="monthlyZineHero">
-                                <a href="sosaspins.html" target="_blank" id="monthlySpotlightLink" class="monthly-hero-cover-link" title="Inspect Top Album">
-                                    <img src="assets/images/spins/placeholder.png" alt="Album of the Month" id="monthlySpotlightCover" class="monthly-hero-cover">
-                                    <span class="monthly-cover-ribbon">#1 PICK</span>
-                                </a>
+                                <div class="monthly-hero-glass">
+                                    <a href="/sosaspins" target="_blank" id="monthlySpotlightLink" class="monthly-hero-cover-link" title="Inspect Top Album">
+                                        <img src="assets/images/spins/placeholder.png" alt="Album of the Month" id="monthlySpotlightCover" class="monthly-hero-cover">
+                                        <span class="monthly-cover-ribbon">#1 PICK</span>
+                                    </a>
 
-                                <div class="monthly-hero-body">
-                                    <div class="monthly-hero-kicker" id="monthlyHeroKicker">PREVIOUS MONTH SPOTLIGHT</div>
-                                    <h3 class="monthly-hero-title" id="monthlyHeroTitle">—</h3>
-                                    <div class="monthly-hero-pick" id="monthlyHeroTopPick">No spins logged in this month.</div>
-                                    <div class="monthly-hero-mood" id="monthlyHeroMood">Mood Signature: —</div>
-                                </div>
+                                    <div class="monthly-hero-body">
+                                        <div class="monthly-hero-kicker" id="monthlyHeroKicker">PREVIOUS MONTH SPOTLIGHT</div>
+                                        <h3 class="monthly-hero-title" id="monthlyHeroTitle">—</h3>
+                                        <div class="monthly-hero-pick" id="monthlyHeroTopPick">No spins logged in this month.</div>
+                                        <div class="monthly-hero-tags" id="monthlyHeroGenres"></div>
+                                    </div>
 
-                                <div class="monthly-hero-metrics">
-                                    <div class="monthly-hero-stat">
-                                        <strong id="monthlyHeroSpins">0</strong>
-                                        <span>SPINS <em id="monthlyHeroDelta"></em></span>
-                                    </div>
-                                    <div class="monthly-hero-stat">
-                                        <strong id="monthlyHeroRuntime" class="is-sky">0m</strong>
-                                        <span>RUNTIME</span>
-                                    </div>
-                                    <div class="monthly-hero-stat">
-                                        <strong id="monthlyHeroRating" class="is-amber">— ★</strong>
-                                        <span>MEAN RATING</span>
-                                    </div>
-                                    <div class="monthly-hero-stat">
-                                        <strong id="monthlyHeroDays">0</strong>
-                                        <span>ACTIVE DAYS</span>
+                                    <div class="monthly-hero-metrics">
+                                        <div class="monthly-hero-stat">
+                                            <strong id="monthlyHeroSpins">0</strong>
+                                            <span>SPINS <em id="monthlyHeroDelta"></em></span>
+                                        </div>
+                                        <div class="monthly-hero-stat">
+                                            <strong id="monthlyHeroRating" class="is-amber">— ★</strong>
+                                            <span id="monthlyHeroRatingDelta">MEAN RATING</span>
+                                        </div>
+                                        <div class="monthly-hero-stat">
+                                            <strong id="monthlyHeroRuntime" class="is-sky">0m</strong>
+                                            <span>RUNTIME</span>
+                                        </div>
+                                        <div class="monthly-hero-stat">
+                                            <strong id="monthlyHeroDays">0</strong>
+                                            <span>ACTIVE DAYS</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Daily Cadence Chart + Monthly Sound Profile -->
+                            <!-- Month Rating Breakdown (Replaces Daily Cadence) + Top Artists -->
                             <div class="monthly-charts-grid">
                                 <div class="aero-panel explorer-card">
                                     <div class="panel-header">
                                         <div class="panel-title">
-                                            <i class='bx bx-bar-chart'></i> <span>Daily Cadence (<span id="monthlyCadenceSpanLabel">Days 1–31</span>)</span>
+                                            <i class='bx bx-slider-alt'></i> Month Rating Breakdown
                                         </div>
-                                        <span class="panel-badge" id="monthlyPeakDayBadge">Peak: —</span>
+                                        <span class="panel-badge" id="monthlyRelistensBadge">0 Relistens</span>
                                     </div>
-                                    <div class="chart-wrapper chart-wrapper-compact">
-                                        <canvas id="monthlyDailyChart"></canvas>
-                                    </div>
+                                    <div class="monthly-rating-bars" id="monthlyRatingBars"></div>
+                                    <div class="monthly-hero-mood" id="monthlyHeroMood">Mood Signature: —</div>
                                 </div>
 
                                 <div class="aero-panel explorer-card">
                                     <div class="panel-header">
                                         <div class="panel-title">
-                                            <i class='bx bx-album'></i> Month Sound Signature &amp; Artists
+                                            <i class='bx bx-user-voice'></i> <span id="monthlyTopArtistsHeading">Top Artists</span>
                                         </div>
-                                        <span class="panel-badge" id="monthlyRelistensBadge">0 Relistens</span>
+                                        <span class="panel-badge" id="monthlyArtistsBadge">0 Featured</span>
                                     </div>
-                                    <div class="monthly-genres-wrap" id="monthlyGenresWrap"></div>
                                     <div class="leaderboard-list" id="monthlyTopArtistsList"></div>
                                 </div>
                             </div>
@@ -1020,71 +1081,178 @@
     <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
         <div class="taskbar-inner">
             <!-- Windows 7 Start Orb (Timeline Feed / Home) -->
-            <a href="sosaspins.html" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
+            <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
                 <span class="taskbar-tooltip">Timeline Feed</span>
                 <div class="start-orb-glass">
                     <div class="start-orb-reflection"></div>
-                    <img src="assets/images/homepics/Folder203.ico" alt="Timeline Feed" class="start-orb-icon">
+                    <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
                 </div>
             </a>
 
             <!-- Superbar App Buttons -->
             <div class="taskbar-apps" role="toolbar" aria-label="Running Portals">
-                <a href="challenge.html" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
+                <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
                     <span class="taskbar-tooltip">Challenge Grid</span>
                     <div class="app-btn-plate">
-                        <img src="assets/icons/aero/challenge.ico" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+                        <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
                     </div>
                 </a>
-                <a href="top100.html" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
+                <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
                     <span class="taskbar-tooltip">Top 100 Showcase</span>
                     <div class="app-btn-plate">
                         <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
                     </div>
                 </a>
-                <a href="sosacore.html" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
+                <a href="/sosacore" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
                     <span class="taskbar-tooltip">Sosa-Core</span>
                     <div class="app-btn-plate">
                         <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core" class="win7-app-icon sosacore-icon">
                     </div>
                 </a>
-                <a href="lyrics.html" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
+                <a href="/lyrics" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
                     <span class="taskbar-tooltip">Wall of Lyrics</span>
                     <div class="app-btn-plate">
                         <img src="assets/icons/aero/audio.png" alt="Wall of Lyrics" class="win7-app-icon lyrics-icon">
                     </div>
                 </a>
-                <a href="stats.html" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
+                <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
                     <span class="taskbar-tooltip">Listening Stats</span>
                     <div class="app-btn-plate">
                         <img src="assets/icons/aero/stats.png" alt="Listening Stats" class="win7-app-icon stats-icon">
                     </div>
                 </a>
+                <a href="/sotd" class="taskbar-app-btn" data-portal="sotd" aria-label="Song of the Day">
+                    <span class="taskbar-tooltip">Song of the Day</span>
+                    <div class="app-btn-plate">
+                        <img src="assets/icons/aero/calendar.png" alt="Song of the Day" class="win7-app-icon sotd-icon">
+                    </div>
+                </a>
+                <a href="/crates" class="taskbar-app-btn" data-portal="crates" aria-label="7&quot; Crates">
+                    <span class="taskbar-tooltip">7&quot; Crates</span>
+                    <div class="app-btn-plate">
+                        <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
+                    </div>
+                </a>
+        <a href="/genres" class="taskbar-app-btn" data-portal="genres" aria-label="Genre Atlas">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
+          </div>
+        </a>
             </div>
         </div>
     </nav>
 
     <!-- Footer -->
-    <footer class="footer container" style="margin-top: 4rem;">
-        <p class="footer-copyright">
-            &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
-        </p>
-        <p class="footer-links">
-            <a href="https://github.com/SosaSpeaks/sosaspeaks.github.io" target="_blank" rel="noopener noreferrer">
-                <i class='bx bxl-github'></i> Source code via GitHub
-            </a>
-            <span class="footer-divider">&middot;</span>
-            <a href="mailto:sosa@sosaspeaks.org">
-                <i class='bx bx-envelope'></i> sosa@sosaspeaks.org
-            </a>
-        </p>
+    <footer class="footer container sosa-global-footer">
+        <div class="sosa-footer-main">
+            <div class="sosa-footer-brand">
+                <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+                </a>
+                <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+            </div>
+            <div>
+                <div class="sosa-footer-col-title">Portals</div>
+                <nav class="sosa-footer-portals" aria-label="Footer portals">
+                    <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+                    <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+                    <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+                    <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+                    <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+                    <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+                </nav>
+            </div>
+            <div class="sosa-footer-connect">
+                <div class="sosa-footer-col-title">Connect</div>
+                <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+                    <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+                </a>
+                <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+                    <i class="bx bxl-github"></i> Source on GitHub
+                </a>
+            </div>
+        </div>
+        <div class="sosa-footer-statusbar">
+            <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+            <span class="sosa-footer-status-meta">
+                <a href="/sotd">SOTD</a>
+                <span>&middot;</span>
+                <a href="/about">About</a>
+                <span>&middot;</span>
+                <span>sosaspeaks.org</span>
+            </span>
+        </div>
     </footer>
+
+    <!-- Artist Stats Dossier Modal (triggered from Artist Gallery cards) -->
+    <div class="sosa-modal-backdrop stats-artist-backdrop" id="statsArtistModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="statsArtistModalTitle">
+        <div class="window glass w7-modal-window stats-artist-window">
+            <div class="title-bar">
+                <div class="title-bar-text" id="statsArtistModalTitle">
+                    <i class='bx bx-user-voice' style="color:#10b981; margin-right:6px;"></i>
+                    <span>Artist Stats Dossier</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeStatsArtistModalBtn" aria-label="Close" class="is-close"></button>
+                </div>
+            </div>
+            <div class="window-body stats-artist-modal-body" id="statsArtistModalBody"></div>
+        </div>
+    </div>
+
+    <!-- Admin-Only Challenge Backlog Swap & Rebalance Modal -->
+    <div class="chal-swap-backdrop" id="chalSwapModal" role="dialog" aria-modal="true" aria-labelledby="chalSwapModalTitle" hidden>
+        <div class="chal-swap-window">
+            <div class="chal-swap-titlebar">
+                <div class="chal-swap-titlebar-text" id="chalSwapModalTitle">
+                    <i class='bx bx-transfer-alt'></i>
+                    <span>Rebalance &amp; Swap Challenge Album</span>
+                </div>
+                <button type="button" class="chal-swap-close-btn" id="chalSwapCloseBtn" aria-label="Close swap dialog">
+                    <i class='bx bx-x'></i>
+                </button>
+            </div>
+            <div class="chal-swap-body">
+                <div class="chal-swap-source-card" id="chalSwapSourceCard"></div>
+
+                <div class="chal-swap-section">
+                    <div class="chal-swap-sec-head">
+                        <span class="chal-swap-sec-lbl"><i class='bx bx-calendar-alt'></i> 1. Pick Destination Month</span>
+                        <span class="chal-swap-sec-hint">Sorted by lowest genre/scene overlap first</span>
+                    </div>
+                    <div class="chal-swap-months-grid" id="chalSwapDestMonths" role="listbox" aria-label="Destination Months"></div>
+                </div>
+
+                <div class="chal-swap-direct-move" id="chalSwapDirectMove" hidden></div>
+
+                <div class="chal-swap-section chal-swap-targets-section">
+                    <div class="chal-swap-sec-head">
+                        <span class="chal-swap-sec-lbl" id="chalSwapTargetHeading"><i class='bx bx-shuffle'></i> 2. Pick Album to Swap With</span>
+                        <div class="chal-swap-search-wrap">
+                            <i class='bx bx-search'></i>
+                            <input type="search" id="chalSwapSearchInput" class="chal-swap-search-input" placeholder="Filter by artist, album, or genre..." autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="chal-swap-target-list" id="chalSwapTargetList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aero Toast Notification Host (Swap Confirmations & Undo) -->
+    <div class="chal-studio-toast-host" id="chalStudioToastHost" aria-live="polite" aria-atomic="true"></div>
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/stats.js?v=20261118f"></script>
-    <script src="assets/js/dock.js?v=20261119b"></script>
-    <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
+    <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
+    <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+<script src="assets/js/sosa-shared.js?v=20261223a"></script>
+<script src="assets/js/aero-select.js?v=20261219a" defer></script>
+    <script src="assets/js/stats.js?v=20261221b"></script>
+    <script src="assets/js/dock.js?v=20261219a"></script>
+    <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

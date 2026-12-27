@@ -1,0 +1,3128 @@
+/* ==========================================================================
+   SosaSpeaks & SosaSpins — Shared Windows 7 Aero Glass Design Tokens
+   Zero-build CSS custom properties & reduced-motion baseline shared across portals
+   ========================================================================== */
+
+:root {
+  /* Editorial Quote Font Token */
+  --font-quote: "Newsreader", Georgia, Cambria, serif;
+
+  /* Motion Curves & Durations (emil-design-eng) */
+  --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-aero-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-press: 90ms;
+  --dur-fast: 150ms;
+  --dur-ui: 200ms;
+  --dur-glider: 220ms;
+
+  /* Windows 7 Aero Glass Surfaces (Light) */
+  --aero-glass-surface: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(240, 247, 255, 0.76) 48%,
+    rgba(226, 238, 249, 0.7) 52%,
+    rgba(242, 248, 255, 0.86) 100%
+  );
+  --aero-glass-border: rgba(140, 175, 210, 0.55);
+  --aero-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --aero-popover-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(240, 247, 254, 0.95) 100%
+  );
+
+  /* Aero Emerald Signature Gloss (Luminous Win7 Aero green in switchers/pills) */
+  --aero-emerald-gloss: linear-gradient(
+    180deg,
+    #26cc92 0%,
+    #10b981 48%,
+    #059669 52%,
+    #047857 100%
+  );
+  --aero-emerald-border: #059669;
+  --aero-emerald-shadow:
+    0 2px 8px rgba(16, 185, 129, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.54);
+  --read-time-color: #047857;
+
+  /* Blur Radii */
+  --aero-blur-panel: blur(16px) saturate(155%);
+  --aero-blur-popover: blur(14px) saturate(145%);
+}
+
+body.dark-mode,
+.dark-mode {
+  /* Concept 3: Unified Cool Aero Slate Ramp (H 258°) + Calmed Dark Emerald (C -24%) */
+  --dark-bg-color: #0c121e;
+  --dark-surface-raised: #152033;
+  --dark-text-color: #e8f0f8;
+  --dark-muted-text: #a6b6cb;
+  --read-time-color: #58c49b;
+  --aero-glass-surface: linear-gradient(
+    180deg,
+    rgba(30, 44, 68, 0.9) 0%,
+    rgba(21, 32, 51, 0.86) 48%,
+    rgba(15, 23, 38, 0.92) 52%,
+    rgba(21, 32, 51, 0.92) 100%
+  );
+  --aero-glass-border: rgba(148, 195, 255, 0.24);
+  --aero-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --aero-popover-bg: linear-gradient(
+    180deg,
+    rgba(21, 32, 51, 0.98) 0%,
+    rgba(12, 18, 30, 0.97) 100%
+  );
+  --aero-emerald-gloss: linear-gradient(
+    180deg,
+    #1e7e5e 0%,
+    #156a4e 48%,
+    #105840 52%,
+    #0d4a36 100%
+  );
+  --aero-emerald-border: rgba(94, 200, 160, 0.5);
+  --aero-emerald-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+/* Unified Reduced-Motion Baseline Across All Portals */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .aero-capsule-glider,
+  .aero-theme-switch,
+  .aero-theme-glider,
+  .aero-theme-opt,
+  .aero-menu-dropdown,
+  .aero-month-popover,
+  .ribbon-drop-menu,
+  .context-pin-popover,
+  .memo-media-lightbox,
+  .spins-admin-drawer,
+  .album-bank-drawer,
+  .timeline-continuous-sheet,
+  .to-top,
+  .top100-tile,
+  .topster-tile,
+  .post-box {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ==========================================================================
+   SHARED AERO THEME SWITCH (Light / Dark Pill Toggle — All Portals)
+   ========================================================================== */
+.aero-theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  width: 74px;
+  height: 36px;
+  border-radius: 9999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(225, 242, 254, 0.16) 50%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 4px 14px rgba(15, 23, 42, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+header.shadow:not(.dark-mode) .aero-theme-switch,
+body:not(.dark-mode) header.shadow .aero-theme-switch {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(228, 241, 252, 0.42) 50%,
+    rgba(242, 248, 255, 0.52) 100%
+  );
+  border-color: rgba(140, 175, 210, 0.48);
+}
+
+.aero-theme-switch::before,
+.aero-theme-switch::after {
+  content: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aero-theme-switch:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 6px 18px rgba(56, 189, 248, 0.22),
+      inset 0 1px 1px rgba(255, 255, 255, 0.85);
+  }
+}
+
+.aero-theme-switch:active {
+  transform: scale(0.97);
+  transition-duration: var(--dur-press, 90ms);
+}
+
+.aero-theme-switch:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+.aero-theme-glider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 31px;
+  height: 26px;
+  border-radius: 9999px;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(224, 248, 241, 0.72) 48%,
+    rgba(167, 243, 208, 0.62) 52%,
+    rgba(218, 248, 238, 0.82) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.2),
+    0 0 10px rgba(16, 185, 129, 0.24),
+    inset 0 1px 0 #ffffff;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.34s var(--ease-aero-snappy, cubic-bezier(0.22, 1, 0.36, 1)), background 0.28s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.aero-theme-opt {
+  position: relative;
+  z-index: 1;
+  width: 31px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.08rem;
+  line-height: 1;
+  transition: opacity 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+}
+
+.aero-theme-opt i {
+  margin: 0 !important;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aero-theme-opt.is-sun {
+  opacity: 1;
+  transform: scale(1.06);
+  filter:
+    drop-shadow(0 0.8px 1.2px rgba(120, 53, 15, 0.45))
+    drop-shadow(0 0 2px rgba(250, 204, 21, 0.4));
+}
+
+.aero-theme-opt.is-sun i::before {
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 26%, #facc15 48%, #d97706 52%, #f59e0b 78%, #fde047 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.aero-theme-opt.is-moon {
+  opacity: 0.72;
+  transform: scale(0.94);
+  filter:
+    drop-shadow(0 0.8px 1.2px rgba(2, 62, 115, 0.45))
+    drop-shadow(0 0 2.5px rgba(125, 211, 252, 0.35));
+}
+
+.aero-theme-opt.is-moon i::before {
+  background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 26%, #7dd3fc 48%, #0284c7 52%, #38bdf8 78%, #a7f3d0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent !important;
+}
+
+body.dark-mode .aero-theme-switch,
+.dark-mode .aero-theme-switch {
+  background: linear-gradient(180deg, rgba(24, 36, 56, 0.62) 0%, rgba(12, 20, 34, 0.72) 100%);
+  border-color: rgba(148, 195, 255, 0.28);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+body.dark-mode .aero-theme-glider,
+.dark-mode .aero-theme-glider {
+  transform: translate3d(35px, 0, 0);
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.38) 0%,
+    rgba(16, 185, 129, 0.34) 50%,
+    rgba(15, 23, 42, 0.68) 100%
+  );
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(56, 189, 248, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+body.dark-mode .aero-theme-opt.is-sun,
+.dark-mode .aero-theme-opt.is-sun {
+  opacity: 0.58;
+  transform: scale(0.94);
+}
+
+body.dark-mode .aero-theme-opt.is-moon,
+.dark-mode .aero-theme-opt.is-moon {
+  opacity: 1;
+  transform: scale(1.06);
+  filter:
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 4px rgba(125, 211, 252, 0.55));
+}
+
+/* ==========================================================================
+   WINDOWS 7 AERO ADMIN SECURITY DIALOG (#adminAuthModal — All Portals)
+   ========================================================================== */
+.window.w7-modal-window.w7-auth-window {
+  max-width: 420px !important;
+  width: 94% !important;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(232, 246, 255, 0.94) 48%,
+      rgba(222, 248, 238, 0.94) 100%
+    ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  border-radius: 8px 8px 6px 6px !important;
+  box-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.3),
+    0 4px 18px rgba(14, 165, 233, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.36) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  isolation: isolate;
+  contain: layout paint;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box;
+}
+
+.window.w7-modal-window.w7-auth-window .title-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 9px 12px 8px 14px !important;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(235, 248, 255, 0.48) 49%,
+    rgba(205, 234, 248, 0.58) 50%,
+    rgba(225, 245, 254, 0.68) 100%
+  ) !important;
+  border-bottom: 1px solid rgba(148, 197, 233, 0.48) !important;
+  user-select: none;
+}
+
+.window.w7-modal-window.w7-auth-window .title-bar-text {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 0.9rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em;
+  color: #1e293b !important;
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.9) !important;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.window.w7-modal-window.w7-auth-window .title-bar-controls .is-close {
+  width: 34px !important;
+  height: 20px !important;
+  background: linear-gradient(180deg, #e67d73 0%, #c43828 48%, #aa2214 52%, #c93b2a 100%) !important;
+  border: 1px solid #7c1a10 !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+  position: relative !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  outline: none !important;
+}
+
+.window.w7-modal-window.w7-auth-window .title-bar-controls .is-close::before,
+.window.w7-modal-window.w7-auth-window .title-bar-controls .is-close::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 8px !important;
+  left: 11px !important;
+  width: 10px !important;
+  height: 2px !important;
+  background: #ffffff !important;
+  border-radius: 1px !important;
+}
+
+.window.w7-modal-window.w7-auth-window .title-bar-controls .is-close::before {
+  transform: rotate(45deg) !important;
+}
+
+.window.w7-modal-window.w7-auth-window .title-bar-controls .is-close::after {
+  transform: rotate(-45deg) !important;
+}
+
+.w7-title-icon {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  max-width: 16px !important;
+  flex: 0 0 16px !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+}
+
+.window.w7-modal-window.w7-auth-window .window-body.w7-auth-body {
+  padding: 0 !important;
+  margin: 0 !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(242, 250, 255, 0.66) 100%) !important;
+  border: none !important;
+  border-radius: 0 0 5px 5px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+  overflow: hidden !important;
+}
+
+.w7-auth-form {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.w7-auth-header-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.05rem 1.2rem 0.8rem 1.2rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.28) 100%);
+  border-bottom: 1px solid rgba(148, 197, 233, 0.36);
+}
+
+.w7-auth-hero-icon {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  flex: 0 0 36px !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  display: block !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+
+.w7-auth-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.w7-auth-heading {
+  font-family: "Segoe UI", "Plus Jakarta Sans", sans-serif;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #0f3d2e;
+  line-height: 1.25;
+}
+
+.w7-auth-subtext {
+  margin: 0;
+  font-family: "Segoe UI", "Plus Jakarta Sans", sans-serif;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.w7-pass-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0.85rem 1.2rem 1rem 1.2rem;
+  width: auto;
+}
+
+.w7-pass-input {
+  width: 100% !important;
+  height: 34px !important;
+  padding: 5px 36px 5px 10px !important;
+  font-family: "Segoe UI", "Plus Jakarta Sans", sans-serif !important;
+  font-size: 0.88rem !important;
+  color: #0f172a !important;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 35%) !important;
+  border-top: 1px solid #8e8f8f !important;
+  border-left: 1px solid #b8b9b9 !important;
+  border-right: 1px solid #b8b9b9 !important;
+  border-bottom: 1px solid #d5d5d5 !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+  outline: none !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+  box-sizing: border-box !important;
+}
+
+.w7-pass-input[type="password"]:not(:placeholder-shown) {
+  letter-spacing: 0.22em !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+}
+
+.w7-pass-input:focus {
+  border-color: #3c7fb1 !important;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.08),
+    0 0 0 2px rgba(60, 180, 240, 0.28) !important;
+}
+
+.w7-pass-eye-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px !important;
+  height: 24px !important;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.w7-pass-eye-btn i.bx {
+  font-size: 1.05rem !important;
+  line-height: 1 !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+}
+
+.w7-pass-eye-btn:hover {
+  background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.w7-auth-error {
+  margin: 0 1.2rem 0.85rem 1.2rem;
+  padding: 6px 10px;
+  font-family: "Segoe UI", "Plus Jakarta Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #b91c1c;
+  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  border: 1px solid #f87171;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.w7-auth-error i.bx {
+  font-size: 1rem !important;
+  line-height: 1 !important;
+  flex-shrink: 0;
+}
+
+.w7-auth-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, rgba(243, 248, 255, 0.68) 0%, rgba(224, 242, 254, 0.58) 100%);
+  border-top: 1px solid rgba(148, 197, 233, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.w7-auth-btn-secondary,
+.w7-auth-btn-primary {
+  min-width: 78px;
+  height: 27px;
+  padding: 0 14px !important;
+  font-family: "Segoe UI", "Plus Jakarta Sans", sans-serif !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  border-radius: 3px !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.09s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.w7-auth-btn-secondary:active,
+.w7-auth-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.w7-auth-btn-secondary i.bx,
+.w7-auth-btn-primary i.bx {
+  font-size: 0.92rem !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+}
+
+.w7-auth-btn-secondary {
+  color: #1e293b !important;
+  background: linear-gradient(180deg, #f5f6f7 0%, #e9ebee 48%, #dadfe4 52%, #cfd6dd 100%) !important;
+  border: 1px solid #8e98a4 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+.w7-auth-btn-secondary:hover {
+  background: linear-gradient(180deg, #eaf6fd 0%, #d7effc 48%, #bde5fc 52%, #a6d9f7 100%) !important;
+  border-color: #3c7fb1 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 4px rgba(60, 127, 177, 0.35) !important;
+}
+
+.w7-auth-btn-primary {
+  color: #0f172a !important;
+  background: linear-gradient(180deg, #e8f7ef 0%, #c7f0dc 48%, #9ae6c1 52%, #75d9aa 100%) !important;
+  border: 1px solid #10895c !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(52, 211, 153, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(0, 0, 0, 0.1) !important;
+}
+
+.w7-auth-btn-primary:hover {
+  background: linear-gradient(180deg, #f0fdf6 0%, #d1fae5 48%, #6ee7b7 52%, #34d399 100%) !important;
+  border-color: #047857 !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 8px rgba(16, 185, 129, 0.45) !important;
+}
+
+@keyframes w7Shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.w7-shake {
+  animation: w7Shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+body.dark-mode .window.w7-modal-window.w7-auth-window {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(30, 41, 59, 0.84) 0%,
+      rgba(15, 23, 42, 0.88) 55%,
+      rgba(6, 78, 59, 0.64) 100%
+    ) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow:
+    0 26px 65px rgba(0, 0, 0, 0.68),
+    0 0 28px rgba(16, 185, 129, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+body.dark-mode .window.w7-modal-window.w7-auth-window .title-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(51, 65, 85, 0.76) 0%,
+    rgba(30, 41, 59, 0.66) 49%,
+    rgba(15, 23, 42, 0.76) 50%,
+    rgba(30, 41, 59, 0.72) 100%
+  ) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.dark-mode .window.w7-modal-window.w7-auth-window .title-bar-text {
+  color: #ecfdf5 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8) !important;
+}
+
+body.dark-mode .w7-title-icon {
+  color: #34d399;
+  filter: none;
+}
+
+body.dark-mode .window.w7-modal-window.w7-auth-window .window-body.w7-auth-body {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.58) 0%, rgba(15, 23, 42, 0.66) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.dark-mode .w7-auth-header-row {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.54) 0%, rgba(15, 23, 42, 0.32) 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+body.dark-mode .w7-auth-heading {
+  color: #6ee7b7;
+}
+
+body.dark-mode .w7-auth-subtext {
+  color: var(--dark-muted-text, #a6b6cb);
+}
+
+body.dark-mode .w7-pass-input {
+  background: #0b120f !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.dark-mode .w7-pass-eye-btn {
+  color: #94a3b8;
+}
+
+body.dark-mode .w7-pass-eye-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+body.dark-mode .w7-auth-footer {
+  background: linear-gradient(180deg, #18231e 0%, #111915 100%);
+  border-top-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   SHARED AERO GLASS HEADER ICON TOOLTIPS (All Portals)
+   Mirrors .taskbar-tooltip in dock.css, opening downward below navbar icons
+   ========================================================================== */
+[data-nav-tooltip] {
+  position: relative;
+}
+
+[data-nav-tooltip]::after {
+  content: attr(data-nav-tooltip);
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform-origin: top center;
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
+  padding: 4px 10px;
+  border-radius: 6px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(240, 246, 252, 0.92) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 6px 16px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 #ffffff;
+  color: #0f172a;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms,
+    transform 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms;
+  z-index: 260;
+}
+
+[data-nav-tooltip]::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent transparent rgba(255, 255, 255, 0.96) transparent;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms,
+    transform 0.16s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)) 0ms;
+  z-index: 261;
+}
+
+/* Left-aligned variant for the leftmost Home logo icon */
+[data-nav-tooltip-align="left"]::after {
+  left: 0;
+  transform-origin: top left;
+  transform: translateY(-4px) scale(0.96);
+}
+
+[data-nav-tooltip-align="left"]::before {
+  left: 16px;
+  transform: translateY(-4px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-nav-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    transition-delay: 160ms;
+  }
+
+  [data-nav-tooltip]:hover::before {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    transition-delay: 160ms;
+  }
+
+  [data-nav-tooltip-align="left"]:hover::after {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition-delay: 160ms;
+  }
+
+  [data-nav-tooltip-align="left"]:hover::before {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 160ms;
+  }
+}
+
+[data-nav-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition-delay: 0ms;
+}
+
+[data-nav-tooltip]:focus-visible::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  transition-delay: 0ms;
+}
+
+[data-nav-tooltip-align="left"]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: 0ms;
+}
+
+[data-nav-tooltip-align="left"]:focus-visible::before {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0ms;
+}
+
+body.dark-mode [data-nav-tooltip]::after,
+.dark-mode [data-nav-tooltip]::after {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 59, 0.96) 0%,
+    rgba(15, 23, 42, 0.96) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f1f5f9;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+body.dark-mode [data-nav-tooltip]::before,
+.dark-mode [data-nav-tooltip]::before {
+  border-color: transparent transparent rgba(30, 41, 59, 0.96) transparent;
+}
+
+@media (max-width: 768px) {
+  [data-nav-tooltip]::before,
+  [data-nav-tooltip]::after {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-nav-tooltip]::before,
+  [data-nav-tooltip]::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* ==========================================================================
+   SHARED AERO CUSTOM DROPDOWN (SosaAeroSelect — All Portals)
+   ========================================================================== */
+.aero-select-native-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+}
+
+.aero-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.aero-select-wrap.is-inline {
+  width: auto;
+}
+
+.aero-select-trigger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  font-family: var(--font-body, 'Plus Jakarta Sans', sans-serif);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  color: #1e293b;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(241, 245, 249, 0.9) 48%,
+    rgba(226, 232, 240, 0.84) 50%,
+    rgba(241, 245, 249, 0.94) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  box-shadow:
+    inset 0 1px 1px #ffffff,
+    inset 0 -1px 1px rgba(0, 0, 0, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.08);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.aero-select-wrap.is-compact .aero-select-trigger {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 0.78rem;
+}
+
+.aero-select-trigger:hover:not(:disabled),
+.aero-select-trigger:focus-visible,
+.aero-select-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: #10b981;
+  box-shadow:
+    0 0 0 2px rgba(16, 185, 129, 0.2),
+    0 0 8px rgba(16, 185, 129, 0.28),
+    inset 0 1px 0 #ffffff;
+}
+
+.aero-select-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.aero-select-trigger-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.aero-select-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: #64748b;
+  transition: transform 0.18s var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)), color 0.15s ease;
+}
+
+.aero-select-arrow svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.aero-select-trigger[aria-expanded="true"] .aero-select-arrow {
+  transform: rotate(180deg);
+  color: #10b981;
+}
+
+/* Floating Portal Menu (mounted on body, never clipped by modal overflow) */
+.aero-select-portal-menu {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  min-width: 160px;
+  max-height: min(300px, calc(100vh - 24px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 5px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f9fd 100%);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  box-shadow:
+    0 12px 30px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform-origin: top left;
+  animation: aeroSelectPopIn 0.14s var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+
+.aero-select-portal-menu.is-flipped {
+  transform-origin: bottom left;
+}
+
+@keyframes aeroSelectPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aero-select-portal-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.aero-select-portal-menu::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 4px;
+}
+
+.aero-select-portal-menu::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.38);
+  border-radius: 4px;
+}
+
+.aero-select-portal-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.62);
+}
+
+.aero-select-group-label {
+  font-family: var(--font-body, 'Plus Jakarta Sans', sans-serif);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  padding: 5px 8px 2px;
+  user-select: none;
+}
+
+.aero-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: var(--font-body, 'Plus Jakarta Sans', sans-serif);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.aero-select-option:hover:not(:disabled),
+.aero-select-option.is-highlighted:not(:disabled) {
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #065f46;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+.aero-select-option.is-selected {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  border-color: rgba(5, 150, 105, 0.65);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.aero-select-option.is-selected:hover,
+.aero-select-option.is-selected.is-highlighted {
+  background: linear-gradient(180deg, #059669 0%, #047857 100%);
+  border-color: rgba(4, 120, 87, 0.8);
+  color: #ffffff;
+}
+
+.aero-select-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.aero-select-check {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  opacity: 0.92;
+}
+
+/* Dark Mode Parity */
+body.dark-mode .aero-select-trigger,
+.dark-mode .aero-select-trigger {
+  color: #f1f5f9;
+  background: linear-gradient(
+    180deg,
+    rgba(51, 65, 85, 0.92) 0%,
+    rgba(30, 41, 59, 0.94) 48%,
+    rgba(15, 23, 42, 0.96) 50%,
+    rgba(30, 41, 59, 0.94) 100%
+  );
+  border-color: rgba(148, 195, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+body.dark-mode .aero-select-trigger:hover:not(:disabled),
+body.dark-mode .aero-select-trigger:focus-visible,
+body.dark-mode .aero-select-trigger[aria-expanded="true"],
+.dark-mode .aero-select-trigger:hover:not(:disabled),
+.dark-mode .aero-select-trigger:focus-visible,
+.dark-mode .aero-select-trigger[aria-expanded="true"] {
+  border-color: #34d399;
+  box-shadow:
+    0 0 0 2px rgba(52, 211, 153, 0.22),
+    0 0 10px rgba(16, 185, 129, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+body.dark-mode .aero-select-arrow,
+.dark-mode .aero-select-arrow {
+  color: #94a3b8;
+}
+
+body.dark-mode .aero-select-trigger[aria-expanded="true"] .aero-select-arrow,
+.dark-mode .aero-select-trigger[aria-expanded="true"] .aero-select-arrow {
+  color: #34d399;
+}
+
+body.dark-mode .aero-select-portal-menu,
+.dark-mode .aero-select-portal-menu {
+  background: linear-gradient(180deg, #162235 0%, #0f172a 100%);
+  border-color: rgba(148, 195, 255, 0.24);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+body.dark-mode .aero-select-group-label,
+.dark-mode .aero-select-group-label {
+  color: #94a3b8;
+}
+
+body.dark-mode .aero-select-option,
+.dark-mode .aero-select-option {
+  color: #e2e8f0;
+}
+
+body.dark-mode .aero-select-option:hover:not(:disabled),
+body.dark-mode .aero-select-option.is-highlighted:not(:disabled),
+.dark-mode .aero-select-option:hover:not(:disabled),
+.dark-mode .aero-select-option.is-highlighted:not(:disabled) {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.26) 0%, rgba(5, 150, 105, 0.36) 100%);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #a7f3d0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .aero-select-option.is-selected,
+.dark-mode .aero-select-option.is-selected {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #ffffff;
+}
+
+body.dark-mode .aero-select-portal-menu::-webkit-scrollbar-track,
+.dark-mode .aero-select-portal-menu::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+body.dark-mode .aero-select-portal-menu::-webkit-scrollbar-thumb,
+.dark-mode .aero-select-portal-menu::-webkit-scrollbar-thumb {
+  background: rgba(52, 211, 153, 0.38);
+}
+
+@media (max-width: 768px) {
+  .aero-select-portal-menu {
+    max-width: calc(100vw - 16px);
+  }
+  .aero-select-option {
+    padding: 8px 10px;
+    font-size: 0.84rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-select-portal-menu {
+    animation: none;
+  }
+  .aero-select-arrow {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   READING PROGRESS HAIRLINE (Global Top-Edge Scroll Indicator)
+   ========================================================================== */
+.sosa-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  z-index: 2147482000;
+  pointer-events: none;
+  background: transparent;
+}
+
+.sosa-scroll-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #38bdf8 0%, #10b981 55%, #34d399 100%);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.sosa-scroll-progress.is-active .sosa-scroll-progress-fill {
+  opacity: 1;
+}
+
+/* ==========================================================================
+/* ==========================================================================
+   GLOBAL AERO FOOTER (Concept B — Ultra-Compact Single-Row Colophon)
+   ========================================================================== */
+footer.footer.sosa-global-footer {
+  display: block !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100%;
+  margin-top: 2.25rem;
+  margin-bottom: 1.25rem;
+  padding: 20px 4px 6px !important;
+  border-radius: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  position: relative;
+  overflow: visible;
+  text-align: left !important;
+  color: #0f172a;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+footer.footer.sosa-global-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(16, 185, 129, 0.3) 16%,
+    rgba(16, 185, 129, 0.3) 84%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+footer.footer.sosa-global-footer::after {
+  display: none;
+}
+
+.sosa-footer-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 0 0 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sosa-footer-main > div:nth-child(2),
+.sosa-footer-col-title,
+.sosa-footer-bio {
+  display: none;
+}
+
+.sosa-footer-brand-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.sosa-footer-logo {
+  display: block;
+  height: 28px;
+  width: auto;
+  object-fit: contain;
+}
+
+.sosa-footer-logo.is-dark {
+  display: none;
+}
+
+.sosa-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1e293b;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.sosa-footer-link:hover {
+  color: #059669;
+}
+
+.sosa-footer-connect {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+
+.sosa-footer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #065f46;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(236, 253, 245, 0.9) 48%,
+    rgba(209, 250, 229, 0.86) 52%,
+    rgba(236, 253, 245, 0.94) 100%
+  );
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 1px 3px rgba(15, 23, 42, 0.08);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.14s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.sosa-footer-pill:hover {
+  border-color: #10b981;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 10px rgba(16, 185, 129, 0.28);
+  transform: translateY(-1px);
+}
+
+.sosa-footer-pill:active {
+  transform: scale(0.98);
+}
+
+.sosa-footer-statusbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  background: transparent;
+  border-top: none;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(51, 65, 85, 0.8);
+}
+
+.sosa-footer-status-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Noto Sans Mono', monospace;
+  font-size: 0.69rem;
+  color: rgba(51, 65, 85, 0.82);
+}
+
+.sosa-footer-status-meta a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sosa-footer-status-meta a:hover {
+  color: #059669;
+}
+
+/* Dark Mode Parity */
+body.dark-mode footer.footer.sosa-global-footer,
+.dark-mode footer.footer.sosa-global-footer {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #e2e8f0;
+}
+
+body.dark-mode footer.footer.sosa-global-footer::before,
+.dark-mode footer.footer.sosa-global-footer::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 195, 255, 0.22) 16%,
+    rgba(148, 195, 255, 0.22) 84%,
+    transparent 100%
+  );
+}
+
+body.dark-mode .sosa-footer-logo.is-light,
+.dark-mode .sosa-footer-logo.is-light {
+  display: none;
+}
+
+body.dark-mode .sosa-footer-logo.is-dark,
+.dark-mode .sosa-footer-logo.is-dark {
+  display: block;
+}
+
+body.dark-mode .sosa-footer-link,
+.dark-mode .sosa-footer-link {
+  color: #d6e2f0;
+}
+
+body.dark-mode .sosa-footer-link:hover,
+.dark-mode .sosa-footer-link:hover,
+body.dark-mode .sosa-footer-status-meta a:hover,
+.dark-mode .sosa-footer-status-meta a:hover {
+  color: #58c49b;
+}
+
+body.dark-mode .sosa-footer-pill,
+.dark-mode .sosa-footer-pill {
+  color: #b5ecd6;
+  background: linear-gradient(
+    180deg,
+    rgba(30, 126, 94, 0.32) 0%,
+    rgba(21, 106, 78, 0.26) 48%,
+    rgba(13, 74, 54, 0.42) 52%,
+    rgba(21, 106, 78, 0.28) 100%
+  );
+  border-color: rgba(94, 200, 160, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+body.dark-mode .sosa-footer-statusbar,
+.dark-mode .sosa-footer-statusbar {
+  background: transparent;
+  color: var(--dark-muted-text, #a6b6cb);
+}
+
+body.dark-mode .sosa-footer-status-meta,
+.dark-mode .sosa-footer-status-meta {
+  color: var(--dark-muted-text, #a6b6cb);
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  footer.footer.sosa-global-footer {
+    padding: 18px 2px 6px !important;
+  }
+  .sosa-footer-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding-bottom: 10px;
+  }
+  .sosa-footer-statusbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sosa-scroll-progress-fill,
+  .sosa-footer-link,
+  .sosa-footer-pill {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   RETRO COLLECTIBLE STAR FLOAT — TOP-LEFT NAVBAR LOGO (All Portals)
+   Hybrid Aero Specular Glint + Caustic Aura + Subtle Vista Specular Orbit Ring
+   Constant spin period (zero jump on hover); smooth GPU-composited hover bloom
+   ========================================================================== */
+.nav-logo-link {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  perspective: 280px;
+  isolation: isolate;
+  transition: transform 0.22s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.nav-logo-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  margin-top: -31px;
+  margin-left: -29px;
+  border-radius: 50%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(125, 211, 252, 0.28) 38%,
+    rgba(52, 211, 153, 0.28) 58%,
+    transparent 74%
+  );
+  animation: sosaCollectibleAura 3.0s ease-in-out infinite;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+
+.nav-logo-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  margin-top: -28px;
+  margin-left: -26px;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(125, 211, 252, 0.5) 55deg,
+    rgba(255, 255, 255, 0.78) 90deg,
+    rgba(52, 211, 153, 0.54) 128deg,
+    transparent 195deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.4px));
+  filter: drop-shadow(0 0 3px rgba(125, 211, 252, 0.42));
+  opacity: 0.48;
+  animation: sosaCollectibleOrbit 3.0s linear infinite;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+
+.nav-logo-link .logo-icon {
+  position: relative;
+  z-index: 2;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.28)) drop-shadow(0 0 2px rgba(125, 211, 252, 0.48));
+  animation: sosaCollectibleFloat 3.0s linear infinite;
+  will-change: transform;
+}
+
+.nav-coin-shadow {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 28px;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(52, 211, 153, 0.56) 0%,
+    rgba(56, 189, 248, 0.22) 55%,
+    rgba(15, 23, 42, 0) 76%
+  );
+  animation: sosaCollectibleShadow 3.0s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Smooth, interruptible hover & press (constant spin period = zero angle jump!) */
+@media (hover: hover) and (pointer: fine) {
+  .nav-logo-link:hover {
+    transform: scale(1.07);
+  }
+
+  .nav-logo-link:hover .nav-logo-aura {
+    filter: brightness(1.22);
+  }
+
+  .nav-logo-link:hover .nav-logo-orbit {
+    opacity: 0.86;
+    filter: drop-shadow(0 0 7px rgba(110, 231, 183, 0.72));
+  }
+}
+
+.nav-logo-link:active {
+  transform: scale(0.97);
+  transition-duration: 90ms;
+}
+
+/* Slightly calmer aura over light scrolled header glass */
+header.shadow:not(.dark-mode) .nav-logo-aura,
+body:not(.dark-mode) header.shadow .nav-logo-aura {
+  opacity: 0.42;
+}
+
+header.shadow:not(.dark-mode) .nav-logo-orbit,
+body:not(.dark-mode) header.shadow .nav-logo-orbit {
+  filter: drop-shadow(0 0 3px rgba(5, 150, 105, 0.35));
+}
+
+body.dark-mode .nav-coin-shadow,
+.dark-mode .nav-coin-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(52, 211, 153, 0.62) 0%,
+    rgba(56, 189, 248, 0.28) 55%,
+    rgba(0, 0, 0, 0) 76%
+  );
+}
+
+/* Pure GPU-composited transform-only spin (zero per-frame drop-shadow rasterization) */
+@keyframes sosaCollectibleFloat {
+  0% {
+    transform: translate3d(0, 1px, 0) rotateZ(-10deg) rotateY(0deg);
+  }
+  25% {
+    transform: translate3d(0, -2.5px, 0) rotateZ(-10deg) rotateY(90deg);
+  }
+  50% {
+    transform: translate3d(0, 1px, 0) rotateZ(-10deg) rotateY(180deg);
+  }
+  75% {
+    transform: translate3d(0, -2.5px, 0) rotateZ(-10deg) rotateY(270deg);
+  }
+  100% {
+    transform: translate3d(0, 1px, 0) rotateZ(-10deg) rotateY(360deg);
+  }
+}
+
+@keyframes sosaCollectibleAura {
+  0%, 50%, 100% {
+    transform: scale(0.94);
+    opacity: 0.52;
+  }
+  25%, 75% {
+    transform: scale(1.08);
+    opacity: 0.84;
+  }
+}
+
+@keyframes sosaCollectibleOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes sosaCollectibleShadow {
+  0%, 50%, 100% {
+    transform: scaleX(1);
+    opacity: 0.92;
+  }
+  25%, 75% {
+    transform: scaleX(0.32);
+    opacity: 0.38;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-logo-link,
+  .nav-logo-link .logo-icon,
+  .nav-logo-aura,
+  .nav-logo-orbit,
+  .nav-coin-shadow {
+    animation: none !important;
+    transition: none !important;
+  }
+  .nav-logo-link:hover,
+  .nav-logo-link:active {
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT PASS A — ACCESSIBLE EMERALD GLIDER, CONCEPT 3 DARK RAMP,
+   CONCEPT 4 MOBILE 390PX RAIL, & CONCEPT 2 FIRST-PAINT SKELETON / EMPTY STATE
+   ========================================================================== */
+
+/* Unify active filter capsule glider & fallback pill to WCAG/APCA-passing emerald gloss */
+.aero-capsule-glider,
+.post-filter .aero-filter-capsule button.filter-item.active-filter,
+.post-filter .aero-filter-capsule .filter-item.active-filter {
+  background: var(--aero-emerald-gloss) !important;
+  border-color: var(--aero-emerald-border) !important;
+  box-shadow: var(--aero-emerald-shadow) !important;
+}
+
+.post-filter .aero-filter-capsule.has-aero-glider button.filter-item.active-filter,
+.post-filter .aero-filter-capsule.has-aero-glider .filter-item.active-filter {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Concept 3: Unified cool Aero slate body surface & text in dark mode */
+body.dark-mode {
+  background-color: #0c121e !important;
+  color: #e8f0f8;
+}
+
+/* Concept 2: First-Paint Timeline Skeletons (90° cover + text geometry, zero CLS) */
+.spins-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.spins-skeleton-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 249, 254, 0.88) 100%);
+  border: 1px solid rgba(140, 175, 210, 0.34);
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.spins-skeleton-cover,
+.spins-skeleton-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(218, 230, 242, 0.85) 25%,
+    rgba(238, 245, 252, 0.95) 50%,
+    rgba(218, 230, 242, 0.85) 75%
+  );
+  background-size: 200% 100%;
+  animation: sosaSkeletonShimmer 1.5s ease-in-out infinite;
+}
+
+.spins-skeleton-cover {
+  width: 112px;
+  height: 112px;
+  border-radius: 0;
+}
+
+.spins-skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.spins-skeleton-bar {
+  height: 13px;
+  border-radius: 4px;
+}
+
+.spins-skeleton-bar.is-title {
+  height: 18px;
+  width: 48%;
+}
+
+.spins-skeleton-bar.is-sub {
+  width: 30%;
+}
+
+.spins-skeleton-bar.is-body {
+  width: 86%;
+  margin-top: 4px;
+}
+
+.spins-skeleton-bar.is-body-short {
+  width: 64%;
+}
+
+@keyframes sosaSkeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+body.dark-mode .spins-skeleton-row {
+  background: linear-gradient(180deg, rgba(21, 32, 51, 0.92) 0%, rgba(15, 23, 38, 0.94) 100%);
+  border-color: rgba(148, 195, 255, 0.18);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+body.dark-mode .spins-skeleton-cover,
+body.dark-mode .spins-skeleton-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 44, 68, 0.85) 25%,
+    rgba(46, 65, 96, 0.92) 50%,
+    rgba(30, 44, 68, 0.85) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Concept 2: Actionable 3-Part Empty State (Tip 19) */
+.spins-empty-state {
+  margin: 8px 0;
+  padding: 36px 24px;
+  border-radius: 12px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 249, 254, 0.92) 100%);
+  border: 1px solid rgba(140, 175, 210, 0.42);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.04),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 12px 24px -8px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 #ffffff;
+}
+
+.spins-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  color: #047857;
+  background: linear-gradient(180deg, #eef6fc 0%, #dcebf8 100%);
+  border: 1px solid rgba(140, 175, 210, 0.5);
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+.spins-empty-title {
+  margin: 0 0 6px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.spins-empty-copy {
+  margin: 0 auto 18px;
+  max-width: 44ch;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.spins-empty-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.spins-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 20px;
+  border-radius: 999px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+  background: var(--aero-emerald-gloss);
+  border: 1px solid var(--aero-emerald-border);
+  box-shadow: var(--aero-emerald-shadow);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-out-quart), filter 0.15s ease;
+}
+
+.spins-empty-cta:hover {
+  filter: brightness(1.06);
+}
+
+.spins-empty-cta:active {
+  transform: scale(0.97);
+}
+
+body.dark-mode .spins-empty-state {
+  background: linear-gradient(180deg, #152033 0%, #101929 100%);
+  border-color: rgba(148, 195, 255, 0.22);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .spins-empty-icon {
+  color: #58c49b;
+  background: linear-gradient(180deg, rgba(30, 44, 68, 0.9) 0%, rgba(15, 23, 38, 0.92) 100%);
+  border-color: rgba(148, 195, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+body.dark-mode .spins-empty-title {
+  color: #e8f0f8;
+}
+
+body.dark-mode .spins-empty-copy {
+  color: var(--dark-muted-text, #a6b6cb);
+}
+
+/* Concept 4: Mobile 390px Zero-Overflow Navbar & Scrollable Mask-Faded Filter Rail */
+@media (max-width: 768px) {
+  body header .nav.container {
+    padding: 10px 14px !important;
+    gap: 8px;
+  }
+
+  body header .nav-right-group {
+    gap: clamp(0.65rem, 3vw, 1.25rem) !important;
+    margin-right: 0 !important;
+    min-width: 0;
+  }
+
+  body header .nav-custom-icon {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  body header .aero-lock-icon,
+  body header .challenge-icon {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  body header .aero-theme-switch {
+    width: 62px !important;
+    height: 32px !important;
+    padding: 3px !important;
+    gap: 3px !important;
+  }
+
+  body header .aero-theme-glider {
+    top: 3px !important;
+    left: 3px !important;
+    width: 26px !important;
+    height: 24px !important;
+  }
+
+  body header .aero-theme-opt {
+    width: 26px !important;
+    height: 24px !important;
+    font-size: 0.95rem !important;
+  }
+
+  body.dark-mode header .aero-theme-glider,
+  .dark-mode header .aero-theme-glider {
+    transform: translate3d(29px, 0, 0) !important;
+  }
+
+  body .post-filter {
+    padding: 0 14px !important;
+  }
+
+  body .post-filter .aero-filter-capsule {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    max-width: 100% !important;
+    border-radius: 9999px !important;
+    padding: 4px !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+  }
+
+  body .post-filter .aero-filter-capsule::-webkit-scrollbar {
+    display: none;
+  }
+
+  .spins-skeleton-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .spins-skeleton-cover {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spins-skeleton-cover,
+  .spins-skeleton-bar {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT #1 — HERO SMOOTHSTEP SCRIM & OPTION B SMOKED WIN7 AERO NAV CAPSULE
+   (Pill-free Collectible Star Float logo on left; smoked glass capsule on right at scrollY = 0)
+   ========================================================================== */
+body section.main-home {
+  position: relative;
+  isolation: isolate;
+}
+
+body section.main-home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 18, 32, 0.52) 0%,
+    rgba(8, 18, 32, 0.34) 18%,
+    rgba(8, 18, 32, 0.22) 34%,
+    rgba(8, 18, 32, 0.16) 54%,
+    rgba(8, 18, 32, 0.34) 76%,
+    rgba(8, 18, 32, 0.58) 92%,
+    rgba(8, 18, 32, 0.70) 100%
+  );
+}
+
+body section.main-home > * {
+  position: relative;
+  z-index: 1;
+}
+
+body section.main-home .home-subtitle {
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.72),
+    0 0 10px rgba(16, 185, 129, 0.32);
+}
+
+/* Option B: Smoked Win7 Aero Glass Capsule on .nav-right-group at top of page (scrollY = 0)
+   Constant geometry (zero padding/gap reflow on scroll); only ::before glass layer fades via opacity */
+body header .nav-right-group {
+  position: relative;
+  z-index: 1;
+  gap: 1.5rem !important;
+  padding: 6px 10px 6px 16px;
+  border-radius: 9999px;
+}
+
+body header .nav-right-group::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(186, 230, 253, 0.26) 0%,
+    rgba(30, 58, 92, 0.42) 48%,
+    rgba(12, 24, 44, 0.62) 51%,
+    rgba(22, 42, 68, 0.56) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.44);
+  box-shadow:
+    0 8px 24px rgba(2, 6, 23, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.2);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  opacity: 1;
+  transition: opacity 0.24s var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1));
+  will-change: opacity;
+}
+
+body.dark-mode header .nav-right-group::before,
+.dark-mode header .nav-right-group::before {
+  background: linear-gradient(
+    180deg,
+    rgba(148, 195, 255, 0.2) 0%,
+    rgba(22, 36, 58, 0.52) 48%,
+    rgba(10, 18, 32, 0.72) 51%,
+    rgba(16, 28, 46, 0.66) 100%
+  );
+  border-color: rgba(148, 195, 255, 0.34);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.16);
+}
+
+/* Dissolve capsule seamlessly into the scrolled Aero header glass bar (pure opacity, zero icon shift) */
+body header.shadow .nav-right-group::before {
+  opacity: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 768px) {
+  body header .nav-right-group {
+    padding: 4px 8px 4px 12px !important;
+    gap: clamp(0.6rem, 2.8vw, 1.1rem) !important;
+  }
+
+  body header .nav-right-group::before {
+    background: linear-gradient(
+      180deg,
+      rgba(36, 62, 94, 0.82) 0%,
+      rgba(22, 42, 68, 0.84) 48%,
+      rgba(12, 24, 44, 0.9) 51%,
+      rgba(18, 34, 56, 0.88) 100%
+    );
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body header .nav-right-group::before {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT #2 — BALANCED AERO GREEN LIGHT SURFACE, 3-LAYER CARD SHADOWS,
+   & UNIFIED FROSTED SOSASPINS SIDEBAR RAIL (LIGHT & DARK PARITY)
+   ========================================================================== */
+
+/* Fresh light Aero green canvas (soft figure-ground contrast behind white cards) */
+body:not(.dark-mode) {
+  background-color: #eff7f3;
+}
+
+body:not(.dark-mode)::before {
+  background-image:
+    radial-gradient(
+      ellipse 72% 48% at 84% 16%,
+      rgba(16, 185, 129, 0.18) 0%,
+      rgba(110, 231, 183, 0.12) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 56% 42% at 14% 78%,
+      rgba(16, 185, 129, 0.09) 0%,
+      transparent 66%
+    );
+}
+
+/* Crisp 3-layer shadows on Homepage essay cards (light & dark) */
+body:not(.dark-mode) .post-box {
+  background: linear-gradient(180deg, #ffffff 0%, #f9fdfb 100%);
+  border-color: rgba(16, 185, 129, 0.24);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.04),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 12px 26px -8px rgba(4, 120, 87, 0.11),
+    inset 0 1px 0 #ffffff;
+}
+
+/* Crisp solid emerald sidebar headings (replaces blurry drop-shadow gradient text) */
+body .spins-sidebar-column .sidebar-heading {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: #065f46 !important;
+  color: #065f46 !important;
+  filter: none !important;
+  font-size: 1.06rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  margin-bottom: 10px;
+}
+
+body.dark-mode .spins-sidebar-column .sidebar-heading {
+  -webkit-text-fill-color: #6ed3ad !important;
+  color: #6ed3ad !important;
+}
+
+/* Baseline-locked section headers (Top Artists + switcher, Top Genres + Atlas) */
+body .spins-sidebar-column .top-artists-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+body .spins-sidebar-column .top-artists-header .sidebar-heading {
+  margin-bottom: 0 !important;
+}
+
+/* Compact Top Search Input with Magnifier Icon (Concept 1) */
+.sidebar-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.sidebar-search-icon {
+  position: absolute;
+  left: 11px;
+  font-size: 1.02rem;
+  color: #059669;
+  pointer-events: none;
+  z-index: 1;
+}
+
+body.dark-mode .sidebar-search-icon {
+  color: #6ed3ad;
+}
+
+body .spins-sidebar-column .sidebar-search-field .sosa-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px !important;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  background: #f4faf7 !important;
+  border: 1px solid rgba(16, 185, 129, 0.28) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  color: #0f172a;
+}
+
+body .spins-sidebar-column .sidebar-search-field .sosa-search-input:focus {
+  background: #ffffff !important;
+  border-color: #10b981 !important;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+}
+
+body.dark-mode .spins-sidebar-column .sidebar-search-field .sosa-search-input {
+  background: rgba(15, 23, 42, 0.65) !important;
+  border-color: rgba(148, 195, 255, 0.24) !important;
+  color: #eef4fb !important;
+}
+
+body.dark-mode .spins-sidebar-column .sidebar-search-field .sosa-search-input:focus {
+  background: rgba(15, 23, 42, 0.88) !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18) !important;
+}
+
+/* Remove internal SOTD divider so Song of the Day reads as one cohesive unit */
+body .spins-sidebar-column .sotd-w-strip {
+  border-top: none !important;
+  margin-top: 10px !important;
+  padding-top: 0 !important;
+}
+
+/* Song of the Day first-paint loading skeleton (matches exact 56px art + 7-day strip) */
+.sotd-skel-art {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.sotd-skel-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sotd-skel-bar {
+  height: 10px;
+  border-radius: 999px;
+}
+
+.sotd-skel-bar.is-date {
+  width: 56%;
+  height: 8px;
+}
+
+.sotd-skel-bar.is-title {
+  width: 82%;
+  height: 12px;
+}
+
+.sotd-skel-bar.is-artist {
+  width: 64%;
+  height: 10px;
+}
+
+.sotd-skel-orb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sotd-skel-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.sotd-skel-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+}
+
+/* First-paint skeletons for Top Artists, Clouds, Rating Scale, and Years */
+.sidebar-skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.sidebar-skel-row {
+  width: 100%;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.sidebar-skel-rating {
+  width: 100%;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.sidebar-skel-chip {
+  display: inline-block;
+  height: 26px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.sidebar-skel-chip.is-year {
+  width: 56px;
+}
+
+/* Top 100 first-paint podium & grid skeletons */
+.top100-skel-podium-card {
+  width: 220px;
+  max-width: 100%;
+  height: 270px;
+  border-radius: 10px;
+}
+
+.top100-skel-podium-card.is-gold {
+  width: 250px;
+  height: 305px;
+}
+
+.top100-skel-tile {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+}
+
+/* Right-aligned tabular figures on sidebar counts & rating distribution */
+.spins-sidebar-column .rating-dist-count,
+.spins-sidebar-column .top-artist-score,
+.spins-sidebar-column .top-artist-count,
+.spins-sidebar-column .cloud-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Softly recessed rows inside white Aero rail (prevents "pasted sticker" contrast clash) */
+body:not(.dark-mode) .spins-sidebar-column .top-artist-row {
+  background: #f2faf6 !important;
+  border-color: rgba(16, 185, 129, 0.16) !important;
+  box-shadow: none !important;
+}
+
+body:not(.dark-mode) .spins-sidebar-column .top-artist-row:hover {
+  background: #e6f6ee !important;
+  border-color: rgba(16, 185, 129, 0.36) !important;
+}
+
+body:not(.dark-mode) .spins-sidebar-column .top-artists-tabs {
+  background: #edf7f2 !important;
+  border-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+/* Dark-mode Top Artists active tab pill + calmer cloud chip borders */
+body.dark-mode .spins-sidebar-column .top-artists-tabs {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border-color: rgba(148, 195, 255, 0.16) !important;
+}
+
+body.dark-mode .spins-sidebar-column .top-artists-tab-btn.active {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.30) 0%, rgba(5, 150, 105, 0.20) 100%) !important;
+  color: #6ee7b7 !important;
+  border: 1px solid rgba(52, 211, 153, 0.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 4px rgba(0, 0, 0, 0.35) !important;
+}
+
+body.dark-mode .spins-sidebar-column .cloud-tag {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(148, 195, 255, 0.14) !important;
+  color: #dbe7f5 !important;
+  box-shadow: none !important;
+}
+
+body.dark-mode .spins-sidebar-column .cloud-tag:hover {
+  background: rgba(52, 211, 153, 0.12) !important;
+  border-color: rgba(52, 211, 153, 0.36) !important;
+}
+
+body.dark-mode .spins-sidebar-column .cloud-tag .cloud-count {
+  color: #8ca0b8 !important;
+}
+
+/* Rating Scale light-mode contrast + softer mint progress bar */
+body:not(.dark-mode) .spins-sidebar-column .rating-score {
+  color: #b45309 !important;
+}
+
+body:not(.dark-mode) .spins-sidebar-column .rating-bg-bar {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.13) 0%, rgba(16, 185, 129, 0.22) 100%) !important;
+  border-right: 2px solid rgba(16, 185, 129, 0.36) !important;
+}
+
+/* Top Genres "Atlas ↗" unified soft emerald Aero pill (After A) */
+body .spins-sidebar-column .top-artists-header a.aero-command-btn {
+  border-radius: 999px !important;
+  padding: 3px 11px !important;
+  font-weight: 700 !important;
+  color: #065f46 !important;
+  background: #edf7f2 !important;
+  border: 1px solid rgba(16, 185, 129, 0.32) !important;
+  box-shadow: none !important;
+  transition: transform 140ms var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)), background-color 140ms ease, border-color 140ms ease !important;
+}
+
+body .spins-sidebar-column .top-artists-header a.aero-command-btn:hover {
+  background: #dff3ea !important;
+  border-color: rgba(16, 185, 129, 0.56) !important;
+}
+
+body.dark-mode .spins-sidebar-column .top-artists-header a.aero-command-btn {
+  color: #6ee7b7 !important;
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.36) !important;
+}
+
+body.dark-mode .spins-sidebar-column .top-artists-header a.aero-command-btn:hover {
+  background: rgba(16, 185, 129, 0.26) !important;
+  border-color: rgba(52, 211, 153, 0.58) !important;
+}
+
+/* Tactile press feedback + explicit non-"all" transitions on sidebar controls */
+body .spins-sidebar-column .top-artist-row,
+body .spins-sidebar-column .rating-dist-row,
+body .spins-sidebar-column .cloud-tag,
+body .spins-sidebar-column .top-artists-tab-btn {
+  transition:
+    transform 140ms var(--ease-out-quart, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease !important;
+}
+
+body .spins-sidebar-column .top-artist-row:active,
+body .spins-sidebar-column .rating-dist-row:active,
+body .spins-sidebar-column .cloud-tag:active,
+body .spins-sidebar-column .top-artists-tab-btn:active,
+body .spins-sidebar-column .top-artists-header a.aero-command-btn:active {
+  transform: scale(0.98) !important;
+}
+
+/* Desktop (> 980px): Concept 1 — Bright Frosted White Aero Rail */
+@media (min-width: 981px) {
+  body .spins-sidebar-column {
+    position: relative;
+    overflow: hidden;
+    gap: 0 !important;
+    padding: 16px 18px 16px !important;
+    border-radius: 14px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.98) 0%,
+      #f9fdfb 100%
+    );
+    border: 1px solid rgba(16, 185, 129, 0.22);
+    box-shadow:
+      0 0 0 1px rgba(15, 23, 42, 0.03),
+      0 2px 6px rgba(15, 23, 42, 0.05),
+      0 14px 30px -10px rgba(4, 120, 87, 0.12),
+      inset 0 1px 0 #ffffff;
+  }
+
+  body .spins-sidebar-column > .sidebar-card {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.14) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 18px 0 16px !important;
+  }
+
+  /* Compact top search card sits snugly at top of rail */
+  body .spins-sidebar-column > .sidebar-search-card {
+    padding: 0 0 14px !important;
+  }
+
+  body .spins-sidebar-column > .sidebar-card:last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  /* Dark Mode Frosted Aero Slate Rail */
+  body.dark-mode .spins-sidebar-column {
+    background: linear-gradient(180deg, #152033 0%, #101929 100%) !important;
+    border-color: rgba(148, 195, 255, 0.22) !important;
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.44),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+
+  body.dark-mode .spins-sidebar-column > .sidebar-card {
+    background: transparent !important;
+    border-bottom-color: rgba(148, 195, 255, 0.14) !important;
+  }
+}
+
+/* Tablet/Mobile (<= 980px): Crisp white Aero cards inside 2-col grid / sliding drawer */
+@media (max-width: 980px) {
+  body:not(.dark-mode) .spins-sidebar-column > .sidebar-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f9fdfb 100%) !important;
+    border: 1px solid rgba(16, 185, 129, 0.22) !important;
+    box-shadow:
+      0 2px 6px rgba(4, 120, 87, 0.06),
+      inset 0 1px 0 #ffffff !important;
+  }
+
+  body.dark-mode .spins-sidebar-column > .sidebar-card {
+    background: linear-gradient(180deg, #152033 0%, #101929 100%) !important;
+    border-color: rgba(148, 195, 255, 0.2) !important;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT #3 — PORTAL LOADING SKELETONS & HONEST STATUS BARS
+   (Challenge 6×2 covers, Crates 3×2 shelf, Stats KPI+charts, SOTD 7×2 calendar)
+   ========================================================================== */
+.grid-window-frame .status-bar {
+  align-items: center;
+  min-height: 28px;
+}
+
+.grid-window-frame .status-bar-field {
+  line-height: 1.35;
+  padding: 5px 10px;
+}
+
+.portal-skel-wrap {
+  grid-column: 1 / -1 !important;
+  width: 100%;
+  padding: 10px 6px 14px;
+  box-sizing: border-box;
+}
+
+.portal-skel-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.portal-skel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.portal-skel-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(218, 232, 240, 0.85) 25%,
+    rgba(238, 246, 250, 0.96) 50%,
+    rgba(218, 232, 240, 0.85) 75%
+  );
+  background-size: 200% 100%;
+  animation: sosaSkeletonShimmer 1.5s ease-in-out infinite;
+}
+
+/* Challenge 6-col 90° album cover skeleton grid */
+.portal-skel-challenge-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.portal-skel-cover-tile {
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+  border: 1px solid rgba(140, 175, 210, 0.28);
+}
+
+/* Crates 3-col shelf skeleton grid */
+.portal-skel-crates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.portal-skel-crate-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(140, 175, 210, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.portal-skel-crate-art {
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+}
+
+.portal-skel-line {
+  height: 12px;
+  border-radius: 4px;
+}
+
+/* Stats KPI + 2-col chart skeletons */
+.portal-skel-stats-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.portal-skel-kpi {
+  height: 76px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 175, 210, 0.3);
+}
+
+.portal-skel-stats-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.portal-skel-chart {
+  height: 196px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 175, 210, 0.3);
+}
+
+/* SOTD 7-col calendar skeleton grid */
+.portal-skel-sotd-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.portal-skel-day-tile {
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  border: 1px solid rgba(140, 175, 210, 0.28);
+}
+
+/* Dark Mode Parity */
+body.dark-mode .portal-skel-caption {
+  color: var(--dark-muted-text, #a6b6cb);
+}
+
+body.dark-mode .portal-skel-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 44, 68, 0.85) 25%,
+    rgba(46, 65, 96, 0.94) 50%,
+    rgba(30, 44, 68, 0.85) 75%
+  );
+  background-size: 200% 100%;
+}
+
+body.dark-mode .portal-skel-crate-card {
+  background: rgba(21, 32, 51, 0.85);
+  border-color: rgba(148, 195, 255, 0.18);
+}
+
+body.dark-mode .portal-skel-cover-tile,
+body.dark-mode .portal-skel-kpi,
+body.dark-mode .portal-skel-chart,
+body.dark-mode .portal-skel-day-tile {
+  border-color: rgba(148, 195, 255, 0.16);
+}
+
+@media (max-width: 768px) {
+  .portal-skel-challenge-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .portal-skel-crates-grid,
+  .portal-skel-stats-charts {
+    grid-template-columns: 1fr;
+  }
+  .portal-skel-stats-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-skel-shimmer {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   DESIGN AUDIT #4 — TYPOGRAPHY HIERARCHY, TABULAR NUMBERS & MICRO-POLISH
+   ========================================================================== */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tighter heading line-height & balanced rag across portals */
+.post-title,
+.spin-title,
+.status-heading,
+.sotd-today-title,
+.spins-empty-title {
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.post-description,
+.sosa-footer-bio,
+.spins-empty-copy {
+  text-wrap: pretty;
+}
+
+/* Tabular figures so counts, dates, runtimes, and ratings align cleanly */
+.post-date,
+.read-time,
+.spin-date,
+.spin-year,
+.spin-runtime,
+.rating-val,
+.status-bar-field,
+.sosa-footer-status-meta,
+.kpi-value,
+.stat-value,
+.crates-count-badge,
+.crate-count-pill,
+.sotd-day-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp tactile press feedback on Aero controls (disabled under reduced motion) */
+.aero-command-btn:active,
+.sosa-footer-pill:active,
+.aero-filter-capsule button.filter-item:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-command-btn:active,
+  .sosa-footer-pill:active,
+  .aero-filter-capsule button.filter-item:active {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   CONCEPT 2C — HOLOGRAPHIC 3D WHIP-SPIN CD ACTION SPINNER
+   Pure CSS optical CD sheen (prismatic conic diffraction + polycarbonate core)
+   Upgrades .w7-spinner, .aero-loader-ring, .feed-sentinel-spinner, & .aero-cd-spinner
+   ========================================================================== */
+@keyframes sosaCdWhip3D {
+  0% {
+    transform: perspective(120px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  25% {
+    transform: perspective(120px) rotateX(18deg) rotateY(-12deg) rotateZ(95deg);
+  }
+  50% {
+    transform: perspective(120px) rotateX(0deg) rotateY(16deg) rotateZ(195deg);
+  }
+  75% {
+    transform: perspective(120px) rotateX(-16deg) rotateY(-10deg) rotateZ(295deg);
+  }
+  100% {
+    transform: perspective(120px) rotateX(0deg) rotateY(0deg) rotateZ(360deg);
+  }
+}
+
+.w7-spinner,
+.aero-cd-spinner,
+.aero-loader-ring,
+.feed-sentinel-spinner {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: none !important;
+  border-radius: 50% !important;
+  vertical-align: -3px;
+  flex-shrink: 0;
+  background:
+    conic-gradient(
+      from 18deg,
+      #eef4f8 0deg,
+      #c6d8e6 22deg,
+      #7dd3fc 38deg,
+      #6ee7b7 54deg,
+      #fde68a 68deg,
+      #f0abfc 82deg,
+      #ffffff 96deg,
+      #d4e1ec 126deg,
+      #b9ccd9 156deg,
+      #eef4f8 180deg,
+      #c6d8e6 202deg,
+      #7dd3fc 218deg,
+      #34d399 234deg,
+      #fde68a 248deg,
+      #c4b5fd 262deg,
+      #ffffff 278deg,
+      #d4e1ec 310deg,
+      #eef4f8 360deg
+    ) !important;
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.62),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.78),
+    0 2px 6px rgba(15, 23, 42, 0.18) !important;
+  animation: sosaCdWhip3D 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite !important;
+  will-change: transform;
+}
+
+.aero-loader-ring,
+.aero-cd-spinner.is-lg {
+  width: 34px;
+  height: 34px;
+  vertical-align: middle;
+}
+
+.feed-sentinel-spinner {
+  width: 24px;
+  height: 24px;
+}
+
+/* Clear polycarbonate clamping ring + spindle hole */
+.w7-spinner::before,
+.aero-cd-spinner::before,
+.aero-loader-ring::before,
+.feed-sentinel-spinner::before {
+  content: "";
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #ffffff 44%,
+    rgba(218, 244, 236, 0.92) 48%,
+    rgba(255, 255, 255, 0.88) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+}
+
+body.dark-mode .w7-spinner,
+body.dark-mode .aero-cd-spinner,
+body.dark-mode .aero-loader-ring,
+body.dark-mode .feed-sentinel-spinner {
+  box-shadow:
+    0 0 0 1px rgba(110, 231, 183, 0.65),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 2px 10px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.dark-mode .w7-spinner::before,
+body.dark-mode .aero-cd-spinner::before,
+body.dark-mode .aero-loader-ring::before,
+body.dark-mode .feed-sentinel-spinner::before {
+  background: radial-gradient(
+    circle,
+    #0f172a 0%,
+    #0f172a 44%,
+    rgba(45, 72, 95, 0.92) 48%,
+    rgba(148, 195, 255, 0.55) 100%
+  );
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w7-spinner,
+  .aero-cd-spinner,
+  .aero-loader-ring,
+  .feed-sentinel-spinner {
+    animation-duration: 3.6s !important;
+  }
+}
+
+/* ==========================================================================
+   CLEARTECH POLYCARBONATE "VISITORS" COUNTER (Global Footer Statusbar)
+   Translucent Y2K PCB shell with micro-screws, emerald SMD LED, frosted
+   tabular drums, and per-digit upward roll animation on session increment.
+   ========================================================================== */
+.sosa-cleartech-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(16, 185, 129, 0.08) 0px,
+      rgba(16, 185, 129, 0.08) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(218, 242, 235, 0.44) 50%,
+      rgba(242, 251, 248, 0.62) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 0 1px rgba(16, 185, 129, 0.24);
+  font-family: "Noto Sans Mono", "IBM Plex Mono", Consolas, monospace;
+  user-select: none;
+  vertical-align: middle;
+}
+
+body.dark-mode .sosa-cleartech-counter,
+.dark-mode .sosa-cleartech-counter {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(52, 211, 153, 0.09) 0px,
+      rgba(52, 211, 153, 0.09) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(16, 185, 129, 0.09) 50%,
+      rgba(255, 255, 255, 0.05) 100%
+    );
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.sosa-ct-screw {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #94a3b8 65%, #475569);
+  box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.sosa-ct-led {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.85);
+}
+
+.sosa-ct-digits {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sosa-ct-drum {
+  width: 15px;
+  height: 20px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sosa-ct-drum.is-tick {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.17);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+body.dark-mode .sosa-ct-drum,
+.dark-mode .sosa-ct-drum {
+  background: rgba(5, 12, 18, 0.48);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  color: #f1f5f9;
+}
+
+body.dark-mode .sosa-ct-drum.is-tick,
+.dark-mode .sosa-ct-drum.is-tick {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  text-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+}
+
+.sosa-ct-digit-val {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+@keyframes sosaCtRollIn {
+  0% {
+    transform: translateY(65%);
+    opacity: 0.25;
+    filter: blur(0.08em);
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.sosa-ct-drum.is-rolling .sosa-ct-digit-val {
+  animation: sosaCtRollIn 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.sosa-ct-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #047857;
+  padding-left: 1px;
+}
+
+body.dark-mode .sosa-ct-label,
+.dark-mode .sosa-ct-label {
+  color: #6ee7b7;
+}
+
+@media (max-width: 768px) {
+  .sosa-cleartech-counter {
+    padding: 3px 8px;
+    gap: 5px;
+  }
+  .sosa-ct-drum {
+    width: 14px;
+    height: 19px;
+    font-size: 10.5px;
+    line-height: 19px;
+  }
+  .sosa-ct-label {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sosa-ct-drum.is-rolling .sosa-ct-digit-val {
+    animation: none !important;
+  }
+}

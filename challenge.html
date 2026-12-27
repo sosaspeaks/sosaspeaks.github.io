@@ -16,14 +16,24 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Listening Challenge — SosaSpins</title>
-  <meta name="description" content="Sosa's 7×7 Monthly Listening Challenge (49 Albums) on SosaSpins.">
+  <meta name="description" content="Sosa's 6x6 Monthly Listening Challenge (36 Albums) on SosaSpins.">
   <meta property="og:title" content="Listening Challenge — SosaSpins">
-  <meta property="og:description" content="Explore Sosa's 7×7 monthly album listening challenge backlog and completed spins.">
+  <meta property="og:description" content="Explore Sosa's 6x6 monthly album listening challenge backlog and completed spins.">
   <meta property="og:image" content="https://sosaspeaks.org/assets/images/homepics/Sosa-Icon-V3.png">
   <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261118a">
-  <link rel="stylesheet" href="assets/css/dock.css?v=20261119b">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261223c">
+  <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
+  <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
+  <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
 <body>
   <script>
@@ -35,11 +45,11 @@
   <header id="siteHeader">
     <div class="nav container">
             <!-- Logo -->
-            <a href="index.html" class="nav-logo-link">
+            <a href="/" class="nav-logo-link" data-nav-tooltip="Home" data-nav-tooltip-align="left" aria-label="Home">
                 <img src="assets/images/homepics/Sosa-Icon-V3.png" alt="SosaSpeaks Icon" class="logo-icon">
             </a>
             <div class="nav-right-group">
-              <button type="button" id="adminTriggerBtn" class="aero-btn" title="Admin Mode">
+              <button type="button" id="adminTriggerBtn" class="aero-btn" data-nav-tooltip="Admin Mode" aria-label="Admin Mode">
                   <img
                     id="adminLockIcon"
                     src="assets/icons/aero/lock_closed.png"
@@ -47,11 +57,11 @@
                     class="aero-lock-icon nav-custom-icon"
                   />
                 </button>
-                <a href="sosaspins.html" class="nav-custom-link" title="SosaSpins">
-                    <img src="assets/images/homepics/Folder203.ico" class="nav-custom-icon music-icon" alt="SosaSpins">
+                <a href="/sosaspins" class="nav-custom-link" data-nav-tooltip="SosaSpins" aria-label="SosaSpins">
+                    <img src="assets/images/homepics/Folder203.png" class="nav-custom-icon music-icon" alt="SosaSpins">
                 </a>
-                <a href="about.html" class="nav-custom-link" title="About">
-                    <img src="assets/images/homepics/msgsres_1.ico" class="nav-custom-icon msngr-icon" alt="About">
+                <a href="/about" class="nav-custom-link" data-nav-tooltip="About" aria-label="About">
+                    <img src="assets/images/homepics/msgsres_1.png" class="nav-custom-icon msngr-icon" alt="About">
                 </a>
                 <button type="button" class="aero-theme-switch theme-toggle" aria-label="Toggle Light/Dark Theme" title="Theme">
                     <span class="aero-theme-glider" aria-hidden="true"></span>
@@ -76,17 +86,26 @@
 
       <!-- Tabs -->
       <div class="tabs-and-actions-left">
-        <menu role="tablist" class="w7-month-tabs" id="monthTabsList">
-          <button type="button" role="tab" aria-selected="false" data-month="october" data-year="2026">October (36)</button>
-          <button type="button" role="tab" class="active" aria-selected="true" data-month="november" data-year="2026">November (0)</button>
-          <button type="button" role="tab" aria-selected="false" data-month="recalibrate" data-tab-type="relisten" id="recalibrateTabBtn" style="display: none;">Recalibrate (<span id="relistenCount">0</span>)</button>
-        </menu>
+        <div class="month-tabs-strip-wrap" id="monthTabsStripWrap">
+          <button type="button" id="monthTabsScrollLeft" class="aero-tab-scroll-btn is-left" aria-label="Scroll earlier months" title="Scroll earlier months" style="display: none;">
+            <i class='bx bx-chevron-left'></i>
+          </button>
+          <menu role="tablist" class="w7-month-tabs" id="monthTabsList">
+            <button type="button" role="tab" aria-selected="false" data-month="october" data-year="2026">October (36)</button>
+            <button type="button" role="tab" class="active" aria-selected="true" data-month="november" data-year="2026">November (0)</button>
+            <button type="button" role="tab" aria-selected="false" data-month="recalibrate" data-tab-type="relisten" id="recalibrateTabBtn" style="display: none;">Recalibrate (<span id="relistenCount">0</span>)</button>
+          </menu>
+          <button type="button" id="monthTabsScrollRight" class="aero-tab-scroll-btn is-right" aria-label="Scroll later months" title="Scroll later months" style="display: none;">
+            <i class='bx bx-chevron-right'></i>
+          </button>
+        </div>
 
         <div class="folder-right-controls">
           <!-- Subtle Calendar Icon Trigger + Aero Month Picker Popover -->
           <div class="month-picker-wrap" id="monthPickerWrap">
             <button type="button" id="monthPickerToggleBtn" class="aero-calendar-tab-btn" aria-haspopup="true" aria-expanded="false" title="Jump to any Challenge Month">
               <i class='bx bx-calendar'></i>
+              <span class="cal-count-badge" id="monthPickerCountBadge" style="display: none;"></span>
               <i class='bx bx-chevron-down cal-caret'></i>
             </button>
             <div class="aero-month-popover" id="monthPickerPopover" role="menu" aria-label="Jump to Challenge Month" style="display: none;"></div>
@@ -108,13 +127,47 @@
 
 
     <!-- Authentic Windows 7 Progress Bar with Animated Sweep -->
-    <div class="challenge-progress-box">
+    <div class="challenge-progress-box" id="challengeProgressBox">
       <div class="progress-labels">
         <span id="completedCounter">Completed: 0 / 36</span>
-        <span id="completedPercent">0%</span>
+        <div class="progress-labels-right">
+          <span id="completedPercent">0%</span>
+          <button
+            type="button"
+            id="progressExpandBtn"
+            class="progress-expand-btn"
+            aria-expanded="false"
+            aria-controls="challengeProgressExtra"
+            title="Show month elapsed &amp; projected pace"
+          >
+            <i class='bx bx-chevron-down' aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
       <div class="progress-bar-track" role="progressbar">
         <div class="progress-bar-fill" id="progressFill" style="width: 0%;"></div>
+      </div>
+
+      <div class="challenge-progress-extra" id="challengeProgressExtra" aria-hidden="true">
+        <div class="progress-sub-row">
+          <div class="progress-labels is-sub">
+            <span id="monthElapsedLabel">Month Elapsed</span>
+            <span id="monthElapsedPercent">0%</span>
+          </div>
+          <div class="progress-bar-track is-sub" role="progressbar" aria-label="Percent of month elapsed">
+            <div class="progress-bar-fill is-month" id="monthElapsedFill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="progress-sub-row">
+          <div class="progress-labels is-sub">
+            <span id="paceLabel">Projected Pace: 0 / 36</span>
+            <span id="pacePercent">0%</span>
+          </div>
+          <div class="progress-bar-track is-sub" role="progressbar" aria-label="Projected end-of-month challenge pace">
+            <div class="progress-bar-fill is-pace" id="paceFill" style="width: 0%;"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -194,8 +247,8 @@
           <button type="button" id="exportImageBtn" class="aero-command-btn export-emerald-btn" title="Download Topster image">
             <i class='bx bx-camera'></i> <span class="cmd-text-full">Export Image</span><span class="cmd-text-short">Export</span>
           </button>
-          <!-- Upload Unfinished Backlog Covers to Supabase Storage -->
-          <button type="button" id="syncBacklogCoversBtn" class="aero-command-btn sync-cloud-btn admin-only" style="display: none;" title="Upload all external backlog artwork directly to Supabase storage">
+          <!-- Audit & Sync External Backlog Covers to Cloudflare R2 -->
+          <button type="button" id="syncBacklogCoversBtn" class="aero-command-btn sync-cloud-btn admin-only" style="display: none;" title="Audit and sync external backlog covers to Cloudflare R2">
             <i class='bx bx-cloud-upload'></i> <span class="cmd-text-full">Sync Art to Cloud</span><span class="cmd-text-short">Sync</span>
           </button>
         </div>
@@ -208,14 +261,15 @@
 
       <!-- Aero Explorer Backlog Search Bar (Albums, Artists & Months) -->
       <div class="explorer-search-bar" id="backlogSearchBar">
-        <div class="explorer-search-input-wrap">
+        <div class="explorer-search-input-wrap" id="backlogSearchInputWrap">
           <i class='bx bx-search explorer-search-icon' aria-hidden="true"></i>
+          <div class="explorer-search-pills" id="backlogSearchPills"></div>
           <input
             type="text"
             id="backlogSearchInput"
             class="sosa-search-input explorer-search-input"
-            placeholder="Search albums, artists, or months across the backlog (e.g. Bjork, Vespertine, November)..."
-            aria-label="Search albums, artists, or months across the backlog"
+            placeholder="Search albums, artists, genres, descriptors, scenes, movements, or months across the backlog..."
+            aria-label="Search albums, artists, genres, descriptors, scenes, movements, or months across the backlog"
             autocomplete="off"
           >
           <button
@@ -226,6 +280,7 @@
             title="Clear search (Esc)"
             aria-label="Clear search"
           >&times;</button>
+          <div class="aero-autocomplete-menu explorer-search-autocomplete" id="backlogSearchDropdown" style="display: none;" role="listbox" aria-label="Backlog artist, genre, and descriptor suggestions"></div>
         </div>
         <div class="explorer-search-summary" id="backlogSearchSummaryBar" style="display: none;"></div>
       </div>
@@ -235,28 +290,68 @@
         <span class="recalibrate-filter-label"><i class='bx bx-revision'></i> Slices:</span>
         <div class="recalibrate-filter-chips aero-filter-capsule is-compact">
           <button type="button" class="recalibrate-chip active" data-reason="all">All (<span id="countReasonAll">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Memory Fog">Memory Fog (<span id="countReasonMemoryFog">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Perspective Shift">Perspective Shift (<span id="countReasonPerspectiveShift">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Tunnel Vision">Tunnel Vision (<span id="countReasonTunnelVision">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Second Chance">Second Chance (<span id="countReasonSecondChance">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Time Capsule">Time Capsule (<span id="countReasonTimeCapsule">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Ill-Timed">Ill-Timed (<span id="countReasonIllTimed">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Discography Run">Discography Run (<span id="countReasonDiscographyRun">0</span>)</button>
-          <button type="button" class="recalibrate-chip" data-reason="Slow Burn">Slow Burn (<span id="countReasonSlowBurn">0</span>)</button>
+          <button type="button" class="recalibrate-chip" data-reason="Hazy">Hazy (<span id="countReasonHazy">0</span>)</button>
+          <button type="button" class="recalibrate-chip" data-reason="Longevity">Longevity (<span id="countReasonLongevity">0</span>)</button>
+          <button type="button" class="recalibrate-chip" data-reason="Fresh Ears">Fresh Ears (<span id="countReasonFreshEars">0</span>)</button>
+          <button type="button" class="recalibrate-chip" data-reason="Deep Dive">Deep Dive (<span id="countReasonDeepDive">0</span>)</button>
+          <button type="button" class="recalibrate-chip" data-reason="On the Cusp">On the Cusp (<span id="countReasonOntheCusp">0</span>)</button>
         </div>
       </div>
+
+      <!-- Admin-Only Tailored Next-Month Curator Drawer (Concept 1B: Vault Sonic Bridges) -->
+      <section id="curatorDrawer" class="curator-drawer" style="display: none;" aria-label="Tailored Challenge Curator"></section>
 
       <!-- Window Body (Recessed Clean Background for the 7x7 Grid & Cover Flow) -->
       <div class="window-body grid-window-body">
         <div id="exportWrapper" class="export-capture-zone">
           <div class="topster-grid size-standard" id="topsterGrid">
-            <!-- Indeterminate Marquee Loader -->
-            <div class="w7-loading-wrapper">
-              <span class="w7-loading-text">Connecting to SosaSpins database...</span>
-              <div class="progress-bar-track marquee" role="progressbar"></div>
+            <div class="portal-skel-wrap" role="status" aria-label="Loading listening challenge">
+              <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Loading monthly challenge grid...</div>
+              <div class="portal-skel-challenge-grid" aria-hidden="true">
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+                <div class="portal-skel-cover-tile portal-skel-shimmer"></div>
+              </div>
             </div>
           </div>
+          <!-- Dedicated Centered Monthly Recalibrate Row (Counts inside the 36) -->
+          <div id="monthlyRecalSection" class="monthly-recal-section size-standard" style="display: none;"></div>
         </div>
+
+        <!-- Recessed Monthly 7" Singles Companion Strip (Active & Past Months Only, Outside Topster Export Zone) -->
+        <section id="challengeCratesStrip" class="challenge-crates-strip" style="display: none;" aria-label="Monthly 7-inch Singles Spun">
+          <div class="challenge-crates-strip-header">
+            <div class="challenge-crates-strip-title">
+              <i class='bx bx-disc'></i>
+              <span id="challengeCratesStripTitle">7&quot; Singles Spun</span>
+              <span class="crates-strip-quota-readout" id="challengeCratesStripQuota">(0 / 10 quota)</span>
+              <span class="crate-quota-stepper admin-only" id="crateQuotaStepper" style="display: none;" title="Adjust monthly 7&quot; singles quota">
+                <span class="crate-quota-label">Goal:</span>
+                <button type="button" id="crateQuotaDecBtn" class="crate-stepper-btn" aria-label="Decrease 7 inch quota">&minus;</button>
+                <strong id="crateQuotaValue">10</strong>
+                <button type="button" id="crateQuotaIncBtn" class="crate-stepper-btn" aria-label="Increase 7 inch quota">+</button>
+              </span>
+            </div>
+            <div class="challenge-crates-strip-actions">
+              <button type="button" id="challengeSpinRandomCrateBtn" class="aero-command-btn crates-strip-amber-btn" title="Pull &amp; spin a random unplayed 7&quot; single">
+                <i class='bx bx-shuffle'></i> Spin Unplayed 7&quot;
+              </button>
+              <a href="/crates" class="aero-command-btn" title="Open 7&quot; Crates">
+                <i class='bx bx-link-external'></i> Open Crates
+              </a>
+            </div>
+          </div>
+          <div class="challenge-crates-sleeves-row" id="challengeCratesSleevesRow"></div>
+        </section>
 
         <!-- iPod / iTunes Cover Flow 3D Carousel View -->
         <div id="coverFlowWrapper" class="coverflow-wrapper" style="display: none;">
@@ -289,8 +384,9 @@
 
       <!-- Window Status Bar Footer -->
       <div class="status-bar">
-        <div class="status-bar-field" id="statusBarSelection">36 items</div>
-        <div class="status-bar-field" style="text-align: right; max-width: 140px;">Ready</div>
+        <div class="status-bar-field" id="statusBarSelection">Loading backlog...</div>
+        <div class="status-bar-field status-bar-duration" id="statusBarDuration" style="display: none;"></div>
+        <div class="status-bar-field" style="text-align: right; max-width: 140px;">Connecting...</div>
       </div>
 
     </div>
@@ -333,14 +429,9 @@
                 onerror="this.onerror=null; this.src='assets/images/spins/placeholder.png';">
             </div>
             <div class="modal-cover-btns">
-              <button type="button" id="fetchCoverBtn" class="aero-btn-action modal-cover-action-btn" title="Fetch high-res album artwork">
-                <i class='bx bx-image'></i> Fetch Art
-              </button>
-              <button type="button" id="fetchSpinCoverBtn" class="aero-btn-action modal-cover-action-btn" title="Match cover from previously logged spins">
-                <i class='bx bx-disc'></i> Get Spin Cover
-              </button>
-              <button type="button" id="rymImportBtn" class="aero-btn-action rym-import-btn modal-cover-action-btn" title="Import release data from Rate Your Music clipboard">
-                <i class='bx bx-clipboard'></i> Import RYM
+              <button type="button" id="rymImportBtn" class="aero-btn-action rym-import-btn modal-cover-icon-btn" aria-label="Import RYM">
+                <i class='bx bx-clipboard'></i>
+                <span class="aero-icon-tooltip">Import RYM</span>
               </button>
             </div>
           </div>
@@ -383,41 +474,68 @@
 
             <!-- Relisten Metadata Fields (Shown when Month is Recalibrate) -->
             <div id="relistenFieldsContainer" class="modal-relisten-fields-box" style="display: none; margin-bottom: 0.25rem;">
-              <div class="modal-split-row">
-                <div style="flex: 1;">
-                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 3px;"><i class='bx bx-revision'></i> Relisten Reason:</label>
-                  <select id="addRelistenReason" class="sosa-search-input">
-                    <option value="Memory Fog">Memory Fog (Years since spin; impressions faded)</option>
-                    <option value="Perspective Shift">Perspective Shift (Tastes matured; revisiting with new ears)</option>
-                    <option value="Tunnel Vision">Tunnel Vision (Loved 1-2 standout tracks, need full album re-eval)</option>
-                    <option value="Second Chance">Second Chance (Didn't click initially; deserves a fresh listen)</option>
-                    <option value="Time Capsule">Time Capsule (Past era favorite; seeing if it still holds up today)</option>
-                    <option value="Ill-Timed">Ill-Timed (Heard in wrong setting or headspace; deserves proper focus)</option>
-                    <option value="Discography Run">Discography Run (Revisiting in context of artist's catalog)</option>
-                    <option value="Slow Burn">Slow Burn (Challenging or gradual record; revisiting with deeper appreciation)</option>
-                  </select>
+              <div class="recal-spin-search-wrap" id="recalSpinSearchWrap">
+                <div class="recal-spin-search-head">
+                  <label for="recalSpinSearchInput" class="modal-field-sublabel">
+                    <i class='bx bx-history'></i> Autofill from Past Spins
+                  </label>
+                  <span id="recalSpinSearchStatus" class="recal-spin-search-status" aria-live="polite"></span>
                 </div>
-                <div style="width: 130px;">
-                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 3px;">Prior Rating:</label>
-                  <input type="number" id="addPrevRating" class="sosa-search-input" placeholder="e.g. 3.5" min="0.5" max="5.0" step="0.5">
+                <div class="recal-spin-search-input-box">
+                  <i class='bx bx-search recal-spin-search-icon' aria-hidden="true"></i>
+                  <input
+                    type="text"
+                    id="recalSpinSearchInput"
+                    class="sosa-search-input recal-spin-search-input"
+                    placeholder="Search all historical spins by album or artist..."
+                    autocomplete="off">
+                  <button type="button" id="recalSpinSearchClearBtn" class="recal-spin-search-clear" aria-label="Clear spin search" style="display: none;">&times;</button>
+                </div>
+                <div id="recalSpinSearchResults" class="recal-spin-search-dropdown" role="listbox" aria-label="Historical spin search results" style="display: none;"></div>
+              </div>
+              <div class="modal-split-row recal-meta-split-row">
+                <div style="flex: 1; min-width: 0;">
+                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 4px;"><i class='bx bx-revision'></i> Relisten Reason:</label>
+                  <div class="recal-reason-dd" id="addRelistenReasonDropdown">
+                    <input type="hidden" id="addRelistenReason" value="Hazy">
+                    <button type="button" class="recal-reason-trigger" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="recal-reason-trig-left">
+                        <span class="recal-reason-ico"><i class='bx bx-cloud'></i></span>
+                        <span class="recal-reason-trig-text">Hazy</span>
+                      </span>
+                      <i class='bx bx-chevron-down recal-reason-chev' aria-hidden="true"></i>
+                    </button>
+                    <div class="recal-reason-menu" role="listbox" aria-label="Relisten Reason" hidden></div>
+                  </div>
+                </div>
+                <div class="recal-prior-rating-col">
+                  <label class="modal-field-sublabel" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-color, #334155); margin-bottom: 4px;">Prior Rating:</label>
+                  <div class="rym-star-picker is-prior-picker" id="addPrevRatingPicker" tabindex="0" role="slider" aria-label="Prior Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" title="Hover &amp; click stars to set prior rating (click active star to clear)">
+                    <input type="hidden" id="addPrevRating" value="">
+                    <span class="rym-stars-strip" aria-hidden="true">
+                      <i class='bx bx-star'></i><i class='bx bx-star'></i><i class='bx bx-star'></i><i class='bx bx-star'></i><i class='bx bx-star'></i>
+                    </span>
+                    <span class="rym-star-readout is-empty">—</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Cover Selector Carousel -->
-        <div id="artCandidatesContainer" class="art-candidates-picker is-hidden" style="display: none;">
-          <span class="picker-label">Select Artwork:</span>
-          <div id="artThumbnailsRow" class="thumbnails-scroll-row"></div>
+        <div class="modal-compact-meta-row">
+          <select id="addReleaseType" class="sosa-search-input compact-meta-input" title="Release Type">
+            <option value="Album">Album</option>
+            <option value="EP">EP</option>
+            <option value="Single">Single</option>
+            <option value="Mixtape">Mixtape</option>
+            <option value="Music Video">Music Video</option>
+            <option value="Extra">Extra</option>
+          </select>
+          <input type="text" id="addRuntime" class="sosa-search-input compact-meta-input" placeholder="Runtime (e.g. 42m)" title="Project Runtime">
+          <input type="number" id="addRymRating" class="sosa-search-input compact-meta-input" placeholder="RYM Avg" step="0.01" min="0" max="5.0" title="RYM Average Rating">
+          <input type="text" id="addCoverUrl" class="sosa-search-input compact-meta-input" placeholder="Cover URL" title="Cover Art URL">
         </div>
-
-        <div class="modal-split-row">
-          <input type="text" id="addRuntime" class="sosa-search-input" placeholder="Runtime (e.g. 42m 15s)">
-          <input type="number" id="addRymRating" class="sosa-search-input" placeholder="RYM Rating (e.g. 3.75)" step="0.01" min="0" max="5.0">
-        </div>
-
-                <input type="text" id="addCoverUrl" class="sosa-search-input" placeholder="Cover URL">
        <!-- Primary Genres Tag Box -->
         <div class="tag-field-row">
           <div class="tag-input-box" id="genresTagBox">
@@ -438,10 +556,14 @@
 
 
         <!-- Descriptors Tag Box -->
-        <div class="tag-field-row">
-          <div class="tag-input-box" id="descriptorsTagBox">
+        <div class="tag-field-row has-floating-paste-row">
+          <div class="tag-input-box has-floating-paste is-compact-descriptors" id="descriptorsTagBox">
             <input type="text" id="addDescriptorsInput" class="tag-inline-input" placeholder="Add Descriptor..." autocomplete="off">
           </div>
+          <button type="button" id="pasteDescriptorsBtn" class="box-floating-paste-btn" aria-label="Paste RYM Descriptors">
+            <i class='bx bx-clipboard'></i>
+            <span class="aero-icon-tooltip">Paste Descriptors</span>
+          </button>
           <div class="aero-autocomplete-menu" id="descriptorsDropdown" style="display: none;"></div>
         </div>
         <input type="hidden" id="addDescriptors" value="">
@@ -463,6 +585,27 @@
           <div class="aero-autocomplete-menu" id="movementsDropdown" style="display: none;"></div>
         </div>
         <input type="hidden" id="addMovements" value="">
+
+        <!-- Tracklist & Ratings Manager -->
+        <div class="modal-form-group spin-track-ratings-card">
+          <label>
+            <span class="tr-header-title">Tracklist &amp; Ratings <span id="trackRatingsCountBadge" class="tr-count-badge" style="display: none;">0</span></span>
+            <span class="tr-header-actions">
+              <button type="button" id="fetchTrackUrlsBtn" class="add-track-btn tr-fetch-btn" title="Auto-fetch song URLs for empty track rows (Bandcamp, YouTube, or iTunes 30s fallback)"><i class='bx bx-link-alt'></i> Fetch URLs</button>
+              <button type="button" id="pasteTrackRatingsBtn" class="add-track-btn tr-paste-btn" title="Paste RYM Tracklist &amp; Track Ratings from clipboard"><i class='bx bx-clipboard'></i> Paste Tracks</button>
+              <button type="button" id="addTrackRatingRowBtn" class="add-track-btn">+ Add Track</button>
+            </span>
+          </label>
+          <div id="trListHeader" class="tr-list-header" style="display: none;" aria-hidden="true">
+            <span class="tr-col-num">#</span>
+            <span class="tr-col-title">Track</span>
+            <span class="tr-col-dur">Time</span>
+            <span class="tr-col-url">URL</span>
+            <span class="tr-col-rate">Rating</span>
+            <span class="tr-col-act"></span>
+          </div>
+          <div id="trackRatingsList" class="track-ratings-editor-list"></div>
+        </div>
 
         <button type="submit" id="submitAddAlbumBtn" class="aero-btn-action primary-save-btn">
           Save to Backlog
@@ -555,144 +698,276 @@
     </div>
   </div>
 
-  <footer class="footer container">
-        <p class="footer-copyright">
-            &#169; SosaSpeaks. All non-quoted material is the original writing of SosaSpeaks and its authors.
-        </p>
-
-        <p class="footer-links">
-            <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener">
-                <i class='bx bxl-github'></i> Source code via GitHub
-            </a>
-            <span class="footer-divider">&middot;</span>
-            <a href="mailto:sosa@sosaspeaks.org">
-                <i class='bx bx-envelope'></i> sosa@sosaspeaks.org
-            </a>
-        </p>
-    </footer>
-
-    <!-- Aero Glass Mini-Player Dock -->
-    <div id="miniPlayerDock" class="aero-player-dock" style="display: none;">
-      <div id="miniPlayerBg" class="aero-player-bg"></div>
-      <div class="aero-player-titlebar">
-        <div class="aero-now-playing-indicator">
-          <span class="aero-equalizer-bars" id="wmpEqualizer">
-            <span></span><span></span><span></span><span></span>
-          </span>
-          <span class="aero-status-text" id="wmpStatusText">NOW PLAYING</span>
+  <!-- Pull from Recalibrate Queue Modal (Admin Only) -->
+  <div id="pullRecalibrateModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window w7-modal-window swap-modal-window pull-recal-modal-window" role="dialog" aria-labelledby="pullRecalModalTitleText">
+      <div class="title-bar">
+        <div class="title-bar-text" id="pullRecalModalTitleText">
+          <i class='bx bx-revision' style="color: #d97706; vertical-align: middle; margin-right: 4px;"></i>
+          <span>Pull from Recalibrate Queue</span>
         </div>
-        <button type="button" class="aero-player-close" onclick="closeMiniPlayer()" title="Close Player" aria-label="Close Player">
-          <img src="assets/icons/aero/close.ico" alt="Close" class="mini-close-icon">
-        </button>
-      </div>
-
-      <div class="aero-player-meta">
-        <div id="miniPlayerTrack" class="aero-meta-track">Track Title</div>
-        <div class="aero-meta-sub">
-          <span id="miniPlayerArtist" class="aero-meta-artist">Artist</span>
-          <span class="aero-meta-sep"> • </span>
-          <span id="miniPlayerAlbum" class="aero-meta-album">Album</span>
+        <div class="title-bar-controls">
+          <button type="button" id="closePullRecalModalBtn" class="is-close" aria-label="Close"></button>
         </div>
       </div>
+      <div class="window-body" id="pullRecalModalBody"></div>
+    </div>
+  </div>
 
-      <div id="miniPlayerFrameWrap" class="aero-player-frame-wrap"></div>
-
-      <!-- Windows Media Player Aero Glass Control Bar -->
-      <div id="wmpControlsBar" class="wmp-controls-bar" style="display: none;">
-        <!-- Scrubber -->
-        <div class="wmp-scrubber-section">
-          <span class="wmp-time-text" id="wmpCurrentTime">0:00</span>
-          <div class="wmp-scrubber-track" id="wmpScrubberTrack" role="slider" aria-label="Timeline Scrubber" tabindex="0">
-            <div class="wmp-progress-fill" id="wmpProgressFill">
-              <span class="wmp-scrubber-knob"></span>
+  <!-- EXPORT STUDIO MODAL: Live Canvas Preview + Theme & Format Switcher -->
+  <div id="exportStudioModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window export-studio-window" role="dialog" aria-modal="true" aria-labelledby="exportStudioTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="exportStudioTitle">
+          <i class='bx bx-camera' style="color: #059669; vertical-align: middle; margin-right: 4px;"></i> Export Studio — SosaSpins
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeExportStudioBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body export-studio-body">
+        <div class="export-studio-toolbar">
+          <div class="export-control-group">
+            <span class="export-control-label">Theme</span>
+            <div class="export-segmented" role="group" aria-label="Export Theme">
+              <button type="button" class="export-seg-btn is-active" data-export-theme="aero" aria-pressed="true">
+                <i class='bx bx-window'></i> Aero Liner-Notes
+              </button>
+              <button type="button" class="export-seg-btn" data-export-theme="terminal" aria-pressed="false">
+                <i class='bx bx-terminal'></i> Retro CRT
+              </button>
             </div>
           </div>
-          <span class="wmp-time-text" id="wmpDuration">0:00</span>
+          <div class="export-control-group">
+            <span class="export-control-label">Format</span>
+            <div class="export-segmented" role="group" aria-label="Export Format">
+              <button type="button" class="export-seg-btn is-active" data-export-format="sheet" aria-pressed="true">
+                <i class='bx bx-grid-alt'></i> Archive Sheet
+              </button>
+              <button type="button" class="export-seg-btn" data-export-format="story" aria-pressed="false">
+                <i class='bx bx-mobile-alt'></i> IG Story (9:16)
+              </button>
+            </div>
+          </div>
         </div>
 
-        <!-- Symmetrical Playback Row: Rewind, Stop, Play/Pause Orb, FFwd, Loop -->
-        <div class="wmp-buttons-row">
-          <button type="button" class="wmp-ctrl-btn" id="wmpRwBtn" onclick="wmpSkip(-10)" title="Rewind 10s">
-            <i class='bx bx-rewind'></i>
-          </button>
-          <button type="button" class="wmp-ctrl-btn" id="wmpStopBtn" onclick="wmpStop()" title="Stop">
-            <i class='bx bx-stop'></i>
-          </button>
-
-          <!-- Centered Glass Orb -->
-          <div class="wmp-orb-stage">
-            <button type="button" class="wmp-orb-btn" id="wmpPlayPauseBtn" onclick="wmpTogglePlayPause()" title="Play / Pause">
-              <div class="wmp-orb-glass-reflection"></div>
-              <img src="assets/icons/aero/play.ico" alt="Play" class="wmp-orb-icon" id="wmpOrbPlayIcon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="wmp-orb-icon wmp-orb-pause-icon" id="wmpOrbPauseIcon" style="display: none;">
-            </button>
+        <div class="export-stage-shell">
+          <div class="export-preview-stage" id="exportPreviewStage">
+            <div class="export-preview-loading" id="exportPreviewLoading" style="display: none;">
+              <span class="w7-spinner"></span>
+              <span id="exportPreviewLoadingText">Rendering covers &amp; typography...</span>
+            </div>
+            <div class="export-canvas-frame">
+              <canvas id="exportPreviewCanvas" class="export-preview-canvas" aria-label="Live export image preview"></canvas>
+            </div>
           </div>
-
-          <button type="button" class="wmp-ctrl-btn" id="wmpFfBtn" onclick="wmpSkip(10)" title="Fast Forward 10s">
-            <i class='bx bx-fast-forward'></i>
-          </button>
-          <button type="button" class="wmp-ctrl-btn" id="wmpLoopBtn" onclick="wmpToggleLoop()" title="Loop Track">
-            <i class='bx bx-repeat'></i>
-          </button>
+          <div class="export-zoom-hud" aria-label="Preview zoom controls">
+            <button type="button" id="exportZoomOutBtn" class="export-zoom-btn" title="Zoom out" aria-label="Zoom out"><i class='bx bx-minus'></i></button>
+            <span id="exportZoomReadout" class="export-zoom-readout">Fit</span>
+            <button type="button" id="exportZoomInBtn" class="export-zoom-btn" title="Zoom in" aria-label="Zoom in"><i class='bx bx-plus'></i></button>
+            <span class="export-zoom-sep" aria-hidden="true"></span>
+            <button type="button" id="exportZoomFitBtn" class="export-zoom-btn is-active" title="Fit to viewport">Fit</button>
+            <button type="button" id="exportZoom100Btn" class="export-zoom-btn" title="Actual size (100%)">100%</button>
+          </div>
         </div>
 
-        <!-- Sub-utility bar: Aero Glass Volume Slider (Left) and Fullscreen (Right) -->
-        <div class="wmp-sub-bar">
-          <div class="wmp-volume-wrap">
-            <button type="button" class="wmp-vol-btn" onclick="wmpToggleMute()" title="Mute / Unmute">
-              <i class='bx bx-volume-full' id="wmpVolIcon"></i>
+        <div class="export-studio-footer">
+          <div class="export-dim-readout" id="exportDimReadout">Preparing poster...</div>
+          <div class="export-studio-actions">
+            <button type="button" id="exportOpenTabBtn" class="aero-command-btn export-secondary-btn" title="Open full-resolution PNG in a new tab">
+              <i class='bx bx-link-external'></i> Open in Tab
             </button>
-            <input type="range" id="wmpVolumeSlider" class="wmp-aero-slider" min="0" max="1" step="0.05" value="1" oninput="wmpSetVolume(this.value)" title="Volume">
+            <button type="button" id="exportCopyBtn" class="aero-command-btn export-secondary-btn">
+              <i class='bx bx-copy'></i> Copy Image
+            </button>
+            <button type="button" id="exportDownloadBtn" class="aero-command-btn export-primary-btn">
+              <i class='bx bx-download'></i> Download PNG
+            </button>
           </div>
-          <button type="button" class="wmp-sub-btn" id="wmpFullscreenBtn" onclick="wmpToggleFullscreen()" title="Fullscreen Video" style="display: none;">
-            <i class='bx bx-fullscreen'></i>
-          </button>
         </div>
       </div>
     </div>
+  </div>
+
+  <footer class="footer container sosa-global-footer">
+        <div class="sosa-footer-main">
+            <div class="sosa-footer-brand">
+                <a href="/" class="sosa-footer-brand-link" aria-label="SosaSpeaks Home">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-dark.png" alt="SosaSpeaks" class="sosa-footer-logo is-light" loading="lazy" decoding="async">
+                    <img src="assets/images/homepics/sosaspeaks-logo-3-inverted.png" alt="SosaSpeaks" class="sosa-footer-logo is-dark" loading="lazy" decoding="async">
+                </a>
+                <p class="sosa-footer-bio">Essays, music criticism, and listening logs. All non-quoted material is original writing.</p>
+            </div>
+            <div>
+                <div class="sosa-footer-col-title">Portals</div>
+                <nav class="sosa-footer-portals" aria-label="Footer portals">
+                    <a href="/" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Essays</a>
+                    <a href="/sosaspins" class="sosa-footer-link"><span class="sosa-footer-dot"></span>SosaSpins</a>
+                    <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
+                    <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
+                    <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
+                    <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
+                </nav>
+            </div>
+            <div class="sosa-footer-connect">
+                <div class="sosa-footer-col-title">Connect</div>
+                <a href="mailto:sosa@sosaspeaks.org" class="sosa-footer-pill">
+                    <i class="bx bx-envelope"></i> sosa@sosaspeaks.org
+                </a>
+                <a href="https://github.com/sosaspeaks/sosaspeaks.github.io" target="_blank" rel="noopener" class="sosa-footer-link">
+                    <i class="bx bxl-github"></i> Source on GitHub
+                </a>
+            </div>
+        </div>
+        <div class="sosa-footer-statusbar">
+            <span>&#169; SosaSpeaks &middot; All original writing by SosaSpeaks and its authors</span>
+            <span class="sosa-footer-status-meta">
+                <a href="/sotd">SOTD</a>
+                <span>&middot;</span>
+                <a href="/about">About</a>
+                <span>&middot;</span>
+                <span>sosaspeaks.org</span>
+            </span>
+        </div>
+    </footer>
+
+  <!-- Linked Spin Detail Aero Modal for Spun 7" Singles -->
+  <div id="challengeCrateSpinModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window challenge-detail-window challenge-crate-spin-window" role="dialog" aria-modal="true" aria-labelledby="challengeCrateSpinTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="challengeCrateSpinTitle">
+          <i class='bx bx-disc' style="color:#f59e0b; margin-right:4px;"></i> 7&quot; Single Details
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeChallengeCrateSpinModalBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body challenge-crate-spin-body" id="challengeCrateSpinBody"></div>
+    </div>
+  </div>
+
+  <!-- Cloud Cover Sync & Cloudflare R2 Audit Modal (Admin Only) -->
+  <div id="coverSyncModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window cover-sync-window" role="dialog" aria-modal="true" aria-labelledby="coverSyncModalTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="coverSyncModalTitle">
+          <i class='bx bx-cloud-upload'></i>
+          <span>Cloud Cover Sync — Cloudflare R2 Audit</span>
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeCoverSyncModalBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body cover-sync-body">
+        <div class="sync-toolbar">
+          <div class="sync-filter-pills" id="coverSyncFilterPills" role="tablist" aria-label="Unsynced cover filter">
+            <button type="button" class="sync-filter-pill is-active" data-sync-filter="unfinished" role="tab" aria-selected="true">
+              Unfinished <span class="sync-pill-count" id="syncCountUnfinished">0</span>
+            </button>
+            <button type="button" class="sync-filter-pill" data-sync-filter="finished" role="tab" aria-selected="false">
+              Finished (Legacy URL) <span class="sync-pill-count" id="syncCountFinished">0</span>
+            </button>
+            <button type="button" class="sync-filter-pill" data-sync-filter="failed" role="tab" aria-selected="false">
+              Failed Only <span class="sync-pill-count" id="syncCountFailed">0</span>
+            </button>
+            <button type="button" class="sync-filter-pill" data-sync-filter="duplicates" role="tab" aria-selected="false">
+              Duplicates <span class="sync-pill-count" id="syncCountDuplicates">—</span>
+            </button>
+          </div>
+          <div class="sync-toolbar-actions">
+            <button type="button" id="coverSyncRescanBtn" class="sync-gloss-btn">
+              <i class='bx bx-refresh'></i> Rescan
+            </button>
+            <button type="button" id="coverSyncAllBtn" class="sync-gloss-btn is-primary">
+              <i class='bx bx-cloud-upload'></i> Sync All
+            </button>
+          </div>
+        </div>
+
+        <div class="sync-progress-strip" id="coverSyncProgressStrip" style="display: none;">
+          <div class="sync-progress-meta">
+            <span id="coverSyncProgressLabel"><strong>Batch Sync:</strong> Ready</span>
+            <span class="sync-progress-mono" id="coverSyncProgressStats">0 / 0</span>
+          </div>
+          <div class="sync-progress-track">
+            <div class="sync-progress-fill" id="coverSyncProgressFill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="sync-list" id="coverSyncList" aria-live="polite"></div>
+
+        <div class="sync-footer-bar">
+          <span class="sync-footer-hint">
+            <i class='bx bx-shield-quarter'></i>
+            <span>Paced at 350ms/item · auto-falls back to browser CORS upload if a remote host throttles the Worker</span>
+          </span>
+          <button type="button" id="coverSyncFooterCloseBtn" class="sync-gloss-btn">Close</button>
+        </div>
+        <input type="file" id="coverSyncFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" style="display: none;">
+      </div>
+    </div>
+  </div>
 
   <!-- Windows 7 Aero Taskbar ("Superbar") -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
       <!-- Windows 7 Start Orb (Timeline Feed / Home) -->
-      <a href="sosaspins.html" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
+      <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
         <span class="taskbar-tooltip">Timeline Feed</span>
         <div class="start-orb-glass">
           <div class="start-orb-reflection"></div>
-          <img src="assets/images/homepics/Folder203.ico" alt="Timeline Feed" class="start-orb-icon">
+          <img src="assets/images/homepics/Folder203.png" alt="Timeline Feed" class="start-orb-icon">
         </div>
       </a>
 
       <!-- Superbar App Buttons -->
       <div class="taskbar-apps" role="toolbar" aria-label="Running Portals">
-        <a href="challenge.html" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
+        <a href="/challenge" class="taskbar-app-btn" data-portal="challenge" aria-label="Challenge Grid">
           <span class="taskbar-tooltip">Challenge Grid</span>
           <div class="app-btn-plate">
-            <img src="assets/icons/aero/challenge.ico" alt="Challenge Grid" class="win7-app-icon challenge-icon">
+            <img src="assets/icons/aero/challenge.png" alt="Challenge Grid" class="win7-app-icon challenge-icon">
           </div>
         </a>
-        <a href="top100.html" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
+        <a href="/top100" class="taskbar-app-btn" data-portal="top100" aria-label="Top 100 Showcase">
           <span class="taskbar-tooltip">Top 100 Showcase</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
           </div>
         </a>
-        <a href="sosacore.html" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
+        <a href="/sosacore" class="taskbar-app-btn" data-portal="sosacore" aria-label="Sosa-Core">
           <span class="taskbar-tooltip">Sosa-Core</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core" class="win7-app-icon sosacore-icon">
           </div>
         </a>
-        <a href="lyrics.html" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
+        <a href="/lyrics" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
           <span class="taskbar-tooltip">Wall of Lyrics</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/audio.png" alt="Wall of Lyrics" class="win7-app-icon lyrics-icon">
           </div>
         </a>
-        <a href="stats.html" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
+        <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
           <span class="taskbar-tooltip">Listening Stats</span>
           <div class="app-btn-plate">
             <img src="assets/icons/aero/stats.png" alt="Listening Stats" class="win7-app-icon stats-icon">
+          </div>
+        </a>
+        <a href="/sotd" class="taskbar-app-btn" data-portal="sotd" aria-label="Song of the Day">
+          <span class="taskbar-tooltip">Song of the Day</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/calendar.png" alt="Song of the Day" class="win7-app-icon sotd-icon">
+          </div>
+        </a>
+        <a href="/crates" class="taskbar-app-btn" data-portal="crates" aria-label="7&quot; Crates">
+          <span class="taskbar-tooltip">7&quot; Crates</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music.png" alt="7&quot; Crates" class="win7-app-icon crates-icon">
+          </div>
+        </a>
+        <a href="/genres" class="taskbar-app-btn" data-portal="genres" aria-label="Genre Atlas">
+          <span class="taskbar-tooltip">Genre Atlas</span>
+          <div class="app-btn-plate">
+            <img src="assets/icons/aero/music_ipod.png" alt="Genre Atlas" class="win7-app-icon genres-icon">
           </div>
         </a>
       </div>
@@ -700,9 +975,15 @@
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
-  <script src="assets/js/challenge.js?v=20261118c"></script>
-  <script src="assets/js/dock.js?v=20261119b"></script>
-  <script src="assets/js/aero-capsules.js?v=20261116d" defer></script>
+  <script src="assets/js/sosa-data-cache.js?v=20261212a"></script>
+  <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+<script src="assets/js/sosa-shared.js?v=20261223a"></script>
+<script src="assets/js/aero-select.js?v=20261219a" defer></script>
+  <script src="assets/js/miniplayer.js?v=20261208a"></script>
+  <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
+  <script src="assets/js/challenge.js?v=20261225a"></script>
+  <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
+  <script src="assets/js/dock.js?v=20261219a"></script>
+  <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

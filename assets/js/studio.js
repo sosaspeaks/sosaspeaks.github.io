@@ -5,16 +5,29 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
   const STORAGE_BUCKET = "article-images";
+  const R2_UPLOAD_ENDPOINT =
+    localStorage.getItem("r2_upload_endpoint") || "https://upload.sosaspeaks.org/upload";
 
+  const siteCfg = window.SOSA_SITE_CONFIG;
   const AUTHOR_PRESETS = {
-    Sosa: { name: "Sosa", avatar_url: "assets/images/authors/sosaicon1.png" },
-    rawls: { name: "rawls", avatar_url: "assets/images/authors/rawlsicon1.jpg" },
-    "Antoné": { name: "Antoné", avatar_url: "assets/images/authors/antoneicon1.jpg" }
+    Sosa: { name: "Sosa", avatar_url: siteCfg?.AUTHOR_AVATARS?.Sosa || "assets/images/authors/sosaicon2.jpg" },
+    rawls: { name: "rawls", avatar_url: siteCfg?.AUTHOR_AVATARS?.rawls || "assets/images/authors/rawlsicon1.jpg" },
+    "Antoné": { name: "Antoné", avatar_url: siteCfg?.AUTHOR_AVATARS?.["Antoné"] || "assets/images/authors/antoneicon1.jpg" }
   };
 
+  function resolveStudioAuthorAvatar(author) {
+    const name = author?.name || "Sosa";
+    if (siteCfg && typeof siteCfg.resolveAuthorAvatar === "function") {
+      return siteCfg.resolveAuthorAvatar(name, author?.avatar_url);
+    }
+    return author?.avatar_url || AUTHOR_PRESETS.Sosa.avatar_url;
+  }
+
   const sb =
-    window.supabase &&
-    window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    typeof window.createSosaSupabaseClient === "function"
+      ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : window.supabase &&
+        window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   // --- DOM REFERENCES ---
   const lockScreen = document.getElementById("studioLockScreen");
@@ -61,6 +74,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const metadataFormBody = document.getElementById("metadataFormBody");
 
   const metaTitle = document.getElementById("metaTitle");
+  const metaTitleSubtitle = document.getElementById("metaTitleSubtitle");
   const metaSlug = document.getElementById("metaSlug");
   const toggleSlugLockBtn = document.getElementById("toggleSlugLockBtn");
   const metaPostType = document.getElementById("metaPostType");
@@ -77,6 +91,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const metaStudyArtist = document.getElementById("metaStudyArtist");
   const metaStudyAlbum = document.getElementById("metaStudyAlbum");
   const metaStudyYear = document.getElementById("metaStudyYear");
+
+  const companionSongDetails = document.getElementById("companionSongDetails");
+  const companionSongBadge = document.getElementById("companionSongBadge");
+  const metaSongSpinSearch = document.getElementById("metaSongSpinSearch");
+  const metaSongSpinResults = document.getElementById("metaSongSpinResults");
+  const clearCompanionSongBtn = document.getElementById("clearCompanionSongBtn");
+  const metaSongPreviewCard = document.getElementById("metaSongPreviewCard");
+  const metaSongPreviewCover = document.getElementById("metaSongPreviewCover");
+  const metaSongPreviewTitle = document.getElementById("metaSongPreviewTitle");
+  const metaSongPreviewSub = document.getElementById("metaSongPreviewSub");
+  const metaSongPreviewAudioPill = document.getElementById("metaSongPreviewAudioPill");
+  const metaSongTitle = document.getElementById("metaSongTitle");
+  const metaSongArtist = document.getElementById("metaSongArtist");
+  const metaSongAlbum = document.getElementById("metaSongAlbum");
+  const metaSongYear = document.getElementById("metaSongYear");
+  const metaSongAudioUrl = document.getElementById("metaSongAudioUrl");
+  const metaSongCoverUrl = document.getElementById("metaSongCoverUrl");
+  const metaSongSpinId = document.getElementById("metaSongSpinId");
 
   const categoryChipBox = document.getElementById("categoryChipBox");
   const categoryChipInput = document.getElementById("categoryChipInput");
@@ -125,11 +157,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   const studioToast = document.getElementById("studioToast");
 
   // --- STATE ---
+  let isSignedIn = false;
   let isAdmin = false;
+  let isInvoiceOnlySession = false;
   let allArticles = [];
   let activeFilterTab = "all";
   let currentArticleId = null;
   let currentPublished = false;
+  function safeStudioStorageGet(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function safeStudioStorageSet(key, val) {
+    try {
+      if (val === null || val === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(val));
+    } catch (_) {}
+  }
+
   let currentUnlisted = false;
   let lockedArticleIds = new Set();
   let currentCategories = [];
@@ -137,11 +181,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   let autoSlugEnabled = true;
   let isDirty = false;
   let isSaving = false;
+  let pendingManualSaveOpts = null;
+  let editorSessionToken = 0;
+  let editRevision = 0;
   let autoSaveTimer = null;
   let previewDebounceTimer = null;
-  let previewDarkMode = localStorage.getItem("darkMode") === "enabled";
+  let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261115d";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261225a";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -151,12 +198,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  applyStudioDarkMode(localStorage.getItem("darkMode") === "enabled");
+  applyStudioDarkMode(safeStudioStorageGet("darkMode") === "enabled");
 
   if (studioThemeToggle) {
     studioThemeToggle.addEventListener("click", () => {
       const next = !document.body.classList.contains("dark-mode");
-      localStorage.setItem("darkMode", next ? "enabled" : "null");
+      safeStudioStorageSet("darkMode", next ? "enabled" : null);
       applyStudioDarkMode(next);
     });
   }
@@ -213,9 +260,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function stripHtml(str) {
-    const div = document.createElement("div");
-    div.innerHTML = String(str || "");
-    return (div.textContent || div.innerText || "").trim();
+    const doc = new DOMParser().parseFromString(String(str || ""), "text/html");
+    return (doc.body && doc.body.textContent ? doc.body.textContent : "").trim();
   }
 
   function slugify(str) {
@@ -230,10 +276,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   function normalizeAssetPath(url) {
     if (!url) return "";
     const trimmed = String(url).trim();
-    if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
-    return trimmed
+    if (/^(javascript|vbscript|data):/i.test(trimmed)) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    const normalized = trimmed
       .replace(/^(\.\.\/)+assets\//i, "assets/")
       .replace(/^\/assets\//i, "assets/");
+    if (/^assets\//i.test(normalized)) return normalized;
+    return "";
+  }
+
+  function sanitizeCssUrl(url) {
+    const safe = normalizeAssetPath(url);
+    if (!safe) return "";
+    return safe.replace(/['"()\\\r\n]/g, (ch) => encodeURIComponent(ch));
   }
 
   function normalizeBodyHtmlAssets(html) {
@@ -501,7 +556,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function calculateWordCount(html) {
-    const text = stripHtml(html).replace(/\s+/g, " ").trim();
+    // Fast regex tag stripping instead of per-keystroke DOMParser allocation
+    const text = String(html || "")
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(?:[a-z]+|#\d+|#x[0-9a-f]+);/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!text) return 0;
     return text.split(" ").filter(Boolean).length;
   }
@@ -524,29 +585,83 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- AUTH GATE & SESSION MANAGEMENT ---
   function updateAuthUI(session) {
     const wasAdmin = isAdmin;
-    isAdmin = !!session;
-    if (isAdmin) {
+    const role =
+      typeof window.sosaGetSessionRole === "function"
+        ? window.sosaGetSessionRole(session)
+        : String(session?.user?.app_metadata?.role || "").trim().toLowerCase();
+    isSignedIn = !!session;
+    isInvoiceOnlySession = isSignedIn && role === "invoice";
+    isAdmin = isSignedIn && !isInvoiceOnlySession;
+    window.__sosaStudioIsAdmin = isAdmin;
+    window.__sosaStudioAuth = {
+      isSignedIn,
+      isAdmin,
+      canUseInvoices: isSignedIn,
+      isInvoiceOnly: isInvoiceOnlySession,
+      role,
+      email: session?.user?.email || ""
+    };
+
+    if (isSignedIn) {
+      const inInvoicesMode =
+        isInvoiceOnlySession || document.body.classList.contains("studio-mode-invoices");
       if (lockScreen) lockScreen.style.display = "none";
-      if (workspace) workspace.style.display = "flex";
+      if (workspace) workspace.style.display = isAdmin && !inInvoicesMode ? "flex" : "none";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_open.png";
-      if (adminTriggerBtn) adminTriggerBtn.title = "Signed In (Click to Sign Out)";
+      if (adminTriggerBtn) {
+        adminTriggerBtn.setAttribute("data-nav-tooltip", "Signed In (Click to Sign Out)");
+        adminTriggerBtn.setAttribute("aria-label", "Signed In (Click to Sign Out)");
+        adminTriggerBtn.removeAttribute("title");
+      }
       if (studioUserPill && studioUserEmail) {
-        studioUserEmail.textContent = session.user?.email || "admin";
+        studioUserEmail.textContent = session.user?.email || (isInvoiceOnlySession ? "invoice" : "admin");
         studioUserPill.style.display = "inline-flex";
       }
-      if (!wasAdmin) {
+      if (isAdmin && !wasAdmin) {
         initPreviewIframe();
         loadArticlesFromSupabase();
       }
+      if (!isAdmin) {
+        allArticles = [];
+        currentArticleId = null;
+        isDirty = false;
+      }
     } else {
+      clearTimeout(autoSaveTimer);
+      clearTimeout(previewDebounceTimer);
+      if (typeof studySpinLookupTimer !== "undefined") clearTimeout(studySpinLookupTimer);
+      if (typeof heroTintUrlTimer !== "undefined") clearTimeout(heroTintUrlTimer);
+      pendingManualSaveOpts = null;
+      editorSessionToken++;
+      currentArticleId = null;
+      currentPublished = false;
+      currentUnlisted = false;
+      isDirty = false;
+      lockedArticleIds.clear();
       if (lockScreen) lockScreen.style.display = "flex";
       if (workspace) workspace.style.display = "none";
       if (adminLockIcon) adminLockIcon.src = "assets/icons/aero/lock_closed.png";
-      if (adminTriggerBtn) adminTriggerBtn.title = "Locked — Sign in required";
+      if (adminTriggerBtn) {
+        adminTriggerBtn.setAttribute("data-nav-tooltip", "Locked — Sign in required");
+        adminTriggerBtn.setAttribute("aria-label", "Locked — Sign in required");
+        adminTriggerBtn.removeAttribute("title");
+      }
       if (studioUserPill) studioUserPill.style.display = "none";
       allArticles = [];
       setTimeout(() => authEmailInput && authEmailInput.focus(), 50);
     }
+    window.dispatchEvent(
+      new CustomEvent("studio:auth-change", {
+        detail: {
+          isSignedIn,
+          isAdmin,
+          canUseInvoices: isSignedIn,
+          isInvoiceOnly: isInvoiceOnlySession,
+          role,
+          email: session?.user?.email || ""
+        }
+      })
+    );
   }
 
   if (togglePassVisibilityBtn && authPasswordInput) {
@@ -568,13 +683,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (submitAuthBtn) submitAuthBtn.disabled = true;
 
       try {
-        const { error } = await sb.auth.signInWithPassword({
+        const { data, error } = await sb.auth.signInWithPassword({
           email: authEmailInput.value.trim(),
           password: authPasswordInput.value
         });
         if (error) throw error;
         authPasswordInput.value = "";
-        showToast("Signed in to Writing Studio");
+        const signedInRole =
+          typeof window.sosaGetSessionRole === "function"
+            ? window.sosaGetSessionRole(data?.session)
+            : String(data?.session?.user?.app_metadata?.role || "").trim().toLowerCase();
+        showToast(signedInRole === "invoice" ? "Signed in to Invoice Studio" : "Signed in to SosaSpeaks Studio");
       } catch (err) {
         if (authErrorMessage) {
           const span = authErrorMessage.querySelector(".auth-error-text");
@@ -588,10 +707,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function handleSignOutRequest() {
-    if (!isAdmin || !sb) return;
-    if (confirm("Sign out of SosaSpeaks Writing Studio?")) {
-      await sb.auth.signOut();
-      showToast("Signed out");
+    if (!isSignedIn || !sb) return;
+    if (isAdmin && isDirty && !confirm("You have unsaved changes. Sign out anyway and discard them?")) return;
+    if (confirm("Sign out of SosaSpeaks Studio?")) {
+      try {
+        const { error } = await sb.auth.signOut();
+        if (error) throw error;
+        showToast("Signed out");
+      } catch (err) {
+        console.error("Sign out failed:", err);
+        showToast("Sign out failed: " + (err.message || "Unknown error"), true);
+      }
     }
   }
 
@@ -604,23 +730,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       e.preventDefault();
       handleSignOutRequest();
     }
-    if (isAdmin && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    if (
+      isAdmin &&
+      !document.body.classList.contains("studio-mode-invoices") &&
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === "s"
+    ) {
       e.preventDefault();
       saveArticle({ keepPublishedState: true });
     }
   });
 
   // --- DATA LOADING ---
+  const STUDIO_SIDEBAR_COLS =
+    "id, slug, title, title_subtitle, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, companion_song, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
+
   async function loadArticlesFromSupabase() {
     if (!sb || !isAdmin) return;
     try {
       const { data, error } = await sb
         .from("articles")
-        .select("*")
+        .select(STUDIO_SIDEBAR_COLS)
         .order("updated_at", { ascending: false });
 
       if (error) throw error;
-      allArticles = data || [];
+      // Preserve any already-fetched body_html cached in memory across sidebar refreshes
+      const prevBodyMap = new Map(
+        (allArticles || [])
+          .filter((a) => a && typeof a.body_html === "string")
+          .map((a) => [a.id, a.body_html])
+      );
+      allArticles = (data || []).map((row) =>
+        prevBodyMap.has(row.id) ? { ...row, body_html: prevBodyMap.get(row.id) } : row
+      );
 
       // Fetch lock status (without exposing password hashes)
       try {
@@ -814,7 +956,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const chip = document.createElement("span");
       chip.className = "studio-chip";
       chip.innerHTML = `
-        <img src="${escapeHtml(normalizeAssetPath(author.avatar_url))}" alt="" style="width:14px;height:14px;border-radius:50%;object-fit:cover;">
+        <img src="${escapeHtml(normalizeAssetPath(resolveStudioAuthorAvatar(author)))}" alt="" style="width:14px;height:14px;border-radius:50%;object-fit:cover;">
         <span>${escapeHtml(author.name)}</span>
         <button type="button" aria-label="Remove ${escapeHtml(author.name)}">&times;</button>
       `;
@@ -888,7 +1030,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (viewLiveBtn) {
       if (hasId && metaSlug.value.trim()) {
         viewLiveBtn.style.display = "inline-flex";
-        viewLiveBtn.href = `article.html?slug=${encodeURIComponent(metaSlug.value.trim())}`;
+        viewLiveBtn.href = `/article?slug=${encodeURIComponent(metaSlug.value.trim())}`;
       } else {
         viewLiveBtn.style.display = "none";
       }
@@ -911,7 +1053,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261116a" : "assets/css/style.css?v=20261115d";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261225a";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -933,14 +1075,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  function startNewEssay({ presetSlug = "" } = {}) {
+  function confirmDiscardUnsavedIfNeeded() {
+    if (!isDirty) return true;
+    return confirm("You have unsaved changes on this essay. Switch anyway and discard them?");
+  }
+
+  window.addEventListener("beforeunload", (e) => {
+    if (isAdmin && isDirty) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  function startNewEssay({ presetSlug = "", force = false } = {}) {
+    if (!force && !confirmDiscardUnsavedIfNeeded()) return;
     clearTimeout(autoSaveTimer);
+    pendingManualSaveOpts = null;
+    editorSessionToken++;
+    editRevision = 0;
     currentArticleId = null;
     currentPublished = false;
     currentUnlisted = false;
     if (metaVisibility) metaVisibility.value = "draft";
     if (metaUnlistedPasscode) metaUnlistedPasscode.value = "";
     metaTitle.value = "";
+    if (metaTitleSubtitle) metaTitleSubtitle.value = "";
     metaSlug.value = presetSlug;
     setSlugLock(!presetSlug);
     metaPostType.value = "standard";
@@ -959,6 +1118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (metaHeroTintColor) metaHeroTintColor.value = "#10b981";
     if (metaHeroOriginalDims) metaHeroOriginalDims.checked = false;
     syncHeroTintUI();
+    populateCompanionSongUI(null);
     bodyHtmlEditor.value = `<p class="post-text">\n    \n</p>`;
 
     isDirty = false;
@@ -973,8 +1133,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     updatePreview();
   }
 
-  function loadArticleIntoEditor(article) {
+  function loadArticleIntoEditor(article, { force = false } = {}) {
+    if (!force && article && article.id !== currentArticleId && !confirmDiscardUnsavedIfNeeded()) return;
     clearTimeout(autoSaveTimer);
+    pendingManualSaveOpts = null;
+    editorSessionToken++;
+    editRevision = 0;
     currentArticleId = article.id;
     currentPublished = !!article.published;
     currentUnlisted = !!article.unlisted && !article.published;
@@ -987,6 +1151,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (metaUnlistedPasscode) metaUnlistedPasscode.value = "";
     metaTitle.value = article.title || "";
+    if (metaTitleSubtitle) metaTitleSubtitle.value = article.title_subtitle || "";
     metaSlug.value = article.slug || "";
     setSlugLock(false); // Lock existing slug by default to prevent accidental URL breaks
     metaPostType.value = article.post_type || "standard";
@@ -1016,7 +1181,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       metaHeroTintColor.value = loadedTintRgb ? rgbToHex(...loadedTintRgb) : "#10b981";
     }
     syncHeroTintUI();
-    bodyHtmlEditor.value = article.body_html || "";
+    populateCompanionSongUI(article.companion_song || null);
+    const hasCachedBody = typeof article.body_html === "string";
+    bodyHtmlEditor.value = hasCachedBody ? article.body_html : "";
 
     isDirty = false;
     renderCategoryChips();
@@ -1026,17 +1193,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateEditorStats();
     syncCodeHighlight();
     setSaveStatus(
-      "saved",
-      currentPublished
-        ? "Loaded (Live)"
-        : currentUnlisted
-          ? "Loaded (Unlisted)"
-          : "Loaded (Draft)"
+      hasCachedBody ? "saved" : "saving",
+      hasCachedBody
+        ? (currentPublished
+            ? "Loaded (Live)"
+            : currentUnlisted
+              ? "Loaded (Unlisted)"
+              : "Loaded (Draft)")
+        : "Loading body..."
     );
     renderSidebarList();
     updatePreview();
     if (article.hero_tint_enabled && !loadedTintRgb && article.hero_image_url) {
       sampleHeroTintFromUrl({ quiet: true });
+    }
+
+    if (!hasCachedBody && sb && article.id) {
+      const myLoadToken = editorSessionToken;
+      bodyHtmlEditor.disabled = true;
+      sb.from("articles")
+        .select("body_html")
+        .eq("id", article.id)
+        .single()
+        .then(({ data, error }) => {
+          if (myLoadToken !== editorSessionToken || currentArticleId !== article.id) return;
+          bodyHtmlEditor.disabled = false;
+          if (error) {
+            console.error("Failed to load article body:", error);
+            setSaveStatus("error", "Body load failed");
+            showToast("Failed to load article body: " + error.message, true);
+            return;
+          }
+          const loadedBody = (data && typeof data.body_html === "string") ? data.body_html : "";
+          article.body_html = loadedBody;
+          bodyHtmlEditor.value = loadedBody;
+          isDirty = false;
+          updateEditorStats();
+          syncCodeHighlight();
+          updatePreview();
+          setSaveStatus(
+            "saved",
+            currentPublished
+              ? "Loaded (Live)"
+              : currentUnlisted
+                ? "Loaded (Unlisted)"
+                : "Loaded (Draft)"
+          );
+        })
+        .catch((err) => {
+          if (myLoadToken !== editorSessionToken) return;
+          bodyHtmlEditor.disabled = false;
+          console.error("Failed to load article body:", err);
+          setSaveStatus("error", "Body load failed");
+        });
     }
   }
 
@@ -1065,12 +1274,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {
       slug: slugVal,
       title: titleVal || "Untitled Essay",
+      title_subtitle: metaTitleSubtitle ? metaTitleSubtitle.value.trim() || null : null,
       subtitle: metaSubtitle.value.trim() || null,
       hero_image_url: metaHeroUrl.value.trim() || null,
       hero_image_caption: metaHeroCaption.value.trim() || null,
       hero_tint_enabled: !!metaHeroTintEnabled?.checked,
       hero_tint_color: metaHeroTintEnabled?.checked ? metaHeroTintColor?.value || null : null,
       hero_original_dimensions: !!metaHeroOriginalDims?.checked,
+      companion_song: getCompanionSongPayload(),
       categories: currentCategories,
       read_time: readTimeVal,
       review_rating: isNaN(ratingVal) ? null : ratingVal,
@@ -1092,11 +1303,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     keepPublishedState = false,
     isAutoSave = false
   } = {}) {
-    if (!sb || !isAdmin || isSaving) return;
+    if (!sb || !isAdmin) return;
+    if (isSaving) {
+      if (!isAutoSave) {
+        pendingManualSaveOpts = { publishState, unlistedState, keepPublishedState, isAutoSave: false };
+      }
+      return;
+    }
+    if (!isAutoSave) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
 
     const titleVal = metaTitle.value.trim();
     const bodyVal = bodyHtmlEditor.value.trim();
     if (isAutoSave && !titleVal && !bodyVal) return;
+
+    const sessionTokenAtStart = editorSessionToken;
+    const revisionAtStart = editRevision;
+    const targetIdAtStart = currentArticleId;
 
     let nextPublished =
       publishState !== null ? publishState : keepPublishedState ? currentPublished : false;
@@ -1113,7 +1338,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const rawPasscode = (metaUnlistedPasscode?.value || "").trim();
-    const hasExistingLock = currentArticleId && lockedArticleIds.has(currentArticleId);
+    const hasExistingLock = targetIdAtStart && lockedArticleIds.has(targetIdAtStart);
 
     if (nextUnlisted && !rawPasscode && !hasExistingLock) {
       if (isAutoSave) {
@@ -1131,24 +1356,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     setSaveStatus("saving", isAutoSave ? "Auto-saving draft..." : "Saving...");
 
     try {
+      const STUDIO_SAVE_RETURN_COLS = "id, slug, updated_at, published, unlisted, published_at, created_at";
       let savedRow = null;
-      if (currentArticleId) {
+      if (targetIdAtStart) {
         const { data, error } = await sb
           .from("articles")
           .update(payload)
-          .eq("id", currentArticleId)
-          .select()
+          .eq("id", targetIdAtStart)
+          .select(STUDIO_SAVE_RETURN_COLS)
           .single();
         if (error) throw error;
-        savedRow = data;
+        const prior = allArticles.find((a) => a.id === targetIdAtStart) || {};
+        savedRow = { ...prior, ...payload, ...data };
       } else {
         const { data, error } = await sb
           .from("articles")
           .insert(payload)
-          .select()
+          .select(STUDIO_SAVE_RETURN_COLS)
           .single();
         if (error) throw error;
-        savedRow = data;
+        savedRow = { ...payload, ...data };
+        // Bind ID immediately so a lock RPC error never orphans or duplicates this row on retry
+        if (editorSessionToken === sessionTokenAtStart) {
+          currentArticleId = savedRow.id;
+        }
       }
 
       // Sync unlisted bcrypt passcode lock if needed
@@ -1163,7 +1394,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (lockRes && lockRes.has_passcode) {
             lockedArticleIds.add(savedRow.id);
           }
-          if (metaUnlistedPasscode) metaUnlistedPasscode.value = "";
+          if (editorSessionToken === sessionTokenAtStart && metaUnlistedPasscode) {
+            metaUnlistedPasscode.value = "";
+          }
         }
       } else if (hasExistingLock || currentUnlisted) {
         const { error: unlockErr } = await sb.rpc("set_article_lock", {
@@ -1175,19 +1408,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         lockedArticleIds.delete(savedRow.id);
       }
 
-      currentArticleId = savedRow.id;
-      currentPublished = !!savedRow.published;
-      currentUnlisted = !!savedRow.unlisted && !savedRow.published;
-      if (metaVisibility) {
-        metaVisibility.value = currentPublished
-          ? "published"
-          : currentUnlisted
-            ? "unlisted"
-            : "draft";
-      }
-      isDirty = false;
-
-      // Update cache list
+      // Update cache list regardless of whether user switched essays mid-save
       const existingIdx = allArticles.findIndex((a) => a.id === savedRow.id);
       if (existingIdx >= 0) {
         allArticles[existingIdx] = savedRow;
@@ -1195,18 +1416,36 @@ document.addEventListener("DOMContentLoaded", async () => {
         allArticles.unshift(savedRow);
       }
 
-      updateActionButtonsUI();
+      // Only mutate active editor state if still editing the same session
+      if (editorSessionToken === sessionTokenAtStart) {
+        currentArticleId = savedRow.id;
+        currentPublished = !!savedRow.published;
+        currentUnlisted = !!savedRow.unlisted && !savedRow.published;
+        if (metaVisibility) {
+          metaVisibility.value = currentPublished
+            ? "published"
+            : currentUnlisted
+              ? "unlisted"
+              : "draft";
+        }
+        if (editRevision === revisionAtStart) {
+          isDirty = false;
+        }
+        updateActionButtonsUI();
+      }
       renderSidebarList();
 
       const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      setSaveStatus(
-        "saved",
-        currentPublished
-          ? `Live saved (${timeStr})`
-          : currentUnlisted
-            ? `Unlisted locked (${timeStr})`
-            : `Draft saved (${timeStr})`
-      );
+      if (editorSessionToken === sessionTokenAtStart) {
+        setSaveStatus(
+          "saved",
+          currentPublished
+            ? `Live saved (${timeStr})`
+            : currentUnlisted
+              ? `Unlisted locked (${timeStr})`
+              : `Draft saved (${timeStr})`
+        );
+      }
 
       if (!isAutoSave) {
         if (publishState === true) {
@@ -1221,35 +1460,80 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } catch (err) {
       console.error("Save error:", err);
-      setSaveStatus("idle", "Save failed");
+      if (editorSessionToken === sessionTokenAtStart) {
+        setSaveStatus("idle", "Save failed");
+      }
       if (!isAutoSave) {
         showToast("Save error: " + (err.message || "Unknown error"), true);
       }
     } finally {
       isSaving = false;
+      if (pendingManualSaveOpts && editorSessionToken === sessionTokenAtStart) {
+        const queued = pendingManualSaveOpts;
+        pendingManualSaveOpts = null;
+        saveArticle(queued);
+      }
     }
   }
 
-  // --- IMAGE UPLOAD TO SUPABASE STORAGE (article-images) ---
+  // --- IMAGE UPLOAD TO CLOUDFLARE R2 (article-images, 1-year immutable cache) ---
+  const ALLOWED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+  const ALLOWED_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "avif"]);
+  const MAX_STUDIO_UPLOAD_BYTES = 15 * 1024 * 1024;
+
   async function uploadImageToStorage(file) {
     if (!sb || !file) return null;
-    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const rawExt = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const mime = String(file.type || "").toLowerCase();
+    if ((mime && !ALLOWED_IMAGE_MIMES.has(mime)) || !ALLOWED_IMAGE_EXTS.has(rawExt)) {
+      throw new Error("Only PNG, JPEG, WebP, GIF, and AVIF images are allowed.");
+    }
+    if (file.size > MAX_STUDIO_UPLOAD_BYTES) {
+      throw new Error("Image exceeds the 15 MB size limit.");
+    }
+    const ext = rawExt === "jpeg" ? "jpg" : rawExt;
     const safeBase = (file.name.replace(/\.[^.]+$/, "") || "image")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40);
     const slugFolder = slugify(metaSlug.value || metaTitle.value || "uploads") || "uploads";
-    const filePath = `${slugFolder}/${Date.now()}_${safeBase}.${ext}`;
+    const r2Filename = `${slugFolder}_${Date.now()}_${safeBase}.${ext}`;
 
-    setSaveStatus("saving", "Uploading image...");
-    const { error } = await sb.storage
-      .from(STORAGE_BUCKET)
-      .upload(filePath, file, { cacheControl: "3600", upsert: false });
+    setSaveStatus("saving", "Uploading image to R2...");
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      throw new Error("Admin authentication required to upload images.");
+    }
 
-    if (error) throw error;
+    const form = new FormData();
+    form.append("file", file, r2Filename);
+    form.append("folder", STORAGE_BUCKET);
+    form.append("filename", r2Filename);
 
-    const { data: pubData } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
-    return pubData?.publicUrl || null;
+    const res = await fetch(R2_UPLOAD_ENDPOINT, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (res.ok && payload.url) {
+      return payload.url;
+    }
+
+    // Graceful fallback ONLY if the R2 Worker has not yet been redeployed with "article-images"
+    if (res.status === 400 && /invalid folder/i.test(String(payload.error || ""))) {
+      console.warn("R2 worker does not yet allow 'article-images'; falling back to Supabase Storage until worker redeploy.");
+      const filePath = `${slugFolder}/${Date.now()}_${safeBase}.${ext}`;
+      const { error } = await sb.storage
+        .from(STORAGE_BUCKET)
+        .upload(filePath, file, { cacheControl: "31536000", upsert: false, contentType: mime || undefined });
+      if (error) throw error;
+      const { data: pubData } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+      return pubData?.publicUrl || null;
+    }
+
+    throw new Error(payload.error || `R2 upload failed (HTTP ${res.status})`);
   }
 
   if (heroImageFileInput) {
@@ -1531,6 +1815,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     return out;
   }
 
+  let codeHighlightRaf = null;
+
   function syncCodeHighlight() {
     if (!htmlHighlightCode || !bodyHtmlEditor) return;
     htmlHighlightCode.innerHTML = highlightHtmlCode(bodyHtmlEditor.value);
@@ -1538,6 +1824,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       htmlHighlightLayer.scrollTop = bodyHtmlEditor.scrollTop;
       htmlHighlightLayer.scrollLeft = bodyHtmlEditor.scrollLeft;
     }
+  }
+
+  function scheduleCodeHighlight() {
+    if (codeHighlightRaf !== null) return;
+    codeHighlightRaf = requestAnimationFrame(() => {
+      codeHighlightRaf = null;
+      syncCodeHighlight();
+    });
   }
 
   // MS Word Ribbon Dropdown Menus
@@ -1613,7 +1907,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const text = h.textContent.trim();
           const id = h.getAttribute("id") || `section-${i + 1}`;
           const cls = h.classList.contains("nested-heading") ? ' class="toc-nested-link"' : "";
-          return `        <a href="#${id}"${cls}>${escapeHtml(text)}</a><br>`;
+          return `        <a href="#${escapeHtml(id)}"${cls}>${escapeHtml(text)}</a><br>`;
         })
         .join("\n");
     }
@@ -1746,7 +2040,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Tab indentation + scroll/input sync for syntax highlighting overlay
   if (bodyHtmlEditor) {
-    bodyHtmlEditor.addEventListener("input", syncCodeHighlight);
+    bodyHtmlEditor.addEventListener("input", scheduleCodeHighlight);
     bodyHtmlEditor.addEventListener("scroll", () => {
       if (htmlHighlightLayer) {
         htmlHighlightLayer.scrollTop = bodyHtmlEditor.scrollTop;
@@ -1775,6 +2069,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 <head>
   <meta charset="UTF-8">
   <base href="${escapeHtml(baseDir)}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="${escapeHtml(cssHref)}">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
   <style>
@@ -1888,12 +2185,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     let spin = null;
+    let succeeded = false;
+    const escapeIlike = (s) => String(s || "").replace(/[\\%_]/g, "\\$&");
+    const STUDY_SPIN_COLS = "id, artist, title, year, cover_url, rating, rym_rating, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, track_ratings, review_url";
     try {
       if (slug) {
         const { data: urlMatches } = await sb
           .from("spins")
-          .select("*")
-          .ilike("review_url", `%slug=${slug}%`)
+          .select(STUDY_SPIN_COLS)
+          .ilike("review_url", `%slug=${escapeIlike(slug)}%`)
           .order("id", { ascending: false })
           .limit(1);
         if (urlMatches && urlMatches.length > 0) spin = urlMatches[0];
@@ -1902,18 +2202,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!spin && artist && album) {
         const { data: exactMatches } = await sb
           .from("spins")
-          .select("*")
-          .ilike("artist", artist)
-          .ilike("title", album)
+          .select(STUDY_SPIN_COLS)
+          .ilike("artist", escapeIlike(artist))
+          .ilike("title", escapeIlike(album))
           .order("id", { ascending: false })
           .limit(1);
         if (exactMatches && exactMatches.length > 0) spin = exactMatches[0];
       }
 
       if (!spin && (artist || album)) {
-        const cleanToken = (album || artist).replace(/[%_]/g, "").trim();
+        const cleanToken = (album || artist).replace(/[%_\\]/g, "").trim();
         if (cleanToken) {
-          let q = sb.from("spins").select("*").order("id", { ascending: false }).limit(20);
+          let q = sb.from("spins").select(STUDY_SPIN_COLS).order("id", { ascending: false }).limit(20);
           q = album ? q.ilike("title", `%${cleanToken}%`) : q.ilike("artist", `%${cleanToken}%`);
           const { data: fuzzyList } = await q;
           if (fuzzyList && fuzzyList.length > 0) {
@@ -1931,11 +2231,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
         }
       }
+      succeeded = true;
     } catch (err) {
       console.warn("Studio spin preview lookup failed:", err);
     }
 
-    studySpinCache.set(cacheKey, spin);
+    if (succeeded) {
+      studySpinCache.set(cacheKey, spin);
+    }
     return spin;
   }
 
@@ -1970,6 +2273,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function buildPreviewHeaderHtml() {
     const isStudy = metaPostType.value === "sosa-study";
     const titleHtml = sanitizeInlineTitle(metaTitle.value.trim() || "Untitled Essay");
+    const titleSubHtml = metaTitleSubtitle ? sanitizeInlineTitle(metaTitleSubtitle.value.trim()) : "";
     const subtitle = sanitizeInlineRichText(metaSubtitle.value.trim());
     const readTime = escapeHtml(metaReadTime.value.trim() || estimateReadTime(calculateWordCount(bodyHtmlEditor.value)));
     const dateVal = metaPublishedAt.value
@@ -1986,7 +2290,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         (a) => `
       <div class="profile-img-frame">
         <div class="aero-glare"></div>
-        <img src="${escapeHtml(normalizeAssetPath(a.avatar_url))}" alt="${escapeHtml(a.name)}" class="profile-img">
+        <img src="${escapeHtml(normalizeAssetPath(resolveStudioAuthorAvatar(a)))}" alt="${escapeHtml(a.name)}" class="profile-img">
       </div>`
       )
       .join("");
@@ -2055,7 +2359,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                    if (t.includes("|")) {
                      const [tName] = t.split("|").map((s) => s.trim());
                      const cleanName = tName.replace(/^["“]|["”]$/g, "");
-                     return `<span class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(cleanName)}</span>`;
+                     return `<span class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(cleanName)}</span>`;
                    }
                    return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(t)}</span>`;
                  })
@@ -2078,7 +2382,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <img src="${escapeHtml(cover)}" alt="${artist} — ${album}" class="study-album-cover" id="studyCoverImg">
                 <div class="study-cover-gloss"></div>
               </div>
-              <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('${escapeHtml(cover)}');"></div>
+              <div class="study-cover-reflection" id="studyCoverReflection" style="background-image: url('${escapeHtml(sanitizeCssUrl(cover) || "assets/images/spins/placeholder.png")}');"></div>
             </div>
           </div>
           <div class="study-album-meta-block">
@@ -2113,7 +2417,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     return `
       <div class="header-content post-container">
-        <h1 class="header-title">${titleHtml}</h1>
+        <h1 class="header-title${titleSubHtml ? " has-title-subtitle" : ""}">
+          <span class="header-title-main">${titleHtml}</span>
+          ${titleSubHtml ? `<span class="header-title-sub">${titleSubHtml}</span>` : ""}
+        </h1>
         <h2 class="post-date">${escapeHtml(dateVal)}</h2>
         ${subtitle ? `<h2 class="post-description2">${subtitle}</h2>` : ""}
         <div class="article-metadata-row">
@@ -2475,6 +2782,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function enhancePreviewAeroMedia(container) {
     if (!container) return;
+    const ownerDoc = container.ownerDocument || document;
     container.querySelectorAll(".post-image-wrapper").forEach((wrapper) => {
       if (wrapper.dataset.aeroEnhanced === "1") return;
       wrapper.dataset.aeroEnhanced = "1";
@@ -2494,7 +2802,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (!wrapper.querySelector(":scope > .aero-media-viewport")) {
-        const viewport = document.createElement("div");
+        const viewport = ownerDoc.createElement("div");
         viewport.className = "aero-media-viewport";
         while (wrapper.firstChild) {
           const child = wrapper.firstChild;
@@ -2509,7 +2817,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (captionHtml) {
         wrapper.classList.add("has-caption");
-        const bar = document.createElement("div");
+        const bar = ownerDoc.createElement("div");
         bar.className = "aero-bottom-titlebar";
         bar.innerHTML = `
           <span class="aero-caption-icon" aria-hidden="true"><i class='bx bx-image'></i></span>
@@ -2533,10 +2841,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       video.classList.add("aero-video-element");
 
       const captionEl = fig.querySelector("figcaption");
-      const stage = document.createElement("div");
+      const stage = ownerDoc.createElement("div");
       stage.className = "aero-video-stage is-paused";
 
-      const hud = document.createElement("div");
+      const hud = ownerDoc.createElement("div");
       hud.className = "aero-video-hud";
       hud.innerHTML = `
         <div class="wmp-scrubber-section">
@@ -2558,8 +2866,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="aero-video-hud-center">
             <button type="button" class="wmp-ctrl-btn aero-vid-ctrl-sm js-vid-rw" title="Rewind 10s"><i class='bx bx-rewind'></i></button>
             <button type="button" class="aero-vid-orb-btn js-vid-play-btn" title="Play / Pause">
-              <img src="assets/icons/aero/play.ico" alt="Play" class="js-vid-play-icon">
-              <img src="assets/icons/aero/pause.ico" alt="Pause" class="js-vid-pause-icon" style="display: none;">
+              <img src="assets/icons/aero/play.png" alt="Play" class="js-vid-play-icon">
+              <img src="assets/icons/aero/pause.png" alt="Pause" class="js-vid-pause-icon" style="display: none;">
             </button>
             <button type="button" class="wmp-ctrl-btn aero-vid-ctrl-sm js-vid-ff" title="Forward 10s"><i class='bx bx-fast-forward'></i></button>
           </div>
@@ -2628,7 +2936,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         syncVol();
       });
       fsBtn?.addEventListener("click", () => {
-        if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+        if (ownerDoc.fullscreenElement === stage) ownerDoc.exitFullscreen().catch(() => {});
         else if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
       });
       video.addEventListener("loadedmetadata", () => { if (durEl) durEl.textContent = fmt(video.duration); });
@@ -2649,7 +2957,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (captionEl) {
         fig.classList.add("has-caption");
         captionEl.removeAttribute("style");
-        const capBar = document.createElement("div");
+        const capBar = ownerDoc.createElement("div");
         capBar.className = "aero-bottom-titlebar aero-video-captionbar";
         capBar.innerHTML = `<div class="aero-video-cap-left"><span class="aero-caption-icon" aria-hidden="true"><i class='bx bx-film'></i></span></div>`;
         capBar.querySelector(".aero-video-cap-left").appendChild(captionEl);
@@ -2670,6 +2978,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bodyMount) {
       bodyMount.classList.toggle("is-poetry-mode", isPoetry);
       mountPoemPrefaceAndBody(bodyMount, bodyHtmlEditor.value || "", isPoetry, { doc });
+      const previewSong = getCompanionSongPayload();
+      if (previewSong) {
+        const songHtml = buildCompanionSongPreviewHtml(previewSong);
+        if (songHtml) bodyMount.insertAdjacentHTML("afterbegin", songHtml);
+      }
       enhancePoetryStanzas(bodyMount);
       setupPoetryAnnotations(bodyMount, { doc, win: livePreviewFrame.contentWindow || window });
       enhancePreviewAeroMedia(bodyMount);
@@ -2691,6 +3004,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- AUTO-SAVE & DIRTY STATE ---
   function markDirtyAndPreview() {
     isDirty = true;
+    editRevision++;
     updateEditorStats();
     updateActionButtonsUI();
 
@@ -2808,7 +3122,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast("Enter a title or slug first", true);
         return;
       }
-      const shareUrl = new URL(`article.html?slug=${encodeURIComponent(slugVal)}`, window.location.href).href;
+      const shareUrl = new URL(`/article?slug=${encodeURIComponent(slugVal)}`, window.location.origin).href;
       try {
         await navigator.clipboard.writeText(shareUrl);
         showToast("Copied shareable link to clipboard!");
@@ -2867,6 +3181,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   [
+    metaTitleSubtitle,
     metaSubtitle,
     metaStudyArtist,
     metaStudyAlbum,
@@ -2876,10 +3191,333 @@ document.addEventListener("DOMContentLoaded", async () => {
     metaReviewRating,
     metaHeroUrl,
     metaHeroCaption,
+    metaSongTitle,
+    metaSongArtist,
+    metaSongAlbum,
+    metaSongYear,
+    metaSongAudioUrl,
+    metaSongCoverUrl,
     bodyHtmlEditor
   ].forEach((el) => {
-    if (el) el.addEventListener("input", markDirtyAndPreview);
+    if (el) {
+      el.addEventListener("input", () => {
+        if (el === metaSongTitle || el === metaSongArtist || el === metaSongAlbum || el === metaSongYear || el === metaSongAudioUrl || el === metaSongCoverUrl) {
+          syncCompanionSongPreviewCard();
+        }
+        markDirtyAndPreview();
+      });
+    }
   });
+
+  // --- COMPANION SONG / POEM SOUNDTRACK (SPIN QUICK-PICK) ---
+  let studioSpinTrackPool = [];
+  let studioSpinsLoaded = false;
+  let studioSpinsLoadPromise = null;
+
+  function normalizeCompanionSong(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const title = String(raw.title || "").trim();
+    const artist = String(raw.artist || "").trim();
+    const album = String(raw.album || "").trim();
+    const yearNum = raw.year !== null && raw.year !== undefined && String(raw.year).trim() !== ""
+      ? parseInt(raw.year, 10)
+      : null;
+    const cover_url = String(raw.cover_url || "").trim();
+    const audio_url = String(raw.audio_url || "").trim();
+    const spinIdNum = raw.spin_id !== null && raw.spin_id !== undefined && String(raw.spin_id).trim() !== ""
+      ? parseInt(raw.spin_id, 10)
+      : null;
+    if (!title && !artist && !audio_url) return null;
+    return {
+      title,
+      artist,
+      album: album || null,
+      year: Number.isFinite(yearNum) ? yearNum : null,
+      cover_url: cover_url || null,
+      audio_url: audio_url || null,
+      spin_id: Number.isFinite(spinIdNum) ? spinIdNum : null
+    };
+  }
+
+  function getCompanionSongPayload() {
+    return normalizeCompanionSong({
+      title: metaSongTitle?.value,
+      artist: metaSongArtist?.value,
+      album: metaSongAlbum?.value,
+      year: metaSongYear?.value,
+      cover_url: metaSongCoverUrl?.value,
+      audio_url: metaSongAudioUrl?.value,
+      spin_id: metaSongSpinId?.value
+    });
+  }
+
+  function syncCompanionSongPreviewCard() {
+    const song = getCompanionSongPayload();
+    const hasSong = !!song;
+    if (companionSongBadge) companionSongBadge.style.display = hasSong ? "inline-flex" : "none";
+    if (clearCompanionSongBtn) clearCompanionSongBtn.style.display = hasSong ? "inline-flex" : "none";
+    if (!metaSongPreviewCard) return;
+    if (!hasSong) {
+      metaSongPreviewCard.style.display = "none";
+      return;
+    }
+    metaSongPreviewCard.style.display = "flex";
+    if (metaSongPreviewCover) {
+      metaSongPreviewCover.src = song.cover_url ? normalizeAssetPath(song.cover_url) : "assets/images/spins/placeholder.png";
+    }
+    if (metaSongPreviewTitle) {
+      metaSongPreviewTitle.textContent = song.title || "Untitled Track";
+    }
+    if (metaSongPreviewSub) {
+      const bits = [song.artist, song.album, song.year].filter(Boolean);
+      metaSongPreviewSub.textContent = bits.join(" · ") || "Companion Soundtrack";
+    }
+    if (metaSongPreviewAudioPill) {
+      metaSongPreviewAudioPill.textContent = song.audio_url ? "♪ Playable" : "No URL";
+    }
+  }
+
+  function populateCompanionSongUI(rawSong) {
+    const song = normalizeCompanionSong(rawSong);
+    if (metaSongTitle) metaSongTitle.value = song?.title || "";
+    if (metaSongArtist) metaSongArtist.value = song?.artist || "";
+    if (metaSongAlbum) metaSongAlbum.value = song?.album || "";
+    if (metaSongYear) metaSongYear.value = song?.year ? String(song.year) : "";
+    if (metaSongAudioUrl) metaSongAudioUrl.value = song?.audio_url || "";
+    if (metaSongCoverUrl) metaSongCoverUrl.value = song?.cover_url || "";
+    if (metaSongSpinId) metaSongSpinId.value = song?.spin_id ? String(song.spin_id) : "";
+    if (metaSongSpinSearch) metaSongSpinSearch.value = "";
+    if (metaSongSpinResults) metaSongSpinResults.style.display = "none";
+    if (companionSongDetails) companionSongDetails.open = !!song;
+    syncCompanionSongPreviewCard();
+  }
+
+  function buildCompanionSongPreviewHtml(song) {
+    if (!song || (!song.title && !song.artist)) return "";
+    const cover = song.cover_url ? normalizeAssetPath(song.cover_url) : "assets/images/spins/placeholder.png";
+    const metaParts = [song.artist, song.album ? `${song.album}${song.year ? ` (${song.year})` : ""}` : (song.year ? String(song.year) : "")].filter(Boolean);
+    const hasAudio = !!song.audio_url;
+    return `
+      <aside class="poem-soundtrack-bar" aria-label="Companion Soundtrack">
+        <img src="${escapeHtml(cover)}" alt="" class="poem-soundtrack-cover">
+        <div class="poem-soundtrack-info">
+          <div class="poem-soundtrack-eyebrow">ACCOMPANIMENT &middot; PLAY WHILE READING</div>
+          <div class="poem-soundtrack-title">${escapeHtml(song.title || "Companion Track")}</div>
+          <div class="poem-soundtrack-meta">${escapeHtml(metaParts.join(" — "))}</div>
+        </div>
+        ${hasAudio
+          ? `<button type="button" class="poem-soundtrack-btn" disabled title="Plays in SosaMiniPlayer on live article"><i class="bx bx-play"></i><span>Listen</span></button>`
+          : `<span class="poem-soundtrack-tag">No stream URL</span>`
+        }
+      </aside>
+    `;
+  }
+
+  function buildStudioSpinTrackPool(spins) {
+    const pool = [];
+    const seen = new Set();
+    const pushTrack = (item) => {
+      const key = `${item.artist.toLowerCase()}::${item.title.toLowerCase()}`;
+      if (!item.title || !item.artist) return;
+      if (seen.has(key)) {
+        const existing = pool.find((p) => `${p.artist.toLowerCase()}::${p.title.toLowerCase()}` === key);
+        if (existing && !existing.audio_url && item.audio_url) {
+          existing.audio_url = item.audio_url;
+          if (!existing.cover_url && item.cover_url) existing.cover_url = item.cover_url;
+        }
+        return;
+      }
+      seen.add(key);
+      pool.push(item);
+    };
+
+    (spins || []).forEach((s) => {
+      const artist = String(s.artist || "").trim();
+      const album = String(s.title || "").trim();
+      const cover = s.cover_url ? normalizeAssetPath(s.cover_url) : "";
+      const year = s.year || null;
+      const isSingle = String(s.type || "").trim().toLowerCase() === "single";
+
+      if (Array.isArray(s.track_ratings)) {
+        s.track_ratings.forEach((tr) => {
+          if (!tr || !tr.title) return;
+          pushTrack({
+            title: String(tr.title).trim(),
+            artist,
+            album,
+            year,
+            cover_url: cover,
+            audio_url: tr.url ? String(tr.url).trim() : "",
+            spin_id: s.id
+          });
+        });
+      }
+
+      const rawFavs = Array.isArray(s.fav_tracks)
+        ? s.fav_tracks
+        : (typeof s.fav_tracks === "string" && s.fav_tracks.trim() ? s.fav_tracks.split(/\s*;\s*/) : []);
+      rawFavs.forEach((raw) => {
+        const parts = String(raw || "").split("|");
+        const tTitle = (parts[0] || "").trim().replace(/^["“]|["”]$/g, "");
+        const tUrl = parts[1] ? parts[1].trim() : (isSingle && String(raw).startsWith("http") ? String(raw).trim() : "");
+        if (tTitle && !tTitle.startsWith("http")) {
+          pushTrack({
+            title: tTitle,
+            artist,
+            album: isSingle ? "" : album,
+            year,
+            cover_url: cover,
+            audio_url: tUrl,
+            spin_id: s.id
+          });
+        }
+      });
+
+      if (isSingle && album) {
+        const singleUrl = rawFavs.length && String(rawFavs[0]).includes("|")
+          ? String(rawFavs[0]).split("|")[1].trim()
+          : (rawFavs.length && String(rawFavs[0]).startsWith("http") ? String(rawFavs[0]).trim() : "");
+        pushTrack({
+          title: album,
+          artist,
+          album: "",
+          year,
+          cover_url: cover,
+          audio_url: singleUrl,
+          spin_id: s.id
+        });
+      }
+    });
+
+    studioSpinTrackPool = pool;
+  }
+
+  async function ensureStudioSpinsLoaded() {
+    if (!sb || !isAdmin) return studioSpinTrackPool;
+    if (studioSpinsLoaded) return studioSpinTrackPool;
+    if (studioSpinsLoadPromise) return studioSpinsLoadPromise;
+    studioSpinsLoadPromise = (async () => {
+      try {
+        let data = null;
+        if (window.SosaDataCache && typeof window.SosaDataCache.getTable === "function") {
+          data = await window.SosaDataCache.getTable("spins", { minTier: "full" });
+        }
+        if (!Array.isArray(data)) {
+          const res = await sb
+            .from("spins")
+            .select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings")
+            .order("id", { ascending: false })
+            .limit(500);
+          if (!res.error && Array.isArray(res.data)) data = res.data;
+        }
+        if (Array.isArray(data)) {
+          buildStudioSpinTrackPool(data);
+          studioSpinsLoaded = true;
+        }
+      } catch (err) {
+        console.warn("Could not lazy-load spins for Companion Song quick-pick:", err);
+      } finally {
+        studioSpinsLoadPromise = null;
+      }
+      return studioSpinTrackPool;
+    })();
+    return studioSpinsLoadPromise;
+  }
+
+  function renderStudioSpinResults(query) {
+    if (!metaSongSpinResults) return;
+    const q = String(query || "").trim().toLowerCase();
+    const matches = studioSpinTrackPool
+      .filter((t) => {
+        if (!q) return !!t.audio_url;
+        return (
+          t.title.toLowerCase().includes(q) ||
+          t.artist.toLowerCase().includes(q) ||
+          (t.album && t.album.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => Number(!!b.audio_url) - Number(!!a.audio_url))
+      .slice(0, 12);
+
+    if (!matches.length) {
+      metaSongSpinResults.innerHTML = `<div class="companion-spin-empty">${studioSpinsLoaded ? "No matching logged tracks found." : "Loading logged spins..."}</div>`;
+      metaSongSpinResults.style.display = "block";
+      return;
+    }
+
+    metaSongSpinResults.innerHTML = matches
+      .map((t, idx) => {
+        const sub = [t.artist, t.album, t.year].filter(Boolean).join(" · ");
+        return `
+          <button type="button" class="companion-spin-option" data-spin-pick-idx="${idx}">
+            <img class="companion-spin-opt-cover" src="${escapeHtml(t.cover_url || "assets/images/spins/placeholder.png")}" alt="" loading="lazy">
+            <span class="companion-spin-opt-text">
+              <span class="companion-spin-opt-title">${escapeHtml(t.title)}</span>
+              <span class="companion-spin-opt-meta">${escapeHtml(sub)}</span>
+            </span>
+            ${t.audio_url ? `<span class="companion-spin-opt-audio">♪ Audio</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+    metaSongSpinResults._matches = matches;
+    metaSongSpinResults.style.display = "block";
+  }
+
+  if (metaSongSpinSearch) {
+    metaSongSpinSearch.addEventListener("focus", async () => {
+      renderStudioSpinResults(metaSongSpinSearch.value);
+      await ensureStudioSpinsLoaded();
+      if (document.activeElement === metaSongSpinSearch) {
+        renderStudioSpinResults(metaSongSpinSearch.value);
+      }
+    });
+    metaSongSpinSearch.addEventListener("input", async () => {
+      await ensureStudioSpinsLoaded();
+      renderStudioSpinResults(metaSongSpinSearch.value);
+    });
+  }
+
+  if (metaSongSpinResults) {
+    metaSongSpinResults.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest("[data-spin-pick-idx]");
+      if (!btn) return;
+      e.preventDefault();
+      const idx = parseInt(btn.dataset.spinPickIdx, 10);
+      const picked = metaSongSpinResults._matches && metaSongSpinResults._matches[idx];
+      if (!picked) return;
+      if (metaSongTitle) metaSongTitle.value = picked.title || "";
+      if (metaSongArtist) metaSongArtist.value = picked.artist || "";
+      if (metaSongAlbum) metaSongAlbum.value = picked.album || "";
+      if (metaSongYear) metaSongYear.value = picked.year ? String(picked.year) : "";
+      if (metaSongAudioUrl) metaSongAudioUrl.value = picked.audio_url || "";
+      if (metaSongCoverUrl) metaSongCoverUrl.value = picked.cover_url || "";
+      if (metaSongSpinId) metaSongSpinId.value = picked.spin_id ? String(picked.spin_id) : "";
+      if (metaSongSpinSearch) metaSongSpinSearch.value = "";
+      metaSongSpinResults.style.display = "none";
+      syncCompanionSongPreviewCard();
+      markDirtyAndPreview();
+      showToast(`Attached "${picked.title}" — ${picked.artist}`);
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (
+      metaSongSpinResults &&
+      metaSongSpinResults.style.display !== "none" &&
+      !e.target.closest(".companion-spin-search-wrap")
+    ) {
+      metaSongSpinResults.style.display = "none";
+    }
+  });
+
+  if (clearCompanionSongBtn) {
+    clearCompanionSongBtn.addEventListener("click", () => {
+      populateCompanionSongUI(null);
+      markDirtyAndPreview();
+      showToast("Companion song cleared");
+    });
+  }
 
   // --- PANEL & VIEW CONTROLS ---
   const toggleExpandEditorBtn = document.getElementById("toggleExpandEditorBtn");
@@ -2970,16 +3608,318 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!sb || !currentArticleId) return;
       confirmDeleteBtn.disabled = true;
       try {
-        const { error } = await sb.from("articles").delete().eq("id", currentArticleId);
+        const deletedId = currentArticleId;
+        const { error } = await sb.from("articles").delete().eq("id", deletedId);
         if (error) throw error;
-        allArticles = allArticles.filter((a) => a.id !== currentArticleId);
+        lockedArticleIds.delete(deletedId);
+        allArticles = allArticles.filter((a) => a.id !== deletedId);
         closeAeroModal(deleteConfirmModal);
         showToast("Essay deleted");
-        startNewEssay();
+        startNewEssay({ force: true });
       } catch (err) {
         showToast("Delete failed: " + err.message, true);
       } finally {
         confirmDeleteBtn.disabled = false;
+      }
+    });
+  }
+
+  // --- ARTICLE EXPORT STUDIO (IG STORY / FEED / SQUARE) ---
+  const openExportStudioBtn = document.getElementById("openExportStudioBtn");
+  const articleExportModal = document.getElementById("articleExportModal");
+  const closeArticleExportBtn = document.getElementById("closeArticleExportBtn");
+  const articleExportSubtitle = document.getElementById("articleExportSubtitle");
+  const articleExportStage = document.getElementById("articleExportStage");
+  const articleExportCanvas = document.getElementById("articleExportCanvas");
+  const aeSafeZoneOverlay = document.getElementById("aeSafeZoneOverlay");
+  const aeFormatDimHint = document.getElementById("aeFormatDimHint");
+  const aeResolutionReadout = document.getElementById("aeResolutionReadout");
+  const aeStatusText = document.getElementById("aeStatusText");
+  const aeExcerptInput = document.getElementById("aeExcerptInput");
+  const aeUseHeroTint = document.getElementById("aeUseHeroTint");
+  const aeShowSafeZone = document.getElementById("aeShowSafeZone");
+  const aeShowMeta = document.getElementById("aeShowMeta");
+  const aeShowRating = document.getElementById("aeShowRating");
+  const aeCustomKicker = document.getElementById("aeCustomKicker");
+  const aeCustomCta = document.getElementById("aeCustomCta");
+
+  let articleExportLoaderPromise = null;
+  let articleExportViewer = null;
+  let aeRenderTimer = null;
+  let aeRenderSeq = 0;
+  let aeCachedExcerpts = { subtitle: "", quote1: "", opening: "" };
+
+  const aeState = {
+    format: "story",
+    theme: "editorial",
+    layout: "essay",
+    excerptSource: "subtitle",
+    photoFocal: "center"
+  };
+
+  function ensureArticleExportScript() {
+    if (window.SosaArticleExport) return Promise.resolve(window.SosaArticleExport);
+    if (articleExportLoaderPromise) return articleExportLoaderPromise;
+    articleExportLoaderPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "assets/js/article-export.js?v=20261225a";
+      s.async = true;
+      s.onload = () => resolve(window.SosaArticleExport);
+      s.onerror = () => {
+        articleExportLoaderPromise = null;
+        reject(new Error("Could not load article-export.js"));
+      };
+      document.head.appendChild(s);
+    });
+    return articleExportLoaderPromise;
+  }
+
+  function getActiveArticleForExport() {
+    return {
+      title: metaTitle ? metaTitle.value : "",
+      title_subtitle: metaTitleSubtitle ? metaTitleSubtitle.value.trim() : "",
+      slug: metaSlug ? metaSlug.value : "",
+      post_type: metaPostType ? metaPostType.value : "standard",
+      subtitle: metaSubtitle ? metaSubtitle.value : "",
+      study_artist: metaStudyArtist ? metaStudyArtist.value : "",
+      study_album: metaStudyAlbum ? metaStudyAlbum.value : "",
+      study_year: metaStudyYear ? metaStudyYear.value : "",
+      categories: Array.isArray(currentCategories) ? [...currentCategories] : [],
+      authors: Array.isArray(currentAuthors) ? [...currentAuthors] : [{ name: "Sosa" }],
+      read_time: metaReadTime ? metaReadTime.value : "",
+      published_at: metaPublishedAt ? metaPublishedAt.value : "",
+      review_rating: metaReviewRating ? metaReviewRating.value : "",
+      hero_image: metaHeroUrl ? metaHeroUrl.value.trim() : "",
+      hero_caption: metaHeroCaption ? metaHeroCaption.value.trim() : "",
+      hero_tint_enabled: Boolean(metaHeroTintEnabled && metaHeroTintEnabled.checked),
+      hero_tint_color: metaHeroTintColor ? metaHeroTintColor.value : "#10b981",
+      body_html: bodyHtmlEditor ? bodyHtmlEditor.value : ""
+    };
+  }
+
+  function syncExportStudioControlsUI() {
+    if (!articleExportModal) return;
+    articleExportModal.querySelectorAll("[data-ae-format]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-format") === aeState.format);
+    });
+    articleExportModal.querySelectorAll("[data-ae-theme]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-theme") === aeState.theme);
+    });
+    articleExportModal.querySelectorAll("[data-ae-layout]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-layout") === aeState.layout);
+    });
+    articleExportModal.querySelectorAll("[data-ae-excerpt-src]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-excerpt-src") === aeState.excerptSource);
+    });
+    articleExportModal.querySelectorAll("[data-ae-focal]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-focal") === aeState.photoFocal);
+    });
+
+    const dims = aeState.format === "square"
+      ? "1080 × 1080"
+      : aeState.format === "post"
+        ? "1080 × 1350"
+        : "1080 × 1920";
+    if (aeFormatDimHint) aeFormatDimHint.textContent = `${dims} px`;
+    if (aeResolutionReadout) aeResolutionReadout.textContent = `${dims} PNG`;
+
+    if (aeSafeZoneOverlay) {
+      const showGuide = aeState.format === "story" && Boolean(aeShowSafeZone && aeShowSafeZone.checked);
+      aeSafeZoneOverlay.classList.toggle("is-hidden", !showGuide);
+    }
+  }
+
+  async function renderArticleExportPreview() {
+    if (!articleExportCanvas || !window.SosaArticleExport) return;
+    const seq = ++aeRenderSeq;
+    const article = getActiveArticleForExport();
+    if (aeStatusText) aeStatusText.textContent = "Rendering Canvas 2D preview…";
+    try {
+      await window.SosaArticleExport.renderArticleCard(articleExportCanvas, article, {
+        format: aeState.format,
+        theme: aeState.theme,
+        layout: aeState.layout,
+        excerpt: aeExcerptInput ? aeExcerptInput.value : "",
+        useHeroTint: Boolean(aeUseHeroTint && aeUseHeroTint.checked),
+        showMeta: Boolean(aeShowMeta && aeShowMeta.checked),
+        showRating: Boolean(aeShowRating && aeShowRating.checked),
+        customKicker: aeCustomKicker ? aeCustomKicker.value : "",
+        customCta: aeCustomCta ? aeCustomCta.value : "",
+        photoFocal: aeState.photoFocal
+      });
+      if (seq !== aeRenderSeq) return;
+      if (articleExportViewer) articleExportViewer.refresh();
+      if (aeStatusText) aeStatusText.textContent = "Rendered client-side via Canvas 2D · Zero server upload";
+    } catch (err) {
+      console.error("Article Export Studio render failed:", err);
+      if (aeStatusText) aeStatusText.textContent = "Render error — check image URL or try again";
+    }
+  }
+
+  function scheduleArticleExportRender(delayMs = 90) {
+    if (aeRenderTimer) clearTimeout(aeRenderTimer);
+    aeRenderTimer = setTimeout(() => {
+      aeRenderTimer = null;
+      renderArticleExportPreview();
+    }, delayMs);
+  }
+
+  async function openArticleExportStudio() {
+    if (!articleExportModal) return;
+    try {
+      const exporter = await ensureArticleExportScript();
+      const article = getActiveArticleForExport();
+      const typeLabel = article.post_type === "poetry"
+        ? "Poetry piece"
+        : article.post_type === "sosa-study"
+          ? "A Sosa Study"
+          : "Standard essay";
+      if (articleExportSubtitle) {
+        articleExportSubtitle.textContent = `${article.slug || "unsaved-essay"} · ${typeLabel}`;
+      }
+
+      // Smart defaults from active article (Tesler's Law)
+      if (article.post_type === "poetry") {
+        aeState.layout = "poetry";
+        aeState.theme = "chapbook";
+      } else if (article.post_type === "sosa-study") {
+        aeState.layout = "study";
+        aeState.theme = "obsidian";
+      } else {
+        aeState.layout = "essay";
+        aeState.theme = "editorial";
+      }
+
+      aeCachedExcerpts = exporter.extractExcerpts(article);
+      if (article.post_type === "poetry" && aeCachedExcerpts.opening) {
+        aeState.excerptSource = "opening";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.opening;
+      } else if (aeCachedExcerpts.subtitle) {
+        aeState.excerptSource = "subtitle";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.subtitle;
+      } else if (aeCachedExcerpts.quote1) {
+        aeState.excerptSource = "quote1";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.quote1;
+      } else if (aeCachedExcerpts.opening) {
+        aeState.excerptSource = "opening";
+        if (aeExcerptInput) aeExcerptInput.value = aeCachedExcerpts.opening;
+      } else {
+        aeState.excerptSource = "none";
+        if (aeExcerptInput) aeExcerptInput.value = "";
+      }
+
+      if (aeUseHeroTint) {
+        aeUseHeroTint.checked = Boolean(article.hero_tint_enabled);
+      }
+
+      syncExportStudioControlsUI();
+      openAeroModal(articleExportModal);
+
+      if (!articleExportViewer && window.SosaExportStudioUI) {
+        articleExportViewer = window.SosaExportStudioUI.attachViewer({
+          stageEl: articleExportStage,
+          canvasEl: articleExportCanvas,
+          zoomOutBtn: document.getElementById("aeZoomOutBtn"),
+          zoomInBtn: document.getElementById("aeZoomInBtn"),
+          zoomFitBtn: document.getElementById("aeZoomFitBtn"),
+          zoom100Btn: document.getElementById("aeZoom100Btn"),
+          zoomReadoutEl: document.getElementById("aeZoomReadout"),
+          openTabBtn: document.getElementById("aeOpenTabBtn"),
+          copyBtn: document.getElementById("aeCopyBtn"),
+          downloadBtn: document.getElementById("aeDownloadBtn"),
+          getFilename: () => {
+            const slug = (metaSlug && metaSlug.value.trim()) || "sosaspeaks-article";
+            return `sosaspeaks-${slug}-${aeState.format}.png`;
+          }
+        });
+      }
+
+      await renderArticleExportPreview();
+      if (articleExportViewer) articleExportViewer.setFit();
+    } catch (err) {
+      showToast("Could not open Export Studio: " + err.message, true);
+    }
+  }
+
+  function closeArticleExportStudio() {
+    if (!articleExportModal) return;
+    closeAeroModal(articleExportModal);
+    if (articleExportViewer) articleExportViewer.cleanup();
+  }
+
+  if (openExportStudioBtn) {
+    openExportStudioBtn.addEventListener("click", openArticleExportStudio);
+  }
+  if (closeArticleExportBtn) {
+    closeArticleExportBtn.addEventListener("click", closeArticleExportStudio);
+  }
+  if (articleExportModal) {
+    articleExportModal.addEventListener("click", (e) => {
+      if (e.target === articleExportModal) closeArticleExportStudio();
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-format]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.format = btn.getAttribute("data-ae-format") || "story";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview().then(() => {
+          if (articleExportViewer) articleExportViewer.setFit();
+        });
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.theme = btn.getAttribute("data-ae-theme") || "editorial";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-layout]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.layout = btn.getAttribute("data-ae-layout") || "essay";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-focal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.photoFocal = btn.getAttribute("data-ae-focal") || "center";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-excerpt-src]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const src = btn.getAttribute("data-ae-excerpt-src") || "none";
+        aeState.excerptSource = src;
+        if (aeExcerptInput) {
+          if (src === "none") aeExcerptInput.value = "";
+          else aeExcerptInput.value = aeCachedExcerpts[src] || "";
+        }
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    [aeExcerptInput, aeCustomKicker, aeCustomCta].forEach((el) => {
+      if (el) el.addEventListener("input", () => scheduleArticleExportRender(90));
+    });
+
+    [aeUseHeroTint, aeShowMeta, aeShowRating].forEach((el) => {
+      if (el) el.addEventListener("change", () => renderArticleExportPreview());
+    });
+
+    if (aeShowSafeZone) {
+      aeShowSafeZone.addEventListener("change", () => syncExportStudioControlsUI());
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && articleExportModal.style.display !== "none") {
+        closeArticleExportStudio();
       }
     });
   }
@@ -2990,7 +3930,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  startNewEssay();
+  startNewEssay({ force: true });
 
   try {
     const { data: { session } } = await sb.auth.getSession();

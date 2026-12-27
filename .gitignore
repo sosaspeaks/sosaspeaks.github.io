@@ -2,7 +2,6 @@ templates/
 CONTEXT.md
 .vscode/settings.json
 articles/templates
-CONTEXT.md
 .vscode/settings.json
 scratch/
 docs/
@@ -12,3 +11,4 @@ workers/r2-uploader/.wrangler/
 workers/r2-uploader/.dev.vars
 .wrangler/
 SOSA-CORE-CONTEXT.md
+AGENTS.md

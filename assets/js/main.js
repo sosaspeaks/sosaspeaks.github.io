@@ -1,146 +1,282 @@
-// Filter Js (delegated so dynamically generated filter tabs always work)
-$(document).ready(function () {
-    const duration = 200;
+// Safe localStorage helpers (survive private-mode / storage-blocked browsers)
+function safeStorageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
 
-    $(document).on('click', '.post-filter .filter-item', function () {
-        const value = $(this).attr('data-filter');
+function safeStorageSet(key, val) {
+  try {
+    if (val === null || val === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(val));
+  } catch (_) {}
+}
 
-        $('.filter-item').removeClass('active-filter');
-        $(this).addClass('active-filter');
+// Category Filter (delegated vanilla ES6+ with race-safe debounce timer)
+(() => {
+  const duration = 200;
+  let filterTimer = null;
 
-        const postGrid = $('.post');
+  document.addEventListener("click", (e) => {
+    const item = e.target.closest(".post-filter .filter-item");
+    if (!item) return;
 
-        postGrid.addClass('is-filtering');
-
-        setTimeout(() => {
-            $('.post-box').each(function () {
-                const box = $(this);
-                const shouldShow = value === 'all' || box.hasClass(value);
-
-                if (shouldShow) {
-                    box.removeClass('is-hidden');
-                } else {
-                    box.addClass('is-hidden');
-                }
-            });
-
-            requestAnimationFrame(() => {
-                postGrid.removeClass('is-filtering');
-            });
-        }, duration);
+    const value = item.getAttribute("data-filter") || "all";
+    document.querySelectorAll(".post-filter .filter-item").forEach((el) => {
+      el.classList.toggle("active-filter", el === item);
     });
-});
 
-//Header Background Change On Scroll
-let header = document.querySelector('header')
+    const postGrid = document.querySelector(".post");
+    if (!postGrid) return;
 
-window.addEventListener('scroll', () => {
-  header.classList.toggle('shadow', window.scrollY > 0)
-});
-
-// Loader
-window.addEventListener("load", () => {
-  const loader = document.querySelector(".loader");
-  if (!loader) return;
-
-  loader.classList.add("loader--hidden");
-
-  loader.addEventListener("transitionend", () => {
-    if (loader.parentNode) {
-      loader.parentNode.removeChild(loader);
+    if (filterTimer) {
+      clearTimeout(filterTimer);
+      filterTimer = null;
     }
+
+    postGrid.classList.add("is-filtering");
+    filterTimer = setTimeout(() => {
+      filterTimer = null;
+      document.querySelectorAll(".post-box").forEach((box) => {
+        const shouldShow = value === "all" || box.classList.contains(value);
+        box.classList.toggle("is-hidden", !shouldShow);
+      });
+      requestAnimationFrame(() => {
+        postGrid.classList.remove("is-filtering");
+      });
+    }, duration);
   });
-});
+})();
 
-// // Dark Mode
+// Header Background Change & Scroll-to-Top Visibility (combined passive scroll listener)
+const header = document.querySelector("header");
+const toTop = document.querySelector(".to-top");
 
-// themeToggleBtn.addEventListener('click', () => {
-//     document.body.classList.toggle('dark-mode');
-//     themeToggleBtn.classList.toggle("hide-button");
-//     themeToggleBtn.classList.toggle('bx-sun')});
+if (header || toTop) {
+  const syncScrollChrome = () => {
+    const y = window.scrollY;
+    if (header) header.classList.toggle("shadow", y > 0);
+    if (toTop) toTop.classList.toggle("active", y > 50);
+  };
+  window.addEventListener("scroll", syncScrollChrome, { passive: true });
+  syncScrollChrome();
+}
 
-// check for saved 'darkMode' in localStorage
-let darkMode = localStorage.getItem('darkMode');
+if (toTop) {
+  toTop.addEventListener("click", () => {
+    document.documentElement.scrollTop = 0;
+  });
+}
 
-const themeToggleBtn = document.querySelector('.theme-toggle');
+// Dark Mode
+let darkMode = safeStorageGet("darkMode");
+const themeToggleBtn = document.querySelector(".theme-toggle");
 
 const enableDarkMode = () => {
-    document.body.classList.add('dark-mode');
-    if (themeToggleBtn) {
-        themeToggleBtn.classList.add('bx-sun');
-        themeToggleBtn.setAttribute('aria-pressed', 'true');
-    }
-    localStorage.setItem('darkMode', 'enabled');
+  document.body.classList.add("dark-mode");
+  if (themeToggleBtn) {
+    themeToggleBtn.classList.add("bx-sun");
+    themeToggleBtn.setAttribute("aria-pressed", "true");
+  }
+  safeStorageSet("darkMode", "enabled");
 };
 
 const disableDarkMode = () => {
-    document.body.classList.remove('dark-mode');
-    if (themeToggleBtn) {
-        themeToggleBtn.classList.remove('bx-sun');
-        themeToggleBtn.setAttribute('aria-pressed', 'false');
-    }
-    localStorage.setItem('darkMode', null);
+  document.body.classList.remove("dark-mode");
+  if (themeToggleBtn) {
+    themeToggleBtn.classList.remove("bx-sun");
+    themeToggleBtn.setAttribute("aria-pressed", "false");
+  }
+  safeStorageSet("darkMode", null);
 };
 
 if (themeToggleBtn) {
-    if (darkMode === 'enabled') {
-        enableDarkMode();
-    } else {
-        themeToggleBtn.setAttribute('aria-pressed', 'false');
-    }
+  if (darkMode === "enabled") {
+    enableDarkMode();
+  } else {
+    themeToggleBtn.setAttribute("aria-pressed", "false");
+  }
 
-    themeToggleBtn.addEventListener('click', () => {
-        darkMode = localStorage.getItem('darkMode');
-        if (darkMode !== 'enabled') {
-            enableDarkMode();
-        } else {
-            disableDarkMode();
-        }
-    });
+  themeToggleBtn.addEventListener("click", () => {
+    darkMode = safeStorageGet("darkMode");
+    if (darkMode !== "enabled") {
+      enableDarkMode();
+    } else {
+      disableDarkMode();
+    }
+  });
 }
 
-
-// Scroll to Top Button
-
-const toTop = document.querySelector(".to-top");
-window.addEventListener("scroll", () => {
-  if(window.scrollY > 50) {
-      toTop.classList.add("active");
-  } else {
-      toTop.classList.remove("active");
-  }
-})
-
-toTop.addEventListener('click', () => {
-  document.documentElement.scrollTop = 0;
-});
-
 // Admin Lock Button Handler
+const resolveMainPageUrl = (path) => {
+  if (typeof window.sosaPageUrl === "function") return window.sosaPageUrl(path);
+  const host = String(window.location.hostname || "").toLowerCase();
+  const isLocal =
+    window.location.protocol === "file:" ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]";
+  if (!isLocal) return path;
+  const match = /^\/([a-z0-9-]+)(\?[^#]*)?(#.*)?$/i.exec(String(path || ""));
+  if (!match) return path;
+  return `/${match[1]}.html${match[2] || ""}${match[3] || ""}`;
+};
+
 const adminTriggerBtn = document.getElementById("adminTriggerBtn");
 const adminLockIcon = document.getElementById("adminLockIcon");
 const studioQuickLink = document.getElementById("studioQuickLink");
 
 if (adminTriggerBtn) {
-  // Check if active Supabase auth session exists in localStorage
-  const hasAuth = Object.keys(localStorage).some(key => key.includes('sb-') && key.includes('-auth-token'));
-  if (hasAuth) {
+  const rootPrefix = window.location.pathname.includes("/articles/") ? "../" : "";
+  const syncNavAdminState = (unlocked, invoiceOnly = false) => {
     if (adminLockIcon) {
-      adminLockIcon.src = "assets/icons/aero/lock_open.png";
-      adminTriggerBtn.title = "Admin Mode (Active)";
+      adminLockIcon.src = unlocked
+        ? `${rootPrefix}assets/icons/aero/lock_open.png`
+        : `${rootPrefix}assets/icons/aero/lock_closed.png`;
+      adminLockIcon.alt = unlocked ? "Unlocked" : "Locked";
     }
+    const adminLabel = unlocked
+      ? invoiceOnly
+        ? "Invoice Studio (Signed In)"
+        : "Admin Mode (Active)"
+      : "Admin Mode";
+    adminTriggerBtn.setAttribute("data-nav-tooltip", adminLabel);
+    adminTriggerBtn.setAttribute("aria-label", adminLabel);
+    adminTriggerBtn.removeAttribute("title");
     if (studioQuickLink) {
-      studioQuickLink.style.display = "inline-flex";
+      const studioLabel = invoiceOnly ? "Invoice Studio" : "Writing Studio";
+      studioQuickLink.style.display = unlocked ? "inline-flex" : "none";
+      studioQuickLink.href = resolveMainPageUrl(invoiceOnly ? "/studio#invoices" : "/studio");
+      studioQuickLink.setAttribute("data-nav-tooltip", studioLabel);
+      studioQuickLink.setAttribute("aria-label", studioLabel);
+      studioQuickLink.removeAttribute("title");
+    }
+  };
+
+  let hasAuth = false;
+  if (typeof window.sosaHasStoredAuthToken === "function") {
+    hasAuth = window.sosaHasStoredAuthToken();
+  } else {
+    try {
+      hasAuth = Object.keys(localStorage).some((key) => {
+        if (!key.includes("sb-") || !key.includes("-auth-token")) return false;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || "null");
+          if (!parsed || !(parsed.access_token || parsed.refresh_token)) return false;
+          if (parsed.expires_at && Number(parsed.expires_at) * 1000 < Date.now() - 60000 && !parsed.refresh_token) {
+            return false;
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      });
+    } catch (_) {
+      hasAuth = false;
     }
   }
 
+  if (hasAuth) {
+    syncNavAdminState(true, false);
+  }
+
+  const syncFromSession = (session) => {
+    const isInvOnly =
+      typeof window.sosaIsInvoiceOnlySession === "function" &&
+      window.sosaIsInvoiceOnlySession(session);
+    syncNavAdminState(!!session, isInvOnly);
+  };
+
+  if (window.supabaseClient && window.supabaseClient.auth) {
+    window.supabaseClient.auth
+      .getSession()
+      .then(({ data }) => syncFromSession(data && data.session))
+      .catch(() => syncNavAdminState(false, false));
+    window.supabaseClient.auth.onAuthStateChange((_ev, session) => {
+      syncFromSession(session);
+    });
+  }
+
   adminTriggerBtn.addEventListener("click", () => {
-    window.location.href = "sosaspins.html";
+    window.location.href = resolveMainPageUrl("/sosaspins");
   });
 }
 
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") {
     e.preventDefault();
-    window.location.href = "sosaspins.html";
+    window.location.href = resolveMainPageUrl("/sosaspins");
   }
 });
+
+// One-click email copy handler (e.g., About page inquiry chip)
+(() => {
+  const copyTimers = new WeakMap();
+
+  const fallbackCopy = (text) => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    ta.style.pointerEvents = "none";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (_) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  };
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-copy-email]");
+    if (!btn) return;
+    const email = (btn.getAttribute("data-copy-email") || "").trim();
+    if (!email) return;
+
+    let copied = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(email);
+        copied = true;
+      } catch (_) {
+        copied = fallbackCopy(email);
+      }
+    } else {
+      copied = fallbackCopy(email);
+    }
+
+    if (!copied) return;
+
+    const existing = copyTimers.get(btn);
+    if (existing) clearTimeout(existing);
+
+    const icon = btn.querySelector("i");
+    btn.classList.add("is-copied");
+    btn.setAttribute("aria-label", `Copied ${email}`);
+    btn.title = "Copied!";
+    if (icon) {
+      icon.classList.remove("bx-copy");
+      icon.classList.add("bx-check");
+    }
+
+    const timer = setTimeout(() => {
+      btn.classList.remove("is-copied");
+      btn.setAttribute("aria-label", `Copy ${email}`);
+      btn.title = "Copy email address";
+      if (icon) {
+        icon.classList.remove("bx-check");
+        icon.classList.add("bx-copy");
+      }
+      copyTimers.delete(btn);
+    }, 1800);
+    copyTimers.set(btn, timer);
+  });
+})();

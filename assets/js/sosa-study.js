@@ -5,7 +5,11 @@
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
 
-  const sb = window.supabaseClient || (window.supabase && window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+  const sb =
+    window.supabaseClient ||
+    (typeof window.createSosaSupabaseClient === "function"
+      ? window.createSosaSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : window.supabase && window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
   if (!sb) return;
 
   // 1. Parse Artist & Title from #studySubheadingArtist + #studySubheadingAlbum, or legacy #studySubheading ("Artist - Album")
@@ -60,9 +64,53 @@
 
   function toList(val) {
     if (!val) return [];
-    if (Array.isArray(val)) return val;
+    if (Array.isArray(val)) return val.map(s => String(s || "").trim()).filter(Boolean);
     if (typeof val === "string") return val.split(",").map(s => s.trim()).filter(Boolean);
     return [];
+  }
+
+  function escapeStudyHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function renderTrackStars(rating) {
+    const num = parseFloat(rating);
+    const val = Number.isFinite(num) ? num : 0;
+    let stars = "";
+    for (let i = 1; i <= 5; i++) {
+      if (val >= i) stars += "<i class='bx bxs-star'></i>";
+      else if (val >= i - 0.5) stars += "<i class='bx bxs-star-half'></i>";
+      else stars += "<i class='bx bx-star'></i>";
+    }
+    return stars;
+  }
+
+  function parseTrackRatings(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "string" && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  function buildContextGroupHtml(kind, items) {
+    if (!items.length) return "";
+    const labelText = kind === "scene"
+      ? (items.length === 1 ? "scene:" : "scenes:")
+      : (items.length === 1 ? "movement:" : "movements:");
+    const kindClass = kind === "scene" ? "is-scene" : "is-movement";
+    const pillsHtml = items
+      .map(val => `<span class="context-meta-pill ${kindClass}">${escapeStudyHtml(val)}</span>`)
+      .join("");
+    return `<span class="context-meta-group"><span class="desc-label context-meta-label">${labelText}</span>${pillsHtml}</span>`;
   }
 
   // Helper: Format review date into "Month <day>, <year>" (e.g. "May 25, 2026")
@@ -113,26 +161,50 @@
 
   try {
     const currentPath = (window.location.pathname.replace(/^\//, "") + window.location.search).trim();
-    if (!currentPath && (!artist || !album)) return;
+    const cleanSlug =
+      /^\/article(?:\.html)?$/i.test(window.location.pathname)
+        ? (new URLSearchParams(window.location.search).get("slug") || "").trim()
+        : "";
+    const reviewLookupPattern = cleanSlug ? `slug=${cleanSlug}` : currentPath;
+    if (!reviewLookupPattern && (!artist || !album)) return;
+
+    const STUDY_SPIN_COLS =
+      "id, artist, title, year, cover_url, rating, rating_shift, relisten, log_date, created_at, genres, secondary_genres, descriptors, scenes, movements, fav_tracks, track_ratings, review_url";
+    const sanitizePostgrestFilterVal = (val) =>
+      String(val || "").replace(/[,()\\"]/g, " ").trim();
 
     let spin = null;
 
-    if (currentPath) {
+    if (reviewLookupPattern && artist && album) {
+      const safeUrlPat = sanitizePostgrestFilterVal(reviewLookupPattern);
+      const safeArtist = sanitizePostgrestFilterVal(artist);
+      const safeAlbum = sanitizePostgrestFilterVal(album);
+      const { data: combined } = await sb
+        .from("spins")
+        .select(STUDY_SPIN_COLS)
+        .or(`review_url.ilike.*${safeUrlPat}*,and(artist.ilike.${safeArtist},title.ilike.${safeAlbum})`)
+        .order("id", { ascending: false })
+        .limit(5);
+      if (Array.isArray(combined) && combined.length > 0) {
+        const lowerPat = reviewLookupPattern.toLowerCase();
+        spin =
+          combined.find((r) => String(r.review_url || "").toLowerCase().includes(lowerPat)) ||
+          combined[0];
+      }
+    } else if (reviewLookupPattern) {
       const { data: urlMatches } = await sb
         .from("spins")
-        .select("*")
-        .ilike("review_url", `%${currentPath}%`)
+        .select(STUDY_SPIN_COLS)
+        .ilike("review_url", `%${reviewLookupPattern}%`)
         .order("id", { ascending: false })
         .limit(1);
       if (urlMatches && urlMatches.length > 0) {
         spin = urlMatches[0];
       }
-    }
-
-    if (!spin && artist && album) {
+    } else if (artist && album) {
       const { data: exactMatches } = await sb
         .from("spins")
-        .select("*")
+        .select(STUDY_SPIN_COLS)
         .ilike("artist", artist)
         .ilike("title", album)
         .order("id", { ascending: false })
@@ -145,7 +217,7 @@
     if (!spin && (artist || album)) {
       const cleanToken = (album || artist).replace(/[%_]/g, "").trim();
       if (cleanToken) {
-        let q = sb.from("spins").select("*").order("id", { ascending: false }).limit(20);
+        let q = sb.from("spins").select(STUDY_SPIN_COLS).order("id", { ascending: false }).limit(20);
         q = album ? q.ilike("title", `%${cleanToken}%`) : q.ilike("artist", `%${cleanToken}%`);
         const { data: fuzzyList } = await q;
         if (fuzzyList && fuzzyList.length > 0) {
@@ -188,7 +260,22 @@
     // --- A. COVER ART ---
     const coverImg = document.getElementById("studyCoverImg");
     const caption = document.getElementById("studyCoverCaption");
-    let finalCover = spin.cover_url;
+    const normalizeStudyCoverUrl = (url) => {
+      if (!url) return "";
+      if (window.SosaShared && typeof window.SosaShared.normalizeLegacyStorageUrl === "function") {
+        return window.SosaShared.normalizeLegacyStorageUrl(url);
+      }
+      const raw = String(url).trim();
+      const prefix = "https://gxgfuomkjrhixcjfvhvj.supabase.co/storage/v1/object/public/";
+      if (raw.startsWith(prefix)) {
+        const rest = raw.slice(prefix.length);
+        if (rest.startsWith("covers/") || rest.startsWith("artists/") || rest.startsWith("article-images/")) {
+          return `https://assets.sosaspeaks.org/${rest}`;
+        }
+      }
+      return raw;
+    };
+    let finalCover = normalizeStudyCoverUrl(spin.cover_url);
 
     if (finalCover && finalCover.startsWith("assets/")) {
       finalCover = "/" + finalCover;
@@ -200,6 +287,14 @@
     }
 
     if (coverImg && finalCover) {
+      const origin = window.location ? window.location.origin : "";
+      const isR2CorsAllowed =
+        origin === "https://sosaspeaks.org" || origin === "https://sosaspeaks.github.io";
+      if (isR2CorsAllowed && /^https:\/\/assets\.sosaspeaks\.org\//i.test(finalCover)) {
+        coverImg.crossOrigin = "anonymous";
+      } else {
+        coverImg.removeAttribute("crossorigin");
+      }
       coverImg.src = finalCover;
       coverImg.alt = `${spin.artist} — ${spin.title}`;
 
@@ -222,6 +317,20 @@
       }
       if (reflectEl) {
         reflectEl.style.backgroundImage = `url('${finalCover}')`;
+      }
+    }
+
+    if (
+      finalCover &&
+      document.body.dataset.heroTintEnabled === "1" &&
+      !document.body.dataset.heroTintColor &&
+      !document.body.classList.contains("has-hero-tint") &&
+      typeof window.__extractHeroAccentColor === "function" &&
+      typeof window.__applyHeroColorTint === "function"
+    ) {
+      const sampledCoverHex = await window.__extractHeroAccentColor(finalCover);
+      if (sampledCoverHex) {
+        window.__applyHeroColorTint(document, true, sampledCoverHex);
       }
     }
 
@@ -276,13 +385,72 @@
         descSlot.innerHTML = `
         <div class="descriptors-wrapper">
           <span class="desc-label">descriptors:</span>
-          ${descriptors.map(d => `<span class="descriptor-pill">${d}</span>`).join("")}
+          ${descriptors.map(d => `<span class="descriptor-pill">${escapeStudyHtml(d)}</span>`).join("")}
         </div>
         `;
       }
     }
 
-    // --- E. FAVORITE TRACKS (With Mini-Player Hook) ---
+    // --- D2. SCENES & MOVEMENTS ---
+    const scenesList = toList(spin.scenes);
+    const movementsList = toList(spin.movements);
+    let contextSlot = document.getElementById("studyContextSlot");
+    if (!contextSlot && (scenesList.length || movementsList.length) && descSlot && descSlot.parentNode) {
+      contextSlot = document.createElement("div");
+      contextSlot.id = "studyContextSlot";
+      contextSlot.className = "study-context-row";
+      descSlot.insertAdjacentElement("afterend", contextSlot);
+    }
+    if (contextSlot && (scenesList.length || movementsList.length)) {
+      contextSlot.innerHTML = `
+        <div class="context-meta-wrapper in-study">
+          ${buildContextGroupHtml("scene", scenesList)}
+          ${buildContextGroupHtml("movement", movementsList)}
+        </div>
+      `;
+    }
+
+    // --- E. FAVORITE TRACKS (With Mini-Player Hook + Auto Track-Rating URL Fallback) ---
+    const trackRatings = parseTrackRatings(spin.track_ratings);
+    const normalizeStudyTrackKey = (raw) => String(raw || "")
+      .toLowerCase()
+      .replace(/[“”"'`’‘]/g, "")
+      .replace(/…|\.{2,}/g, "")
+      .replace(/[.,;:!?]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const extractStudyTrackAliases = (title) => {
+      const raw = String(title || "").trim();
+      if (!raw) return [];
+      const keys = new Set();
+      const full = normalizeStudyTrackKey(raw);
+      if (full) keys.add(full);
+      const m = raw.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+      if (m) {
+        const o = normalizeStudyTrackKey(m[1]);
+        const i = normalizeStudyTrackKey(m[2]);
+        if (o) keys.add(o);
+        if (i) keys.add(i);
+        if (o && i) keys.add(`${o} (${i})`);
+      }
+      return Array.from(keys);
+    };
+    const resolveStudyFavUrl = (trackName, explicitUrl) => {
+      const cleanExplicit = String(explicitUrl || "").trim();
+      if (/^https?:\/\//i.test(cleanExplicit)) return cleanExplicit;
+      const qAliases = extractStudyTrackAliases(trackName);
+      if (!qAliases.length) return "";
+      for (const tr of trackRatings) {
+        if (!tr || !tr.title || !tr.url) continue;
+        const trAliases = extractStudyTrackAliases(tr.title);
+        if (qAliases.some(qa => trAliases.includes(qa))) {
+          const candidate = String(tr.url).trim();
+          if (/^https?:\/\//i.test(candidate)) return candidate;
+        }
+      }
+      return "";
+    };
+
     const favSlot = document.getElementById("studyFavTracksSlot");
     const favList = toList(spin.fav_tracks);
     if (favSlot && favList.length) {
@@ -291,16 +459,18 @@
       const safeCov = (finalCover || "").replace(/'/g, "\\'");
 
       const chipsHtml = favList.map(t => {
-        if (t.includes("|")) {
-          const [tName, url] = t.split("|").map(s => s.trim());
-          const cleanName = tName.replace(/^["“]|["”]$/g, "");
+        const parts = t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""];
+        const cleanName = parts[0].replace(/^["“]|["”]$/g, "");
+        const resolvedUrl = resolveStudyFavUrl(cleanName, parts[1]);
+        if (resolvedUrl) {
           const safeName = cleanName.replace(/'/g, "\\'");
+          const safeUrl = resolvedUrl.replace(/'/g, "\\'");
           return `
-            <span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${url}', '${safeName}', '${safeArt}', '${safeAlb}', '${safeCov}')">
-              <span class="aero-play-wrap"><img src="/assets/icons/aero/play.ico" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${cleanName}
+            <span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeName}', '${safeArt}', '${safeAlb}', '${safeCov}')">
+              <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeStudyHtml(cleanName)}
             </span>`;
         }
-        return `<span class="fav-track-chip"><img src="/assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${t}</span>`;
+        return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeStudyHtml(cleanName)}</span>`;
       }).join("");
 
       favSlot.innerHTML = `
@@ -311,6 +481,116 @@
           </div>
         </div>
       `;
+    }
+
+    // --- F. TRACK RATINGS (Clean Collapsible Explorer Accordion) ---
+    let trackSlot = document.getElementById("studyTrackRatingsSlot");
+    if (!trackSlot && trackRatings.length) {
+      const anchor = favSlot || contextSlot || descSlot;
+      if (anchor && anchor.parentNode) {
+        trackSlot = document.createElement("div");
+        trackSlot.id = "studyTrackRatingsSlot";
+        trackSlot.className = "study-track-ratings-wrap";
+        anchor.insertAdjacentElement("afterend", trackSlot);
+      }
+    }
+    if (trackSlot && trackRatings.length) {
+      const favTitleSet = new Set(
+        favList.map(rawFav => {
+          const part = String(rawFav || "").split("|")[0].trim().replace(/^["“']|["”']$/g, "");
+          return part.toLowerCase();
+        }).filter(Boolean)
+      );
+      const ratedVals = trackRatings
+        .map(tr => parseFloat(tr && tr.rating))
+        .filter(n => !isNaN(n) && n > 0);
+      const avgNum = ratedVals.length
+        ? (ratedVals.reduce((a, b) => a + b, 0) / ratedVals.length).toFixed(1)
+        : "";
+      const avgBadgeHtml = avgNum
+        ? `<span class="track-ratings-avg">Avg <span class="track-avg-val">${avgNum}</span> ★</span>`
+        : "";
+
+      const rowsHtml = trackRatings.map((tr, tIdx) => {
+        const rawUrl = tr && tr.url ? String(tr.url).trim() : "";
+        const hasUrl = rawUrl.length > 0;
+        const parsedRating = (tr && tr.rating !== null && tr.rating !== undefined && tr.rating !== "")
+          ? parseFloat(tr.rating)
+          : NaN;
+        const hasTrRating = !isNaN(parsedRating) && parsedRating > 0;
+        const rawTitle = String((tr && tr.title) || "");
+        const isFavTrack = favTitleSet.has(rawTitle.trim().toLowerCase());
+        const durHtml = tr && tr.duration
+          ? `<span class="track-duration">${escapeStudyHtml(tr.duration)}</span>`
+          : "";
+        const favGutterStarHtml = isFavTrack
+          ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
+          : "";
+        const playSlotHtml = hasUrl
+          ? `<button type="button" class="track-play-slot has-play" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}" title="Play ${escapeStudyHtml(rawTitle)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
+          : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
+        const titleHtml = hasUrl
+          ? `<span class="track-name song-embed-link" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}">${escapeStudyHtml(rawTitle)}</span>`
+          : `<span class="track-name">${escapeStudyHtml(rawTitle)}</span>`;
+
+        return `
+          <div class="track-rating-row ${isFavTrack ? "is-fav-track" : ""} ${parsedRating >= 5 ? "is-five-star" : ""}">
+            <span class="track-num">${favGutterStarHtml}${tIdx + 1}.</span>
+            ${playSlotHtml}
+            ${titleHtml}
+            <span class="track-leader" aria-hidden="true"></span>
+            ${durHtml}
+            ${hasTrRating ? `
+              <span class="track-stars">${renderTrackStars(parsedRating)}</span>
+              <small class="track-score">${parsedRating.toFixed(1)}</small>
+            ` : `
+              <span class="track-stars is-empty-stars">${renderTrackStars(0)}</span>
+              <small class="track-score is-unrated">—</small>
+            `}
+          </div>
+        `;
+      }).join("");
+
+      trackSlot.innerHTML = `
+        <div class="track-ratings-wrapper study-track-ratings">
+          <button type="button" class="track-ratings-toggle-btn" id="studyTrackRatingsToggleBtn" aria-expanded="false" aria-controls="studyTrackRatingsList">
+            <span class="track-ratings-label"><i class='bx bx-list-ol'></i> Track Ratings (${trackRatings.length})</span>
+            <span class="track-accordion-right">${avgBadgeHtml}<span class="ratings-arrow">▾</span></span>
+          </button>
+          <div class="track-ratings-list" id="studyTrackRatingsList" style="display: none;">
+            <div class="track-ratings-list-head" aria-hidden="true">
+              <span class="tr-col-num">#</span>
+              <span class="tr-col-play"></span>
+              <span class="tr-col-title">Track Title</span>
+              <span class="tr-col-time">Time</span>
+              <span class="tr-col-rate">Rating</span>
+            </div>
+            ${rowsHtml}
+          </div>
+        </div>
+      `;
+
+      const toggleBtn = document.getElementById("studyTrackRatingsToggleBtn");
+      const listEl = document.getElementById("studyTrackRatingsList");
+      if (toggleBtn && listEl) {
+        toggleBtn.addEventListener("click", () => {
+          const opening = listEl.style.display === "none";
+          listEl.style.display = opening ? "flex" : "none";
+          toggleBtn.classList.toggle("is-open", opening);
+          toggleBtn.setAttribute("aria-expanded", String(opening));
+          const arrow = toggleBtn.querySelector(".ratings-arrow");
+          if (arrow) arrow.textContent = opening ? "▴" : "▾";
+        });
+
+        listEl.addEventListener("click", (ev) => {
+          const trigger = ev.target.closest("[data-play-url]");
+          if (!trigger || typeof window.playAudioTrack !== "function") return;
+          const playUrl = trigger.getAttribute("data-play-url") || "";
+          const playTitle = trigger.getAttribute("data-play-title") || "Track";
+          if (!playUrl) return;
+          window.playAudioTrack(playUrl, playTitle, spin.artist || artist, spin.title || album, finalCover || "");
+        });
+      }
     }
 
   } catch (err) {
@@ -613,25 +893,212 @@ let wmpIsSeeking = false;
 
     wrap.innerHTML = "";
 
-    // 1. Intercept Direct Video (.mp4 / .webm)
+    // 1. Intercept Direct Video (.mp4 / .webm) — Option C: Inline Titlebar + Flush Bottom Glass Scrim
     if (url.match(/\.(mp4|webm)(\?.*)?$/i)) {
       dock.classList.add("is-video");
-      if (fsBtn) fsBtn.style.display = "inline-flex";
-      if (controlsBar) controlsBar.style.display = "flex";
-      if (statusEl) statusEl.textContent = "sosaspins video player";
+      if (fsBtn) fsBtn.style.display = "none";
+      if (controlsBar) controlsBar.style.display = "none";
+      if (statusEl) {
+        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const artistPart = artist ? `<span class="wmp-tb-sep">•</span><span class="wmp-tb-artist">${esc(artist)}</span>` : "";
+        statusEl.innerHTML = `<span class="wmp-tb-track" title="${esc(cleanTrack)}">${esc(cleanTrack)}</span>${artistPart}`;
+        statusEl.title = "SosaSpins Video Player";
+      }
 
       wrap.innerHTML = `
-        <div class="wmp-video-stage">
-          <video id="wmpActiveMedia" src="${url}" preload="metadata" playsinline class="wmp-video-element"></video>
-          <div class="wmp-video-overlay" onclick="wmpTogglePlayPause()">
-            <div class="wmp-video-hud" id="wmpVideoHud"><i class='bx bx-play'></i></div>
+        <div class="wmp-video-stage is-paused" id="wmpVideoStage">
+          <video id="wmpActiveMedia" src="${url}" preload="metadata" playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" class="wmp-video-element"></video>
+          <div class="wmp-video-whisper" aria-hidden="true"><span id="wmpVideoWhisperFill"></span></div>
+          <div class="wmp-video-scrim" id="wmpVideoScrim">
+            <div class="wmp-scrubber-section">
+              <span class="wmp-time-text" id="wmpVidCur">0:00</span>
+              <div class="wmp-scrubber-track" id="wmpVidTrack" role="slider" aria-label="Video Scrubber" tabindex="0">
+                <div class="wmp-progress-fill" id="wmpVidFill"><span class="wmp-scrubber-knob"></span></div>
+              </div>
+              <span class="wmp-time-text" id="wmpVidDur">0:00</span>
+            </div>
+            <div class="wmp-video-hud-row">
+              <div class="wmp-video-hud-left">
+                <div class="wmp-volume-wrap">
+                  <button type="button" class="wmp-vol-btn" id="wmpVidMuteBtn" title="Mute / Unmute" aria-label="Mute or Unmute">
+                    <i class='bx bx-volume-full' id="wmpVidVolIcon"></i>
+                  </button>
+                  <input type="range" id="wmpVidVolSlider" class="wmp-aero-slider" min="0" max="1" step="0.05" value="1" title="Volume" aria-label="Volume">
+                </div>
+              </div>
+              <div class="wmp-video-hud-center">
+                <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidRwBtn" title="Rewind 10s" aria-label="Rewind 10 seconds">
+                  <i class='bx bx-rewind'></i>
+                </button>
+                <button type="button" class="wmp-vid-orb-btn" id="wmpVidPlayBtn" title="Play / Pause" aria-label="Play or Pause">
+                  <img src="/assets/icons/aero/play.png" alt="Play" id="wmpVidPlayIcon">
+                  <img src="/assets/icons/aero/pause.png" alt="Pause" id="wmpVidPauseIcon" style="display: none;">
+                </button>
+                <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidFfBtn" title="Forward 10s" aria-label="Forward 10 seconds">
+                  <i class='bx bx-fast-forward'></i>
+                </button>
+              </div>
+              <div class="wmp-video-hud-right">
+                <button type="button" class="wmp-ctrl-btn wmp-vid-ctrl-sm" id="wmpVidLoopBtn" title="Loop Video" aria-label="Loop Video">
+                  <i class='bx bx-repeat'></i>
+                </button>
+                <button type="button" class="wmp-sub-btn" id="wmpVidFsBtn" title="Fullscreen" aria-label="Fullscreen">
+                  <i class='bx bx-fullscreen' id="wmpVidFsIcon"></i>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       `;
 
+      const stage = document.getElementById("wmpVideoStage");
       const video = document.getElementById("wmpActiveMedia");
-      if (video) {
-        initWmpScrubber(video);
+      const scrim = document.getElementById("wmpVideoScrim");
+      if (stage && video) {
+        video.controls = false;
+        video.disablePictureInPicture = true;
+
+        const curEl = document.getElementById("wmpVidCur");
+        const durEl = document.getElementById("wmpVidDur");
+        const trackEl = document.getElementById("wmpVidTrack");
+        const fillEl = document.getElementById("wmpVidFill");
+        const whisperEl = document.getElementById("wmpVideoWhisperFill");
+        const playBtn = document.getElementById("wmpVidPlayBtn");
+        const playIcon = document.getElementById("wmpVidPlayIcon");
+        const pauseIcon = document.getElementById("wmpVidPauseIcon");
+        const rwBtn = document.getElementById("wmpVidRwBtn");
+        const ffBtn = document.getElementById("wmpVidFfBtn");
+        const loopBtn = document.getElementById("wmpVidLoopBtn");
+        const muteBtn = document.getElementById("wmpVidMuteBtn");
+        const volIcon = document.getElementById("wmpVidVolIcon");
+        const volSlider = document.getElementById("wmpVidVolSlider");
+        const fsToggleBtn = document.getElementById("wmpVidFsBtn");
+        const fsIcon = document.getElementById("wmpVidFsIcon");
+
+        let hudTimer = null;
+        let isVidSeeking = false;
+
+        const bumpHud = () => {
+          stage.classList.add("is-hud-active");
+          clearTimeout(hudTimer);
+          if (!video.paused) {
+            hudTimer = setTimeout(() => stage.classList.remove("is-hud-active"), 2200);
+          }
+        };
+
+        const syncPlayUI = () => {
+          const playing = !video.paused && !video.ended;
+          stage.classList.toggle("is-playing", playing);
+          stage.classList.toggle("is-paused", !playing);
+          if (playIcon) playIcon.style.display = playing ? "none" : "block";
+          if (pauseIcon) pauseIcon.style.display = playing ? "block" : "none";
+          wmpUpdatePlayPauseUI(playing);
+          if (playing) bumpHud();
+          else {
+            clearTimeout(hudTimer);
+            stage.classList.add("is-hud-active");
+          }
+        };
+
+        const togglePlay = () => {
+          if (video.paused) video.play().catch(e => console.warn("Video playback was prevented:", e));
+          else video.pause();
+        };
+
+        const toggleFs = () => {
+          if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+          else if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+          else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+        };
+
+        const syncVolIcon = () => {
+          if (!volIcon) return;
+          if (video.muted || video.volume === 0) volIcon.className = "bx bx-volume-mute";
+          else if (video.volume < 0.5) volIcon.className = "bx bx-volume-low";
+          else volIcon.className = "bx bx-volume-full";
+        };
+
+        if (scrim) scrim.addEventListener("click", (e) => e.stopPropagation());
+        video.addEventListener("click", togglePlay);
+        video.addEventListener("dblclick", toggleFs);
+        if (playBtn) playBtn.addEventListener("click", togglePlay);
+        if (rwBtn) rwBtn.addEventListener("click", () => { video.currentTime = Math.max(0, (video.currentTime || 0) - 10); bumpHud(); });
+        if (ffBtn) ffBtn.addEventListener("click", () => { video.currentTime = Math.min(video.duration || 0, (video.currentTime || 0) + 10); bumpHud(); });
+        if (loopBtn) loopBtn.addEventListener("click", () => { video.loop = !video.loop; loopBtn.classList.toggle("is-active", video.loop); bumpHud(); });
+        if (muteBtn) muteBtn.addEventListener("click", () => {
+          video.muted = !video.muted;
+          if (volSlider) volSlider.value = video.muted ? 0 : video.volume;
+          syncVolIcon();
+          bumpHud();
+        });
+        if (volSlider) volSlider.addEventListener("input", () => {
+          video.volume = parseFloat(volSlider.value);
+          video.muted = video.volume === 0;
+          syncVolIcon();
+          bumpHud();
+        });
+        if (fsToggleBtn) fsToggleBtn.addEventListener("click", toggleFs);
+
+        const onFsChange = () => {
+          if (!stage.isConnected) {
+            document.removeEventListener("fullscreenchange", onFsChange);
+            return;
+          }
+          if (fsIcon) fsIcon.className = document.fullscreenElement === stage ? "bx bx-exit-fullscreen" : "bx bx-fullscreen";
+        };
+        document.addEventListener("fullscreenchange", onFsChange);
+
+        const seekAtClientX = (clientX) => {
+          if (!trackEl || !video.duration) return;
+          const rect = trackEl.getBoundingClientRect();
+          if (!rect.width) return;
+          const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          video.currentTime = pct * video.duration;
+          if (fillEl) fillEl.style.width = `${pct * 100}%`;
+          if (whisperEl) whisperEl.style.width = `${pct * 100}%`;
+          if (curEl) curEl.textContent = formatWmpTime(video.currentTime);
+        };
+
+        if (trackEl) {
+          trackEl.addEventListener("mousedown", (e) => {
+            isVidSeeking = true;
+            seekAtClientX(e.clientX);
+            const onMove = (ev) => { if (isVidSeeking) seekAtClientX(ev.clientX); };
+            const onUp = () => {
+              isVidSeeking = false;
+              window.removeEventListener("mousemove", onMove);
+              window.removeEventListener("mouseup", onUp);
+            };
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+          });
+          trackEl.addEventListener("touchstart", (e) => { if (e.touches.length) { isVidSeeking = true; seekAtClientX(e.touches[0].clientX); } }, { passive: true });
+          trackEl.addEventListener("touchmove", (e) => { if (isVidSeeking && e.touches.length) seekAtClientX(e.touches[0].clientX); }, { passive: true });
+          trackEl.addEventListener("touchend", () => { isVidSeeking = false; });
+          trackEl.addEventListener("keydown", (e) => {
+            if (!video.duration) return;
+            if (e.key === "ArrowLeft") video.currentTime = Math.max(0, video.currentTime - 5);
+            else if (e.key === "ArrowRight") video.currentTime = Math.min(video.duration, video.currentTime + 5);
+          });
+        }
+
+        stage.addEventListener("mousemove", bumpHud, { passive: true });
+        stage.addEventListener("touchstart", bumpHud, { passive: true });
+
+        video.addEventListener("loadedmetadata", () => { if (durEl) durEl.textContent = formatWmpTime(video.duration); });
+        video.addEventListener("durationchange", () => { if (durEl) durEl.textContent = formatWmpTime(video.duration); });
+        video.addEventListener("timeupdate", () => {
+          if (!isVidSeeking && video.duration) {
+            const pct = Math.min(100, (video.currentTime / video.duration) * 100);
+            if (fillEl) fillEl.style.width = `${pct}%`;
+            if (whisperEl) whisperEl.style.width = `${pct}%`;
+            if (curEl) curEl.textContent = formatWmpTime(video.currentTime);
+          }
+        });
+        video.addEventListener("play", syncPlayUI);
+        video.addEventListener("pause", syncPlayUI);
+        video.addEventListener("ended", syncPlayUI);
+
         video.play().catch(e => console.warn("Video playback was prevented:", e));
       }
     }
