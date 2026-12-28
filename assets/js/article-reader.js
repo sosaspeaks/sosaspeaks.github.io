@@ -712,6 +712,307 @@
     container.insertBefore(aside, container.firstChild);
   }
 
+  async function mountWrapupEmbeds(container) {
+    const WrapupCore = window.SosaChallengeWrapups;
+    if (!container || !WrapupCore || !sb) return;
+
+    const rawHtml = container.innerHTML || "";
+    const tokens = WrapupCore.parseWrapupShortcodes(rawHtml);
+    if (!tokens.length) return;
+
+    const monthPairs = new Map();
+    tokens.forEach((t) => {
+      if (!monthPairs.has(t.monthKey)) {
+        monthPairs.set(t.monthKey, { month: t.month, year: t.year });
+      }
+    });
+
+    let nextHtml = rawHtml;
+    const tokenRe = /(?:<p[^>]*>\s*)?(\[\[wrapup-(summary|award):([a-z]+-\d{4})(?::([a-z0-9_]+))?\]\])(?:\s*<\/p>)?/gi;
+    let slotIdx = 0;
+    const slotDefs = [];
+    nextHtml = nextHtml.replace(tokenRe, (fullMatch, rawTok, kindRaw, myRaw, catRaw) => {
+      const kind = String(kindRaw || "").toLowerCase();
+      const parsedMY = WrapupCore.parseMonthYearToken(myRaw);
+      const catKey = catRaw ? String(catRaw).toLowerCase() : null;
+      if (!parsedMY) return fullMatch;
+      if (kind === "award" && (!catKey || !WrapupCore.WRAPUP_CATEGORY_MAP[catKey])) return fullMatch;
+      const id = `sosaWrapupEmbed_${slotIdx++}`;
+      slotDefs.push({ id, kind, month: parsedMY.month, year: parsedMY.year, monthKey: parsedMY.key, categoryKey: catKey });
+      return `<div id="${id}" class="article-wrapup-embed-slot" data-wrapup-embed="${kind}"></div>`;
+    });
+
+    if (!slotDefs.length) return;
+    container.innerHTML = nextHtml;
+
+    const monthNames = Array.from(new Set(Array.from(monthPairs.values()).map((p) => p.month)));
+    const yearNums = Array.from(new Set(Array.from(monthPairs.values()).map((p) => p.year)));
+
+    let wrapupRows = [];
+    let backlogRows = [];
+    let spinRows = [];
+    let crateRows = [];
+
+    try {
+      const [wRes, bRes, sRes, cRes] = await Promise.all([
+        sb.from("challenge_wrapups")
+          .select("month,year,status,article_slug,awards")
+          .in("month", monthNames)
+          .in("year", yearNums),
+        sb.from("challenge_backlog")
+          .select("id,artist,title,release_year,type,runtime,cover_url,month,year,genres,secondary_genres,descriptors,rym_rating,relisten_reason,prev_rating")
+          .in("month", monthNames)
+          .in("year", yearNums),
+        sb.from("spins")
+          .select("id,artist,title,year,type,runtime,cover_url,log_date,rating,rym_rating,genres,secondary_genres,descriptors,fav_tracks,track_ratings,relisten,relisten_reason"),
+        sb.from("crate_singles")
+          .select("id,artist,title,b_side_title,b_side_audio_url,release_year,runtime,cover_url,audio_url,label_color,status,spin_id,triaged_at,genres,descriptors,rym_rating")
+      ]);
+      wrapupRows = (wRes && Array.isArray(wRes.data)) ? wRes.data : [];
+      backlogRows = (bRes && Array.isArray(bRes.data)) ? bRes.data : [];
+      spinRows = (sRes && Array.isArray(sRes.data)) ? sRes.data : [];
+      crateRows = (cRes && Array.isArray(cRes.data)) ? cRes.data : [];
+    } catch (err) {
+      console.warn("Failed to hydrate wrap-up embeds:", err);
+      return;
+    }
+
+    const wrapupMap = new Map();
+    wrapupRows.forEach((row) => {
+      if (!row || !row.month || !row.year) return;
+      wrapupMap.set(WrapupCore.normalizeMonthKey(row.month, row.year), row);
+    });
+
+    const normCover = (url) => {
+      if (!url) return "assets/images/spins/placeholder.png";
+      if (window.SosaShared && typeof window.SosaShared.normalizeLegacyStorageUrl === "function") {
+        return window.SosaShared.normalizeLegacyStorageUrl(url);
+      }
+      return url;
+    };
+    spinRows.forEach((s) => { if (s && s.cover_url) s.cover_url = normCover(s.cover_url); });
+    backlogRows.forEach((b) => { if (b && b.cover_url) b.cover_url = normCover(b.cover_url); });
+    crateRows.forEach((c) => { if (c && c.cover_url) c.cover_url = normCover(c.cover_url); });
+
+    const poolCache = new Map();
+    const getPool = (m, y, mk) => {
+      if (!poolCache.has(mk)) {
+        poolCache.set(mk, WrapupCore.buildMonthCandidatePool({
+          month: m,
+          year: y,
+          backlogEntries: backlogRows,
+          loggedSpins: spinRows,
+          crateSingles: crateRows
+        }));
+      }
+      return poolCache.get(mk);
+    };
+
+    const renderCover = (url, alt, cls) => {
+      const full = normCover(url);
+      const src = (window.SosaShared && typeof window.SosaShared.getCoverThumbUrl === "function" && cls !== "is-lg")
+        ? window.SosaShared.getCoverThumbUrl(full)
+        : full;
+      const cors = (window.SosaShared && typeof window.SosaShared.r2CrossOriginAttr === "function")
+        ? window.SosaShared.r2CrossOriginAttr(src)
+        : "";
+      return `<img class="aw-cover ${cls}" src="${escapeHtml(src)}" data-full-src="${escapeHtml(full)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" ${cors} onerror="if(window.sosaCoverFallback){window.sosaCoverFallback(this);}else{this.onerror=null;this.src='assets/images/spins/placeholder.png';}">`;
+    };
+
+    slotDefs.forEach((slot) => {
+      const host = container.querySelector(`#${slot.id}`);
+      if (!host) return;
+      const rec = wrapupMap.get(slot.monthKey);
+      const monthLabel = WrapupCore.formatMonthLabel(slot.month, slot.year);
+
+      if (!rec || !rec.awards) {
+        host.innerHTML = `<div class="aw-missing">Wrap-Up data for ${escapeHtml(monthLabel)} is not published yet.</div>`;
+        return;
+      }
+
+      const pool = getPool(slot.month, slot.year, slot.monthKey);
+
+      if (slot.kind === "summary") {
+        const monthBacklog = backlogRows.filter(
+          (b) => String(b.month || "").toLowerCase() === slot.month && Number(b.year) === slot.year
+        );
+        const chalDone = pool.filter((c) => c.source === "challenge").length;
+        const crateDone = pool.filter((c) => c.source === "crate_single" || c.crateSingleId != null).length;
+        const tele = WrapupCore.computeMonthTelemetry({
+          candidates: pool,
+          challengeTotal: Math.max(36, monthBacklog.length || chalDone),
+          challengeCompleted: chalDone,
+          crateSpunCount: crateDone,
+          crateQuota: 10
+        });
+
+        const jumpPills = WrapupCore.WRAPUP_CATEGORIES
+          .filter((cat) => rec.awards[cat.key])
+          .map((cat) => {
+            const targetId = `wrapup-embed-${slot.monthKey}-${cat.key}`;
+            return `<a href="#${escapeHtml(targetId)}" class="aw-jump-pill ${cat.key === "album_of_the_month" ? "is-gold" : ""}"><i class="bx ${cat.icon}"></i> ${escapeHtml(cat.shortLabel)}</a>`;
+          })
+          .join("");
+
+        host.innerHTML = `
+          <div class="article-wrapup-summary">
+            <div class="aw-sum-top">
+              <span class="aw-sum-title"><i class="bx bxs-trophy"></i> ${escapeHtml(monthLabel)} Challenge Snapshot</span>
+              <a href="/challenge#${encodeURIComponent(slot.month)}" class="aw-sum-link">View Challenge Grid <i class="bx bx-right-arrow-alt"></i></a>
+            </div>
+            <div class="aw-sum-stats">
+              <div class="aw-sum-cell"><div class="aw-sum-k">Challenge</div><div class="aw-sum-v">${escapeHtml(`${tele.challengeCompleted} / ${tele.challengeTotal}`)}</div></div>
+              <div class="aw-sum-cell"><div class="aw-sum-k">Total Spins</div><div class="aw-sum-v">${escapeHtml(`${tele.totalSpins} Logged`)}</div></div>
+              <div class="aw-sum-cell"><div class="aw-sum-k">Avg Rating</div><div class="aw-sum-v">${escapeHtml(tele.avgRatingText)}</div></div>
+              <div class="aw-sum-cell"><div class="aw-sum-k">Top Shift</div><div class="aw-sum-v">${escapeHtml(tele.topShiftText)}</div></div>
+            </div>
+            ${jumpPills ? `<div class="aw-jump-row">${jumpPills}</div>` : ""}
+          </div>
+        `;
+        return;
+      }
+
+      const cat = WrapupCore.WRAPUP_CATEGORY_MAP[slot.categoryKey];
+      const resolved = WrapupCore.resolveAwardEntry(rec.awards[slot.categoryKey], pool, {
+        allSpins: spinRows,
+        allCrateSingles: crateRows
+      });
+      if (!cat || !resolved) {
+        host.innerHTML = "";
+        return;
+      }
+
+      const anchorId = `wrapup-embed-${slot.monthKey}-${cat.key}`;
+      const pill = WrapupCore.getAwardHeaderPill(cat.key, resolved, { monthLabel });
+      const starsGlyph = WrapupCore.formatStarsGlyphs(resolved.rating);
+      const ratingNum = WrapupCore.formatRatingNumber(resolved.rating);
+      const isSingleCard = cat.group === "singles";
+      const playUrl = resolved.trackUrl && /^https?:\/\//i.test(resolved.trackUrl)
+        ? resolved.trackUrl
+        : (resolved.audioUrl && /^https?:\/\//i.test(resolved.audioUrl) ? resolved.audioUrl : "");
+
+      const displayTitle = (cat.key === "replay_magnet" && resolved.trackTitle)
+        ? `“${resolved.trackTitle}”`
+        : ((cat.key === "best_crate_pull" && (resolved.trackTitle || resolved.bSideTitle))
+            ? `${resolved.title} (B-Side: ${resolved.trackTitle || resolved.bSideTitle})`
+            : resolved.title);
+
+      const subParts = (cat.key === "replay_magnet" && resolved.trackTitle)
+        ? [resolved.artist, `from ${resolved.title}`, resolved.releaseYear].filter(Boolean)
+        : [resolved.artist, resolved.releaseYear, resolved.type, resolved.runtime, resolved.relistenReason].filter(Boolean);
+
+      const chips = [];
+      (resolved.genres || []).slice(0, 2).forEach((g) => chips.push(`<span class="aw-chip is-genre">${escapeHtml(g)}</span>`));
+      (resolved.descriptors || []).slice(0, 3).forEach((d) => chips.push(`<span class="aw-chip is-desc">${escapeHtml(d)}</span>`));
+
+      const favItems = (resolved.favTracks || [])
+        .map((entry) => {
+          const ft = typeof entry === "string" ? WrapupCore.parseTrackTitleInput(entry) : entry;
+          if (!ft || !ft.title) return "";
+          const url = ft.url && /^https?:\/\//i.test(ft.url) ? ft.url : "";
+          if (url) {
+            return `<button type="button" class="aw-fav-link" data-aw-play-url="${escapeHtml(url)}" data-aw-play-title="${escapeHtml(ft.title)}" data-aw-play-artist="${escapeHtml(resolved.artist)}" data-aw-play-album="${escapeHtml(resolved.title)}" data-aw-play-cover="${escapeHtml(normCover(resolved.coverUrl))}" title="Play ${escapeHtml(ft.title)}"><i class="bx bx-play" aria-hidden="true"></i>${escapeHtml(ft.title)}</button>`;
+          }
+          return `<span class="aw-fav-plain">${escapeHtml(ft.title)}</span>`;
+        })
+        .filter(Boolean);
+      const favRowHtml = favItems.length
+        ? `<div class="aw-fav-row"><span class="aw-fav-label">Fav:</span>${favItems.join('<span class="aw-fav-sep" aria-hidden="true">&middot;</span>')}</div>`
+        : "";
+
+      const hmList = Array.isArray(resolved.honorableMentions) ? resolved.honorableMentions : [];
+      const hmHtml = hmList.length
+        ? `
+          <div class="aw-hm-shelf">
+            <div class="aw-hm-kicker"><i class="bx bx-award"></i> Honorable Mentions</div>
+            <div class="aw-hm-grid">
+              ${hmList.map((hm) => {
+                const hmScore = (cat.key === "apology_award" && hm.prevRating !== null && hm.rating !== null)
+                  ? `${WrapupCore.formatRatingNumber(hm.prevRating)}→${WrapupCore.formatRatingNumber(hm.rating)}★`
+                  : (hm.rating !== null ? `★ ${WrapupCore.formatRatingNumber(hm.rating)}` : "");
+                const hmHref = hm.spinId != null
+                  ? `/sosaspins#spin-row-${encodeURIComponent(hm.spinId)}`
+                  : `/challenge#${encodeURIComponent(slot.month)}`;
+                const hmSub = [hm.artist, hm.releaseYear].filter(Boolean).join(" · ");
+                return `
+                  <a href="${hmHref}" class="aw-hm-item">
+                    ${renderCover(hm.coverUrl, `${hm.artist} — ${hm.title}`, "is-hm")}
+                    <div class="aw-hm-info">
+                      <div class="aw-hm-title-row">
+                        <span class="aw-hm-title">${escapeHtml(hm.title)}</span>
+                        ${hmScore ? `<span class="aw-hm-score">${escapeHtml(hmScore)}</span>` : ""}
+                      </div>
+                      ${hmSub ? `<div class="aw-hm-sub">${escapeHtml(hmSub)}</div>` : ""}
+                      ${hm.note ? `<div class="aw-hm-note">&ldquo;${escapeHtml(hm.note)}&rdquo;</div>` : ""}
+                    </div>
+                  </a>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `
+        : "";
+
+      const vinylColor = resolved.labelColor && /^#[0-9a-f]{3,8}$/i.test(resolved.labelColor)
+        ? resolved.labelColor
+        : (cat.key === "best_crate_pull" ? "#14b8a6" : "#f59e0b");
+
+      const coverHtml = isSingleCard
+        ? `<div class="aw-sleeve-vinyl"><div class="aw-vinyl-peek" style="--vinyl-label:${escapeHtml(vinylColor)};" aria-hidden="true"></div>${renderCover(resolved.coverUrl, `${resolved.artist} — ${resolved.title}`, "is-single")}</div>`
+        : renderCover(resolved.coverUrl, `${resolved.artist} — ${resolved.title}`, "is-lg");
+
+      const actionBtnHtml = playUrl
+        ? `<button type="button" class="aw-action-btn is-play" data-aw-play-url="${escapeHtml(playUrl)}" data-aw-play-title="${escapeHtml(resolved.trackTitle || resolved.title)}" data-aw-play-artist="${escapeHtml(resolved.artist)}" data-aw-play-album="${escapeHtml(resolved.title)}" data-aw-play-cover="${escapeHtml(normCover(resolved.coverUrl))}"><i class="bx bx-play"></i> Play in WMP</button>`
+        : (resolved.spinId != null
+            ? `<a href="/sosaspins#spin-row-${encodeURIComponent(resolved.spinId)}" class="aw-action-btn"><i class="bx bx-link-external"></i> View Spin</a>`
+            : `<a href="/challenge#${encodeURIComponent(slot.month)}" class="aw-action-btn"><i class="bx bx-disc"></i> Challenge</a>`);
+
+      host.innerHTML = `
+        <aside id="${escapeHtml(anchorId)}" class="article-wrapup-award tone-${cat.tone} ${cat.key === "album_of_the_month" ? "is-gold" : ""}">
+          <div class="aw-head tone-${cat.tone}">
+            <div class="aw-head-left">
+              <span class="aw-kicker"><i class="bx ${cat.icon}"></i> ${escapeHtml(cat.label)}</span>
+              <span class="aw-meaning">${escapeHtml(cat.meaning)}</span>
+            </div>
+            ${pill.text ? `<span class="aw-pill ${pill.variant ? `is-${pill.variant}` : ""}">${escapeHtml(pill.text)}</span>` : ""}
+          </div>
+          <div class="aw-body ${isSingleCard ? "is-single" : ""}">
+            ${coverHtml}
+            <div class="aw-info">
+              <div class="aw-title">${escapeHtml(displayTitle)}</div>
+              <div class="aw-artist">${escapeHtml(subParts.join(" · "))}</div>
+              ${chips.length ? `<div class="aw-chips">${chips.join("")}</div>` : ""}
+              ${favRowHtml}
+              ${resolved.note ? `<div class="aw-caption">&ldquo;${escapeHtml(resolved.note)}&rdquo;</div>` : ""}
+            </div>
+            <div class="aw-right">
+              ${ratingNum ? `<div class="aw-stars">${escapeHtml(starsGlyph)} ${escapeHtml(ratingNum)}</div>` : ""}
+              ${resolved.logDate ? `<div class="aw-sub">Spun ${escapeHtml(resolved.logDate)}</div>` : ""}
+              ${actionBtnHtml}
+            </div>
+          </div>
+          ${hmHtml}
+        </aside>
+      `;
+    });
+
+    container.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-aw-play-url]");
+      if (!btn) return;
+      const url = btn.getAttribute("data-aw-play-url") || "";
+      const title = btn.getAttribute("data-aw-play-title") || "";
+      const artist = btn.getAttribute("data-aw-play-artist") || "";
+      const album = btn.getAttribute("data-aw-play-album") || "";
+      const cover = btn.getAttribute("data-aw-play-cover") || "assets/images/spins/placeholder.png";
+      if (!url) return;
+      if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playTrack === "function") {
+        window.SosaMiniPlayer.playTrack(url, title, artist, album, cover);
+      } else if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.play === "function") {
+        window.SosaMiniPlayer.play(url, title, artist, album, cover);
+      }
+    });
+  }
+
   // --- MAIN EXECUTION ---
   if (!sb) {
     showErrorWindow({
@@ -794,9 +1095,11 @@
     const isStudy = article.post_type === "sosa-study";
     const isPoetry = article.post_type === "poetry";
     const hasCompanionAudio = !!(article.companion_song && article.companion_song.audio_url);
+    const hasWrapupEmbeds = /\[\[wrapup-(?:summary|award):/i.test(article.body_html || "");
     const needsMiniPlayer =
       isStudy ||
       hasCompanionAudio ||
+      hasWrapupEmbeds ||
       /video-embed|song-embed-link|playAudioTrack|<video\b|<audio\b/i.test(article.body_html || "");
 
     if (needsMiniPlayer && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
@@ -821,6 +1124,9 @@
     bodySection.classList.toggle("is-poetry-mode", isPoetry);
     mountPoemPrefaceAndBody(bodySection, article.body_html || "", isPoetry, { doc: document });
     mountCompanionSoundtrackBar(bodySection, article.companion_song);
+    if (hasWrapupEmbeds) {
+      await mountWrapupEmbeds(bodySection);
+    }
     enhancePoetryStanzas(bodySection);
     setupPoetryAnnotations(bodySection);
     enhanceAeroArticleMedia(bodySection, { isStudy });

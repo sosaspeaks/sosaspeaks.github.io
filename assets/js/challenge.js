@@ -86,20 +86,45 @@ document.addEventListener("DOMContentLoaded", async () => {
   let isDataLoaded = false;
   let activeMonth = "";
   if (sb && sb.auth) {
-    try {
-      const { data: { session } } = await sb.auth.getSession();
-      isAdmin = isFullAdminSession(session);
-      updateAdminVisibility();
-    } catch (e) {
-      console.warn("Auth getSession error:", e);
-    }
+    // Non-blocking session check so loadData() starts immediately from IndexedDB/network on tick 0
+    sb.auth.getSession()
+      .then(({ data: { session } }) => {
+        const nextAdmin = isFullAdminSession(session);
+        if (nextAdmin === isAdmin) return;
+        isAdmin = nextAdmin;
+        updateAdminVisibility();
+        if (isDataLoaded) {
+          if (activeChallengeView === "wrapup" && typeof renderWrapupStage === "function") {
+            renderWrapupStage();
+          }
+          if (typeof renderChallengeCratesCompanion === "function" && lastCratesRenderCtx) {
+            renderChallengeCratesCompanion(lastCratesRenderCtx);
+          }
+          if (isAdmin && typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && typeof loadChallengeWrapupsData === "function") {
+            loadChallengeWrapupsData(true).catch(() => {});
+          }
+        }
+      })
+      .catch((e) => {
+        console.warn("Auth getSession error:", e);
+      });
 
     sb.auth.onAuthStateChange((_event, newSession) => {
       const nextAdmin = isFullAdminSession(newSession);
       if (nextAdmin === isAdmin) return;
       isAdmin = nextAdmin;
       updateAdminVisibility();
-      if (isDataLoaded && typeof renderGrid === "function") renderGrid();
+      if (isDataLoaded) {
+        if (activeChallengeView === "wrapup" && typeof renderWrapupStage === "function") {
+          renderWrapupStage();
+        }
+        if (typeof renderChallengeCratesCompanion === "function" && lastCratesRenderCtx) {
+          renderChallengeCratesCompanion(lastCratesRenderCtx);
+        }
+        if (typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && typeof loadChallengeWrapupsData === "function") {
+          loadChallengeWrapupsData(true).catch(() => {});
+        }
+      }
     });
   }
   const gridSizeBtn = document.getElementById("gridSizeBtn");
@@ -3947,8 +3972,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       adminLockIcon.alt = isAdmin ? "Unlocked" : "Locked";
     }
     const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
+    const isWrapupActive = (typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && activeChallengeView === "wrapup");
     document.querySelectorAll(".admin-only").forEach(el => {
       if (el.id === "addNewMonthBtn" && isRel) {
+        el.style.setProperty("display", "none", "important");
+      } else if (el.id === "openWrapupModalBtn" || el.id === "wrapupQuickPublishBtn") {
+        if (!isAdmin || isRel || !isWrapupActive) {
+          el.style.setProperty("display", "none", "important");
+        } else {
+          el.style.removeProperty("display");
+        }
+      } else if ((el.id === "openAddModalBtn" || el.id === "syncBacklogCoversBtn") && isWrapupActive) {
         el.style.setProperty("display", "none", "important");
       } else if (isAdmin) {
         el.style.removeProperty("display");
@@ -3974,8 +4008,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!isAdmin && pullRecalModalEl) {
       pullRecalModalEl.style.setProperty("display", "none", "important");
     }
+    const wrapupModalEl = document.getElementById("wrapupModal");
+    if (!isAdmin && wrapupModalEl) {
+      wrapupModalEl.style.setProperty("display", "none", "important");
+    }
     if (isAdmin && isDataLoaded) {
       migrateLegacyReasonsInDatabase();
+    }
+    if (typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && typeof syncWrapupChromeUI === "function") {
+      syncWrapupChromeUI();
     }
     if (isDataLoaded) {
       if (typeof updateCoverFlowPositions === "function") {
@@ -5710,11 +5751,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // View Mode Toggle (7x7 Grid vs iPod Cover Flow)
+  // View Mode Toggle (6x6 Grid vs iPod Cover Flow vs Monthly Wrap-Up)
   const gridViewBtn = document.getElementById("gridViewBtn");
   const coverFlowViewBtn = document.getElementById("coverFlowViewBtn");
+  const wrapupViewBtn = document.getElementById("wrapupViewBtn");
   const viewModeToggleBtn = document.getElementById("viewModeToggleBtn");
   const coverFlowWrapper = document.getElementById("coverFlowWrapper");
+  const wrapupWrapper = document.getElementById("wrapupWrapper");
   const coverFlowStage = document.getElementById("coverFlowStage");
   const coverFlowTrack = document.getElementById("coverFlowTrack");
   const cfAlbumTitle = document.getElementById("cfAlbumTitle");
@@ -5726,29 +5769,54 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cfScrubber = document.getElementById("cfScrubber");
   const cfPositionReadout = document.getElementById("cfPositionReadout");
 
+  let activeChallengeView = "grid"; // "grid" | "coverflow" | "wrapup"
   let isCoverFlowView = false;
   let coverFlowDirty = true;
   let coverFlowIndex = 0;
   let currentMonthItems = [];
 
-  function setChallengeViewMode(coverFlowActive) {
-    isCoverFlowView = !!coverFlowActive;
+  function setChallengeViewMode(modeOrBool) {
+    let nextMode = "grid";
+    if (modeOrBool === true || modeOrBool === "coverflow") nextMode = "coverflow";
+    else if (modeOrBool === "wrapup") nextMode = "wrapup";
+
+    const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
+    if (nextMode === "wrapup" && isRel) nextMode = "grid";
+
+    activeChallengeView = nextMode;
+    isCoverFlowView = nextMode === "coverflow";
+    const isWrapupView = nextMode === "wrapup";
+
     if (gridViewBtn) {
-      gridViewBtn.classList.toggle("active", !isCoverFlowView);
-      gridViewBtn.setAttribute("aria-pressed", !isCoverFlowView ? "true" : "false");
+      gridViewBtn.classList.toggle("active", nextMode === "grid");
+      gridViewBtn.setAttribute("aria-pressed", nextMode === "grid" ? "true" : "false");
     }
     if (coverFlowViewBtn) {
       coverFlowViewBtn.classList.toggle("active", isCoverFlowView);
       coverFlowViewBtn.setAttribute("aria-pressed", isCoverFlowView ? "true" : "false");
+    }
+    if (wrapupViewBtn) {
+      wrapupViewBtn.classList.toggle("active", isWrapupView);
+      wrapupViewBtn.setAttribute("aria-pressed", isWrapupView ? "true" : "false");
     }
     if (viewModeToggleBtn) {
       viewModeToggleBtn.classList.toggle("active-view-toggle", isCoverFlowView);
       viewModeToggleBtn.setAttribute("aria-pressed", isCoverFlowView ? "true" : "false");
     }
 
+    const sortWrapEl = gridSortBtn ? gridSortBtn.closest(".aero-sort-dropdown-wrap") : null;
+    const searchBarEl = document.getElementById("backlogSearchBar");
+    const syncCoversBtnEl = document.getElementById("syncBacklogCoversBtn");
+
     if (isCoverFlowView) {
       if (exportWrapper) exportWrapper.style.setProperty("display", "none", "important");
+      if (wrapupWrapper) wrapupWrapper.style.display = "none";
+      if (challengeCratesStrip) challengeCratesStrip.style.display = "none";
       if (gridSizeBtn) gridSizeBtn.style.display = "none";
+      if (sortWrapEl) sortWrapEl.style.display = "";
+      if (exportImageBtn) exportImageBtn.style.display = "";
+      if (syncCoversBtnEl && isAdmin) syncCoversBtnEl.style.removeProperty("display");
+      if (searchBarEl) searchBarEl.style.display = "";
       if (coverFlowDirty) {
         renderCoverFlow(currentMonthItems);
         coverFlowDirty = false;
@@ -5759,13 +5827,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       updateCoverFlowPositions();
       if (coverFlowStage) coverFlowStage.focus({ preventScroll: true });
+    } else if (isWrapupView) {
+      if (exportWrapper) exportWrapper.style.setProperty("display", "none", "important");
+      if (coverFlowWrapper) coverFlowWrapper.style.display = "none";
+      if (challengeCratesStrip) challengeCratesStrip.style.display = "none";
+      if (gridSizeBtn) gridSizeBtn.style.display = "none";
+      if (sortWrapEl) sortWrapEl.style.display = "none";
+      if (exportImageBtn) exportImageBtn.style.display = "none";
+      if (syncCoversBtnEl) syncCoversBtnEl.style.setProperty("display", "none", "important");
+      if (searchBarEl) searchBarEl.style.display = "none";
+      if (wrapupWrapper) {
+        wrapupWrapper.style.display = "flex";
+        if (!challengeWrapupsLoaded && typeof loadChallengeWrapupsData === "function") {
+          loadChallengeWrapupsData(false).catch(() => {});
+        }
+        if (typeof renderWrapupStage === "function") {
+          renderWrapupStage();
+        }
+        triggerExplorerViewTransition(wrapupWrapper);
+      }
     } else {
       if (coverFlowWrapper) coverFlowWrapper.style.display = "none";
+      if (wrapupWrapper) wrapupWrapper.style.display = "none";
       if (exportWrapper) exportWrapper.style.removeProperty("display");
       if (gridSizeBtn) gridSizeBtn.style.display = "";
+      if (sortWrapEl) sortWrapEl.style.display = "";
+      if (exportImageBtn) exportImageBtn.style.display = "";
+      if (syncCoversBtnEl && isAdmin) syncCoversBtnEl.style.removeProperty("display");
+      if (searchBarEl) searchBarEl.style.display = "";
+      if (typeof renderChallengeCratesCompanion === "function" && lastCratesRenderCtx) {
+        renderChallengeCratesCompanion(lastCratesRenderCtx);
+      }
       triggerExplorerViewTransition(topsterGrid);
       if (statusBarStatus) {
-        const isRel = (activeMonth === "recalibrate" || activeMonth === "relisten");
         statusBarStatus.textContent = isRel
           ? (currentMonthItems.length === 0 ? "Queue Empty" : "Ready")
           : (currentMonthItems.length > MAX_MONTHLY_ALBUMS
@@ -5773,21 +5867,30 @@ document.addEventListener("DOMContentLoaded", async () => {
               : (currentMonthItems.length === MAX_MONTHLY_ALBUMS ? "Month Full" : "Ready"));
       }
     }
+
+    if (typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && typeof syncWrapupChromeUI === "function") {
+      syncWrapupChromeUI();
+    }
   }
 
   if (gridViewBtn) {
     gridViewBtn.addEventListener("click", () => {
-      if (isCoverFlowView) setChallengeViewMode(false);
+      if (activeChallengeView !== "grid") setChallengeViewMode("grid");
     });
   }
   if (coverFlowViewBtn) {
     coverFlowViewBtn.addEventListener("click", () => {
-      if (!isCoverFlowView) setChallengeViewMode(true);
+      if (activeChallengeView !== "coverflow") setChallengeViewMode("coverflow");
+    });
+  }
+  if (wrapupViewBtn) {
+    wrapupViewBtn.addEventListener("click", () => {
+      if (activeChallengeView !== "wrapup") setChallengeViewMode("wrapup");
     });
   }
   if (viewModeToggleBtn) {
     viewModeToggleBtn.addEventListener("click", () => {
-      setChallengeViewMode(!isCoverFlowView);
+      setChallengeViewMode(isCoverFlowView ? "grid" : "coverflow");
     });
   }
 
@@ -6231,7 +6334,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!exportStudioModal) return;
     if (!window.SosaChallengeExport && typeof SOSA_SHARED.loadScriptOnce === "function") {
       try {
-        await SOSA_SHARED.loadScriptOnce("assets/js/challenge-export.js?v=20261225a");
+        await SOSA_SHARED.loadScriptOnce("assets/js/challenge-export.js?v=20261228a");
       } catch (err) {
         console.error("Failed to lazy-load challenge-export.js:", err);
       }
@@ -6450,6 +6553,55 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   let loadDataSeq = 0;
+  function normalizeBacklogRowsList(rows) {
+    const localRyms = getLocalRymRatings();
+    const localTracksMap = getLocalChallengeTracks();
+    const localTypesMap = getLocalChallengeTypes();
+    return (rows || []).map(entry => {
+      if (entry.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+        entry.cover_url = normalizeLegacyStorageUrl(entry.cover_url);
+      }
+      entry._raw_relisten_reason = entry.relisten_reason;
+      if (entry.relisten_reason) {
+        entry.relisten_reason = normalizeRelistenReason(entry.relisten_reason);
+      }
+      if (!entry.type && localTypesMap[entry.id]) {
+        entry.type = localTypesMap[entry.id];
+      }
+      if (entry.rym_rating === undefined || entry.rym_rating === null) {
+        if (localRyms[entry.id] !== undefined) {
+          entry.rym_rating = localRyms[entry.id];
+        }
+      }
+      if (!Array.isArray(entry.track_ratings) || entry.track_ratings.length === 0) {
+        if (Array.isArray(localTracksMap[entry.id]) && localTracksMap[entry.id].length > 0) {
+          entry.track_ratings = localTracksMap[entry.id];
+        } else if (!Array.isArray(entry.track_ratings)) {
+          entry.track_ratings = [];
+        }
+      }
+      return entry;
+    }).sort((a, b) => {
+      const posA = a.position !== null && a.position !== undefined ? a.position : a.id;
+      const posB = b.position !== null && b.position !== undefined ? b.position : b.id;
+      return posA - posB;
+    });
+  }
+
+  function normalizeSpinsRowsList(rows) {
+    return (rows || []).map(spin => {
+      if (spin && spin.cover_url && typeof normalizeLegacyStorageUrl === "function") {
+        spin.cover_url = normalizeLegacyStorageUrl(spin.cover_url);
+      }
+      return spin;
+    }).sort((a, b) => {
+      const timeA = parseLogDate(a.log_date);
+      const timeB = parseLogDate(b.log_date);
+      if (timeB !== timeA) return timeB - timeA;
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+  }
+
   async function loadData(preferredMonth = null, forceRefresh = false) {
     const mySeq = ++loadDataSeq;
     const wasDataLoaded = isDataLoaded;
@@ -6469,66 +6621,69 @@ document.addEventListener("DOMContentLoaded", async () => {
         return res.data || [];
       };
 
-      const [backlogRows, spinsRows] = await Promise.all([
-        cacheApi
-          ? cacheApi.getOrFetch("challenge_backlog", fetchBacklog, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
-          : fetchBacklog(),
-        cacheApi
-          ? cacheApi.getOrFetch("spins", fetchSpins, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
-          : fetchSpins()
-      ]);
+      // Check if full backlog is already warm in IndexedDB cache
+      let cachedBacklog = null;
+      if (cacheApi && !forceRefresh) {
+        cachedBacklog = await cacheApi.getTable("challenge_backlog", { minTier: "lite" }).catch(() => null);
+      }
       if (mySeq !== loadDataSeq) return;
 
-      const backlogRes = { data: backlogRows, error: null };
-      const spinsRes = { data: spinsRows, error: null };
+      const spinsPromise = cacheApi
+        ? cacheApi.getOrFetch("spins", fetchSpins, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+        : fetchSpins();
 
-      if (backlogRes.error) throw backlogRes.error;
-      if (spinsRes.error) throw spinsRes.error;
+      const fullBacklogPromise = cachedBacklog !== null
+        ? Promise.resolve(cachedBacklog)
+        : (cacheApi
+            ? cacheApi.getOrFetch("challenge_backlog", fetchBacklog, { minTier: "lite", tier: "lite", force: forceRefresh }).then(r => r.data)
+            : fetchBacklog());
 
-      const localRyms = getLocalRymRatings();
-      const localTracksMap = getLocalChallengeTracks();
-      const localTypesMap = getLocalChallengeTypes();
-      backlogEntries = (backlogRes.data || []).map(entry => {
-        if (entry.cover_url && typeof normalizeLegacyStorageUrl === "function") {
-          entry.cover_url = normalizeLegacyStorageUrl(entry.cover_url);
+      // Cold-cache fast path: fetch ONLY the initial target month (~36 rows) to paint the grid immediately
+      // while the full archive finishes downloading in the background.
+      let paintedFastMonth = null;
+      let paintedFastCount = 0;
+      const fastMonthCandidate = (() => {
+        if (wasDataLoaded || forceRefresh) return "";
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlTab = (urlParams.get("tab") || urlParams.get("month") || "").toLowerCase().trim();
+        const hash = (window.location.hash || "").replace("#", "").toLowerCase().trim();
+        const explicit = urlTab || hash;
+        if (explicit === "recalibrate" || explicit === "relisten") return "";
+        if (explicit && (MONTH_NAMES.some(m => m.toLowerCase() === explicit) || /^[a-z]+[-_ ]?(?:'|20)?\d{2,4}$/.test(explicit))) {
+          return explicit;
         }
-        entry._raw_relisten_reason = entry.relisten_reason;
-        if (entry.relisten_reason) {
-          entry.relisten_reason = normalizeRelistenReason(entry.relisten_reason);
-        }
-        if (!entry.type && localTypesMap[entry.id]) {
-          entry.type = localTypesMap[entry.id];
-        }
-        if (entry.rym_rating === undefined || entry.rym_rating === null) {
-          if (localRyms[entry.id] !== undefined) {
-            entry.rym_rating = localRyms[entry.id];
-          }
-        }
-        if (!Array.isArray(entry.track_ratings) || entry.track_ratings.length === 0) {
-          if (Array.isArray(localTracksMap[entry.id]) && localTracksMap[entry.id].length > 0) {
-            entry.track_ratings = localTracksMap[entry.id];
-          } else if (!Array.isArray(entry.track_ratings)) {
-            entry.track_ratings = [];
-          }
-        }
-        return entry;
-      }).sort((a, b) => {
-        const posA = a.position !== null && a.position !== undefined ? a.position : a.id;
-        const posB = b.position !== null && b.position !== undefined ? b.position : b.id;
-        return posA - posB;
-      });
+        return MONTH_NAMES[new Date().getMonth()].toLowerCase();
+      })();
 
-      loggedSpins = (spinsRes.data || []).map(spin => {
-        if (spin && spin.cover_url && typeof normalizeLegacyStorageUrl === "function") {
-          spin.cover_url = normalizeLegacyStorageUrl(spin.cover_url);
+      if (cachedBacklog === null && fastMonthCandidate) {
+        const fastMonthPromise = sb
+          .from("challenge_backlog")
+          .select(CHALLENGE_BACKLOG_COLS)
+          .eq("month", fastMonthCandidate)
+          .then((res) => (res && !res.error && Array.isArray(res.data) ? res.data : null))
+          .catch(() => null);
+
+        const [fastRows, spinsRows] = await Promise.all([fastMonthPromise, spinsPromise]);
+        if (mySeq !== loadDataSeq) return;
+
+        if (fastRows && fastRows.length > 0) {
+          backlogEntries = normalizeBacklogRowsList(fastRows);
+          loggedSpins = normalizeSpinsRowsList(spinsRows);
+          isDataLoaded = true;
+          syncMonthTabs();
+          setActiveMonthTab(fastMonthCandidate);
+          updateAdminVisibility();
+          renderGrid();
+          paintedFastMonth = fastMonthCandidate;
+          paintedFastCount = fastRows.length;
         }
-        return spin;
-      }).sort((a, b) => {
-        const timeA = parseLogDate(a.log_date);
-        const timeB = parseLogDate(b.log_date);
-        if (timeB !== timeA) return timeB - timeA;
-        return (Number(b.id) || 0) - (Number(a.id) || 0);
-      });
+      }
+
+      const [backlogRows, spinsRows] = await Promise.all([fullBacklogPromise, spinsPromise]);
+      if (mySeq !== loadDataSeq) return;
+
+      backlogEntries = normalizeBacklogRowsList(backlogRows);
+      loggedSpins = normalizeSpinsRowsList(spinsRows);
 
       // Inherit tracklists/ratings from matching logged spins for any challenge entry without its own tracks
       backlogEntries.forEach(entry => {
@@ -6549,9 +6704,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       setActiveMonthTab(targetMonth);
 
       updateAdminVisibility();
-      renderGrid();
+      const fullCountForActive = backlogEntries.filter((e) => String(e.month || "").toLowerCase().trim() === String(activeMonth || "").toLowerCase().trim()).length;
+      if (!paintedFastMonth || activeMonth !== paintedFastMonth || fullCountForActive !== paintedFastCount) {
+        renderGrid();
+      } else {
+        updateMonthPillCounts();
+      }
       if (typeof loadChallengeCrateData === "function") {
         loadChallengeCrateData(forceRefresh).catch(() => {});
+      }
+      if (typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && typeof loadChallengeWrapupsData === "function") {
+        const startWrapups = () => loadChallengeWrapupsData(forceRefresh).catch(() => {});
+        if (activeChallengeView === "wrapup") startWrapups();
+        else setTimeout(startWrapups, 150);
       }
 
       if (isAdmin) {
@@ -7386,6 +7551,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateCurrentMonthMetrics({ isCurrentCalendarMonth, list, completedCount, total, now });
     if (typeof challengeCratesReady !== "undefined" && challengeCratesReady && typeof renderChallengeCratesCompanion === "function") {
       renderChallengeCratesCompanion({ isMonthlyView, activeMonth, activeYearNum, displayMonth });
+      if (activeChallengeView === "wrapup" && challengeCratesStrip) {
+        challengeCratesStrip.style.display = "none";
+      }
+    }
+    if (typeof challengeWrapupsReady !== "undefined" && challengeWrapupsReady && typeof syncWrapupForActiveMonth === "function") {
+      syncWrapupForActiveMonth({ isMonthlyView, activeMonth, activeYearNum, displayMonth, list, completedCount });
     }
 
     if (statusBarSelection) {
@@ -11275,6 +11446,1195 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && challengeCrateSpinModal && challengeCrateSpinModal.style.display === "flex") {
       closeChallengeCrateSpinModal();
+    }
+  });
+
+  /* ==========================================================================
+     MONTHLY WRAP-UP SUPERLATIVES (Concept B1 + Admin Modal + Studio Essay)
+     ========================================================================== */
+  const WrapupCore = window.SosaChallengeWrapups || null;
+  const wrapupTabDot = document.getElementById("wrapupTabDot");
+  const wrapupTitleDraftBadge = document.getElementById("wrapupTitleDraftBadge");
+  const openWrapupModalBtn = document.getElementById("openWrapupModalBtn");
+  const wrapupQuickPublishBtn = document.getElementById("wrapupQuickPublishBtn");
+  const wrapupQuickPublishLabel = document.getElementById("wrapupQuickPublishLabel");
+  const wrapupModal = document.getElementById("wrapupModal");
+  const wrapupModalTitle = document.getElementById("wrapupModalTitle");
+  const closeWrapupModalBtn = document.getElementById("closeWrapupModalBtn");
+  const cancelWrapupModalBtn = document.getElementById("cancelWrapupModalBtn");
+  const saveWrapupModalBtn = document.getElementById("saveWrapupModalBtn");
+  const wrapupEditorPoolInfo = document.getElementById("wrapupEditorPoolInfo");
+  const wrapupStatusDraftBtn = document.getElementById("wrapupStatusDraftBtn");
+  const wrapupStatusPublishedBtn = document.getElementById("wrapupStatusPublishedBtn");
+  const wrapupAutoFillBtn = document.getElementById("wrapupAutoFillBtn");
+  const wrapupGenerateArticleBtn = document.getElementById("wrapupGenerateArticleBtn");
+  const wrapupGenerateArticleLabel = document.getElementById("wrapupGenerateArticleLabel");
+  const wrapupClearAllBtn = document.getElementById("wrapupClearAllBtn");
+  const wrapupArticleLinkRow = document.getElementById("wrapupArticleLinkRow");
+  const wrapupArticleSlugInput = document.getElementById("wrapupArticleSlugInput");
+  const wrapupOpenStudioLink = document.getElementById("wrapupOpenStudioLink");
+  const wrapupOpenArticleLink = document.getElementById("wrapupOpenArticleLink");
+  const wrapupEditorGrid = document.getElementById("wrapupEditorGrid");
+  const wrapupEditorFooterMeta = document.getElementById("wrapupEditorFooterMeta");
+
+  const WRAPUP_COLS = "month,year,status,article_slug,awards,updated_at";
+  let challengeWrapupsMap = new Map(); // "november-2026" -> row
+  let challengeWrapupsLoaded = false;
+  let lastWrapupMonthCtx = null;
+  let wrapupDraftState = null; // working copy while modal is open
+  var challengeWrapupsReady = true;
+
+  function getActiveWrapupMonthYear() {
+    const raw = String(activeMonth || "").trim().toLowerCase();
+    const y = resolveBacklogMonthTabYear(raw);
+    const m = raw.replace(/[-_ ]?(?:'|20)?\d{2,4}$/, "").trim() || raw;
+    return { month: m, year: y, key: WrapupCore ? WrapupCore.normalizeMonthKey(m, y) : `${m}-${y}` };
+  }
+
+  function getActiveWrapupRecord() {
+    const { key } = getActiveWrapupMonthYear();
+    return challengeWrapupsMap.get(key) || null;
+  }
+
+  function countFilledAwards(awardsObj) {
+    if (!awardsObj || typeof awardsObj !== "object" || !WrapupCore) return 0;
+    return WrapupCore.WRAPUP_CATEGORIES.reduce((cnt, cat) => {
+      const item = awardsObj[cat.key];
+      const ok = item && (item.artist || item.title || item.spin_id != null || item.backlog_id != null || item.crate_single_id != null);
+      return cnt + (ok ? 1 : 0);
+    }, 0);
+  }
+
+  let wrapupsFetchInFlight = null;
+  async function loadChallengeWrapupsData(forceRefresh = false) {
+    if (!sb || !WrapupCore) return;
+    if (wrapupsFetchInFlight && !forceRefresh) return wrapupsFetchInFlight;
+
+    const run = (async () => {
+      try {
+        const fetchWrapups = async () => {
+          const { data, error } = await sb
+            .from("challenge_wrapups")
+            .select(WRAPUP_COLS);
+          if (error) {
+            // Graceful no-op if migration 033 hasn't been executed yet
+            const msg = String(error.message || "").toLowerCase();
+            if (msg.includes("does not exist") || msg.includes("relation") || error.code === "42P01") {
+              return [];
+            }
+            throw error;
+          }
+          return data || [];
+        };
+
+        const cacheApi = window.SosaDataCache;
+        const rows = cacheApi
+          ? await cacheApi.getOrFetch("challenge_wrapups", fetchWrapups, {
+              minTier: "lite",
+              tier: "lite",
+              force: forceRefresh,
+              allowEmpty: true
+            }).then((r) => r.data)
+          : await fetchWrapups();
+
+        challengeWrapupsMap = new Map();
+        (rows || []).forEach((row) => {
+          if (!row || !row.month || !row.year) return;
+          const key = WrapupCore.normalizeMonthKey(row.month, row.year);
+          challengeWrapupsMap.set(key, {
+            month: String(row.month).toLowerCase(),
+            year: Number(row.year),
+            status: row.status === "published" ? "published" : "draft",
+            article_slug: row.article_slug ? String(row.article_slug).trim() : "",
+            awards: row.awards && typeof row.awards === "object" ? row.awards : {},
+            updated_at: row.updated_at || null
+          });
+        });
+        challengeWrapupsLoaded = true;
+        syncWrapupChromeUI();
+        if (activeChallengeView === "wrapup") {
+          renderWrapupStage();
+        }
+      } catch (err) {
+        console.warn("Could not load challenge_wrapups:", err);
+      } finally {
+        wrapupsFetchInFlight = null;
+      }
+    })();
+
+    wrapupsFetchInFlight = run;
+    return run;
+  }
+
+  function syncWrapupChromeUI() {
+    const isRel = activeMonth === "recalibrate" || activeMonth === "relisten";
+    const isWrapupView = activeChallengeView === "wrapup";
+    const rec = getActiveWrapupRecord();
+    const filled = rec ? countFilledAwards(rec.awards) : 0;
+    const isPublished = !!(rec && rec.status === "published" && filled > 0);
+    const isDraft = !!(rec && rec.status !== "published" && filled > 0);
+
+    if (wrapupViewBtn) {
+      wrapupViewBtn.style.display = isRel ? "none" : "";
+    }
+    if (wrapupTabDot) {
+      if (isPublished) {
+        wrapupTabDot.style.display = "inline-block";
+        wrapupTabDot.classList.remove("is-draft");
+        wrapupTabDot.title = `${filled} superlatives published`;
+      } else if (isAdmin && isDraft) {
+        wrapupTabDot.style.display = "inline-block";
+        wrapupTabDot.classList.add("is-draft");
+        wrapupTabDot.title = `${filled} draft superlatives (Admin only)`;
+      } else {
+        wrapupTabDot.style.display = "none";
+      }
+    }
+    if (wrapupTitleDraftBadge) {
+      wrapupTitleDraftBadge.style.display = (isAdmin && isWrapupView && isDraft) ? "inline-flex" : "none";
+    }
+    if (openWrapupModalBtn) {
+      if (isAdmin && !isRel && isWrapupView) {
+        openWrapupModalBtn.style.setProperty("display", "inline-flex");
+      } else {
+        openWrapupModalBtn.style.setProperty("display", "none", "important");
+      }
+    }
+    if (wrapupQuickPublishBtn) {
+      const showQuickPub = isAdmin && !isRel && isWrapupView && filled > 0;
+      if (showQuickPub) {
+        wrapupQuickPublishBtn.style.setProperty("display", "inline-flex");
+      } else {
+        wrapupQuickPublishBtn.style.setProperty("display", "none", "important");
+      }
+      wrapupQuickPublishBtn.classList.toggle("is-published", isPublished);
+      if (wrapupQuickPublishLabel) {
+        wrapupQuickPublishLabel.textContent = isPublished ? "Unpublish (Draft)" : "Publish Wrap-Up";
+      }
+    }
+    if (openAddModalBtn) {
+      if (isWrapupView || !isAdmin) {
+        openAddModalBtn.style.setProperty("display", "none", "important");
+      } else {
+        openAddModalBtn.style.removeProperty("display");
+      }
+    }
+  }
+
+  function syncWrapupForActiveMonth(ctx) {
+    lastWrapupMonthCtx = ctx;
+    const isRel = activeMonth === "recalibrate" || activeMonth === "relisten";
+    if (isRel && activeChallengeView === "wrapup") {
+      setChallengeViewMode("grid");
+    }
+    syncWrapupChromeUI();
+    if (activeChallengeView === "wrapup") {
+      renderWrapupStage();
+    }
+  }
+
+  function buildActiveMonthPool() {
+    if (!WrapupCore) return [];
+    const { month, year } = getActiveWrapupMonthYear();
+    return WrapupCore.buildMonthCandidatePool({
+      month,
+      year,
+      backlogEntries,
+      loggedSpins,
+      crateSingles: challengeCrateSingles,
+      getMatchingSpin: (entry, isRecal) => getMatchingSpin(entry, isRecal),
+      getPrevRating: (entry) => getAlbumPrevRating(entry)
+    });
+  }
+
+  function renderWrapupChipsHtml(resolved, { includeFav = true, maxGenres = 2, maxDesc = 2 } = {}) {
+    const chips = [];
+    (resolved.genres || []).slice(0, maxGenres).forEach((g) => {
+      chips.push(`<span class="wrapup-chip is-genre">${escapeHtml(g)}</span>`);
+    });
+    (resolved.descriptors || []).slice(0, maxDesc).forEach((d) => {
+      chips.push(`<span class="wrapup-chip is-desc">${escapeHtml(d)}</span>`);
+    });
+    const metaHtml = chips.length ? `<div class="wrapup-chips">${chips.join("")}</div>` : "";
+    const favHtml = includeFav ? renderWrapupFavTracksHtml(resolved) : "";
+    return metaHtml + favHtml;
+  }
+
+  function renderWrapupFavTracksHtml(resolved) {
+    if (!resolved || !Array.isArray(resolved.favTracks) || !resolved.favTracks.length) return "";
+    const items = resolved.favTracks
+      .map((entry) => {
+        const ft = typeof entry === "string"
+          ? (WrapupCore ? WrapupCore.parseTrackTitleInput(entry) : { title: entry, url: "" })
+          : entry;
+        if (!ft || !ft.title) return "";
+        const url = ft.url && /^https?:\/\//i.test(ft.url) ? ft.url : "";
+        if (url) {
+          return `<button type="button" class="wrapup-fav-link" data-wrapup-play-url="${escapeHtml(url)}" data-wrapup-play-title="${escapeHtml(ft.title)}" data-wrapup-play-artist="${escapeHtml(resolved.artist)}" data-wrapup-play-album="${escapeHtml(resolved.title)}" data-wrapup-play-cover="${escapeHtml(resolved.coverUrl || "")}" title="Play ${escapeHtml(ft.title)}"><i class='bx bx-play' aria-hidden="true"></i>${escapeHtml(ft.title)}</button>`;
+        }
+        return `<span class="wrapup-fav-plain">${escapeHtml(ft.title)}</span>`;
+      })
+      .filter(Boolean);
+    if (!items.length) return "";
+    return `
+      <div class="wrapup-fav-row">
+        <span class="wrapup-fav-label">Fav:</span>${items.join('<span class="wrapup-fav-sep" aria-hidden="true">&middot;</span>')}
+      </div>
+    `;
+  }
+
+  function renderWrapupHonorableMentionsHtml(catKey, resolved, { isFullWidth = false } = {}) {
+    if (!resolved || !Array.isArray(resolved.honorableMentions) || !resolved.honorableMentions.length) return "";
+    const itemsHtml = resolved.honorableMentions.map((hm, idx) => {
+      const starsStr = (catKey === "apology_award" && hm.prevRating !== null && hm.rating !== null)
+        ? `${WrapupCore.formatRatingNumber(hm.prevRating)}→${WrapupCore.formatRatingNumber(hm.rating)}★`
+        : (hm.rating !== null ? `★ ${WrapupCore.formatRatingNumber(hm.rating)}` : "");
+      const subBits = [hm.artist, hm.releaseYear].filter(Boolean).join(" · ");
+      const displayTitle = hm.trackTitle ? `“${hm.trackTitle}” — ${hm.title}` : hm.title;
+      return `
+        <div class="wrapup-hm-item" role="button" tabindex="0" data-hm-cat="${escapeHtml(catKey)}" data-hm-idx="${idx}">
+          ${buildCoverImgTag(hm.coverUrl, `${hm.artist} — ${hm.title}`, "is-hm")}
+          <div class="wrapup-hm-info">
+            <div class="wrapup-hm-title-row">
+              <span class="wrapup-hm-title">${escapeHtml(displayTitle)}</span>
+              ${starsStr ? `<span class="wrapup-hm-score">${escapeHtml(starsStr)}</span>` : ""}
+            </div>
+            ${subBits ? `<div class="wrapup-hm-sub">${escapeHtml(subBits)}</div>` : ""}
+            ${hm.note ? `<div class="wrapup-hm-note">&ldquo;${escapeHtml(hm.note)}&rdquo;</div>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="wrapup-hm-shelf ${isFullWidth ? "is-wide" : ""}">
+        <div class="wrapup-hm-kicker"><i class='bx bx-award'></i> Honorable Mentions</div>
+        <div class="wrapup-hm-grid">${itemsHtml}</div>
+      </div>
+    `;
+  }
+
+  function buildCoverImgTag(coverUrl, altText, sizeClass) {
+    const raw = coverUrl || "assets/images/spins/placeholder.png";
+    const thumb = (window.SosaShared && typeof window.SosaShared.getCoverThumbUrl === "function" && sizeClass !== "is-lg")
+      ? window.SosaShared.getCoverThumbUrl(raw)
+      : raw;
+    const cors = (window.SosaShared && typeof window.SosaShared.r2CrossOriginAttr === "function")
+      ? window.SosaShared.r2CrossOriginAttr(thumb)
+      : "";
+    return `<img class="wrapup-cover ${sizeClass}" src="${escapeHtml(thumb)}" data-full-src="${escapeHtml(raw)}" alt="${escapeHtml(altText)}" loading="lazy" decoding="async" ${cors} onerror="if(window.sosaCoverFallback){window.sosaCoverFallback(this);}else{this.onerror=null;this.src='assets/images/spins/placeholder.png';}">`;
+  }
+
+  function renderWrapupStage() {
+    if (!wrapupWrapper || !WrapupCore) return;
+    const { month, year } = getActiveWrapupMonthYear();
+    const monthLabel = WrapupCore.formatMonthLabel(month, year);
+    const rec = getActiveWrapupRecord();
+    const visibleToUser = rec && (rec.status === "published" || isAdmin);
+    const awardsObj = visibleToUser && rec.awards ? rec.awards : {};
+    const candidates = buildActiveMonthPool();
+
+    const resolvedByKey = {};
+    let filledCount = 0;
+    WrapupCore.WRAPUP_CATEGORIES.forEach((cat) => {
+      const r = WrapupCore.resolveAwardEntry(awardsObj[cat.key], candidates, {
+        allSpins: loggedSpins,
+        allCrateSingles: challengeCrateSingles
+      });
+      if (r) {
+        resolvedByKey[cat.key] = r;
+        filledCount++;
+      }
+    });
+
+    if (statusBarSelection && activeChallengeView === "wrapup") {
+      statusBarSelection.textContent = filledCount > 0
+        ? `${monthLabel} Wrap-Up · ${filledCount} Superlative${filledCount === 1 ? "" : "s"} Awarded · Click any card to inspect`
+        : `${monthLabel} Wrap-Up · No awards published yet`;
+    }
+    if (statusBarStatus && activeChallengeView === "wrapup") {
+      statusBarStatus.textContent = rec && rec.status === "published"
+        ? "Wrap-Up Mode"
+        : (isAdmin && filledCount > 0 ? "Draft Mode" : "Wrap-Up Mode");
+    }
+
+    if (!visibleToUser || filledCount === 0) {
+      wrapupWrapper.innerHTML = `
+        <div class="wrapup-empty-state">
+          <i class='bx bxs-trophy wrapup-empty-ico' aria-hidden="true"></i>
+          <div class="wrapup-empty-title">${escapeHtml(monthLabel)} Wrap-Up Not Published Yet</div>
+          <div class="wrapup-empty-copy">
+            ${isAdmin
+              ? `No superlatives have been saved for ${escapeHtml(monthLabel)} yet. Open the curator modal to auto-suggest standout listens from ${candidates.length} eligible spins this month.`
+              : `Check back at the end of ${escapeHtml(monthLabel)} for Album of the Month, sleeper picks, recalibration wins, and 7&quot; crate favorites.`}
+          </div>
+          ${isAdmin ? `
+            <button type="button" class="aero-command-btn add-emerald-btn" id="wrapupEmptyCurateBtn">
+              <i class='bx bx-edit-alt'></i> Curate ${escapeHtml(monthLabel)} Wrap-Up
+            </button>
+          ` : ""}
+        </div>
+      `;
+      document.getElementById("wrapupEmptyCurateBtn")?.addEventListener("click", () => openWrapupEditorModal());
+      return;
+    }
+
+    const challengeList = lastWrapupMonthCtx && Array.isArray(lastWrapupMonthCtx.list) ? lastWrapupMonthCtx.list : [];
+    const challengeCompleted = lastWrapupMonthCtx ? Number(lastWrapupMonthCtx.completedCount || 0) : candidates.filter((c) => c.source === "challenge").length;
+    const challengeTotal = Math.max(MAX_MONTHLY_ALBUMS, challengeList.length || challengeCompleted);
+    const crateSpunEntries = typeof getCratesSpunForMonth === "function" ? getCratesSpunForMonth(month, year) : [];
+    const crateQuota = typeof getCrateQuotaForMonth === "function" ? getCrateQuotaForMonth(month, year) : 10;
+
+    const tele = WrapupCore.computeMonthTelemetry({
+      candidates,
+      challengeTotal,
+      challengeCompleted,
+      crateSpunCount: crateSpunEntries.length,
+      crateQuota
+    });
+
+    const parts = [];
+
+    // 1. Linked Wrap-Up Essay Banner
+    if (rec.article_slug) {
+      const safeSlug = encodeURIComponent(rec.article_slug);
+      parts.push(`
+        <div class="wrapup-essay-banner">
+          <div class="wrapup-essay-left">
+            <span class="wrapup-essay-ico" aria-hidden="true"><i class='bx bx-book-heart'></i></span>
+            <div>
+              <div class="wrapup-essay-kicker">Companion Wrap-Up Article · Linked Essay</div>
+              <div class="wrapup-essay-title">${escapeHtml(monthLabel)} Listening Wrap-Up — Read the deeper notes behind every award</div>
+            </div>
+          </div>
+          <a href="/article?slug=${safeSlug}" class="wrapup-essay-cta">
+            Read Full Essay <i class='bx bx-right-arrow-alt'></i>
+          </a>
+        </div>
+      `);
+    }
+
+    // 2. 4-Pill Month Telemetry Strip
+    const spinsLabel = tele.totalSpins > tele.challengeCompleted
+      ? `${tele.totalSpins} Total (${tele.challengeCompleted} Chal.)`
+      : `${tele.challengeCompleted} / ${tele.challengeTotal}`;
+    parts.push(`
+      <div class="wrapup-telemetry-bar">
+        <div class="wrapup-tele-pill"><span class="wrapup-tele-k">Month Spins</span><span class="wrapup-tele-v">${escapeHtml(spinsLabel)}</span></div>
+        <div class="wrapup-tele-pill"><span class="wrapup-tele-k">Avg Rating</span><span class="wrapup-tele-v">${escapeHtml(tele.avgRatingText)}</span></div>
+        <div class="wrapup-tele-pill"><span class="wrapup-tele-k">7&quot; Singles</span><span class="wrapup-tele-v">${escapeHtml(tele.crateSummaryText)}</span></div>
+        <div class="wrapup-tele-pill"><span class="wrapup-tele-k">Top Recal Shift</span><span class="wrapup-tele-v ${tele.topShiftText !== "—" ? "is-pos" : ""}">${escapeHtml(tele.topShiftText)}</span></div>
+      </div>
+    `);
+
+    const makeCardDataAttrs = (catKey, r) => {
+      const attrs = [`data-wrapup-cat="${escapeHtml(catKey)}"`];
+      if (r.backlogId != null) attrs.push(`data-backlog-id="${escapeHtml(r.backlogId)}"`);
+      if (r.spinId != null) attrs.push(`data-spin-id="${escapeHtml(r.spinId)}"`);
+      if (r.crateSingleId != null) attrs.push(`data-crate-id="${escapeHtml(r.crateSingleId)}"`);
+      return attrs.join(" ");
+    };
+
+    // 3. Hero Card: Album of the Month (NO RYM BADGE!)
+    const aotm = resolvedByKey.album_of_the_month;
+    if (aotm) {
+      const cat = WrapupCore.WRAPUP_CATEGORY_MAP.album_of_the_month;
+      const pill = WrapupCore.getAwardHeaderPill(cat.key, aotm, { monthLabel });
+      const starsGlyph = WrapupCore.formatStarsGlyphs(aotm.rating);
+      const ratingNum = WrapupCore.formatRatingNumber(aotm.rating);
+      const subParts = [aotm.artist, aotm.releaseYear, aotm.type, aotm.runtime].filter(Boolean);
+      const trackCount = Array.isArray(aotm.tracks) && aotm.tracks.length ? `${aotm.tracks.length} tracks` : "";
+      const rightMeta = [trackCount, aotm.runtime].filter(Boolean).join(" · ");
+      parts.push(`
+        <article class="wrapup-card is-hero" tabindex="0" role="button" ${makeCardDataAttrs(cat.key, aotm)}>
+          <div class="wrapup-card-head is-inline tone-${cat.tone}">
+            <div class="wrapup-head-inline">
+              <span class="wrapup-kicker"><i class='bx ${cat.icon}'></i> ${escapeHtml(cat.label)}</span>
+              <span class="wrapup-meaning">${escapeHtml(cat.meaning)}</span>
+            </div>
+            ${pill.text ? `<span class="wrapup-stat-pill is-${pill.variant || "gold"}">${escapeHtml(pill.text)}</span>` : ""}
+          </div>
+          <div class="wrapup-hero-body">
+            ${buildCoverImgTag(aotm.coverUrl, `${aotm.artist} — ${aotm.title}`, "is-lg")}
+            <div>
+              <div class="wrapup-hero-title">${escapeHtml(aotm.title)}</div>
+              <div class="wrapup-hero-artist">${escapeHtml(subParts.join(" · "))}</div>
+              ${renderWrapupChipsHtml(aotm, { includeFav: true, maxGenres: 2, maxDesc: 3 })}
+              ${aotm.note ? `<div class="wrapup-note">&ldquo;${escapeHtml(aotm.note)}&rdquo;</div>` : ""}
+            </div>
+            <div class="wrapup-score-col">
+              ${ratingNum ? `<div class="wrapup-stars-lg">${escapeHtml(starsGlyph)} ${escapeHtml(ratingNum)}</div>` : ""}
+              ${rightMeta ? `<div class="wrapup-score-sub">${escapeHtml(rightMeta)}</div>` : ""}
+              ${aotm.logDate ? `<div class="wrapup-score-sub">Spun ${escapeHtml(aotm.logDate)}</div>` : ""}
+            </div>
+          </div>
+          ${renderWrapupHonorableMentionsHtml(cat.key, aotm, { isFullWidth: true })}
+        </article>
+      `);
+    }
+
+    // 4. Core 6 Superlatives in 2-Column Spacious Dossier Grid
+    const coreCats = WrapupCore.WRAPUP_CATEGORIES.filter((c) => c.group === "core" && resolvedByKey[c.key]);
+    if (coreCats.length) {
+      const cardsHtml = coreCats.map((cat) => {
+        const r = resolvedByKey[cat.key];
+        const pill = WrapupCore.getAwardHeaderPill(cat.key, r, { monthLabel });
+        const starsGlyph = WrapupCore.formatStarsGlyphs(r.rating);
+        const ratingNum = WrapupCore.formatRatingNumber(r.rating);
+        const subBits = [r.artist, r.releaseYear, r.runtime, r.relistenReason].filter(Boolean);
+        return `
+          <article class="wrapup-card" tabindex="0" role="button" ${makeCardDataAttrs(cat.key, r)}>
+            <div class="wrapup-card-head tone-${cat.tone}">
+              <div class="wrapup-head-stack">
+                <span class="wrapup-kicker"><i class='bx ${cat.icon}'></i> ${escapeHtml(cat.label)}</span>
+                <span class="wrapup-meaning">${escapeHtml(cat.meaning)}</span>
+              </div>
+              ${pill.text ? `<span class="wrapup-stat-pill ${pill.variant ? `is-${pill.variant}` : ""}">${escapeHtml(pill.text)}</span>` : ""}
+            </div>
+            <div class="wrapup-dossier-body">
+              ${buildCoverImgTag(r.coverUrl, `${r.artist} — ${r.title}`, "is-md")}
+              <div>
+                <div class="wrapup-title-row">
+                  <span class="wrapup-album-title">${escapeHtml(r.title)}</span>
+                  ${ratingNum ? `<span class="wrapup-stars-sm">${escapeHtml(starsGlyph)} ${escapeHtml(ratingNum)}</span>` : ""}
+                </div>
+                <div class="wrapup-album-sub">${escapeHtml(subBits.join(" · "))}</div>
+                ${renderWrapupChipsHtml(r, { includeFav: true, maxGenres: 2, maxDesc: 2 })}
+                ${r.note ? `<div class="wrapup-note">&ldquo;${escapeHtml(r.note)}&rdquo;</div>` : ""}
+              </div>
+            </div>
+            ${renderWrapupHonorableMentionsHtml(cat.key, r, { isFullWidth: false })}
+          </article>
+        `;
+      }).join("");
+      parts.push(`<div class="wrapup-dossier-grid">${cardsHtml}</div>`);
+    }
+
+    // 5. Full-Width Bottom Strip: The Replay Magnet
+    const replay = resolvedByKey.replay_magnet;
+    if (replay) {
+      const cat = WrapupCore.WRAPUP_CATEGORY_MAP.replay_magnet;
+      const pill = WrapupCore.getAwardHeaderPill(cat.key, replay, { monthLabel });
+      const headline = replay.trackTitle
+        ? `&ldquo;${escapeHtml(replay.trackTitle)}&rdquo; <span class="wrapup-album-sub">— ${escapeHtml(replay.artist)} · from ${escapeHtml(replay.title)}${replay.releaseYear ? ` (${escapeHtml(replay.releaseYear)})` : ""}</span>`
+        : `${escapeHtml(replay.title)} <span class="wrapup-album-sub">— ${escapeHtml(replay.artist)}${replay.releaseYear ? ` (${escapeHtml(replay.releaseYear)})` : ""}</span>`;
+      const playUrl = replay.trackUrl && /^https?:\/\//i.test(replay.trackUrl) ? replay.trackUrl : "";
+      parts.push(`
+        <article class="wrapup-card is-replay" tabindex="0" role="button" ${makeCardDataAttrs(cat.key, replay)}>
+          <div class="wrapup-card-head is-inline tone-${cat.tone}">
+            <div class="wrapup-head-inline">
+              <span class="wrapup-kicker"><i class='bx ${cat.icon}'></i> ${escapeHtml(cat.label)}</span>
+              <span class="wrapup-meaning">${escapeHtml(cat.meaning)}</span>
+            </div>
+            ${pill.text ? `<span class="wrapup-stat-pill">${escapeHtml(pill.text)}</span>` : ""}
+          </div>
+          <div class="wrapup-replay-body">
+            ${buildCoverImgTag(replay.coverUrl, `${replay.artist} — ${replay.title}`, "is-sm")}
+            <div>
+              <div class="wrapup-album-title">${headline}</div>
+              ${renderWrapupChipsHtml(replay, { includeFav: !replay.trackTitle, maxGenres: 2, maxDesc: 2 })}
+              ${replay.note ? `<div class="wrapup-note">&ldquo;${escapeHtml(replay.note)}&rdquo;</div>` : ""}
+            </div>
+            ${playUrl ? `
+              <button type="button" class="wrapup-play-pill" data-wrapup-play-url="${escapeHtml(playUrl)}" data-wrapup-play-title="${escapeHtml(replay.trackTitle || replay.title)}" data-wrapup-play-artist="${escapeHtml(replay.artist)}" data-wrapup-play-album="${escapeHtml(replay.title)}" data-wrapup-play-cover="${escapeHtml(replay.coverUrl || "")}">
+                <i class='bx bx-play'></i> Play Track
+              </button>
+            ` : ""}
+          </div>
+          ${renderWrapupHonorableMentionsHtml(cat.key, replay, { isFullWidth: true })}
+        </article>
+      `);
+    }
+
+    // 6. Optional Singles & 7" Crate Superlatives Sub-Shelf
+    const singleCats = WrapupCore.WRAPUP_CATEGORIES.filter((c) => c.group === "singles" && resolvedByKey[c.key]);
+    if (singleCats.length) {
+      parts.push(`
+        <div class="wrapup-singles-heading">
+          <span class="wrapup-singles-kicker"><i class='bx bx-disc'></i> Singles &amp; 7&quot; Crate Superlatives</span>
+          <span class="wrapup-singles-sub">Standalone singles &amp; 45 RPM crate honors</span>
+        </div>
+      `);
+      const singleCardsHtml = singleCats.map((cat) => {
+        const r = resolvedByKey[cat.key];
+        const pill = WrapupCore.getAwardHeaderPill(cat.key, r, { monthLabel });
+        const starsGlyph = WrapupCore.formatStarsGlyphs(r.rating);
+        const ratingNum = WrapupCore.formatRatingNumber(r.rating);
+        const displayTitle = (cat.key === "best_crate_pull" && (r.trackTitle || r.bSideTitle))
+          ? `${r.title} (B-Side: ${r.trackTitle || r.bSideTitle})`
+          : r.title;
+        const subBits = [r.artist, r.releaseYear, r.type].filter(Boolean);
+        const playUrl = r.trackUrl && /^https?:\/\//i.test(r.trackUrl) ? r.trackUrl : (r.audioUrl && /^https?:\/\//i.test(r.audioUrl) ? r.audioUrl : "");
+        const vinylColor = r.labelColor && /^#[0-9a-f]{3,8}$/i.test(r.labelColor) ? r.labelColor : (cat.key === "best_crate_pull" ? "#14b8a6" : "#f59e0b");
+        return `
+          <article class="wrapup-card" tabindex="0" role="button" ${makeCardDataAttrs(cat.key, r)}>
+            <div class="wrapup-card-head tone-${cat.tone}">
+              <div class="wrapup-head-stack">
+                <span class="wrapup-kicker"><i class='bx ${cat.icon}'></i> ${escapeHtml(cat.label)}</span>
+                <span class="wrapup-meaning">${escapeHtml(cat.meaning)}</span>
+              </div>
+              ${pill.text ? `<span class="wrapup-stat-pill">${escapeHtml(pill.text)}</span>` : ""}
+            </div>
+            <div class="wrapup-single-body">
+              <div class="wrapup-sleeve-vinyl">
+                <div class="wrapup-vinyl-peek" style="--vinyl-label: ${escapeHtml(vinylColor)};" aria-hidden="true"></div>
+                ${buildCoverImgTag(r.coverUrl, `${r.artist} — ${r.title}`, "is-single")}
+              </div>
+              <div>
+                <div class="wrapup-title-row">
+                  <span class="wrapup-album-title">${escapeHtml(displayTitle)}</span>
+                  ${ratingNum ? `<span class="wrapup-stars-sm">${escapeHtml(starsGlyph)} ${escapeHtml(ratingNum)}</span>` : ""}
+                </div>
+                <div class="wrapup-album-sub">${escapeHtml(subBits.join(" · "))}</div>
+                ${renderWrapupChipsHtml(r, { includeFav: false, maxGenres: 2, maxDesc: 2 })}
+                ${r.note ? `<div class="wrapup-note">&ldquo;${escapeHtml(r.note)}&rdquo;</div>` : ""}
+              </div>
+              ${playUrl ? `
+                <button type="button" class="wrapup-play-pill is-amber" data-wrapup-play-url="${escapeHtml(playUrl)}" data-wrapup-play-title="${escapeHtml(r.trackTitle || r.title)}" data-wrapup-play-artist="${escapeHtml(r.artist)}" data-wrapup-play-album="${escapeHtml(r.title)}" data-wrapup-play-cover="${escapeHtml(r.coverUrl || "")}">
+                  <i class='bx bx-play'></i> Play
+                </button>
+              ` : ""}
+            </div>
+            ${renderWrapupHonorableMentionsHtml(cat.key, r, { isFullWidth: false })}
+          </article>
+        `;
+      }).join("");
+      parts.push(`<div class="wrapup-dossier-grid">${singleCardsHtml}</div>`);
+    }
+
+    wrapupWrapper.innerHTML = parts.join("");
+    wrapupWrapper._resolvedMap = resolvedByKey;
+  }
+
+  function openResolvedWrapupRelease(resolved) {
+    if (!resolved) return;
+    if (resolved.backlogId != null && typeof window.openAlbumDetail === "function") {
+      window.openAlbumDetail(resolved.backlogId);
+    } else if (resolved.crateSingle && typeof openChallengeCrateSpinModal === "function") {
+      openChallengeCrateSpinModal(resolved.crateSingle, resolved.spin || null);
+    } else if (resolved.spinId != null) {
+      window.location.href = `/sosaspins#spin-row-${encodeURIComponent(resolved.spinId)}`;
+    }
+  }
+
+  // Click delegation for Wrap-Up cards, Honorable Mentions & Play pills
+  wrapupWrapper?.addEventListener("click", (e) => {
+    const playBtn = e.target.closest("[data-wrapup-play-url]");
+    if (playBtn) {
+      e.stopPropagation();
+      const url = playBtn.getAttribute("data-wrapup-play-url") || "";
+      const title = playBtn.getAttribute("data-wrapup-play-title") || "";
+      const artist = playBtn.getAttribute("data-wrapup-play-artist") || "";
+      const album = playBtn.getAttribute("data-wrapup-play-album") || "";
+      const cover = playBtn.getAttribute("data-wrapup-play-cover") || "assets/images/spins/placeholder.png";
+      if (url && window.SosaMiniPlayer && typeof window.SosaMiniPlayer.playTrack === "function") {
+        window.SosaMiniPlayer.playTrack(url, title, artist, album, cover);
+      }
+      return;
+    }
+    const hmItem = e.target.closest(".wrapup-hm-item[data-hm-cat]");
+    if (hmItem) {
+      e.stopPropagation();
+      const catKey = hmItem.getAttribute("data-hm-cat");
+      const idx = parseInt(hmItem.getAttribute("data-hm-idx"), 10);
+      const parentResolved = wrapupWrapper._resolvedMap ? wrapupWrapper._resolvedMap[catKey] : null;
+      const hmResolved = parentResolved && Array.isArray(parentResolved.honorableMentions)
+        ? parentResolved.honorableMentions[idx]
+        : null;
+      openResolvedWrapupRelease(hmResolved);
+      return;
+    }
+    const card = e.target.closest(".wrapup-card[data-wrapup-cat]");
+    if (!card) return;
+    const catKey = card.getAttribute("data-wrapup-cat");
+    const resolved = wrapupWrapper._resolvedMap ? wrapupWrapper._resolvedMap[catKey] : null;
+    openResolvedWrapupRelease(resolved);
+  });
+
+  wrapupWrapper?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.target.closest("button, a")) return;
+    const hmItem = e.target.closest(".wrapup-hm-item[data-hm-cat]");
+    if (hmItem) {
+      e.preventDefault();
+      hmItem.click();
+      return;
+    }
+    const card = e.target.closest(".wrapup-card[data-wrapup-cat]");
+    if (!card) return;
+    e.preventDefault();
+    card.click();
+  });
+
+  // --- ADMIN CURATE WRAP-UP MODAL ---
+  function closeWrapupEditorModal() {
+    if (!wrapupModal) return;
+    closeAeroModal(wrapupModal);
+    wrapupDraftState = null;
+  }
+
+  function syncWrapupEditorStatusUI() {
+    if (!wrapupDraftState) return;
+    const isPub = wrapupDraftState.status === "published";
+    if (wrapupStatusDraftBtn) {
+      wrapupStatusDraftBtn.classList.toggle("is-active", !isPub);
+      wrapupStatusDraftBtn.setAttribute("aria-pressed", !isPub ? "true" : "false");
+    }
+    if (wrapupStatusPublishedBtn) {
+      wrapupStatusPublishedBtn.classList.toggle("is-active", isPub);
+      wrapupStatusPublishedBtn.setAttribute("aria-pressed", isPub ? "true" : "false");
+    }
+    const slug = String(wrapupDraftState.article_slug || "").trim();
+    if (wrapupGenerateArticleLabel) {
+      wrapupGenerateArticleLabel.textContent = slug ? "Open Essay in Studio" : "Create Wrap-Up Essay";
+    }
+    if (wrapupArticleLinkRow) {
+      wrapupArticleLinkRow.style.display = slug ? "flex" : "none";
+    }
+    if (wrapupArticleSlugInput && wrapupArticleSlugInput.value !== slug) {
+      wrapupArticleSlugInput.value = slug;
+    }
+    if (wrapupOpenStudioLink && slug) {
+      wrapupOpenStudioLink.href = `/studio?slug=${encodeURIComponent(slug)}`;
+    }
+    if (wrapupOpenArticleLink && slug) {
+      wrapupOpenArticleLink.href = `/article?slug=${encodeURIComponent(slug)}`;
+    }
+    if (wrapupEditorFooterMeta) {
+      const filled = countFilledAwards(wrapupDraftState.awards);
+      wrapupEditorFooterMeta.textContent = `${filled} / ${WrapupCore.WRAPUP_CATEGORIES.length} categories filled · ${isPub ? "Visible publicly on Wrap-Up tab" : "Saved as Draft (Admin only)"}`;
+    }
+  }
+
+  function candidateToAwardPayload(cand, { trackTitle = "", note = "", honorableMentions = null } = {}) {
+    if (!cand) return null;
+    const base = {
+      source: cand.source,
+      backlog_id: cand.backlogId,
+      spin_id: cand.spinId,
+      crate_single_id: cand.crateSingleId,
+      artist: cand.artist,
+      title: cand.title,
+      prev_rating: cand.prevRating,
+      track_title: String(trackTitle || "").trim(),
+      note: String(note || "").trim()
+    };
+    if (Array.isArray(honorableMentions) && honorableMentions.length) {
+      base.honorable_mentions = honorableMentions;
+    }
+    return base;
+  }
+
+  function findCandidateUidForAward(rawAward, candidates) {
+    if (!rawAward || !candidates.length) return "";
+    if (rawAward.backlog_id != null) {
+      const m = candidates.find((c) => String(c.backlogId) === String(rawAward.backlog_id));
+      if (m) return m.uid;
+    }
+    if (rawAward.crate_single_id != null) {
+      const m = candidates.find((c) => String(c.crateSingleId) === String(rawAward.crate_single_id));
+      if (m) return m.uid;
+    }
+    if (rawAward.spin_id != null) {
+      const m = candidates.find((c) => String(c.spinId) === String(rawAward.spin_id));
+      if (m) return m.uid;
+    }
+    const key = WrapupCore.makeReleaseKey(rawAward.artist, rawAward.title);
+    if (key) {
+      const m = candidates.find((c) => WrapupCore.makeReleaseKey(c.artist, c.title) === key);
+      if (m) return m.uid;
+    }
+    return "";
+  }
+
+  function renderWrapupEditorCards() {
+    if (!wrapupEditorGrid || !wrapupDraftState || !WrapupCore) return;
+    const { candidates, suggestions, awards } = wrapupDraftState;
+
+    const relistenCands = candidates.filter((c) => c.isRelisten);
+    const challengeCands = candidates.filter((c) => c.source === "challenge");
+    const offBacklogCands = candidates.filter((c) => c.source === "spin" && !c.isSingle);
+    const singleCands = candidates.filter((c) => c.isSingle || c.source === "crate_single");
+
+    const buildSelectOptionsHtml = (cat, selectedUid) => {
+      const optHtml = (c) => {
+        const relPrefix = c.isRelisten ? "↻ " : "";
+        let starStr = "";
+        if (c.isRelisten && c.prevRating !== null && c.rating !== null) {
+          starStr = ` (${WrapupCore.formatRatingNumber(c.prevRating)}→${WrapupCore.formatRatingNumber(c.rating)}★)`;
+        } else if (c.rating !== null) {
+          starStr = ` (★ ${WrapupCore.formatRatingNumber(c.rating)})`;
+        }
+        const sel = c.uid === selectedUid ? " selected" : "";
+        return `<option value="${escapeHtml(c.uid)}"${sel}>${escapeHtml(relPrefix)}${escapeHtml(c.artist)} — ${escapeHtml(c.title)}${escapeHtml(starStr)}</option>`;
+      };
+      let html = `<option value="">— None (hide this award) —</option>`;
+      if (cat.key === "apology_award") {
+        const relUids = new Set(relistenCands.map((c) => c.uid));
+        const otherChal = challengeCands.filter((c) => !relUids.has(c.uid));
+        const otherOff = offBacklogCands.filter((c) => !relUids.has(c.uid));
+        if (relistenCands.length) {
+          html += `<optgroup label="↻ Relistens This Month">${relistenCands.map(optHtml).join("")}</optgroup>`;
+        }
+        if (otherChal.length) {
+          html += `<optgroup label="Challenge Backlog Spins">${otherChal.map(optHtml).join("")}</optgroup>`;
+        }
+        if (otherOff.length) {
+          html += `<optgroup label="Off-Backlog Spins This Month">${otherOff.map(optHtml).join("")}</optgroup>`;
+        }
+      } else if (cat.singlesOnly) {
+        if (singleCands.length) {
+          html += `<optgroup label='Singles &amp; 7" Crates'>${singleCands.map(optHtml).join("")}</optgroup>`;
+        }
+        if (challengeCands.length) {
+          html += `<optgroup label="Challenge Spins">${challengeCands.map(optHtml).join("")}</optgroup>`;
+        }
+      } else {
+        if (challengeCands.length) {
+          html += `<optgroup label="Challenge Backlog Spins">${challengeCands.map(optHtml).join("")}</optgroup>`;
+        }
+        if (offBacklogCands.length) {
+          html += `<optgroup label="Off-Backlog Spins This Month">${offBacklogCands.map(optHtml).join("")}</optgroup>`;
+        }
+        if (singleCands.length) {
+          html += `<optgroup label='Singles &amp; 7" Crates'>${singleCands.map(optHtml).join("")}</optgroup>`;
+        }
+      }
+      return html;
+    };
+
+    wrapupEditorGrid.innerHTML = WrapupCore.WRAPUP_CATEGORIES.map((cat) => {
+      const curAward = awards[cat.key] || null;
+      const selectedUid = findCandidateUidForAward(curAward, candidates);
+      const selectedCand = candidates.find((c) => c.uid === selectedUid) || null;
+      const sugs = suggestions[cat.key] || [];
+
+      const sugStripHtml = sugs.length
+        ? `
+          <div class="wrapup-suggest-strip">
+            <span class="wrapup-sug-label">Suggested:</span>
+            ${sugs.map((s, idx) => {
+              const picked = s.candidate.uid === selectedUid;
+              return `<button type="button" class="wrapup-sug-chip ${picked ? "is-picked" : ""}" data-sug-cat="${escapeHtml(cat.key)}" data-sug-idx="${idx}">${escapeHtml(s.candidate.title)} (${escapeHtml(s.reason)})</button>`;
+            }).join("")}
+          </div>
+        `
+        : "";
+
+      const trackListId = `wrapupTracks_${cat.key}`;
+      const trackHints = selectedCand
+        ? [
+            ...(selectedCand.bSideTitle ? [selectedCand.bSideTitle] : []),
+            ...((selectedCand.favTracks || []).map((ft) => (typeof ft === "string" ? ft : ft.title))),
+            ...((selectedCand.tracks || []).map((t) => t.title))
+          ].filter((v, i, arr) => v && arr.indexOf(v) === i)
+        : [];
+
+      const pickerRowHtml = cat.supportsTrack
+        ? `
+          <div class="wrapup-ed-track-row">
+            <select class="sosa-search-input wrapup-ed-select" data-ed-select="${escapeHtml(cat.key)}" aria-label="${escapeHtml(cat.label)} release">
+              ${buildSelectOptionsHtml(cat, selectedUid)}
+            </select>
+            <input type="text" class="sosa-search-input wrapup-ed-track-input" data-ed-track="${escapeHtml(cat.key)}" list="${escapeHtml(trackListId)}" value="${escapeHtml(curAward ? (curAward.track_title || "") : "")}" placeholder="${cat.key === "best_crate_pull" ? "B-Side track (optional)" : "Specific track (optional)"}" autocomplete="off">
+            <datalist id="${escapeHtml(trackListId)}">
+              ${trackHints.map((t) => `<option value="${escapeHtml(t)}"></option>`).join("")}
+            </datalist>
+          </div>
+        `
+        : `
+          <select class="sosa-search-input wrapup-ed-select" data-ed-select="${escapeHtml(cat.key)}" aria-label="${escapeHtml(cat.label)} release">
+            ${buildSelectOptionsHtml(cat, selectedUid)}
+          </select>
+        `;
+
+      const hmList = (curAward && Array.isArray(curAward.honorable_mentions)) ? curAward.honorable_mentions : [];
+      const hmRowsHtml = hmList.map((hm, idx) => {
+        const hmUid = findCandidateUidForAward(hm, candidates);
+        return `
+          <div class="wrapup-ed-hm-row">
+            <select class="sosa-search-input wrapup-ed-hm-select" data-ed-hm-select="${escapeHtml(cat.key)}" data-hm-idx="${idx}" aria-label="Honorable mention ${idx + 1}">
+              ${buildSelectOptionsHtml(cat, hmUid)}
+            </select>
+            <input type="text" class="sosa-search-input wrapup-ed-hm-note" data-ed-hm-note="${escapeHtml(cat.key)}" data-hm-idx="${idx}" value="${escapeHtml(hm && hm.note ? hm.note : "")}" placeholder="Optional short note..." autocomplete="off">
+            <button type="button" class="wrapup-ed-hm-remove" data-ed-hm-remove="${escapeHtml(cat.key)}" data-hm-idx="${idx}" title="Remove honorable mention" aria-label="Remove honorable mention">&times;</button>
+          </div>
+        `;
+      }).join("");
+
+      const hmEditorHtml = `
+        <div class="wrapup-ed-hm-box">
+          <div class="wrapup-ed-hm-head">
+            <span class="wrapup-ed-hm-label"><i class='bx bx-award'></i> Honorable Mentions${hmList.length ? ` (${hmList.length})` : ""}</span>
+            <button type="button" class="wrapup-ed-hm-add" data-ed-hm-add="${escapeHtml(cat.key)}" ${curAward ? "" : "disabled title=\"Pick a winner first\""}>
+              <i class='bx bx-plus'></i> Add Honorable Mention
+            </button>
+          </div>
+          ${hmRowsHtml}
+        </div>
+      `;
+
+      return `
+        <div class="wrapup-ed-card" data-ed-card="${escapeHtml(cat.key)}">
+          <div class="wrapup-ed-head">
+            <span class="wrapup-ed-title"><i class='bx ${cat.icon}'></i> ${escapeHtml(cat.label)}</span>
+            <span class="wrapup-ed-auto-tag">${escapeHtml(cat.autoLabel)}</span>
+          </div>
+          <div class="wrapup-ed-meaning">${escapeHtml(cat.meaning)}</div>
+          ${sugStripHtml}
+          ${pickerRowHtml}
+          <textarea class="wrapup-ed-note" data-ed-note="${escapeHtml(cat.key)}" placeholder="Short liner note for ${escapeHtml(cat.shortLabel)} (optional)...">${escapeHtml(curAward ? (curAward.note || "") : "")}</textarea>
+          ${hmEditorHtml}
+        </div>
+      `;
+    }).join("");
+
+    syncWrapupEditorStatusUI();
+  }
+
+  function openWrapupEditorModal() {
+    if (!isAdmin || !wrapupModal || !WrapupCore) return;
+    const { month, year, key } = getActiveWrapupMonthYear();
+    const monthLabel = WrapupCore.formatMonthLabel(month, year);
+    const existing = challengeWrapupsMap.get(key);
+    const candidates = buildActiveMonthPool();
+    const suggestions = WrapupCore.computeAutoSuggestions(candidates, { currentYear: year });
+    const sugCatsCount = Object.values(suggestions).filter((arr) => arr.length > 0).length;
+
+    wrapupDraftState = {
+      month,
+      year,
+      key,
+      status: existing ? existing.status : "draft",
+      article_slug: existing ? (existing.article_slug || "") : "",
+      awards: existing && existing.awards ? JSON.parse(JSON.stringify(existing.awards)) : {},
+      candidates,
+      suggestions
+    };
+
+    if (wrapupModalTitle) {
+      wrapupModalTitle.innerHTML = `<i class='bx bxs-trophy' style="color:#d97706;margin-right:4px;"></i><span>Curate Monthly Wrap-Up — ${escapeHtml(monthLabel)}</span>`;
+    }
+    if (wrapupEditorPoolInfo) {
+      wrapupEditorPoolInfo.innerHTML = `<strong>${candidates.length} eligible spins</strong> in ${escapeHtml(monthLabel)} · ${sugCatsCount} categories have auto-suggestions`;
+    }
+
+    renderWrapupEditorCards();
+    openAeroModal(wrapupModal);
+  }
+
+  function sanitizeAwardsForSave(rawAwards) {
+    const cleaned = {};
+    if (!rawAwards || typeof rawAwards !== "object") return cleaned;
+    Object.keys(rawAwards).forEach((key) => {
+      const item = rawAwards[key];
+      if (!item || typeof item !== "object") return;
+      const copy = { ...item };
+      if (Array.isArray(copy.honorable_mentions)) {
+        const validHms = copy.honorable_mentions.filter(
+          (hm) => hm && (hm.backlog_id != null || hm.spin_id != null || hm.crate_single_id != null || (hm.artist && hm.title))
+        );
+        if (validHms.length) copy.honorable_mentions = validHms;
+        else delete copy.honorable_mentions;
+      }
+      cleaned[key] = copy;
+    });
+    return cleaned;
+  }
+
+  async function persistWrapupRecord({ month, year, status, article_slug, awards }) {
+    if (!sb || !isAdmin || !WrapupCore) throw new Error("Admin session required.");
+    const payload = {
+      month: String(month).toLowerCase(),
+      year: Number(year),
+      status: status === "published" ? "published" : "draft",
+      article_slug: article_slug ? String(article_slug).trim() : null,
+      awards: sanitizeAwardsForSave(awards),
+      updated_at: new Date().toISOString()
+    };
+    const { data, error } = await sb
+      .from("challenge_wrapups")
+      .upsert(payload, { onConflict: "month,year" })
+      .select(WRAPUP_COLS)
+      .single();
+    if (error) throw error;
+
+    const key = WrapupCore.normalizeMonthKey(data.month, data.year);
+    challengeWrapupsMap.set(key, {
+      month: String(data.month).toLowerCase(),
+      year: Number(data.year),
+      status: data.status === "published" ? "published" : "draft",
+      article_slug: data.article_slug ? String(data.article_slug).trim() : "",
+      awards: data.awards && typeof data.awards === "object" ? data.awards : {},
+      updated_at: data.updated_at || null
+    });
+    if (window.SosaDataCache && typeof window.SosaDataCache.invalidate === "function") {
+      window.SosaDataCache.invalidate("challenge_wrapups");
+    }
+    syncWrapupChromeUI();
+    if (activeChallengeView === "wrapup") {
+      renderWrapupStage();
+    }
+    return challengeWrapupsMap.get(key);
+  }
+
+  async function handleGenerateWrapupArticle() {
+    if (!isAdmin || !sb || !wrapupDraftState || !WrapupCore) return;
+    const existingSlug = String(wrapupDraftState.article_slug || "").trim();
+    if (existingSlug) {
+      window.open(`/studio?slug=${encodeURIComponent(existingSlug)}`, "_blank", "noopener");
+      return;
+    }
+
+    const origText = wrapupGenerateArticleLabel ? wrapupGenerateArticleLabel.textContent : "";
+    if (wrapupGenerateArticleBtn) wrapupGenerateArticleBtn.disabled = true;
+    if (wrapupGenerateArticleLabel) wrapupGenerateArticleLabel.textContent = "Creating Draft...";
+
+    try {
+      // 1. Save current wrap-up awards first so the article can hydrate them immediately
+      await persistWrapupRecord(wrapupDraftState);
+
+      // 2. Build draft essay payload & ensure unique slug in articles
+      const draftPayload = WrapupCore.buildWrapupArticleDraft({
+        month: wrapupDraftState.month,
+        year: wrapupDraftState.year,
+        awards: wrapupDraftState.awards
+      });
+
+      const { data: existingArticle } = await sb
+        .from("articles")
+        .select("id,slug")
+        .eq("slug", draftPayload.slug)
+        .maybeSingle();
+
+      let targetSlug = draftPayload.slug;
+      if (!existingArticle) {
+        const { data: inserted, error: insErr } = await sb
+          .from("articles")
+          .insert(draftPayload)
+          .select("id,slug")
+          .single();
+        if (insErr) throw insErr;
+        targetSlug = inserted.slug;
+      }
+
+      // 3. Persist linked article_slug on challenge_wrapups
+      wrapupDraftState.article_slug = targetSlug;
+      await persistWrapupRecord(wrapupDraftState);
+      syncWrapupEditorStatusUI();
+
+      // 4. Open Studio directly on the created draft
+      window.open(`/studio?slug=${encodeURIComponent(targetSlug)}`, "_blank", "noopener");
+    } catch (err) {
+      console.error("Failed to create Wrap-Up essay draft:", err);
+      alert("Could not create Wrap-Up essay draft: " + (err.message || err));
+    } finally {
+      if (wrapupGenerateArticleBtn) wrapupGenerateArticleBtn.disabled = false;
+      if (wrapupGenerateArticleLabel && !wrapupDraftState.article_slug) {
+        wrapupGenerateArticleLabel.textContent = origText || "Create Wrap-Up Essay";
+      }
+    }
+  }
+
+  // Editor event listeners
+  wrapupEditorGrid?.addEventListener("click", (e) => {
+    if (!wrapupDraftState) return;
+    const addHmBtn = e.target.closest("[data-ed-hm-add]");
+    if (addHmBtn) {
+      const catKey = addHmBtn.getAttribute("data-ed-hm-add");
+      const award = wrapupDraftState.awards[catKey];
+      if (!award) return;
+      if (!Array.isArray(award.honorable_mentions)) award.honorable_mentions = [];
+      award.honorable_mentions.push({ note: "" });
+      renderWrapupEditorCards();
+      return;
+    }
+    const rmHmBtn = e.target.closest("[data-ed-hm-remove]");
+    if (rmHmBtn) {
+      const catKey = rmHmBtn.getAttribute("data-ed-hm-remove");
+      const idx = parseInt(rmHmBtn.getAttribute("data-hm-idx"), 10);
+      const award = wrapupDraftState.awards[catKey];
+      if (award && Array.isArray(award.honorable_mentions)) {
+        award.honorable_mentions.splice(idx, 1);
+        if (!award.honorable_mentions.length) delete award.honorable_mentions;
+        renderWrapupEditorCards();
+      }
+      return;
+    }
+
+    const sugBtn = e.target.closest("[data-sug-cat]");
+    if (!sugBtn) return;
+    const catKey = sugBtn.getAttribute("data-sug-cat");
+    const idx = parseInt(sugBtn.getAttribute("data-sug-idx"), 10);
+    const sug = (wrapupDraftState.suggestions[catKey] || [])[idx];
+    if (!sug || !sug.candidate) return;
+
+    const prev = wrapupDraftState.awards[catKey] || {};
+    wrapupDraftState.awards[catKey] = candidateToAwardPayload(sug.candidate, {
+      trackTitle: sug.trackTitle || "",
+      note: prev.note || "",
+      honorableMentions: Array.isArray(prev.honorable_mentions) ? prev.honorable_mentions : null
+    });
+    renderWrapupEditorCards();
+  });
+
+  wrapupEditorGrid?.addEventListener("change", (e) => {
+    if (!wrapupDraftState) return;
+    const hmSel = e.target.closest("[data-ed-hm-select]");
+    if (hmSel) {
+      const catKey = hmSel.getAttribute("data-ed-hm-select");
+      const idx = parseInt(hmSel.getAttribute("data-hm-idx"), 10);
+      const award = wrapupDraftState.awards[catKey];
+      if (!award || !Array.isArray(award.honorable_mentions)) return;
+      const uid = hmSel.value;
+      const prevNote = (award.honorable_mentions[idx] && award.honorable_mentions[idx].note) || "";
+      if (!uid) {
+        award.honorable_mentions[idx] = { note: prevNote };
+      } else {
+        const cand = wrapupDraftState.candidates.find((c) => c.uid === uid);
+        if (cand) {
+          award.honorable_mentions[idx] = candidateToAwardPayload(cand, { note: prevNote });
+        }
+      }
+      renderWrapupEditorCards();
+      return;
+    }
+
+    const sel = e.target.closest("[data-ed-select]");
+    if (!sel) return;
+    const catKey = sel.getAttribute("data-ed-select");
+    const uid = sel.value;
+    if (!uid) {
+      delete wrapupDraftState.awards[catKey];
+    } else {
+      const cand = wrapupDraftState.candidates.find((c) => c.uid === uid);
+      const prev = wrapupDraftState.awards[catKey] || {};
+      if (cand) {
+        wrapupDraftState.awards[catKey] = candidateToAwardPayload(cand, {
+          trackTitle: prev.track_title || "",
+          note: prev.note || "",
+          honorableMentions: Array.isArray(prev.honorable_mentions) ? prev.honorable_mentions : null
+        });
+      }
+    }
+    renderWrapupEditorCards();
+  });
+
+  wrapupEditorGrid?.addEventListener("input", (e) => {
+    if (!wrapupDraftState) return;
+    const hmNoteEl = e.target.closest("[data-ed-hm-note]");
+    if (hmNoteEl) {
+      const catKey = hmNoteEl.getAttribute("data-ed-hm-note");
+      const idx = parseInt(hmNoteEl.getAttribute("data-hm-idx"), 10);
+      const award = wrapupDraftState.awards[catKey];
+      if (award && Array.isArray(award.honorable_mentions) && award.honorable_mentions[idx]) {
+        award.honorable_mentions[idx].note = hmNoteEl.value;
+      }
+      return;
+    }
+    const noteEl = e.target.closest("[data-ed-note]");
+    if (noteEl) {
+      const catKey = noteEl.getAttribute("data-ed-note");
+      if (wrapupDraftState.awards[catKey]) {
+        wrapupDraftState.awards[catKey].note = noteEl.value;
+      }
+      return;
+    }
+    const trackEl = e.target.closest("[data-ed-track]");
+    if (trackEl) {
+      const catKey = trackEl.getAttribute("data-ed-track");
+      if (wrapupDraftState.awards[catKey]) {
+        wrapupDraftState.awards[catKey].track_title = trackEl.value;
+      }
+    }
+  });
+
+  wrapupStatusDraftBtn?.addEventListener("click", () => {
+    if (!wrapupDraftState) return;
+    wrapupDraftState.status = "draft";
+    syncWrapupEditorStatusUI();
+  });
+
+  wrapupStatusPublishedBtn?.addEventListener("click", () => {
+    if (!wrapupDraftState) return;
+    wrapupDraftState.status = "published";
+    syncWrapupEditorStatusUI();
+  });
+
+  wrapupArticleSlugInput?.addEventListener("input", () => {
+    if (!wrapupDraftState) return;
+    wrapupDraftState.article_slug = wrapupArticleSlugInput.value.trim();
+    syncWrapupEditorStatusUI();
+  });
+
+  wrapupAutoFillBtn?.addEventListener("click", () => {
+    if (!wrapupDraftState || !WrapupCore) return;
+    WrapupCore.WRAPUP_CATEGORIES.forEach((cat) => {
+      if (wrapupDraftState.awards[cat.key]) return; // keep already-picked categories untouched
+      const top = (wrapupDraftState.suggestions[cat.key] || [])[0];
+      if (top && top.candidate) {
+        wrapupDraftState.awards[cat.key] = candidateToAwardPayload(top.candidate, {
+          trackTitle: top.trackTitle || "",
+          note: ""
+        });
+      }
+    });
+    renderWrapupEditorCards();
+  });
+
+  wrapupClearAllBtn?.addEventListener("click", () => {
+    if (!wrapupDraftState) return;
+    wrapupDraftState.awards = {};
+    renderWrapupEditorCards();
+  });
+
+  wrapupGenerateArticleBtn?.addEventListener("click", handleGenerateWrapupArticle);
+
+  saveWrapupModalBtn?.addEventListener("click", async () => {
+    if (!wrapupDraftState) return;
+    const origHtml = saveWrapupModalBtn.innerHTML;
+    saveWrapupModalBtn.disabled = true;
+    saveWrapupModalBtn.innerHTML = `<span class="w7-spinner" style="width:13px;height:13px;"></span> Saving...`;
+    try {
+      await persistWrapupRecord(wrapupDraftState);
+      closeWrapupEditorModal();
+    } catch (err) {
+      console.error("Failed to save monthly wrap-up:", err);
+      alert("Could not save wrap-up (make sure sql/033_challenge_wrapups.sql has been run in Supabase): " + (err.message || err));
+    } finally {
+      saveWrapupModalBtn.disabled = false;
+      saveWrapupModalBtn.innerHTML = origHtml;
+    }
+  });
+
+  openWrapupModalBtn?.addEventListener("click", openWrapupEditorModal);
+
+  wrapupQuickPublishBtn?.addEventListener("click", async () => {
+    if (!isAdmin) return;
+    const rec = getActiveWrapupRecord();
+    if (!rec) return;
+    wrapupQuickPublishBtn.disabled = true;
+    try {
+      await persistWrapupRecord({
+        ...rec,
+        status: rec.status === "published" ? "draft" : "published"
+      });
+    } catch (err) {
+      console.error("Failed to toggle wrap-up visibility:", err);
+      alert("Could not update wrap-up status: " + (err.message || err));
+    } finally {
+      wrapupQuickPublishBtn.disabled = false;
+    }
+  });
+
+  closeWrapupModalBtn?.addEventListener("click", closeWrapupEditorModal);
+  cancelWrapupModalBtn?.addEventListener("click", closeWrapupEditorModal);
+  wrapupModal?.addEventListener("click", (e) => {
+    if (e.target === wrapupModal) closeWrapupEditorModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && wrapupModal && wrapupModal.style.display === "flex") {
+      closeWrapupEditorModal();
     }
   });
 

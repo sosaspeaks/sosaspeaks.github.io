@@ -80,39 +80,66 @@
     return _placeholderImg;
   }
 
+  function isLocalOrigin() {
+    try {
+      const h = window.location.hostname || "";
+      return window.location.protocol === "file:" || h === "localhost" || h === "127.0.0.1" || h === "::1";
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function loadCoverSafe(rawUrl) {
-    let url = String(rawUrl || "").trim();
-    if (!url) return getPlaceholderImg();
-    if (url.startsWith("../assets/")) url = url.replace(/^\.\.\//, "");
+    const shared = window.SosaShared || {};
+    let clean = String(rawUrl || "").trim();
+    if (!clean) return getPlaceholderImg();
+    if (typeof shared.normalizeLegacyStorageUrl === "function") {
+      clean = shared.normalizeLegacyStorageUrl(clean);
+    }
+    if (clean.startsWith("../assets/")) clean = clean.replace(/^\.\.\//, "");
 
-    if (_coverCache.has(url)) return _coverCache.get(url);
+    const thumb = typeof shared.getCoverThumbUrl === "function" ? shared.getCoverThumbUrl(clean) : clean;
+    const candidates = [thumb, clean].filter((u, i, arr) => u && arr.indexOf(u) === i);
+    const cacheKey = candidates[0];
+    if (_coverCache.has(cacheKey)) return _coverCache.get(cacheKey);
 
+    const localDev = isLocalOrigin();
+    const isSameOriginRelative = !/^https?:\/\//i.test(clean);
     const promise = (async () => {
-      // Primary: CORS fetch -> ObjectURL uses the browser HTTP cache (with 1-year immutable R2 headers)
-      try {
-        const res = await fetch(url, { mode: "cors", cache: "default" });
-        if (res.ok) {
-          const blob = await res.blob();
-          const objUrl = URL.createObjectURL(blob);
+      if (!localDev || isSameOriginRelative) {
+        // Production (CORS-enabled R2) & same-origin assets: CORS fetch -> ObjectURL uses 1-year immutable HTTP cache
+        for (const url of candidates) {
           try {
-            const img = await loadSingleImage(objUrl, false);
-            return img;
-          } finally {
-            setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
-          }
-        }
-      } catch (_) {}
+            const res = await fetch(url, { mode: "cors", cache: "default" });
+            if (res.ok) {
+              const blob = await res.blob();
+              const objUrl = URL.createObjectURL(blob);
+              try {
+                const img = await loadSingleImage(objUrl, false);
+                return img;
+              } finally {
+                setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+              }
+            }
+          } catch (_) {}
 
-      // Secondary: direct anonymous CORS <img> load
-      try {
-        return await loadSingleImage(url, true);
-      } catch (_) {
-        // Fallback to local placeholder so canvas never becomes CORS-tainted
-        return getPlaceholderImg();
+          try {
+            return await loadSingleImage(url, true);
+          } catch (_) {}
+        }
+      } else {
+        // Local dev (Live Server): R2 omits ACAO for 127.0.0.1/localhost, so load via warm non-CORS <img> directly
+        for (const url of candidates) {
+          try {
+            return await loadSingleImage(url, false);
+          } catch (_) {}
+        }
       }
+
+      return getPlaceholderImg();
     })();
 
-    _coverCache.set(url, promise);
+    _coverCache.set(cacheKey, promise);
     return promise;
   }
 
@@ -1872,8 +1899,8 @@
 
     const images = new Map();
     for (const item of allItems) {
-      if (item.cover && _coverCache.has(item.cover)) {
-        images.set(item.cover, await _coverCache.get(item.cover));
+      if (item.cover) {
+        images.set(item.cover, await loadCoverSafe(item.cover));
       }
     }
 

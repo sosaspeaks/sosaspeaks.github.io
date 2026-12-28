@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
-  <link rel="stylesheet" href="assets/css/challenge.css?v=20261223c">
+  <link rel="stylesheet" href="assets/css/challenge.css?v=20261225e">
   <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
   <link rel="stylesheet" href="assets/css/miniplayer.css?v=20261129d">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261220a">
@@ -181,6 +181,9 @@
           <i class='bx bx-disc' style="margin-right: 4px; vertical-align: middle;"></i>
           SosaSpins Challenge Explorer
         </div>
+        <span id="wrapupTitleDraftBadge" class="wrapup-title-draft-badge" style="display: none;" title="Wrap-Up is saved as Draft and hidden from public visitors">
+          <i class='bx bx-hide'></i> Wrap-Up Draft (Admin Only)
+        </span>
       </div>
 
       <!-- Attached Vista Command Bar / Controls Bar -->
@@ -192,6 +195,9 @@
             </button>
             <button type="button" id="coverFlowViewBtn" class="filter-item" aria-pressed="false" title="iPod Cover Flow">
               <i class='bx bx-carousel'></i> <span class="cmd-text-full">Cover Flow</span><span class="cmd-text-short">Flow</span>
+            </button>
+            <button type="button" id="wrapupViewBtn" class="filter-item" aria-pressed="false" title="Monthly Wrap-Up Superlatives">
+              <i class='bx bxs-trophy'></i> <span class="cmd-text-full">Wrap-Up</span><span class="cmd-text-short">Awards</span><span id="wrapupTabDot" class="wrapup-tab-dot" style="display: none;" aria-hidden="true"></span>
             </button>
           </div>
           <button type="button" id="gridSizeBtn" class="aero-command-btn" title="Cycle grid layout size">
@@ -253,6 +259,12 @@
           </button>
         </div>
         <div class="command-group-right">
+          <button type="button" id="wrapupQuickPublishBtn" class="aero-command-btn wrapup-publish-toggle-btn admin-only" style="display: none;" title="Toggle Wrap-Up Draft / Published visibility">
+            <i class='bx bx-globe'></i> <span class="cmd-text-full" id="wrapupQuickPublishLabel">Publish Wrap-Up</span><span class="cmd-text-short">Publish</span>
+          </button>
+          <button type="button" id="openWrapupModalBtn" class="aero-command-btn add-emerald-btn admin-only" style="display: none;" title="Curate Monthly Wrap-Up Superlatives">
+            <i class='bx bx-edit-alt'></i> <span class="cmd-text-full">Curate Awards</span><span class="cmd-text-short">Curate</span>
+          </button>
           <button type="button" id="openAddModalBtn" class="aero-command-btn add-emerald-btn admin-only" style="display: none;">
             <i class='bx bx-plus'></i> <span class="cmd-text-full">Add Album</span><span class="cmd-text-short">Add</span>
           </button>
@@ -380,6 +392,9 @@
             <span class="cf-position-readout" id="cfPositionReadout">0 / 0</span>
           </div>
         </div>
+
+        <!-- Monthly Wrap-Up Superlatives View (Concept B1) -->
+        <section id="wrapupWrapper" class="wrapup-stage" style="display: none;" aria-label="Monthly Wrap-Up Superlatives"></section>
       </div>
 
       <!-- Window Status Bar Footer -->
@@ -831,6 +846,70 @@
         </div>
     </footer>
 
+  <!-- ADMIN CURATE MONTHLY WRAP-UP MODAL: Opaque Windows 7 Aero Glass Window -->
+  <div id="wrapupModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window w7-modal-window wrapup-editor-window" role="dialog" aria-modal="true" aria-labelledby="wrapupModalTitle">
+      <div class="title-bar">
+        <div class="title-bar-text" id="wrapupModalTitle">
+          <i class='bx bxs-trophy' style="color: #d97706; margin-right: 4px;"></i>
+          <span>Curate Monthly Wrap-Up</span>
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeWrapupModalBtn" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+      <div class="window-body wrapup-editor-body">
+        <div class="wrapup-editor-toolbar">
+          <div class="wrapup-editor-tb-left">
+            <span id="wrapupEditorPoolInfo" class="wrapup-editor-pool-info">Loading eligible spins...</span>
+            <div class="wrapup-status-segment" role="group" aria-label="Wrap-Up visibility">
+              <button type="button" id="wrapupStatusDraftBtn" class="wrapup-seg-btn is-active" data-wrapup-status="draft" aria-pressed="true">
+                <i class='bx bx-hide'></i> Draft
+              </button>
+              <button type="button" id="wrapupStatusPublishedBtn" class="wrapup-seg-btn" data-wrapup-status="published" aria-pressed="false">
+                <i class='bx bx-globe'></i> Published
+              </button>
+            </div>
+          </div>
+          <div class="wrapup-editor-tb-actions">
+            <button type="button" id="wrapupAutoFillBtn" class="aero-command-btn crates-strip-amber-btn" title="Auto-fill empty categories with top data-backed suggestions">
+              <i class='bx bxs-magic-wand'></i> Auto-Fill Suggested
+            </button>
+            <button type="button" id="wrapupGenerateArticleBtn" class="aero-command-btn wrapup-article-btn" title="Create a draft Wrap-Up Essay in Studio with embedded awards">
+              <i class='bx bx-book-open'></i> <span id="wrapupGenerateArticleLabel">Create Wrap-Up Essay</span>
+            </button>
+            <button type="button" id="wrapupClearAllBtn" class="aero-command-btn" title="Clear all picks for this month">
+              Clear All
+            </button>
+          </div>
+        </div>
+
+        <div id="wrapupArticleLinkRow" class="wrapup-editor-article-row" style="display: none;">
+          <span class="wrapup-article-link-label"><i class='bx bx-link-alt'></i> Linked Essay Slug:</span>
+          <input type="text" id="wrapupArticleSlugInput" class="sosa-search-input wrapup-article-slug-input" placeholder="e.g. november-2026-listening-wrap-up" autocomplete="off">
+          <a id="wrapupOpenStudioLink" href="/studio" target="_blank" rel="noopener" class="aero-command-btn">
+            <i class='bx bx-edit'></i> Open in Studio
+          </a>
+          <a id="wrapupOpenArticleLink" href="/article" target="_blank" rel="noopener" class="aero-command-btn">
+            <i class='bx bx-link-external'></i> View Article
+          </a>
+        </div>
+
+        <div id="wrapupEditorGrid" class="wrapup-editor-grid"></div>
+
+        <div class="wrapup-editor-footer">
+          <span id="wrapupEditorFooterMeta" class="wrapup-editor-footer-meta">0 / 10 categories filled · Empty categories stay hidden publicly</span>
+          <div class="wrapup-editor-footer-btns">
+            <button type="button" id="cancelWrapupModalBtn" class="aero-command-btn">Cancel</button>
+            <button type="button" id="saveWrapupModalBtn" class="aero-command-btn add-emerald-btn">
+              <i class='bx bx-check'></i> Save Wrap-Up
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Linked Spin Detail Aero Modal for Spun 7" Singles -->
   <div id="challengeCrateSpinModal" class="sosa-modal-backdrop" style="display: none;">
     <div class="window glass w7-modal-window challenge-detail-window challenge-crate-spin-window" role="dialog" aria-modal="true" aria-labelledby="challengeCrateSpinTitle">
@@ -969,7 +1048,8 @@
 <script src="assets/js/aero-select.js?v=20261219a" defer></script>
   <script src="assets/js/miniplayer.js?v=20261208a"></script>
   <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-  <script src="assets/js/challenge.js?v=20261225a"></script>
+  <script src="assets/js/challenge-wrapups-core.js?v=20261225d" defer></script>
+  <script src="assets/js/challenge.js?v=20261228a"></script>
   <script src="assets/js/miniplayer-drag.js?v=20261123a" defer></script>
   <script src="assets/js/dock.js?v=20261219a"></script>
   <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
