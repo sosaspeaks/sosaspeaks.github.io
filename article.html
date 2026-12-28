@@ -17,6 +17,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Loading Essay — SosaSpeaks</title>
     <meta name="description" content="“How it is we have so much information, but know so little?”">
+    <script>
+      (function () {
+        var slug = (new URLSearchParams(window.location.search).get("slug") || "").trim();
+        if (slug) {
+          var link = document.createElement("link");
+          link.rel = "canonical";
+          link.href = "https://sosaspeaks.org/article?slug=" + encodeURIComponent(slug);
+          document.head.appendChild(link);
+        } else {
+          var robots = document.createElement("meta");
+          robots.name = "robots";
+          robots.content = "noindex, follow";
+          document.head.appendChild(robots);
+        }
+      })();
+    </script>
     <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/images/homepics/apple-touch-icon.png?v=20260527" />
     <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
@@ -253,7 +269,7 @@
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/sosa-shared.js?v=20261223a"></script>
     <script src="assets/js/challenge-wrapups-core.js?v=20261225d"></script>
-    <script src="assets/js/article-reader.js?v=20261225d"></script>
+    <script src="assets/js/article-reader.js?v=20261228a"></script>
     <script src="assets/js/main.js?v=20261220a"></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>

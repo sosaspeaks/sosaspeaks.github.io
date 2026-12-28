@@ -375,8 +375,38 @@
     return `<span class="review-rating">${stars}</span>`;
   }
 
+  function setCanonicalUrl(href) {
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!href) {
+      if (link) link.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "canonical";
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }
+
+  function setRobotsMeta(content) {
+    let meta = document.querySelector('meta[name="robots"]');
+    if (!content) {
+      if (meta) meta.remove();
+      return;
+    }
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "robots";
+      document.head.appendChild(meta);
+    }
+    meta.content = content;
+  }
+
   function showErrorWindow({ title, heading, message, isAdmin = false, slug = "" }) {
     document.title = `${heading} — SosaSpeaks`;
+    setCanonicalUrl(null);
+    setRobotsMeta("noindex, nofollow");
     if (statusTitleText) statusTitleText.textContent = title || "SosaSpeaks Archive — Error";
     if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/close.png";
     if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/close.png";
@@ -1056,8 +1086,18 @@
     }
 
     const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc && article.subtitle) {
-      metaDesc.setAttribute("content", article.subtitle);
+    const descCandidate = (article.subtitle || article.excerpt || "").trim();
+    if (metaDesc && descCandidate) {
+      metaDesc.setAttribute("content", descCandidate);
+    }
+
+    const isPrivateOrDraft = !!article.unlisted || article.published === false || !!unlockedViaPasscode;
+    if (isPrivateOrDraft) {
+      setCanonicalUrl(null);
+      setRobotsMeta("noindex, nofollow");
+    } else if (article.slug) {
+      setCanonicalUrl(`https://sosaspeaks.org/article?slug=${encodeURIComponent(article.slug)}`);
+      setRobotsMeta(null);
     }
 
     // Show admin or unlisted preview banner
@@ -1811,6 +1851,8 @@
 
   function showUnlistedPasscodeGate(targetSlug) {
     document.title = "Protected Essay — SosaSpeaks";
+    setCanonicalUrl(null);
+    setRobotsMeta("noindex, nofollow");
     if (statusTitleText) statusTitleText.textContent = "Windows Security — Protected Unlisted Draft";
     if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/lock_closed.png";
     if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/lock_closed.png";
