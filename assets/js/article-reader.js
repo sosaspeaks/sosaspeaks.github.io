@@ -376,6 +376,10 @@
   }
 
   function setCanonicalUrl(href) {
+    if (window.SosaSEO) {
+      window.SosaSEO.setCanonicalLink(document, href);
+      return;
+    }
     let link = document.querySelector('link[rel="canonical"]');
     if (!href) {
       if (link) link.remove();
@@ -390,6 +394,10 @@
   }
 
   function setRobotsMeta(content) {
+    if (window.SosaSEO) {
+      window.SosaSEO.upsertMetaTag(document, "name", "robots", content);
+      return;
+    }
     let meta = document.querySelector('meta[name="robots"]');
     if (!content) {
       if (meta) meta.remove();
@@ -403,10 +411,20 @@
     meta.content = content;
   }
 
+  function clearArticleStructuredData() {
+    if (window.SosaSEO) {
+      window.SosaSEO.setJsonLdScript(document, "sosaArticleJsonLd", null);
+      return;
+    }
+    const el = document.getElementById("sosaArticleJsonLd");
+    if (el) el.remove();
+  }
+
   function showErrorWindow({ title, heading, message, isAdmin = false, slug = "" }) {
     document.title = `${heading} — SosaSpeaks`;
     setCanonicalUrl(null);
     setRobotsMeta("noindex, nofollow");
+    clearArticleStructuredData();
     if (statusTitleText) statusTitleText.textContent = title || "SosaSpeaks Archive — Error";
     if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/close.png";
     if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/close.png";
@@ -1085,8 +1103,12 @@
       document.title = `${plainTitle} — SosaSpeaks`;
     }
 
+    const seo = window.SosaSEO;
+    const rawDesc = article.subtitle || article.excerpt || "";
+    const descCandidate = seo
+      ? seo.truncateDescription(rawDesc, 160)
+      : stripHtml(rawDesc).trim().slice(0, 160);
     const metaDesc = document.querySelector('meta[name="description"]');
-    const descCandidate = (article.subtitle || article.excerpt || "").trim();
     if (metaDesc && descCandidate) {
       metaDesc.setAttribute("content", descCandidate);
     }
@@ -1095,9 +1117,38 @@
     if (isPrivateOrDraft) {
       setCanonicalUrl(null);
       setRobotsMeta("noindex, nofollow");
+      clearArticleStructuredData();
     } else if (article.slug) {
-      setCanonicalUrl(`https://sosaspeaks.org/article?slug=${encodeURIComponent(article.slug)}`);
+      const canonicalHref = seo
+        ? seo.canonicalUrl(`/article?slug=${encodeURIComponent(article.slug)}`)
+        : `https://sosaspeaks.org/article?slug=${encodeURIComponent(article.slug)}`;
+      setCanonicalUrl(canonicalHref);
       setRobotsMeta(null);
+      if (seo) {
+        const heroImg = article.hero_image_url ? normalizeAssetPath(article.hero_image_url) : "";
+        seo.applySocialMeta(document, {
+          type: "article",
+          title: document.title,
+          description: descCandidate || "Long-form essays and music studies published on SosaSpeaks.",
+          url: canonicalHref,
+          image: heroImg
+        });
+        const postLd = seo.blogPostingJsonLd(
+          Object.assign({}, article, { hero_image_url: heroImg }),
+          canonicalHref
+        );
+        const crumbLd = seo.breadcrumbListJsonLd([
+          { name: "Home", url: "/" },
+          { name: plainTitle || "Essay", url: canonicalHref }
+        ]);
+        seo.setJsonLdScript(document, "sosaArticleJsonLd", {
+          "@context": "https://schema.org",
+          "@graph": [
+            Object.assign({}, postLd, { "@context": undefined }),
+            Object.assign({}, crumbLd, { "@context": undefined })
+          ]
+        });
+      }
     }
 
     // Show admin or unlisted preview banner
@@ -1853,6 +1904,7 @@
     document.title = "Protected Essay — SosaSpeaks";
     setCanonicalUrl(null);
     setRobotsMeta("noindex, nofollow");
+    clearArticleStructuredData();
     if (statusTitleText) statusTitleText.textContent = "Windows Security — Protected Unlisted Draft";
     if (statusTitleIcon) statusTitleIcon.src = "assets/icons/aero/lock_closed.png";
     if (statusHeroIcon) statusHeroIcon.src = "assets/icons/aero/lock_closed.png";
