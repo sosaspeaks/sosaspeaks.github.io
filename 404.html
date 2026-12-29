@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<!--
+                                           _
+                                          | |
+  ___  ___  ___  __ _ ___ _ __   ___  __ _| | _____
+ / __|/ _ \/ __|/ _` / __| '_ \ / _ \/ _` | |/ / __|
+ \__ \ (_) \__ \ (_| \__ \ |_) |  __/ (_| |   <\__ \
+ |___/\___/|___/\__,_|___/ .__/ \___|\__,_|_|\_\___/
+                         | |
+                         |_|
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 — Page Not Found — SosaSpeaks</title>
+  <meta name="description" content="The requested page could not be found in the SosaSpeaks & SosaSpins archive.">
+  <meta name="robots" content="noindex, follow">
+  <link rel="alternate" type="application/rss+xml" title="SosaSpeaks RSS Feed" href="https://sosaspeaks.org/feed.xml">
+  <link rel="icon" type="image/png" href="/assets/images/homepics/Sosa-Icon-V3.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/homepics/apple-touch-icon.png?v=20260527" />
+  <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
+  <link rel="manifest" href="/assets/images/homepics/site.webmanifest?v=20260527" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/assets/css/aero-tokens.css?v=20261225a">
+  <script src="/assets/js/clean-urls.js?v=20261219a"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+    }
+
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #052e23;
+      background:
+        radial-gradient(circle at 18% 16%, rgba(52, 211, 153, 0.25), transparent 54%),
+        radial-gradient(circle at 84% 82%, rgba(56, 189, 248, 0.22), transparent 54%),
+        linear-gradient(180deg, #eaf6f1 0%, #dbeee7 100%);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    body.dark-mode {
+      color: #ecfdf5;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(16, 185, 129, 0.20), transparent 54%),
+        radial-gradient(circle at 82% 80%, rgba(14, 165, 233, 0.18), transparent 54%),
+        linear-gradient(180deg, #071915 0%, #0b241f 100%);
+    }
+
+    .nf-topbar {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 22px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .nf-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .nf-brand img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+    }
+
+    .nf-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-family: "Noto Sans Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #065f46;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(236, 250, 244, 0.9) 100%);
+      border: 1px solid rgba(6, 95, 70, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 6px rgba(6, 78, 59, 0.08);
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+
+    .nf-theme-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(5, 150, 105, 0.45);
+    }
+
+    body.dark-mode .nf-theme-btn {
+      color: #a7f3d0;
+      background: linear-gradient(180deg, rgba(22, 58, 50, 0.9) 0%, rgba(12, 34, 29, 0.92) 100%);
+      border-color: rgba(52, 211, 153, 0.28);
+      box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.14), 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .nf-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 20px 36px;
+    }
+
+    .nf-window {
+      width: 100%;
+      max-width: 620px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(250, 254, 252, 0.94);
+      border: 1.5px solid rgba(255, 255, 255, 0.94);
+      box-shadow:
+        0 22px 48px rgba(6, 56, 44, 0.18),
+        0 0 0 1px rgba(6, 95, 70, 0.2);
+    }
+
+    body.dark-mode .nf-window {
+      background: rgba(12, 33, 29, 0.94);
+      border-color: rgba(110, 231, 183, 0.24);
+      box-shadow:
+        0 24px 54px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(16, 185, 129, 0.18);
+    }
+
+    .nf-titlebar {
+      min-height: 42px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.95) 0%,
+        rgba(212, 243, 231, 0.86) 50%,
+        rgba(178, 232, 212, 0.80) 51%,
+        rgba(224, 248, 239, 0.92) 100%
+      );
+      border-bottom: 1px solid rgba(6, 95, 70, 0.18);
+      color: #064e3b;
+    }
+
+    body.dark-mode .nf-titlebar {
+      background: linear-gradient(
+        180deg,
+        rgba(28, 74, 64, 0.92) 0%,
+        rgba(15, 48, 41, 0.94) 50%,
+        rgba(10, 35, 30, 0.96) 51%,
+        rgba(18, 54, 46, 0.94) 100%
+      );
+      border-bottom-color: rgba(52, 211, 153, 0.22);
+      color: #d1fae5;
+    }
+
+    .nf-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 0;
+    }
+
+    .nf-title-left img {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .nf-win-controls {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .nf-win-controls span {
+      width: 24px;
+      height: 19px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.28);
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      user-select: none;
+    }
+
+    .nf-win-controls .is-close {
+      width: 36px;
+      background: linear-gradient(180deg, #f89b8d 0%, #d94132 50%, #c12b1d 51%, #e26455 100%);
+      color: #ffffff;
+      border-color: rgba(120, 20, 14, 0.42);
+    }
+
+    .nf-address-bar {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: "Noto Sans Mono", monospace;
+      font-size: 12px;
+      background: #eef7f3;
+      border-bottom: 1px solid rgba(6, 95, 70, 0.12);
+      color: #0f5132;
+    }
+
+    body.dark-mode .nf-address-bar {
+      background: #0a1f1b;
+      border-bottom-color: rgba(52, 211, 153, 0.14);
+      color: #a7f3d0;
+    }
+
+    .nf-address-label {
+      font-weight: 600;
+      opacity: 0.8;
+      flex-shrink: 0;
+    }
+
+    .nf-address-pill {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #ffffff;
+      border: 1px solid rgba(6, 95, 70, 0.2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    body.dark-mode .nf-address-pill {
+      background: rgba(7, 22, 19, 0.92);
+      border-color: rgba(52, 211, 153, 0.25);
+    }
+
+    .nf-bad-path {
+      color: #dc2626;
+      font-weight: 700;
+    }
+
+    body.dark-mode .nf-bad-path {
+      color: #f87171;
+    }
+
+    .nf-body {
+      padding: 26px 26px 24px;
+    }
+
+    .nf-hero {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .nf-hero-icon {
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14));
+    }
+
+    .nf-kicker {
+      font-family: "Noto Sans Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #047857;
+      margin-bottom: 4px;
+    }
+
+    body.dark-mode .nf-kicker {
+      color: #34d399;
+    }
+
+    .nf-heading {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
+      color: #052e23;
+      margin-bottom: 7px;
+    }
+
+    body.dark-mode .nf-heading {
+      color: #ecfdf5;
+    }
+
+    .nf-sub {
+      font-family: "Newsreader", Georgia, serif;
+      font-style: italic;
+      font-size: 1.05rem;
+      line-height: 1.48;
+      color: #335c50;
+    }
+
+    body.dark-mode .nf-sub {
+      color: #a7f3d0;
+      opacity: 0.9;
+    }
+
+    .nf-grid-label {
+      font-family: "Noto Sans Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #476c61;
+      margin-bottom: 10px;
+    }
+
+    body.dark-mode .nf-grid-label {
+      color: #6ee7b7;
+      opacity: 0.82;
+    }
+
+    .nf-dest-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .nf-dest {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-decoration: none;
+      color: #063b2d;
+      background: linear-gradient(180deg, #ffffff 0%, #f1faf6 100%);
+      border: 1px solid rgba(6, 95, 70, 0.17);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 3px rgba(6, 78, 59, 0.06);
+      transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .nf-dest:hover,
+    .nf-dest:focus-visible {
+      transform: translateY(-1px);
+      border-color: rgba(5, 150, 105, 0.48);
+      box-shadow: 0 6px 14px rgba(5, 150, 105, 0.12);
+      outline: none;
+    }
+
+    body.dark-mode .nf-dest {
+      color: #ecfdf5;
+      background: linear-gradient(180deg, rgba(22, 58, 50, 0.72) 0%, rgba(13, 38, 32, 0.88) 100%);
+      border-color: rgba(52, 211, 153, 0.22);
+      box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.12);
+    }
+
+    body.dark-mode .nf-dest:hover,
+    body.dark-mode .nf-dest:focus-visible {
+      border-color: rgba(52, 211, 153, 0.55);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+    }
+
+    .nf-dest img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .nf-dest-text {
+      min-width: 0;
+    }
+
+    .nf-dest-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .nf-dest-path {
+      font-family: "Noto Sans Mono", monospace;
+      font-size: 10.5px;
+      opacity: 0.68;
+      margin-top: 2px;
+    }
+
+    .nf-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(6, 95, 70, 0.12);
+    }
+
+    body.dark-mode .nf-actions {
+      border-top-color: rgba(52, 211, 153, 0.16);
+    }
+
+    .nf-btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      color: #065f46;
+      background: #ffffff;
+      border: 1px solid rgba(6, 95, 70, 0.24);
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+
+    .nf-btn-ghost:hover {
+      transform: translateY(-1px);
+      border-color: rgba(5, 150, 105, 0.45);
+    }
+
+    body.dark-mode .nf-btn-ghost {
+      color: #a7f3d0;
+      background: rgba(16, 44, 38, 0.85);
+      border-color: rgba(52, 211, 153, 0.28);
+    }
+
+    .nf-btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+      text-decoration: none;
+      background: linear-gradient(180deg, #34d399 0%, #059669 50%, #047857 51%, #10b981 100%);
+      border: 1px solid rgba(4, 120, 87, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(5, 150, 105, 0.28);
+      transition: transform 0.14s ease, filter 0.15s ease;
+    }
+
+    .nf-btn-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .nf-footer {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 22px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 18px;
+      font-family: "Noto Sans Mono", monospace;
+      font-size: 11.5px;
+      color: rgba(6, 78, 59, 0.72);
+    }
+
+    body.dark-mode .nf-footer {
+      color: rgba(167, 243, 208, 0.66);
+    }
+
+    .nf-footer a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .nf-footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      .nf-body {
+        padding: 20px 18px 18px;
+      }
+
+      .nf-dest-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .nf-heading {
+        font-size: 1.32rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .nf-hero {
+        gap: 13px;
+      }
+
+      .nf-hero-icon {
+        width: 42px;
+        height: 42px;
+      }
+
+      .nf-address-label {
+        display: none;
+      }
+
+      .nf-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+
+      .nf-btn-ghost,
+      .nf-btn-primary {
+        justify-content: center;
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("darkMode") === "enabled") {
+          document.documentElement.dataset.themeInit = "dark";
+        }
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <script>
+    if (document.documentElement.dataset.themeInit === "dark") {
+      document.body.classList.add("dark-mode");
+    }
+  </script>
+
+  <header class="nf-topbar">
+    <a href="/" class="nf-brand">
+      <img src="/assets/images/homepics/Sosa-Icon-V3.png" alt="">
+      <span>SosaSpeaks</span>
+    </a>
+    <button type="button" class="nf-theme-btn" id="nfThemeToggle" aria-pressed="false">
+      <span id="nfThemeLabel">Dark Mode</span>
+    </button>
+  </header>
+
+  <main class="nf-stage">
+    <section class="nf-window" aria-labelledby="nfHeading">
+      <div class="nf-titlebar">
+        <div class="nf-title-left">
+          <img src="/assets/icons/aero/close.png" alt="">
+          <span>SosaSpeaks Explorer — Error 404</span>
+        </div>
+        <div class="nf-win-controls" aria-hidden="true">
+          <span>−</span>
+          <span>□</span>
+          <span class="is-close">×</span>
+        </div>
+      </div>
+
+      <div class="nf-address-bar" aria-label="Requested URL">
+        <span class="nf-address-label">Address</span>
+        <div class="nf-address-pill" title="Requested path">
+          <span>https://sosaspeaks.org</span><span class="nf-bad-path" id="nfBadPath">/404</span>
+        </div>
+      </div>
+
+      <div class="nf-body">
+        <div class="nf-hero">
+          <img src="/assets/icons/aero/search.png" alt="" class="nf-hero-icon">
+          <div>
+            <div class="nf-kicker">HTTP 404 · Not Found</div>
+            <h1 class="nf-heading" id="nfHeading">This page isn’t in the archive.</h1>
+            <p class="nf-sub">The essay, record, or path you requested may have moved to a clean URL or never existed.</p>
+          </div>
+        </div>
+
+        <div class="nf-grid-label">Jump to an active portal</div>
+        <nav class="nf-dest-grid" aria-label="SosaSpeaks portals">
+          <a class="nf-dest" href="/">
+            <img src="/assets/images/homepics/Sosa-Icon-V3.png" alt="">
+            <div class="nf-dest-text">
+              <div class="nf-dest-name">Essays</div>
+              <div class="nf-dest-path">/</div>
+            </div>
+          </a>
+          <a class="nf-dest" href="/sosaspins">
+            <img src="/assets/icons/aero/music.png" alt="">
+            <div class="nf-dest-text">
+              <div class="nf-dest-name">SosaSpins</div>
+              <div class="nf-dest-path">/sosaspins</div>
+            </div>
+          </a>
+          <a class="nf-dest" href="/challenge">
+            <img src="/assets/icons/aero/challenge.png" alt="">
+            <div class="nf-dest-text">
+              <div class="nf-dest-name">Challenge</div>
+              <div class="nf-dest-path">/challenge</div>
+            </div>
+          </a>
+          <a class="nf-dest" href="/top100">
+            <img src="/assets/icons/aero/top100.png" alt="">
+            <div class="nf-dest-text">
+              <div class="nf-dest-name">Top 100</div>
+              <div class="nf-dest-path">/top100</div>
+            </div>
+          </a>
+          <a class="nf-dest" href="/crates">
+            <img src="/assets/images/homepics/Folder203.png" alt="">
+            <div class="nf-dest-text">
+              <div class="nf-dest-name">7&quot; Crates</div>
+              <div class="nf-dest-path">/crates</div>
+            </div>
+          </a>
+          <a class="nf-dest" href="/about">
+            <img src="/assets/images/homepics/msgsres_1.png" alt="">
+            <div class="nf-dest-text">
+              <div class="nf-dest-name">About</div>
+              <div class="nf-dest-path">/about</div>
+            </div>
+          </a>
+        </nav>
+
+        <div class="nf-actions">
+          <button type="button" class="nf-btn-ghost" id="nfBackBtn">← Go Back</button>
+          <a class="nf-btn-primary" href="/">Return to SosaSpeaks</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="nf-footer">
+    <span>sosaspeaks.org</span>
+    <span>·</span>
+    <a href="/feed.xml">RSS Feed</a>
+    <span>·</span>
+    <a href="/sitemap.xml">Sitemap</a>
+    <span>·</span>
+    <a href="mailto:sosa@sosaspeaks.org">sosa@sosaspeaks.org</a>
+  </footer>
+
+  <script>
+    (function () {
+      var badPathEl = document.getElementById("nfBadPath");
+      if (badPathEl) {
+        var reqPath = (window.location.pathname || "/404") + (window.location.search || "");
+        badPathEl.textContent = reqPath;
+      }
+
+      var toggleBtn = document.getElementById("nfThemeToggle");
+      var toggleLabel = document.getElementById("nfThemeLabel");
+      function syncThemeUi() {
+        var isDark = document.body.classList.contains("dark-mode");
+        if (toggleBtn) toggleBtn.setAttribute("aria-pressed", isDark ? "true" : "false");
+        if (toggleLabel) toggleLabel.textContent = isDark ? "Light Mode" : "Dark Mode";
+      }
+      syncThemeUi();
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+          var nextDark = !document.body.classList.contains("dark-mode");
+          document.body.classList.toggle("dark-mode", nextDark);
+          try {
+            if (nextDark) localStorage.setItem("darkMode", "enabled");
+            else localStorage.removeItem("darkMode");
+          } catch (_) {}
+          syncThemeUi();
+        });
+      }
+
+      var backBtn = document.getElementById("nfBackBtn");
+      if (backBtn) {
+        backBtn.addEventListener("click", function () {
+          if (window.history.length > 1 && document.referrer && document.referrer.indexOf(window.location.origin) === 0) {
+            window.history.back();
+          } else {
+            window.location.href = "/";
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

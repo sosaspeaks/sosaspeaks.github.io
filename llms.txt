@@ -1,0 +1,37 @@
+# SosaSpeaks & SosaSpins
+
+> Independent essays on politics, philosophy, and history alongside SosaSpins — a personal music listening archive, album reviews, and monthly challenges. Created and maintained by Sosa (https://sosaspeaks.org/about).
+
+## Main Portals
+
+- [SosaSpeaks Home & Essay Feed](https://sosaspeaks.org/): Latest published essays on politics, philosophy, history, media, and Sosa Studies album analyses.
+- [SosaSpins Listening Archive](https://sosaspeaks.org/sosaspins): Personal music listening diary, 0-5 half-star album ratings, favorite tracks, 3D Cover Flow, and listening notes.
+- [Monthly Listening Challenge](https://sosaspeaks.org/challenge): 6x6 monthly album listening challenge (36 records per month), recalibration queue, and monthly wrap-up superlatives.
+- [Top 100 Albums & Top 50 Artists](https://sosaspeaks.org/top100): Curated all-time Top 100 Albums and Top 50 Artists rankings with archived editions and rank diffs.
+- [Song of the Day Calendar](https://sosaspeaks.org/sotd): One hand-picked track per day across week, month, and 365-day cover-art calendar views.
+- [7" Crates (45 RPM Singles)](https://sosaspeaks.org/crates): Standalone 7-inch 45 RPM singles organized inside genre record crates with turntable playback.
+- [Genre Hierarchy Atlas](https://sosaspeaks.org/genres): Interactive multi-level RYM genre lineage tree and album dossier browser across spins and challenge records.
+- [Listening Insights & Statistics](https://sosaspeaks.org/stats): Music analytics dashboard covering rating distributions, genre breakdowns, artist orbits, and yearly trends.
+- [About Sosa](https://sosaspeaks.org/about): Author bio, web design portfolio, favorite media shelf, and curated Aero Keyring Webring.
+
+## Published Essays & Sosa Studies
+
+- [A Sosa Study: Tay-K - #MonstersUnderMyBed (2026)](https://sosaspeaks.org/article?slug=tay-k-monstersundermybed-2026) (2026-11-23, by Sosa): This is a Tay-K who spent his entire early adulthood in solitary confinement, locked in a concrete box, all sanctioned by the state.
+- [An Argument For Empiricism](https://sosaspeaks.org/article?slug=empiricism-061226) (2026-06-12, by rawls): "A man begins to have ideas when he first has sensation."
+- [Preface: Becoming Mao](https://sosaspeaks.org/article?slug=prefacemao12032025) (2025-12-03, by Sosa): Coming soon: a SosaSpeaks historical series looking into the myths and memories of the [in]famous Mao Zedong.
+- [Review: Chapter 1 from Pedophilia & Empire: Satan, Sodomy, & The Deep State](https://sosaspeaks.org/article?slug=hagopianreview031325) (2025-03-13, by Sosa): This chapter is as a perfect example of misguided anger in politics, especially regarding conspiratorial hysteria.
+- [Ignorance or Irrationality: Gender Disparities in Mental Health Diagnoses](https://sosaspeaks.org/article?slug=genderdisparities011625) (2025-01-13, by Antoné): "Girls are taught to be perfect, boys are taught to be brave."
+- [From Momentum to Mediocrity: A Campaign That Lost Its Spark](https://sosaspeaks.org/article?slug=kamalacampaign110424) (2024-11-04, by Sosa): "It is time for a new generation of leadership, and I am ready to offer that."
+- [CFC: Netanyahu's Address to Congress](https://sosaspeaks.org/article?slug=bibicongressone081424) (2024-08-19, by Sosa): Contextualizing and Fact-Checking (CFC) Prime Minister of Israel Benjamin Netanyahu's Address to Congress on July 24, 2024.
+- [The State of the 2024 Election](https://sosaspeaks.org/article?slug=2024election072124) (2024-07-21, by Sosa): “Look, I wouldn’t have picked Vice President Trump to be vice president [if] I think she’s not qualified to be president."
+- [The Moral Dilemma of Defying Law for One’s Convictions](https://sosaspeaks.org/article?slug=defyinglaw050124) (2024-05-01, by Sosa, rawls): Protestors vow more civil disobedience.
+- [Research Notes: Women of Soviet Russia](https://sosaspeaks.org/article?slug=researchsovietwomen042824) (2024-04-28, by Sosa): Synthesizing research on the status of women in the Soviet Union. Features research from Mary Buckley and the Russian Review.
+- [The Consequences of American Interventionism](https://sosaspeaks.org/article?slug=americaninterventionism032124) (2024-03-21, by Sosa): "America Is Not The World" - Morrissey, You Are The Quarry
+- [The Absurdity of The Prison Industrial Complex](https://sosaspeaks.org/article?slug=prisonindustrialcomplex030824) (2024-03-08, by Sosa): "Workers of the world, unite! You have nothing to lose but your chains!"
+- [Unveiling Corruption: Whistleblowers and Ethical Governance](https://sosaspeaks.org/article?slug=whistleblowers022924) (2024-02-29, by Sosa): “I want people to see the truth ... because without information you cannot make informed decisions as a public”.
+
+## Discovery & Feeds
+
+- [XML Sitemap](https://sosaspeaks.org/sitemap.xml): Canonical index of public portals and published essays.
+- [RSS 2.0 Feed](https://sosaspeaks.org/feed.xml): Latest published essays and Sosa Studies.
+- [Robots Directives](https://sosaspeaks.org/robots.txt): Search and AI crawler access policy.

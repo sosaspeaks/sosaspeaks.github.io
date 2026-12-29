@@ -158,7 +158,9 @@
       ld.dateModified = article.updated_at;
     }
 
-    if (article && article.category) {
+    if (article && Array.isArray(article.categories) && article.categories.length) {
+      ld.articleSection = article.categories.map((c) => stripMarkup(c)).filter(Boolean).join(", ");
+    } else if (article && article.category) {
       ld.articleSection = stripMarkup(article.category);
     }
 
