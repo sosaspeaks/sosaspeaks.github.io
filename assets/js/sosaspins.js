@@ -12795,13 +12795,42 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
       mcState.capsuleCursor = 0;
     }
 
-    // Mode 2: Current calendar month unplayed challenge_backlog rows
+    // Build spin index matching challenge.js completion rules (excludes pending relisten stubs)
+    const isPendingRelistenStub = (s) =>
+      !!s && (s.relisten_pending === true || (s.relisten === true && (s.rating === null || s.rating === undefined || s.rating === "")));
+    const isCompletedRelistenSpin = (s) =>
+      !!s && s.relisten_pending !== true && (s.relisten === true || s.relisten === "true" || !!s.rating_shift);
+
+    const spinsByAlbumKey = new Map();
+    (allEntries || []).forEach((s) => {
+      if (!s || isPendingRelistenStub(s)) return;
+      const a = String(s.artist || "").trim().toLowerCase();
+      const t = String(s.title || "").trim().toLowerCase();
+      if (!a || !t) return;
+      const k = `${a}::${t}`;
+      let arr = spinsByAlbumKey.get(k);
+      if (!arr) {
+        arr = [];
+        spinsByAlbumKey.set(k, arr);
+      }
+      arr.push(s);
+    });
+
+    // Mode 2: Current calendar month UNPLAYED challenge_backlog rows (mirrors challenge.js isAlbumDone)
     const backlogItems = (backlogTagEntries || []).filter((b) => {
       if (!b || !b.title) return false;
       const m = String(b.month || "").trim().toLowerCase();
       if (m !== curMonthKey) return false;
       if (b.year && Number(b.year) !== curYear) return false;
-      return true;
+      const a = String(b.artist || "").trim().toLowerCase();
+      const t = String(b.title || "").trim().toLowerCase();
+      if (!a || !t) return false;
+      const matchedSpins = spinsByAlbumKey.get(`${a}::${t}`) || [];
+      const isRecal = !!b.relisten_reason || !!b.is_spin_source;
+      const isDone = isRecal
+        ? matchedSpins.some(isCompletedRelistenSpin)
+        : matchedSpins.length > 0;
+      return !isDone;
     });
 
     const sig = backlogItems.map((b) => b.id || `${b.artist}|${b.title}`).join(",");
@@ -12913,7 +12942,10 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
         const pick = data.backlogItems[orderIdx] || data.backlogItems[0];
         const primaryGenre = Array.isArray(pick.genres) && pick.genres.length ? pick.genres[0] : "";
         const pickPosition = (mcState.backlogCursor % total) + 1;
-        promptHtml = `Still unplayed this month: <strong>${esc(pick.title || "Untitled")}.</strong>`;
+        const isRecalPick = !!pick.relisten_reason || !!pick.is_spin_source;
+        promptHtml = isRecalPick
+          ? `Still to revisit this month: <strong>${esc(pick.title || "Untitled")}.</strong>`
+          : `Still unplayed this month: <strong>${esc(pick.title || "Untitled")}.</strong>`;
         const metaBits = [
           pick.artist,
           pick.release_year,
