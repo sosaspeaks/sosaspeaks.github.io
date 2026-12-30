@@ -14,15 +14,48 @@ function safeStorageSet(key, val) {
   } catch (_) {}
 }
 
-// Category Filter (delegated vanilla ES6+ with race-safe debounce timer)
+// Category Filter — M1 Spatial FLIP Reflow + M2 Aero Glass Sheen on Newly Entering Cards
 (() => {
-  const duration = 200;
-  let filterTimer = null;
+  const FLIP_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+  const ENTER_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const EXIT_MS = 140;
+  const FLIP_MS = 260;
+  const ENTER_MS = 240;
+  const ENTER_BASE_DELAY = 35;
+  const ENTER_STAGGER = 35;
+  const MAX_STAGGER_IDX = 5;
+
+  const prefersReducedMotion = () =>
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function clearExitGhosts(postGrid) {
+    postGrid.querySelectorAll(".post-box-exit-ghost").forEach((ghost) => {
+      if (ghost._exitAnim) {
+        try { ghost._exitAnim.cancel(); } catch (_) {}
+      }
+      ghost.remove();
+    });
+  }
+
+  function clearCardAnimation(box) {
+    if (box._filterAnim) {
+      try { box._filterAnim.cancel(); } catch (_) {}
+      box._filterAnim = null;
+    }
+    if (box._sheenTimer) {
+      clearTimeout(box._sheenTimer);
+      box._sheenTimer = null;
+    }
+    box.classList.remove("is-flip-animating", "is-entering-sheen");
+    box.style.removeProperty("--enter-sheen-delay");
+  }
 
   document.addEventListener("click", (e) => {
     const item = e.target.closest(".post-filter .filter-item");
     if (!item) return;
 
+    const wasAlreadyActive = item.classList.contains("active-filter");
     const value = item.getAttribute("data-filter") || "all";
     document.querySelectorAll(".post-filter .filter-item").forEach((el) => {
       el.classList.toggle("active-filter", el === item);
@@ -31,22 +64,142 @@ function safeStorageSet(key, val) {
     const postGrid = document.querySelector(".post");
     if (!postGrid) return;
 
-    if (filterTimer) {
-      clearTimeout(filterTimer);
-      filterTimer = null;
-    }
+    const boxes = Array.from(postGrid.querySelectorAll(".post-box:not(.post-box-exit-ghost)"));
+    if (!boxes.length) return;
 
-    postGrid.classList.add("is-filtering");
-    filterTimer = setTimeout(() => {
-      filterTimer = null;
-      document.querySelectorAll(".post-box").forEach((box) => {
+    // Skip redundant replay if clicking the already-active tab when settled
+    if (wasAlreadyActive && !postGrid.querySelector(".post-box-exit-ghost")) return;
+
+    // Reduced-motion or no WAAPI fallback: instant swap
+    if (prefersReducedMotion() || typeof Element.prototype.animate !== "function") {
+      clearExitGhosts(postGrid);
+      boxes.forEach((box) => {
+        clearCardAnimation(box);
         const shouldShow = value === "all" || box.classList.contains(value);
         box.classList.toggle("is-hidden", !shouldShow);
       });
-      requestAnimationFrame(() => {
-        postGrid.classList.remove("is-filtering");
-      });
-    }, duration);
+      return;
+    }
+
+    // 1. FIRST — capture live visual geometry BEFORE mutating DOM or cancelling in-flight glides
+    clearExitGhosts(postGrid);
+    const gridRectBefore = postGrid.getBoundingClientRect();
+    const firstRects = new Map();
+    const wasVisibleSet = new Set();
+
+    boxes.forEach((box) => {
+      const visible = !box.classList.contains("is-hidden");
+      if (visible) {
+        wasVisibleSet.add(box);
+        firstRects.set(box, box.getBoundingClientRect());
+      }
+    });
+
+    // Cancel any previous in-flight card animations now that live rects are recorded
+    boxes.forEach(clearCardAnimation);
+
+    // 2. LAST — spawn lightweight exit ghosts for outgoing cards, then apply final visibility at t=0
+    const surviving = [];
+    const entering = [];
+
+    boxes.forEach((box) => {
+      const wasVisible = wasVisibleSet.has(box);
+      const shouldShow = value === "all" || box.classList.contains(value);
+
+      if (wasVisible && !shouldShow) {
+        const rect = firstRects.get(box);
+        if (rect && rect.width > 0 && rect.height > 0) {
+          const ghost = box.cloneNode(true);
+          ghost.removeAttribute("id");
+          ghost.classList.remove("is-hidden", "is-flip-animating", "is-entering-sheen");
+          ghost.classList.add("post-box-exit-ghost");
+          ghost.setAttribute("aria-hidden", "true");
+          ghost.setAttribute("inert", "");
+          ghost.style.left = `${rect.left - gridRectBefore.left}px`;
+          ghost.style.top = `${rect.top - gridRectBefore.top}px`;
+          ghost.style.width = `${rect.width}px`;
+          ghost.style.height = `${rect.height}px`;
+          postGrid.appendChild(ghost);
+
+          const exitAnim = ghost.animate(
+            [
+              { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+              { opacity: 0, transform: "translate3d(0, 4px, 0) scale(0.955)" }
+            ],
+            { duration: EXIT_MS, easing: FLIP_EASE, fill: "forwards" }
+          );
+          ghost._exitAnim = exitAnim;
+          const cleanupGhost = () => { ghost.remove(); };
+          exitAnim.onfinish = cleanupGhost;
+          exitAnim.oncancel = cleanupGhost;
+        }
+        box.classList.add("is-hidden");
+      } else if (wasVisible && shouldShow) {
+        box.classList.remove("is-hidden");
+        surviving.push(box);
+      } else if (!wasVisible && shouldShow) {
+        box.classList.remove("is-hidden");
+        entering.push(box);
+      } else {
+        box.classList.add("is-hidden");
+      }
+    });
+
+    // 3. INVERT & PLAY — surviving cards glide smoothly into their new slots without blinking
+    surviving.forEach((box) => {
+      const first = firstRects.get(box);
+      if (!first) return;
+      const last = box.getBoundingClientRect();
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+
+      box.classList.add("is-flip-animating");
+      const anim = box.animate(
+        [
+          { transform: `translate3d(${dx}px, ${dy}px, 0)` },
+          { transform: "translate3d(0, 0, 0)" }
+        ],
+        { duration: FLIP_MS, easing: FLIP_EASE }
+      );
+      box._filterAnim = anim;
+      const done = () => {
+        if (box._filterAnim === anim) box._filterAnim = null;
+        box.classList.remove("is-flip-animating");
+      };
+      anim.onfinish = done;
+      anim.oncancel = done;
+    });
+
+    // 4. ENTER + AERO GLASS SHEEN — newly entering cards rise softly with specular sheen sweep
+    entering.forEach((box, idx) => {
+      const delay = ENTER_BASE_DELAY + Math.min(idx, MAX_STAGGER_IDX) * ENTER_STAGGER;
+      box.classList.add("is-flip-animating", "is-entering-sheen");
+      box.style.setProperty("--enter-sheen-delay", `${delay + 40}ms`);
+
+      const anim = box.animate(
+        [
+          { opacity: 0, transform: "translate3d(0, 12px, 0) scale(0.97)" },
+          { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
+        ],
+        { duration: ENTER_MS, delay, easing: ENTER_EASE, fill: "backwards" }
+      );
+      box._filterAnim = anim;
+
+      const done = () => {
+        if (box._filterAnim === anim) box._filterAnim = null;
+        box.classList.remove("is-flip-animating");
+      };
+      anim.onfinish = done;
+      anim.oncancel = done;
+
+      // Clear sheen class cleanly after specular sweep completes
+      box._sheenTimer = setTimeout(() => {
+        box._sheenTimer = null;
+        box.classList.remove("is-entering-sheen");
+        box.style.removeProperty("--enter-sheen-delay");
+      }, delay + 40 + 440);
+    });
   });
 })();
 
