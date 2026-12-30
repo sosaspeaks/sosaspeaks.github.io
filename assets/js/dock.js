@@ -26,9 +26,7 @@
       activePortal = "sotd";
     } else if (currentPath.includes("stats")) {
       activePortal = "stats";
-    } else if (currentPath.includes("lyrics")) {
-      activePortal = "lyrics";
-    } else if (currentPath.includes("sosacore")) {
+    } else if (currentPath.includes("lyrics") || currentPath.includes("sosacore")) {
       activePortal = "sosacore";
     } else if (currentPath.includes("top100")) {
       activePortal = "top100";

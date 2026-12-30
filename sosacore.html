@@ -16,24 +16,25 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sosa-Core — SosaSpins</title>
-  <meta name="description" content="Sosa-Core — An unranked portrait of the albums that shaped who Sosa is as a person.">
+  <meta name="description" content="Sosa-Core &amp; Lyric Cards — An unranked portrait of the albums and saved lyric lines wired into Sosa's identity.">
   <meta property="og:title" content="Sosa-Core — SosaSpins">
-  <meta property="og:description" content="Cornerstones, liner notes, and sonic touchstones wired into Sosa's identity.">
+  <meta property="og:description" content="Cornerstones, liner notes, sonic touchstones, and exportable lyric cards on SosaSpins.">
   <meta property="og:image" content="https://sosaspeaks.org/assets/images/homepics/Sosa-Icon-V3.png">
   <link rel="icon" type="image/png" href="assets/images/homepics/Sosa-Icon-V3.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/images/homepics/apple-touch-icon.png?v=20260527" />
   <meta name="apple-mobile-web-app-title" content="SosaSpeaks" />
   <link rel="manifest" href="assets/images/homepics/site.webmanifest?v=20260527" />
-  <!-- Preconnects & Fonts -->
+  <!-- Preconnects & Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://gxgfuomkjrhixcjfvhvj.supabase.co" crossorigin>
   <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600;700&family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Space+Grotesk:wght@500;600;700&family=VT323&display=swap">
   <!-- Stylesheets -->
   <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261225a">
   <link rel="stylesheet" href="assets/css/sosaspins.css?v=20261220d">
-  <link rel="stylesheet" href="assets/css/sosacore.css?v=20261226a">
+  <link rel="stylesheet" href="assets/css/lyric-cards.css?v=20261228b">
+  <link rel="stylesheet" href="assets/css/sosacore.css?v=20261228c">
   <link rel="stylesheet" href="assets/css/dock.css?v=20261226a">
   <!-- Boxicons -->
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
@@ -83,76 +84,178 @@
     </div>
   </section>
 
-  <!-- Main Content Window -->
+  <!-- Main Open Foreground 3-Column Sticky Desk (Concept P1 — No Outer Window Box) -->
   <main class="container core-main-container">
     <section class="core-view-container">
-      <div class="window glass w7-window core-window-frame" id="coreWindowFrame">
-        <!-- Title Bar -->
-        <div class="title-bar">
-          <div class="title-bar-text">
-            <i class='bx bxs-heart core-title-heart' aria-hidden="true"></i>
-            <span>Sosa-Core &mdash; Personal Sonic DNA</span>
-          </div>
-          <div class="title-bar-controls"></div>
-        </div>
-
-        <!-- Attached Windows 7 Command & Tag Filter Bar -->
-        <div class="window-command-bar core-command-bar">
-          <div class="core-filter-bar" id="coreTagFilterBar" role="tablist" aria-label="Filter Sosa-Core by tag">
-            <button type="button" class="core-filter-pill active" data-tag="all" aria-pressed="true">
-              <i class='bx bx-grid-alt'></i> All Core
-            </button>
-          </div>
-          <div class="command-group-right core-admin-controls">
-            <button type="button" id="coreManageTagsBtn" class="aero-command-btn admin-only" style="display: none;" title="Manage material tags and descriptions">
-              <i class='bx bx-purchase-tag'></i> Manage Tags
-            </button>
-            <button type="button" id="coreToggleBankBtn" class="aero-command-btn admin-only" style="display: none;" title="Open or tuck away Album Bank">
-              <i class='bx bx-archive-in'></i> <span id="coreToggleBankLabel">Bank</span>
-            </button>
-            <button type="button" id="coreEditModeBtn" class="aero-command-btn admin-only" style="display: none;" title="Edit Sosa-Core grid">
-              <i class='bx bx-edit'></i> Edit Sosa-Core
-            </button>
-            <button type="button" id="coreSaveOrderBtn" class="aero-command-btn save-emerald-btn admin-only" style="display: none;" title="Save Bento Grid order">
-              <i class='bx bx-save'></i> Save Order
-            </button>
-            <button type="button" id="coreCancelEditBtn" class="aero-command-btn admin-only" style="display: none;" title="Cancel unsaved reordering">
-              <i class='bx bx-x'></i> Cancel
-            </button>
-          </div>
-        </div>
-
-        <!-- Active Tag Description Callout Banner -->
-        <div id="coreTagDescriptionBanner" class="core-tag-desc-banner" style="display: none;" aria-live="polite"></div>
-
-        <!-- Window Body -->
-        <div class="window-body core-window-body">
-          <div class="core-hero-header">
-            <h1 class="core-hero-title">SOSA-CORE</h1>
-            <p class="core-hero-manifesto">An unranked portrait of the records wired into who I am &mdash; cornerstones, liner notes, and sonic touchstones.</p>
+      <div class="core-explorer-split" id="coreExplorerSplit">
+        <!-- LEFT STICKY FLOATING RAIL: Framed Tarot + Mode Switcher + Context Filters -->
+        <aside class="core-left-rail" aria-label="Sosa-Core Navigation and Filters">
+          <!-- Framed XII · The Hanged Man Tarot Plaque -->
+          <div class="core-tarot-card">
+            <div class="core-tarot-art-frame">
+              <img
+                src="assets/images/homepics/The-Hanged-Man.png"
+                alt="XII — The Hanged Man Tarot"
+                class="core-tarot-img"
+                decoding="async"
+              >
+            </div>
+            <div class="core-tarot-meta">
+              <span class="core-tarot-arcana">XII &middot; THE HANGED MAN</span>
+              <h1 class="core-tarot-title">Sosa-Core</h1>
+              <p class="core-tarot-motto">Unranked records &amp; lines wired into who I am.</p>
+            </div>
           </div>
 
-          <div id="coreBentoGrid" class="core-bento-grid" aria-live="polite">
-            <div class="portal-skel-wrap" style="grid-column: 1 / -1;" role="status" aria-label="Loading Sosa-Core archive">
-              <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Loading Sosa-Core archive&hellip;</div>
-              <div class="portal-skel-stats-charts" aria-hidden="true">
-                <div class="portal-skel-chart portal-skel-shimmer"></div>
-                <div class="portal-skel-chart portal-skel-shimmer"></div>
+          <!-- Segmented Mode Switcher: Core Albums | Lyric Cards -->
+          <div class="core-mode-switcher" id="coreModeSwitcher" role="tablist" aria-label="Sosa-Core Section">
+            <button type="button" class="core-mode-tab is-active" id="modeTabAlbums" data-view="core" role="tab" aria-selected="true">
+              <i class='bx bx-disc' aria-hidden="true"></i>
+              <span>Core Albums</span>
+              <span class="core-mode-count" id="modeCountAlbums">0</span>
+            </button>
+            <button type="button" class="core-mode-tab" id="modeTabLyrics" data-view="lyrics" role="tab" aria-selected="false">
+              <i class='bx bxs-quote-alt-left' aria-hidden="true"></i>
+              <span>Lyric Cards</span>
+              <span class="core-mode-count" id="modeCountLyrics">0</span>
+            </button>
+          </div>
+
+          <!-- Core Albums Tag Rail -->
+          <div class="core-rail-card" id="coreTagsRailSection">
+            <div class="core-rail-heading">
+              <span>Material Tags</span>
+            </div>
+            <div class="core-rail-tag-list" id="coreTagFilterBar" role="group" aria-label="Filter Sosa-Core by tag"></div>
+          </div>
+
+          <!-- Lyric Cards Filter Rail -->
+          <div class="core-rail-card" id="lyricsFilterRailSection" style="display: none;">
+            <div class="core-rail-heading">
+              <span>Card Theme</span>
+              <button type="button" id="lyricsClearFiltersBtn" class="core-rail-clear-btn" style="display: none;">Reset</button>
+            </div>
+            <div class="core-rail-theme-pills" id="lyricsThemeChips" role="group" aria-label="Filter lyric cards by theme"></div>
+
+            <div class="core-rail-heading" style="margin-top: 10px;">
+              <span>Mood &amp; Nostalgia Tags</span>
+              <div class="core-match-toggle" id="lyricsMatchModeToggle" role="group" aria-label="Tag match mode">
+                <button type="button" class="core-match-btn active" data-mode="or" title="Match ANY selected tag">OR</button>
+                <button type="button" class="core-match-btn" data-mode="and" title="Match ALL selected tags">AND</button>
+              </div>
+            </div>
+            <div class="core-rail-lyric-tags" id="lyricsTagCloud" aria-label="Filter by mood tags"></div>
+          </div>
+        </aside>
+
+        <!-- CENTER FREE-SCROLLING FOREGROUND COLUMN -->
+        <div class="core-center-pane" id="coreCenterPane">
+          <!-- Open Foreground Section Toolbar -->
+          <div class="core-fg-toolbar">
+            <div class="core-fg-heading-wrap">
+              <h2 class="core-fg-heading" id="coreSectionHeading">Core Albums</h2>
+              <span class="core-telemetry-pill" id="coreTelemetryPill">Loading&hellip;</span>
+            </div>
+
+            <div class="core-ribbon-right">
+              <div class="core-ribbon-search">
+                <i class='bx bx-search core-ribbon-search-icon' aria-hidden="true"></i>
+                <input
+                  type="text"
+                  id="coreGlobalSearchInput"
+                  class="sosa-search-input core-ribbon-search-input"
+                  placeholder="Filter albums, artists, notes..."
+                  aria-label="Filter Sosa-Core"
+                >
+                <button type="button" id="coreGlobalSearchClearBtn" class="core-ribbon-search-clear" style="display: none;" aria-label="Clear search">&times;</button>
+              </div>
+
+              <!-- Core Albums Mode Controls -->
+              <div class="core-mode-actions" id="coreAlbumsActions">
+                <button type="button" id="coreManageTagsBtn" class="aero-command-btn admin-only" style="display: none;" title="Manage material tags and descriptions">
+                  <i class='bx bx-purchase-tag'></i> Tags
+                </button>
+                <button type="button" id="coreToggleBankBtn" class="aero-command-btn admin-only" style="display: none;" title="Open or tuck away Album Bank">
+                  <i class='bx bx-archive-in'></i> <span id="coreToggleBankLabel">Bank</span>
+                </button>
+                <button type="button" id="coreEditModeBtn" class="aero-command-btn admin-only" style="display: none;" title="Edit Sosa-Core grid">
+                  <i class='bx bx-edit'></i> Edit Core
+                </button>
+                <button type="button" id="coreSaveOrderBtn" class="aero-command-btn save-emerald-btn admin-only" style="display: none;" title="Save Bento Grid order">
+                  <i class='bx bx-save'></i> Save Order
+                </button>
+                <button type="button" id="coreCancelEditBtn" class="aero-command-btn admin-only" style="display: none;" title="Cancel unsaved reordering">
+                  <i class='bx bx-x'></i> Cancel
+                </button>
+              </div>
+
+              <!-- Lyric Cards Mode Controls -->
+              <div class="core-mode-actions" id="coreLyricsActions" style="display: none;">
+                <div class="aero-sort-dropdown-wrap" style="position: relative; display: inline-block;">
+                  <button type="button" id="lyricsSortBtn" class="aero-command-btn" aria-haspopup="true" aria-expanded="false">
+                    <i class='bx bx-sort-alt-2'></i> <span id="lyricsSortLabel">Newest</span> <i class='bx bx-chevron-down'></i>
+                  </button>
+                  <div class="aero-menu-dropdown lyrics-sort-menu" id="lyricsSortMenu" style="display: none;">
+                    <button type="button" class="aero-menu-item active" data-sort="newest"><i class='bx bx-time'></i> Newest First</button>
+                    <button type="button" class="aero-menu-item" data-sort="oldest"><i class='bx bx-history'></i> Oldest First</button>
+                    <button type="button" class="aero-menu-item" data-sort="artist-asc"><i class='bx bx-user'></i> Artist (A &rarr; Z)</button>
+                    <button type="button" class="aero-menu-item" data-sort="song-asc"><i class='bx bx-music'></i> Song (A &rarr; Z)</button>
+                  </div>
+                </div>
+                <button type="button" id="openNewLyricStudioBtn" class="aero-command-btn save-emerald-btn admin-only" style="display: none;">
+                  <i class='bx bx-plus'></i> New Lyric Card
+                </button>
               </div>
             </div>
           </div>
 
-          <div id="coreEmptyState" class="core-empty-state" style="display: none;">
-            <i class='bx bx-disc core-empty-icon' aria-hidden="true"></i>
-            <p class="core-empty-title">No records here yet.</p>
-            <p class="core-empty-sub" id="coreEmptySubtext">Check back soon, or enter Admin Edit Mode to place albums from your archive.</p>
+          <!-- Core Albums View -->
+          <div id="coreAlbumsView" class="core-pane-view">
+            <div id="coreTagDescriptionBanner" class="core-tag-desc-banner" style="display: none;" aria-live="polite"></div>
+
+            <div id="coreBentoGrid" class="core-bento-grid" aria-live="polite">
+              <div class="portal-skel-wrap" style="grid-column: 1 / -1;" role="status" aria-label="Loading Sosa-Core archive">
+                <div class="portal-skel-caption"><span class="portal-skel-dot" aria-hidden="true"></span>Loading Sosa-Core archive&hellip;</div>
+                <div class="portal-skel-stats-charts" aria-hidden="true">
+                  <div class="portal-skel-chart portal-skel-shimmer"></div>
+                  <div class="portal-skel-chart portal-skel-shimmer"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="coreEmptyState" class="core-empty-state" style="display: none;">
+              <i class='bx bx-disc core-empty-icon' aria-hidden="true"></i>
+              <p class="core-empty-title">No records match right now.</p>
+              <p class="core-empty-sub" id="coreEmptySubtext">Clear your filter or enter Admin Edit Mode to place albums from your archive.</p>
+            </div>
+          </div>
+
+          <!-- Lyric Cards Wall View (Concept G — independent of Sosa-Core albums) -->
+          <div id="coreLyricsView" class="core-pane-view" style="display: none;">
+            <div id="lyricsWallGrid" class="lyrics-wall-grid" aria-live="polite"></div>
+
+            <div id="lyricsEmptyState" class="core-empty-state" style="display: none;">
+              <i class='bx bxs-quote-alt-left core-empty-icon' aria-hidden="true"></i>
+              <p class="core-empty-title">No lyric cards match right now.</p>
+              <p class="core-empty-sub" id="lyricsEmptySubtext">Clear active filters or sign in as admin to compose a new lyric card.</p>
+            </div>
           </div>
         </div>
+
+        <!-- RIGHT STICKY FLOATING INSPECTOR DOSSIER -->
+        <aside class="core-right-inspector" id="coreRightInspector" aria-label="Selected Item Inspector">
+          <div id="coreInspectorContent" class="core-inspector-inner">
+            <div class="core-inspector-empty" aria-hidden="true">
+              <i class='bx bx-disc'></i>
+              <p>Loading dossier&hellip;</p>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
   </main>
 
-  <!-- Floating Bank Edge Tab Handle -->
+  <!-- Floating Bank Edge Tab Handle (Core Edit Mode) -->
   <button type="button" id="coreBankEdgeTab" class="bank-edge-tab admin-only" style="display: none;" title="Open or tuck away Album Bank">
     <i class='bx bxs-chevron-left' id="coreBankEdgeArrow"></i>
     <span id="coreBankEdgeText">Bank</span>
@@ -195,12 +298,12 @@
     <div class="album-bank-list" id="coreBankList"></div>
   </aside>
 
-  <!-- DETAIL MODAL -->
+  <!-- MOBILE / NARROW VIEWPORT DETAIL MODAL (Mirrors Inspector on <= 1120px) -->
   <div id="coreDetailModal" class="sosa-modal-backdrop" style="display: none;">
-    <div class="window glass w7-modal-window top100-detail-window core-detail-window" role="dialog" aria-modal="true" aria-labelledby="coreDetailTitle">
+    <div class="window glass w7-modal-window core-detail-window" role="dialog" aria-modal="true" aria-labelledby="coreDetailTitle">
       <div class="title-bar">
         <div class="title-bar-text" id="coreDetailTitle">
-          <i class='bx bxs-heart' style="color: #10b981;"></i> Album Details
+          <i class='bx bxs-heart' style="color: #10b981;"></i> Details
         </div>
         <div class="title-bar-controls">
           <button type="button" id="closeCoreDetailModal" aria-label="Close" class="is-close"></button>
@@ -210,9 +313,233 @@
     </div>
   </div>
 
+  <!-- ADMIN: LYRIC CARD STUDIO MODAL — MAKER CONCEPT M2 (3-Column Darkroom Workbench) -->
+  <div id="lyricStudioModal" class="sosa-modal-backdrop" style="display: none;">
+    <div class="window glass w7-modal-window m2-studio-window" role="dialog" aria-modal="true" aria-labelledby="lyricStudioHeading">
+      <div class="title-bar">
+        <div class="title-bar-text" id="lyricStudioHeading">
+          <img src="assets/icons/aero/audio.png" alt="" class="w7-title-icon" aria-hidden="true">
+          <span>Lyric Card Studio &mdash; Workbench</span>
+        </div>
+        <div class="title-bar-controls">
+          <button type="button" id="closeLyricStudioModal" aria-label="Close" class="is-close"></button>
+        </div>
+      </div>
+
+      <!-- Mobile / Narrow Viewport Tab Bar (Hidden on desktop > 1024px) -->
+      <div class="m2-mobile-tabs" id="m2MobileTabs" role="tablist" aria-label="Studio Sections">
+        <button type="button" class="m2-mobile-tab is-active" data-m2-tab="content" role="tab" aria-selected="true">1. Content</button>
+        <button type="button" class="m2-mobile-tab" data-m2-tab="preview" role="tab" aria-selected="false">2. Preview</button>
+        <button type="button" class="m2-mobile-tab" data-m2-tab="style" role="tab" aria-selected="false">3. Style &amp; Sizes</button>
+      </div>
+
+      <form id="lyricStudioForm" class="window-body m2-studio-body" autocomplete="off" data-active-tab="content">
+        <input type="hidden" id="studioEditingId">
+        <input type="hidden" id="studioSpinIdInput">
+
+        <!-- COLUMN 1: Track, Optional Spin Prefill, Line-by-Line Lyrics & Mood Tags -->
+        <div class="m2-col m2-col-left" data-m2-pane="content">
+          <div class="m2-field">
+            <div class="m2-label-row">
+              <label for="studioSpinSearchInput" class="m2-label">Prefill from Spin</label>
+              <span id="studioLinkedBadge" class="m2-meta-badge" style="display: none;">Linked</span>
+              <button type="button" id="studioClearSpinBtn" class="m2-inline-link" style="display: none;">Unlink</button>
+            </div>
+            <div class="studio-spin-combo-wrap">
+              <input
+                type="text"
+                id="studioSpinSearchInput"
+                class="w7-input-field m2-input"
+                placeholder="Optional: search logged spins..."
+              >
+              <div id="studioSpinDropdown" class="aero-autocomplete-menu studio-spin-dropdown" style="display: none;"></div>
+            </div>
+          </div>
+
+          <div class="m2-grid-2">
+            <div class="m2-field">
+              <label for="studioSongInput" class="m2-label">Song Title *</label>
+              <input type="text" id="studioSongInput" class="w7-input-field m2-input" required placeholder="Hidden Place">
+            </div>
+            <div class="m2-field">
+              <label for="studioArtistInput" class="m2-label">Artist *</label>
+              <input type="text" id="studioArtistInput" class="w7-input-field m2-input" required placeholder="Björk">
+            </div>
+          </div>
+
+          <div class="m2-grid-album-year">
+            <div class="m2-field">
+              <label for="studioAlbumInput" class="m2-label">Album</label>
+              <input type="text" id="studioAlbumInput" class="w7-input-field m2-input" placeholder="Vespertine">
+            </div>
+            <div class="m2-field">
+              <label for="studioYearInput" class="m2-label">Year</label>
+              <input type="number" id="studioYearInput" class="w7-input-field m2-input" min="1900" max="2100" placeholder="2001">
+            </div>
+          </div>
+
+          <div class="m2-field">
+            <div class="m2-label-row">
+              <label for="studioGenresMetaInput" class="m2-label">Genres / Corner Meta</label>
+              <span id="studioGenresSourceBadge" class="m2-meta-badge" style="display: none;">From Spin</span>
+            </div>
+            <input
+              type="text"
+              id="studioGenresMetaInput"
+              class="w7-input-field m2-input"
+              placeholder="Art Pop · Folktronica"
+            >
+          </div>
+
+          <div class="m2-field">
+            <label for="studioCoverUrlInput" class="m2-label">Cover Art (R2)</label>
+            <div class="m2-cover-row">
+              <img id="studioCoverThumbPreview" src="assets/images/spins/placeholder.png" alt="" class="m2-cover-thumb">
+              <input type="url" id="studioCoverUrlInput" class="w7-input-field m2-input m2-cover-url" placeholder="https://assets.sosaspeaks.org/covers/...">
+              <input type="file" id="studioCoverFileInput" accept="image/*" style="display: none;">
+              <button type="button" id="studioUploadCoverBtn" class="m2-mini-btn" title="Upload image to Cloudflare R2">Upload</button>
+              <button type="button" id="studioMirrorR2Btn" class="m2-mini-btn" title="Mirror external URL to Cloudflare R2">Mirror</button>
+            </div>
+          </div>
+
+          <div class="m2-field m2-lyrics-field">
+            <div class="m2-label-row">
+              <label for="studioLyricsInput" class="m2-label">Lyrics (Line by Line) *</label>
+              <span class="m2-hint-accent" id="studioSpotlightHint">Click dot to dim line</span>
+            </div>
+            <textarea
+              id="studioLyricsInput"
+              class="w7-input-field m2-textarea"
+              rows="4"
+              required
+              placeholder="One line per row&#10;Press Enter for each break"
+            ></textarea>
+            <div id="studioSpotlightLinesList" class="m2-spotlight-lines" aria-label="Per-line Spotlight Controls"></div>
+          </div>
+
+          <div class="m2-field">
+            <label for="studioTagsInput" class="m2-label">Mood &amp; Nostalgia Tags</label>
+            <div class="tag-field-row">
+              <div class="tag-input-box m2-tag-box" id="studioTagsBox">
+                <input type="text" id="studioTagsInput" class="tag-inline-input" placeholder="winter, devotion, late-night...">
+              </div>
+              <div class="aero-autocomplete-menu" id="studioTagsDropdown" style="display: none;"></div>
+              <input type="hidden" id="studioTagsHidden">
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUMN 2: Center Hero Live Canvas + Aspect Toggle + Export/Save Actions -->
+        <div class="m2-col m2-col-center" data-m2-pane="preview">
+          <div class="m2-stage-topbar">
+            <span class="m2-stage-meta" id="studioExportDimLabel">LIVE PREVIEW &middot; 1080 &times; 1350 PX</span>
+            <div class="m2-ratio-toggle" id="studioRatioPills" role="radiogroup" aria-label="Aspect Ratio">
+              <button type="button" class="m2-ratio-btn active" data-ratio="4:5">4:5</button>
+              <button type="button" class="m2-ratio-btn" data-ratio="1:1">1:1</button>
+            </div>
+          </div>
+
+          <div class="m2-canvas-stage">
+            <div id="studioLivePreviewMount" class="m2-preview-mount"></div>
+          </div>
+
+          <div class="m2-stage-actions">
+            <button type="button" id="studioCopyImageBtn" class="aero-command-btn">
+              <i class='bx bx-copy'></i> Copy Image
+            </button>
+            <button type="button" id="studioDownloadPngBtn" class="aero-command-btn">
+              <i class='bx bx-download'></i> Download 3&times; PNG
+            </button>
+            <button type="submit" id="studioSaveBtn" class="aero-command-btn save-emerald-btn">
+              <i class='bx bx-save'></i> Save to Wall
+            </button>
+          </div>
+        </div>
+
+        <!-- COLUMN 3: 9-Theme Swatch Grid + Color Scheme + Font Chooser + Sizing Sliders + Options -->
+        <div class="m2-col m2-col-right" data-m2-pane="style">
+          <!-- Card Theme 3x3 Swatch Grid -->
+          <div class="m2-section">
+            <div class="m2-label-row">
+              <span class="m2-label">Card Theme</span>
+              <span class="m2-meta-badge">9 styles</span>
+            </div>
+            <div class="m2-theme-grid" id="studioThemeGrid" role="radiogroup" aria-label="Card Theme"></div>
+          </div>
+
+          <!-- Color Scheme Dots -->
+          <div class="m2-section">
+            <div class="m2-label-row">
+              <span class="m2-label">Palette</span>
+              <span class="m2-subtle-val" id="studioActiveSchemeLabel">Cover (Auto)</span>
+            </div>
+            <div class="m2-scheme-row" id="studioSchemePills" role="radiogroup" aria-label="Color Scheme">
+              <button type="button" class="m2-scheme-pill active" data-scheme="cover" title="Extract from cover art"><span class="m2-scheme-dot is-cover"></span>Cover</button>
+              <button type="button" class="m2-scheme-pill" data-scheme="emerald" title="Emerald"><span class="m2-scheme-dot is-emerald"></span></button>
+              <button type="button" class="m2-scheme-pill" data-scheme="cobalt" title="Cobalt"><span class="m2-scheme-dot is-cobalt"></span></button>
+              <button type="button" class="m2-scheme-pill" data-scheme="amber" title="Amber"><span class="m2-scheme-dot is-amber"></span></button>
+              <button type="button" class="m2-scheme-pill" data-scheme="rose" title="Rose"><span class="m2-scheme-dot is-rose"></span></button>
+              <button type="button" class="m2-scheme-pill" data-scheme="mono" title="Mono"><span class="m2-scheme-dot is-mono"></span></button>
+            </div>
+          </div>
+
+          <!-- Font Chooser 2x3 Grid -->
+          <div class="m2-section">
+            <span class="m2-label">Font Chooser</span>
+            <div class="m2-font-grid" id="studioFontGrid" role="radiogroup" aria-label="Lyric Font"></div>
+          </div>
+
+          <!-- Sizing & Spacing Sliders -->
+          <div class="m2-section">
+            <div class="m2-label-row">
+              <span class="m2-label">Sizing &amp; Spacing</span>
+              <button type="button" id="studioResetSizesBtn" class="m2-inline-link">Reset</button>
+            </div>
+            <div class="m2-sliders-stack">
+              <label class="m2-slider-row">
+                <span class="m2-slider-head"><span>Lyric Size</span><span class="m2-slider-val" id="studioSizeLyricsVal">112%</span></span>
+                <input type="range" id="studioSizeLyrics" class="m2-range" min="60" max="155" step="2" value="112">
+              </label>
+              <label class="m2-slider-row">
+                <span class="m2-slider-head"><span>Line Height</span><span class="m2-slider-val" id="studioSizeLineHeightVal">1.16&times;</span></span>
+                <input type="range" id="studioSizeLineHeight" class="m2-range" min="100" max="160" step="2" value="116">
+              </label>
+              <label class="m2-slider-row">
+                <span class="m2-slider-head"><span>Cover Art Size</span><span class="m2-slider-val" id="studioSizeCoverVal">100%</span></span>
+                <input type="range" id="studioSizeCover" class="m2-range" min="60" max="160" step="5" value="100">
+              </label>
+              <label class="m2-slider-row">
+                <span class="m2-slider-head"><span>Padding</span><span class="m2-slider-val" id="studioSizePaddingVal">100%</span></span>
+                <input type="range" id="studioSizePadding" class="m2-range" min="60" max="150" step="5" value="100">
+              </label>
+              <label class="m2-slider-row">
+                <span class="m2-slider-head"><span>Text Shadow</span><span class="m2-slider-val" id="studioSizeShadowVal">100%</span></span>
+                <input type="range" id="studioSizeShadow" class="m2-range" min="0" max="200" step="10" value="100">
+              </label>
+            </div>
+          </div>
+
+          <!-- Card Options Pills -->
+          <div class="m2-section">
+            <span class="m2-label">Card Options</span>
+            <div class="m2-options-wrap">
+              <button type="button" id="studioToggleAlbumYearBtn" class="m2-opt-pill is-on" aria-pressed="true">&#10003; Album + Year</button>
+              <button type="button" id="studioToggleGenresBtn" class="m2-opt-pill is-on" aria-pressed="true">&#10003; Spin Genres</button>
+              <button type="button" id="studioToggleSpotlightBtn" class="m2-opt-pill" aria-pressed="false">Spotlight Lines</button>
+              <button type="button" id="studioCycleBarBtn" class="m2-opt-pill">Left Bar: None</button>
+              <label id="studioAccentSwatch" class="m2-color-chip" for="studioAccentInput" title="Custom Left Bar Color" style="display: none;">
+                <input type="color" id="studioAccentInput" value="#10b981" aria-label="Custom left bar color">
+              </label>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ADMIN: EDIT CORE ITEM MODAL -->
   <div id="coreItemEditModal" class="sosa-modal-backdrop" style="display: none;">
-    <div class="window glass w7-modal-window top100-detail-window core-edit-window" role="dialog" aria-modal="true" aria-labelledby="coreItemEditHeading">
+    <div class="window glass w7-modal-window core-edit-window" role="dialog" aria-modal="true" aria-labelledby="coreItemEditHeading">
       <div class="title-bar">
         <div class="title-bar-text" id="coreItemEditHeading">
           <i class='bx bx-edit'></i> Edit Sosa-Core Card
@@ -312,9 +639,9 @@
     </div>
   </div>
 
-  <!-- ADMIN: ADD CUSTOM ALBUM MODAL (Not in Spins) -->
+  <!-- ADMIN: ADD CUSTOM ALBUM MODAL -->
   <div id="coreCustomAlbumModal" class="sosa-modal-backdrop" style="display: none;">
-    <div class="window glass w7-modal-window top100-detail-window core-edit-window" role="dialog" aria-modal="true" aria-labelledby="coreCustomAlbumHeading">
+    <div class="window glass w7-modal-window core-edit-window" role="dialog" aria-modal="true" aria-labelledby="coreCustomAlbumHeading">
       <div class="title-bar">
         <div class="title-bar-text" id="coreCustomAlbumHeading">
           <i class='bx bx-plus-circle'></i> Add Custom Album to Sosa-Core
@@ -377,9 +704,9 @@
     </div>
   </div>
 
-  <!-- ADMIN: TAG MANAGER CONTROLLER MODAL -->
+  <!-- ADMIN: TAG MANAGER MODAL -->
   <div id="tagManagerModal" class="sosa-modal-backdrop" style="display: none;">
-    <div class="window glass w7-modal-window top100-detail-window core-tag-mgr-window" role="dialog" aria-modal="true" aria-labelledby="tagManagerHeading">
+    <div class="window glass w7-modal-window core-tag-mgr-window" role="dialog" aria-modal="true" aria-labelledby="tagManagerHeading">
       <div class="title-bar">
         <div class="title-bar-text" id="tagManagerHeading">
           <i class='bx bx-purchase-tag'></i> Manage Sosa-Core Tags &amp; Descriptions
@@ -411,7 +738,7 @@
 
   <!-- CUSTOM AERO CONFIRM MODAL -->
   <div id="coreConfirmModal" class="sosa-modal-backdrop" style="display: none;">
-    <div class="window glass w7-modal-window top100-detail-window core-confirm-window" role="alertdialog" aria-modal="true" aria-labelledby="coreConfirmTitle">
+    <div class="window glass w7-modal-window core-confirm-window" role="alertdialog" aria-modal="true" aria-labelledby="coreConfirmTitle">
       <div class="title-bar">
         <div class="title-bar-text" id="coreConfirmTitle">Confirm Action</div>
         <div class="title-bar-controls">
@@ -507,7 +834,7 @@
           <a href="/challenge" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Challenge</a>
           <a href="/top100" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Top 100</a>
           <a href="/sosacore" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Sosa-Core</a>
-          <a href="/lyrics" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Lyrics</a>
+          <a href="/sosacore?view=lyrics" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Lyric Cards</a>
           <a href="/stats" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Stats</a>
           <a href="/crates" class="sosa-footer-link"><span class="sosa-footer-dot"></span>7&quot; Crates</a>
           <a href="/genres" class="sosa-footer-link"><span class="sosa-footer-dot"></span>Genre Atlas</a>
@@ -535,7 +862,7 @@
     </div>
   </footer>
 
-  <!-- Windows 7 Aero Taskbar ("Superbar") -->
+  <!-- Windows 7 Aero Taskbar ("Superbar") — Unified Hub -->
   <nav class="aero-taskbar-container" id="aeroTaskbar" aria-label="SosaSpins Taskbar">
     <div class="taskbar-inner">
       <a href="/sosaspins" class="taskbar-start-orb" id="taskbarStartOrb" aria-label="Timeline Feed">
@@ -559,16 +886,10 @@
             <img src="assets/icons/aero/top100.png" alt="Top 100 Showcase" class="win7-app-icon top100-icon">
           </div>
         </a>
-        <a href="/sosacore" class="taskbar-app-btn is-active" data-portal="sosacore" aria-label="Sosa-Core" aria-current="page">
-          <span class="taskbar-tooltip">Sosa-Core</span>
+        <a href="/sosacore" class="taskbar-app-btn is-active" data-portal="sosacore" aria-label="Sosa-Core &amp; Lyrics" aria-current="page">
+          <span class="taskbar-tooltip">Sosa-Core &amp; Lyrics</span>
           <div class="app-btn-plate">
-            <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core" class="win7-app-icon sosacore-icon">
-          </div>
-        </a>
-        <a href="/lyrics" class="taskbar-app-btn" data-portal="lyrics" aria-label="Wall of Lyrics">
-          <span class="taskbar-tooltip">Wall of Lyrics</span>
-          <div class="app-btn-plate">
-            <img src="assets/icons/aero/audio.png" alt="Wall of Lyrics" class="win7-app-icon lyrics-icon">
+            <img src="assets/icons/aero/favtrack.png" alt="Sosa-Core &amp; Lyrics" class="win7-app-icon sosacore-icon">
           </div>
         </a>
         <a href="/stats" class="taskbar-app-btn" data-portal="stats" aria-label="Listening Stats">
@@ -606,9 +927,11 @@
   <script src="assets/js/sosa-auth.js?v=20261220a"></script>
   <script src="assets/js/sosa-shared.js?v=20261226a"></script>
   <script src="assets/js/aero-select.js?v=20261219a" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+  <script src="assets/js/lyric-card-engine.js?v=20261228b"></script>
   <script src="assets/js/sosacore-helpers.js?v=20261226a"></script>
-  <script src="assets/js/sosacore.js?v=20261226a"></script>
-  <script src="assets/js/dock.js?v=20261226a"></script>
+  <script src="assets/js/sosacore.js?v=20261228c"></script>
+  <script src="assets/js/dock.js?v=20261228a"></script>
   <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
 </body>
 </html>

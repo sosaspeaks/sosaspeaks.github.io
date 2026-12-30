@@ -1,0 +1,874 @@
+/* ==========================================================================
+   SosaSpins Lyric Card Engine v2 — Direction 1 ("Tactile Spotify Bold")
+   + Smoked Aero Window (9 Curated Themes, Line-by-Line Spotify Scale,
+   Optional Spotlight Dimming, Zero Theme Names in Card Corners)
+   ========================================================================== */
+
+.lyric-card-canvas {
+  --card-accent: #10b981;
+  --lc-mid-tone: #1e293b;
+  --lc-mid-contrast: #ffffff;
+  --lc-neon: #34d399;
+  --lc-deep-tint: #0d1624;
+  --lc-lyric-font: "Plus Jakarta Sans", "Noto Sans SC", "Noto Sans TC", sans-serif;
+  --lc-lyric-weight: 800;
+  --lc-lyric-style: normal;
+  --lc-lyric-tracking: -0.028em;
+  --lc-line-height: 1.16;
+
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  text-align: left;
+  box-shadow:
+    0 18px 42px rgba(15, 23, 42, 0.24),
+    0 2px 8px rgba(15, 23, 42, 0.14);
+  font-family: "Plus Jakarta Sans", "Noto Sans SC", "Noto Sans TC", sans-serif;
+  color: #ffffff;
+  background: #111827;
+  isolation: isolate;
+}
+
+.lyric-card-canvas.ratio-1-1 {
+  aspect-ratio: 1 / 1;
+}
+
+/* Preset Color Scheme Overrides */
+.lyric-card-canvas[data-scheme="emerald"] {
+  --card-accent: #10b981;
+  --lc-mid-tone: #047857;
+  --lc-mid-contrast: #ffffff;
+  --lc-neon: #34d399;
+  --lc-deep-tint: #05261e;
+}
+.lyric-card-canvas[data-scheme="cobalt"] {
+  --card-accent: #38bdf8;
+  --lc-mid-tone: #1d4ed8;
+  --lc-mid-contrast: #ffffff;
+  --lc-neon: #60a5fa;
+  --lc-deep-tint: #091834;
+}
+.lyric-card-canvas[data-scheme="amber"] {
+  --card-accent: #f59e0b;
+  --lc-mid-tone: #b45309;
+  --lc-mid-contrast: #ffffff;
+  --lc-neon: #fbbf24;
+  --lc-deep-tint: #251506;
+}
+.lyric-card-canvas[data-scheme="rose"] {
+  --card-accent: #f43f5e;
+  --lc-mid-tone: #be123c;
+  --lc-mid-contrast: #ffffff;
+  --lc-neon: #fb7185;
+  --lc-deep-tint: #270a15;
+}
+.lyric-card-canvas[data-scheme="mono"] {
+  --card-accent: #94a3b8;
+  --lc-mid-tone: #18181b;
+  --lc-mid-contrast: #ffffff;
+  --lc-neon: #e2e8f0;
+  --lc-deep-tint: #0f1115;
+}
+
+/* Shared Blurred Cover Backdrop */
+.lc-bg-blur-img {
+  position: absolute;
+  inset: -18%;
+  width: 136%;
+  height: 136%;
+  object-fit: cover;
+  filter: blur(36px) saturate(1.38) brightness(0.62);
+  transform: scale(1.06);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.lc-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(9, 12, 18, 0.34) 0%,
+    rgba(9, 12, 18, 0.24) 44%,
+    rgba(9, 12, 18, 0.62) 100%
+  );
+}
+
+/* Shared Header Block */
+.lc-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-shrink: 0;
+}
+
+.lc-cover {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 0 !important;
+  flex-shrink: 0;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+}
+
+.lc-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lc-song {
+  font-weight: 800;
+  font-size: 13.8px;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-artist-album {
+  font-weight: 600;
+  font-size: 11.2px;
+  line-height: 1.24;
+  opacity: 0.82;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-year-corner {
+  font-family: "Noto Sans Mono", "IBM Plex Mono", monospace;
+  font-size: 10.2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+  flex-shrink: 0;
+  align-self: flex-start;
+  padding-top: 2px;
+}
+
+/* Shared Line-by-Line Spotify Lyric Block */
+.lc-lyrics-wrap {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  padding: 14px 0;
+  box-sizing: border-box;
+}
+
+.lc-lyrics-text {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--lc-lyric-font);
+  font-weight: var(--lc-lyric-weight);
+  font-style: var(--lc-lyric-style);
+  letter-spacing: var(--lc-lyric-tracking);
+  line-height: var(--lc-line-height);
+  display: flex;
+  flex-direction: column;
+  gap: 0.12em;
+  word-break: break-word;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.36);
+}
+
+.lc-lyrics-text.has-bar {
+  border-left: 3.5px solid var(--card-accent);
+  padding-left: 14px;
+}
+
+.lc-lyric-line {
+  display: block;
+  transition: opacity 140ms ease;
+}
+
+.lc-lyric-line.is-dimmed {
+  opacity: 0.42;
+}
+
+.lc-lyric-line.is-interactive {
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lc-lyric-line.is-interactive:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+}
+
+.lc-lyric-gap {
+  display: block;
+  height: 0.45em;
+}
+
+/* Shared Footer Block (Genres + quiet sosaspeaks.org mark) */
+.lc-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.lc-genres-meta {
+  font-size: 9.8px;
+  font-weight: 600;
+  opacity: 0.78;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-watermark-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "Noto Sans Mono", "IBM Plex Mono", monospace;
+  font-size: 9.8px;
+  font-weight: 600;
+  opacity: 0.78;
+  flex-shrink: 0;
+  letter-spacing: -0.01em;
+}
+
+.lc-watermark-icon {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+/* ==========================================================================
+   1. COVER BLUR (Tactile Spotify Bold)
+   ========================================================================== */
+.theme-cover-blur .lc-cb-content {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+}
+
+/* ==========================================================================
+   2. SMOKED AERO WINDOW (Dark Translucent Win7 Aero Glass)
+   ========================================================================== */
+.theme-smoked-aero {
+  background: #080f18;
+  border: 1px solid rgba(148, 210, 224, 0.34);
+  box-shadow:
+    0 22px 48px rgba(2, 6, 23, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.theme-smoked-aero .lc-bg-blur-img {
+  filter: blur(40px) saturate(1.2) brightness(0.42);
+}
+
+.theme-smoked-aero .lc-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(11, 22, 34, 0.72) 0%,
+    rgba(7, 14, 24, 0.86) 55%,
+    rgba(6, 12, 22, 0.94) 100%
+  );
+}
+
+.theme-smoked-aero .lc-aero-shell {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.theme-smoked-aero .lc-aero-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(120, 175, 196, 0.14) 48%,
+    rgba(10, 22, 36, 0.56) 52%,
+    rgba(24, 48, 66, 0.36) 100%
+  );
+  border-bottom: 1px solid rgba(148, 210, 224, 0.24);
+  color: #e2f5f2;
+  font-weight: 700;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.theme-smoked-aero .lc-aero-tb-left {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-smoked-aero .lc-aero-caption-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.theme-smoked-aero .lc-aero-cap {
+  width: 18px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(15, 23, 42, 0.45) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(241, 245, 249, 0.9);
+}
+
+.theme-smoked-aero .lc-aero-cap.is-close {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.72) 0%, rgba(153, 27, 27, 0.84) 100%);
+  border-color: rgba(254, 202, 202, 0.35);
+  color: #ffffff;
+}
+
+.theme-smoked-aero .lc-aero-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px;
+}
+
+/* ==========================================================================
+   3. AERO GLASS (Classic Bright Win7 Frosted Window)
+   ========================================================================== */
+.theme-aero-glass {
+  background: #e6f4f1;
+  color: #0f172a;
+  border: 1px solid rgba(30, 80, 96, 0.34);
+  box-shadow:
+    0 18px 42px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.theme-aero-glass .lc-bg-blur-img {
+  filter: blur(42px) saturate(1.15) brightness(1.18);
+  opacity: 0.36;
+}
+
+.theme-aero-glass .lc-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(235, 248, 246, 0.88) 55%,
+    rgba(220, 242, 240, 0.92) 100%
+  );
+}
+
+.theme-aero-glass .lc-aero-shell {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.theme-aero-glass .lc-aero-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(218, 244, 238, 0.86) 48%,
+    rgba(174, 228, 212, 0.78) 52%,
+    rgba(216, 246, 238, 0.92) 100%
+  );
+  border-bottom: 1px solid rgba(15, 76, 60, 0.22);
+  color: #064e3b;
+  font-weight: 700;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.theme-aero-glass .lc-aero-tb-left {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-aero-glass .lc-aero-caption-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.theme-aero-glass .lc-aero-cap {
+  width: 18px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-size: 10px;
+  background: linear-gradient(180deg, #ffffff 0%, #dceef0 100%);
+  border: 1px solid rgba(71, 112, 130, 0.42);
+  color: #0f172a;
+}
+
+.theme-aero-glass .lc-aero-cap.is-close {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
+.theme-aero-glass .lc-aero-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px;
+}
+
+.theme-aero-glass .lc-lyrics-text {
+  text-shadow: none;
+  color: #0f172a;
+}
+
+.theme-aero-glass .lc-footer {
+  border-top-color: rgba(15, 23, 42, 0.12);
+}
+
+/* ==========================================================================
+   4. JEWEL CASE (Ribbed CD Spine + Glint)
+   ========================================================================== */
+.theme-jewel-case {
+  flex-direction: row;
+  background: #0d1117;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.lc-jewel-spine {
+  width: 22px;
+  flex-shrink: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0px,
+    rgba(255, 255, 255, 0.22) 1.5px,
+    rgba(15, 23, 42, 0.85) 1.5px,
+    rgba(15, 23, 42, 0.85) 4px
+  );
+  border-right: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.65);
+  z-index: 3;
+}
+
+.lc-jewel-door {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.lc-jewel-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 26%,
+    transparent 45%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+}
+
+/* ==========================================================================
+   5. EDITORIAL PAPER (Warm Archival Stock)
+   ========================================================================== */
+.theme-editorial-paper {
+  background: linear-gradient(180deg, #faf6ee 0%, #f3ece0 100%);
+  color: #1c1917;
+  border: 1px solid rgba(120, 113, 108, 0.24);
+}
+
+.theme-editorial-paper .lc-ed-content {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+}
+
+.lc-ed-rule {
+  height: 1px;
+  background: rgba(28, 25, 23, 0.16);
+  margin-top: 12px;
+  flex-shrink: 0;
+}
+
+.theme-editorial-paper .lc-lyrics-text {
+  text-shadow: none;
+  color: #1c1917;
+}
+
+.theme-editorial-paper .lc-footer {
+  border-top-color: rgba(28, 25, 23, 0.14);
+}
+
+/* ==========================================================================
+   6. TAPE J-CARD (Folded Cream Liner + Spine)
+   ========================================================================== */
+.theme-cassette-jcard {
+  flex-direction: row;
+  background: #f5f0e4;
+  color: #1c1917;
+  border: 1px solid rgba(68, 64, 60, 0.25);
+}
+
+.lc-jcard-spine {
+  width: 26px;
+  flex-shrink: 0;
+  background: #1c1917;
+  color: #f5f0e4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0;
+  border-right: 2px solid var(--card-accent);
+}
+
+.lc-jcard-spine-txt {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: "Noto Sans Mono", "IBM Plex Mono", monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 85%;
+  opacity: 0.88;
+}
+
+.lc-jcard-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lc-jcard-accent-rule {
+  height: 7px;
+  background: var(--lc-mid-tone);
+  flex-shrink: 0;
+}
+
+.lc-jcard-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px;
+}
+
+.theme-cassette-jcard .lc-lyrics-text {
+  text-shadow: none;
+  color: #1c1917;
+}
+
+.theme-cassette-jcard .lc-footer {
+  border-top-color: rgba(28, 25, 23, 0.14);
+}
+
+/* ==========================================================================
+   7. MIDNIGHT VINYL (LP Sleeve + Grooved Record Disc)
+   ========================================================================== */
+.theme-midnight-vinyl {
+  background: #0c0f16;
+  color: #f8fafc;
+}
+
+.theme-midnight-vinyl .lc-bg-blur-img {
+  filter: blur(44px) saturate(1.1) brightness(0.32);
+}
+
+.theme-midnight-vinyl .lc-scrim {
+  background: radial-gradient(circle at 86% 14%, rgba(255, 255, 255, 0.08), transparent 48%),
+    linear-gradient(180deg, rgba(10, 13, 20, 0.72) 0%, rgba(10, 13, 20, 0.92) 100%);
+}
+
+.lc-vinyl-disc {
+  position: absolute;
+  top: -54px;
+  right: -54px;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #111827 0 28%, transparent 29%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 1px,
+      rgba(10, 12, 18, 0.96) 2px,
+      rgba(10, 12, 18, 0.96) 4px
+    );
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.lc-vinyl-label {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: var(--card-accent);
+  box-shadow: inset 0 0 0 12px rgba(0, 0, 0, 0.18);
+  position: relative;
+}
+
+.lc-vinyl-label::after {
+  content: "";
+  position: absolute;
+  inset: 42%;
+  border-radius: 50%;
+  background: #0c0f16;
+}
+
+.lc-vinyl-content {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+}
+
+/* ==========================================================================
+   8. COLORBLOCK (Swatch Poster)
+   ========================================================================== */
+.theme-swatch-poster {
+  background: #f8fafc;
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.lc-poster-band {
+  background: var(--lc-mid-tone);
+  color: var(--lc-mid-contrast);
+  padding: 20px 24px;
+  flex-shrink: 0;
+}
+
+.lc-poster-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 24px 24px;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.theme-swatch-poster .lc-lyrics-text {
+  text-shadow: none;
+  color: #0f172a;
+}
+
+.theme-swatch-poster .lc-footer {
+  border-top-color: rgba(15, 23, 42, 0.12);
+}
+
+/* ==========================================================================
+   9. TERMINAL (Crisp Dark Phosphor)
+   ========================================================================== */
+.theme-terminal-mono {
+  background: #070d12;
+  color: #e2fbe8;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.theme-terminal-mono .lc-bg-blur-img {
+  opacity: 0.14;
+  filter: blur(36px) saturate(0.8);
+}
+
+.theme-terminal-mono .lc-scrim {
+  background: linear-gradient(180deg, rgba(6, 13, 18, 0.86) 0%, rgba(5, 11, 16, 0.96) 100%);
+}
+
+.lc-term-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border-bottom: 1px solid rgba(52, 211, 153, 0.22);
+  font-family: "IBM Plex Mono", "Noto Sans Mono", monospace;
+  font-size: 9.6px;
+  color: var(--lc-neon);
+  flex-shrink: 0;
+}
+
+.lc-term-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lc-term-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.35);
+  flex-shrink: 0;
+}
+
+.lc-term-dot.is-active {
+  background: var(--lc-neon);
+  box-shadow: 0 0 8px var(--lc-neon);
+}
+
+.lc-term-path {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-term-year {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.lc-term-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px;
+}
+
+.theme-terminal-mono .lc-lyrics-text {
+  color: #ecfdf5;
+  text-shadow: 0 0 12px rgba(52, 211, 153, 0.25);
+}
+
+.theme-terminal-mono .lc-footer {
+  border-top-color: rgba(52, 211, 153, 0.2);
+  color: var(--lc-neon);
+}
+
+/* ==========================================================================
+   Theme Mini Swatches (Used in M2 Studio 3x3 Theme Picker)
+   ========================================================================== */
+.lc-theme-swatch {
+  display: block;
+  width: 100%;
+  height: 26px;
+  border-radius: 5px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  position: relative;
+  overflow: hidden;
+}
+
+.lc-theme-swatch.sw-cover-blur {
+  background: linear-gradient(135deg, #4a3322 0%, #1e1510 55%, #0f0b09 100%);
+}
+.lc-theme-swatch.sw-smoked-aero {
+  background: linear-gradient(180deg, #334e63 0%, #1c3142 30%, #0b131e 32%, #070d16 100%);
+}
+.lc-theme-swatch.sw-aero-glass {
+  background: linear-gradient(180deg, #a7f3d0 0%, #7dd3fc 32%, #effaf8 34%, #dff4f0 100%);
+}
+.lc-theme-swatch.sw-jewel-case {
+  background: linear-gradient(90deg, #94a3b8 0 16%, #1e293b 17%, #0f172a 100%);
+}
+.lc-theme-swatch.sw-editorial {
+  background: linear-gradient(180deg, #faf6ee 0%, #ede4d4 100%);
+}
+.lc-theme-swatch.sw-jcard {
+  background: linear-gradient(90deg, #1c1917 0 18%, #10b981 18% 22%, #f5f0e4 22% 100%);
+}
+.lc-theme-swatch.sw-vinyl {
+  background: radial-gradient(circle at 80% 35%, #d97706 0 16%, #1f2937 17% 46%, #0c0f16 47%);
+}
+.lc-theme-swatch.sw-poster {
+  background: linear-gradient(180deg, #e11d48 0 42%, #f8fafc 42% 100%);
+}
+.lc-theme-swatch.sw-terminal {
+  background: linear-gradient(180deg, #111d24 0 28%, #070d12 28% 100%);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-lyric-line {
+    transition: none;
+  }
+}
