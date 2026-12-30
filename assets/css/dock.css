@@ -564,43 +564,32 @@ body.dark-mode .taskbar-tooltip::after {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   :root {
-    --dock-capsule-height: 56px;
-    --dock-btn-size: 42px;
-    --dock-icon-size: 26px;
+    --dock-capsule-height: 54px;
+    --dock-btn-size: clamp(34px, 10.2vw, 42px);
+    --dock-icon-size: clamp(20px, 6vw, 25px);
   }
 
   .aero-taskbar-container,
   .aero-taskbar-container.is-tucked {
     bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
-    left: 14px !important;
-    padding: 4px 8px 6px 8px;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: max-content !important;
+    max-width: calc(100vw - 16px) !important;
+    padding: 4px 10px 6px 10px;
   }
 
   .taskbar-inner,
   .taskbar-apps {
-    gap: 5px;
-  }
-}
-
-@media (max-width: 390px) {
-  :root {
-    --dock-capsule-height: 50px;
-    --dock-btn-size: 38px;
-    --dock-icon-size: 23px;
+    gap: clamp(2px, 1vw, 5px);
   }
 
-  .aero-taskbar-container,
-  .aero-taskbar-container.is-tucked {
-    left: 10px !important;
-    max-width: calc(100vw - 76px);
-    padding: 4px 7px 6px 7px;
-  }
-
-  .taskbar-inner,
-  .taskbar-apps {
-    gap: 4px;
+  .to-top.active {
+    bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
   }
 }
 
@@ -639,9 +628,9 @@ footer.footer.sosa-global-footer {
   margin: 0 !important;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .to-top.active {
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 14px !important;
+    bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
   }
 }
