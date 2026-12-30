@@ -696,11 +696,44 @@ function isPlayableFullSoundCloudTrack(t) {
   return true;
 }
 
-async function resolveSoundCloudSeed(seedUrl) {
+async function hydrateSoundCloudTrackStubs(rawTracks, budget = null) {
+  if (!Array.isArray(rawTracks) || !rawTracks.length) return [];
+  const stubIds = [];
+  for (const t of rawTracks) {
+    if (t && t.id && (!t.title || !t.permalink_url)) {
+      stubIds.push(String(t.id));
+    }
+  }
+  if (!stubIds.length) return rawTracks;
+
+  const hydratedById = new Map();
+  // SoundCloud /tracks?ids= accepts up to 50 IDs in a single subrequest
+  for (let i = 0; i < stubIds.length; i += 50) {
+    const batch = stubIds.slice(i, i + 50);
+    const endpoint = new URL("https://api-v2.soundcloud.com/tracks");
+    endpoint.searchParams.set("ids", batch.join(","));
+    const res = await fetchSoundCloudApiJson(endpoint, true, budget);
+    if (res.ok && Array.isArray(res.data)) {
+      for (const full of res.data) {
+        if (full && full.id) hydratedById.set(String(full.id), full);
+      }
+    }
+  }
+
+  return rawTracks.map((t) => {
+    if (t && t.id && (!t.title || !t.permalink_url)) {
+      return hydratedById.get(String(t.id)) || t;
+    }
+    return t;
+  });
+}
+
+async function resolveSoundCloudSeed(seedUrl, budget = null) {
   if (!isAllowedSeedUrl(seedUrl)) return null;
   const parsed = new URL(seedUrl);
   if (!isHostDomain(parsed.hostname, "soundcloud.com")) return null;
   try {
+    if (!consumeSubrequest(budget)) return null;
     const res = await fetch(parsed.toString(), {
       headers: RESOLVE_FETCH_HEADERS,
       redirect: "follow",
@@ -717,8 +750,9 @@ async function resolveSoundCloudSeed(seedUrl) {
     if (playlistEntry) {
       const albumTitle = playlistEntry.data.title || "";
       const artist = playlistEntry.data.user?.username || "";
+      const hydratedTracks = await hydrateSoundCloudTrackStubs(playlistEntry.data.tracks, budget);
       let skippedGoPlusCount = 0;
-      const items = playlistEntry.data.tracks
+      const items = hydratedTracks
         .filter((t) => {
           if (!t || !t.permalink_url || !t.title) return false;
           if (!isPlayableFullSoundCloudTrack(t)) {
@@ -783,7 +817,7 @@ async function getSoundCloudClientId(forceRefresh = false, budget = null) {
   }
 
   const cache = getDefaultCache();
-  if (!forceRefresh && cache) {
+  if (!forceRefresh && cache && consumeSubrequest(budget)) {
     try {
       const cachedRes = await cache.match(SC_CLIENT_ID_CACHE_URL);
       if (cachedRes) {
@@ -823,7 +857,7 @@ async function getSoundCloudClientId(forceRefresh = false, budget = null) {
         if (cm) {
           cachedScClientId = cm[1];
           cachedScClientIdAt = Date.now();
-          if (cache) {
+          if (cache && consumeSubrequest(budget)) {
             await cache
               .put(
                 SC_CLIENT_ID_CACHE_URL,
@@ -853,20 +887,36 @@ async function getSoundCloudClientId(forceRefresh = false, budget = null) {
   }
 }
 
+const scSearchMemoryCache = new Map();
+const SC_MEM_CACHE_MAX = 200;
+
 async function fetchSoundCloudApiJson(urlObj, retryOnAuth = true, budget = null) {
-  // Check Cloudflare caches.default for cached SoundCloud search results (keyed without client_id)
+  // 1) Zero-subrequest isolate-level in-memory cache (keyed without client_id)
+  const normalized = new URL(urlObj.toString());
+  normalized.searchParams.delete("client_id");
+  const normalizedStr = normalized.toString();
+  const memHit = scSearchMemoryCache.get(normalizedStr);
+  if (memHit && Date.now() - memHit.at < TRACK_LOOKUP_CACHE_TTL_SECONDS * 1000) {
+    return { ok: true, status: 200, data: memHit.data, error: null, cached: true };
+  }
+
+  // 2) Cloudflare caches.default lookup (counts as 1 real subrequest — must track against budget!)
   const cache = getDefaultCache();
   let cacheKeyReq = null;
-  if (cache) {
+  if (cache && (!budget || budget.limit - budget.used >= 3)) {
     try {
-      const normalized = new URL(urlObj.toString());
-      normalized.searchParams.delete("client_id");
-      const keyHash = await sha256Hex(normalized.toString());
+      const keyHash = await sha256Hex(normalizedStr);
       cacheKeyReq = new Request(`https://cache.sosaspeaks.internal/sc-search/${keyHash}`, { method: "GET" });
-      const hit = await cache.match(cacheKeyReq);
-      if (hit) {
-        const data = await hit.json().catch(() => null);
-        if (data) return { ok: true, status: 200, data, error: null, cached: true };
+      if (consumeSubrequest(budget)) {
+        const hit = await cache.match(cacheKeyReq);
+        if (hit) {
+          const data = await hit.json().catch(() => null);
+          if (data) {
+            if (scSearchMemoryCache.size >= SC_MEM_CACHE_MAX) scSearchMemoryCache.clear();
+            scSearchMemoryCache.set(normalizedStr, { data, at: Date.now() });
+            return { ok: true, status: 200, data, error: null, cached: true };
+          }
+        }
       }
     } catch {
       // non-fatal cache lookup error
@@ -879,19 +929,33 @@ async function fetchSoundCloudApiJson(urlObj, retryOnAuth = true, budget = null)
     return { ok: false, status: 429, data: null, error: "Worker subrequest budget reached." };
   }
   urlObj.searchParams.set("client_id", clientId);
-  let res = await fetch(urlObj.toString(), { headers: RESOLVE_FETCH_HEADERS, signal: AbortSignal.timeout(5000) });
+  let res;
+  try {
+    res = await fetch(urlObj.toString(), { headers: RESOLVE_FETCH_HEADERS, signal: AbortSignal.timeout(5000) });
+  } catch (err) {
+    return { ok: false, status: 0, data: null, error: err?.message || "SoundCloud fetch failed." };
+  }
   if ((res.status === 401 || res.status === 403) && retryOnAuth) {
     clientId = await getSoundCloudClientId(true, budget);
     if (clientId && consumeSubrequest(budget)) {
       urlObj.searchParams.set("client_id", clientId);
-      res = await fetch(urlObj.toString(), { headers: RESOLVE_FETCH_HEADERS, signal: AbortSignal.timeout(5000) });
+      try {
+        res = await fetch(urlObj.toString(), { headers: RESOLVE_FETCH_HEADERS, signal: AbortSignal.timeout(5000) });
+      } catch (err) {
+        return { ok: false, status: 0, data: null, error: err?.message || "SoundCloud retry fetch failed." };
+      }
     }
   }
   if (!res.ok) {
     return { ok: false, status: res.status, data: null, error: `SoundCloud search failed (${res.status}).` };
   }
   const data = await res.json().catch(() => null);
-  if (cache && cacheKeyReq && data) {
+  if (data) {
+    if (scSearchMemoryCache.size >= SC_MEM_CACHE_MAX) scSearchMemoryCache.clear();
+    scSearchMemoryCache.set(normalizedStr, { data, at: Date.now() });
+  }
+  // Only persist to caches.default when budget has headroom (cache.put counts as 1 subrequest)
+  if (cache && cacheKeyReq && data && (!budget || budget.limit - budget.used >= 2) && consumeSubrequest(budget)) {
     await cache
       .put(
         cacheKeyReq,
@@ -945,6 +1009,7 @@ async function searchSoundCloudAlbumPlaylist(artist, album, budget = null) {
       tracks = fullRes.data.tracks;
     }
   }
+  tracks = await hydrateSoundCloudTrackStubs(tracks, budget);
 
   let skippedGoPlusCount = 0;
   const items = tracks
@@ -1279,6 +1344,8 @@ async function handleResolveTracks(request, env, corsHeaders) {
   let usedSeedSource = null;
 
   const budget = createSubrequestBudget(MAX_SUBREQUESTS_PER_INVOCATION);
+  // Reserve 2 slots for upstream verifyAdmin JWT / Supabase auth subrequests
+  budget.used = 2;
 
   if (seedUrl) {
     if (!isAllowedSeedUrl(seedUrl)) {
@@ -1289,7 +1356,7 @@ async function handleResolveTracks(request, env, corsHeaders) {
         seedCollection = await resolveBandcampPage(seedUrl);
         if (seedCollection?.items?.length) usedSeedSource = "bandcamp_seed";
       } else if (isHostDomain(seedHost, "soundcloud.com")) {
-        seedCollection = await resolveSoundCloudSeed(seedUrl);
+        seedCollection = await resolveSoundCloudSeed(seedUrl, budget);
         if (seedCollection?.items?.length) usedSeedSource = "soundcloud_seed";
       } else {
         const { listId, videoId } = extractYouTubeSeedIds(seedUrl);
