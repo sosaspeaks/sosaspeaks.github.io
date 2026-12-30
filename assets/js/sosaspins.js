@@ -12514,11 +12514,7 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
 
         <div class="spin-body">
           <!-- Journal Entry Prose Memo & Full Review Preview -->
-          ${formattedMemo ? `
-            <div class="spin-memo-entry">
-              ${formattedMemo}
-            </div>
-          ` : ""}
+          ${renderSpinMemoBlockHtml(formattedMemo)}
           ${item.review_url ? renderFullReviewPreviewHtml(item) : ""}
 
           <!-- 1. Footer Divider Row: Audio / Fav Tracks + Action Icons -->
@@ -13301,6 +13297,49 @@ window.toggleDescriptors = function(idx, btn) {
       }
     }
   };
+
+function renderSpinMemoBlockHtml(formattedMemo) {
+  if (!formattedMemo) return "";
+  const MEMO_CLAMP_MOBILE_CHARS = 260;
+  const MEMO_CLAMP_DESKTOP_CHARS = 520;
+  const plainLen = String(formattedMemo)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim().length;
+  const hasRichBlock = /<(?:blockquote|bilingual)\b/i.test(formattedMemo);
+  const clampMobile = plainLen > MEMO_CLAMP_MOBILE_CHARS || (hasRichBlock && plainLen > 180);
+  const clampDesktop = plainLen > MEMO_CLAMP_DESKTOP_CHARS || (hasRichBlock && plainLen > 380);
+  const clampClasses = [
+    clampMobile ? "is-clamp-mobile" : "",
+    clampDesktop ? "is-clamp-desktop" : ""
+  ].filter(Boolean).join(" ");
+
+  if (!clampClasses) {
+    return `<div class="spin-memo-entry">${formattedMemo}</div>`;
+  }
+  return `
+    <div class="spin-memo-entry has-memo-clamp ${clampClasses}">
+      <div class="spin-memo-content">${formattedMemo}</div>
+      <div class="spin-memo-toggle-bar">
+        <button type="button" class="spin-memo-toggle-btn" aria-expanded="false" onclick="toggleSpinMemo(this)">
+          <span class="spin-memo-toggle-label">Read more</span>
+          <i class='bx bx-chevron-down' aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+window.toggleSpinMemo = function(btn) {
+  if (!btn) return;
+  const entry = btn.closest(".spin-memo-entry");
+  if (!entry) return;
+  const expanded = entry.classList.toggle("is-expanded");
+  btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+  const label = btn.querySelector(".spin-memo-toggle-label");
+  if (label) label.textContent = expanded ? "Show less" : "Read more";
+};
 
 window.toggleTrackRatings = function(idx, btn) {
   const list = document.getElementById(`track-ratings-${idx}`);
