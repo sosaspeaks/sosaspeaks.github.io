@@ -1840,10 +1840,18 @@
 
       buildIndexes(spinsData || [], backlogData || [], gpRows);
 
-      // Honor ?parent= / ?genre= deep links
+      // Honor ?parent= / ?genre= / ?view= deep links; default to touch-friendly Columns on mobile
       const params = new URLSearchParams(window.location.search);
       const parentParam = params.get("parent");
       const genreParam = params.get("genre");
+      const viewParam = (params.get("view") || "").toLowerCase();
+      const isNarrowViewport =
+        typeof window.matchMedia === "function" && window.matchMedia("(max-width: 768px)").matches;
+      if (viewParam === "columns" || (isNarrowViewport && viewParam !== "tree")) {
+        state.viewMode = "columns";
+        getEl("genresModeTreeBtn")?.classList.remove("is-active");
+        getEl("genresModeColsBtn")?.classList.add("is-active");
+      }
 
       const orderedCrates = getCrateOrder();
       const defaultCrate = orderedCrates.length ? orderedCrates[0].meta.id : "Hip Hop";

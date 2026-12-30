@@ -2885,16 +2885,18 @@ body.dark-mode .stats-loading-text {
   .explorer-nav-list {
     display: flex;
     flex-direction: row;
-    overflow-x: auto;
-    gap: 6px;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 5px;
     padding-bottom: 2px;
     max-width: 100%;
   }
 
   .explorer-nav-btn {
     width: auto;
-    flex: 0 0 auto;
-    padding: 6px 10px;
+    flex: 0 1 auto;
+    padding: 5px 9px;
+    font-size: 0.75rem;
     white-space: nowrap;
   }
 
@@ -2978,14 +2980,40 @@ body.dark-mode .stats-loading-text {
   .aero-filter-capsule.stats-filter-capsule {
     flex: 1 1 100%;
     max-width: 100%;
-    overflow-x: auto;
-    justify-content: flex-start;
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    justify-content: center !important;
+    border-radius: 14px !important;
+    gap: 3px !important;
+    padding: 4px !important;
   }
 
   .stats-filter-btn {
-    font-size: 0.66rem;
-    padding: 4px 6px;
+    font-size: 0.68rem;
+    padding: 4px 8px;
     gap: 3px;
+  }
+
+  .stats-window-frame > .title-bar {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .stats-window-frame > .title-bar .title-bar-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .stats-window-frame > .title-bar .title-bar-text > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .stats-titlebar-meta {
+    font-size: 0.66rem;
+    gap: 4px;
   }
 
   .explorer-workspace {
@@ -5806,6 +5834,8 @@ body.dark-mode .sa-action-btn:not(.is-primary) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-family: "Noto Sans Mono", monospace;
   font-size: 0.72rem;
   color: #065f46;

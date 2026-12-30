@@ -2568,12 +2568,42 @@ body.dark-mode .crates-aero-toast {
   }
 }
 
-@media (max-width: 640px) {
-  .crates-search-wrap {
-    width: 100%;
-    order: 10;
+@media (max-width: 768px) {
+  .crates-command-bar {
+    padding: 8px 10px !important;
+    gap: 6px !important;
   }
 
+  .crates-command-bar .command-group-left {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .crates-command-bar .command-group-right {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  .crates-command-bar .crates-search-wrap {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+    order: 0 !important;
+  }
+
+  .crates-command-bar .aero-command-btn,
+  .crates-command-bar .crates-genremap-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    padding: 5px 10px !important;
+  }
+}
+
+@media (max-width: 640px) {
   .crates-split-2,
   .crates-split-3,
   .crates-meta-footer-grid {

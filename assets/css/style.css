@@ -5905,8 +5905,11 @@ body.top100-view-active .widgets-edge-tab {
   }
 
   .home-subtitle {
-    width: 90% !important;
-    font-size: 1.2rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 14px !important;
+    box-sizing: border-box !important;
+    font-size: 1.18rem !important;
     line-height: 1.4 !important;
   }
 
@@ -5947,6 +5950,20 @@ body.top100-view-active .widgets-edge-tab {
   .profile-box > .about-name {
     align-self: center;
     font-size: 1.38rem !important;
+    min-width: 0 !important;
+  }
+
+  .wlm-profile-window.is-sosa .profile-box > .about-name {
+    padding-right: 76px !important;
+  }
+
+  .wlm-profile-window.is-sosa .profile-box .about-role {
+    font-size: 0.62rem !important;
+    line-height: 1.3 !important;
+    padding: 3px 8px !important;
+    white-space: normal !important;
+    max-width: 100% !important;
+    text-align: left !important;
   }
 
   .profile-box > .profile-socials,
@@ -6073,7 +6090,23 @@ body.top100-view-active .widgets-edge-tab {
   }
 
   .home-subtitle {
-    font-size: 1.15rem !important;
+    font-size: 1.1rem !important;
+    padding: 0 14px !important;
+  }
+
+  .aero-project-tabs {
+    gap: 3px !important;
+    padding: 6px 8px 0 !important;
+  }
+
+  .aero-project-tab {
+    padding: 4px 8px !important;
+    font-size: 0.68rem !important;
+  }
+
+  .aero-project-tabs .aero-project-tab-spacer,
+  .aero-project-tabs .aero-project-dots {
+    display: none !important;
   }
 
   .nav-right-group {

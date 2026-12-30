@@ -1454,19 +1454,20 @@ body.dark-mode .sotd-delete-btn:hover {
   .sotd-command-bar {
     padding: 8px 10px !important;
     gap: 6px !important;
+    align-items: center !important;
   }
 
   .sotd-command-bar .command-group-left {
-    flex-wrap: wrap !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    gap: 6px !important;
-    width: 100% !important;
+    display: contents !important;
   }
 
   .sotd-command-bar .command-group-right {
-    width: 100% !important;
-    justify-content: flex-end !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
   }
 
   .sotd-command-bar .command-group-right:not(:has(.aero-command-btn:not([style*="display: none"]):not([style*="display:none"]))) {
@@ -1474,7 +1475,8 @@ body.dark-mode .sotd-delete-btn:hover {
   }
 
   .sotd-command-bar .sotd-period-nav {
-    flex: 0 0 auto;
+    flex: 1 1 100% !important;
+    justify-content: space-between !important;
   }
 
   .sotd-command-bar .sotd-period-title {
@@ -1483,7 +1485,8 @@ body.dark-mode .sotd-delete-btn:hover {
   }
 
   .sotd-command-bar .aero-command-btn {
-    flex: 0 1 auto !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
     padding: 5px 10px !important;
   }
 
@@ -1719,16 +1722,18 @@ body.dark-mode .sotd-delete-btn:hover {
 
   .sotd-command-bar .sotd-today-jump-btn,
   .sotd-command-bar .sotd-play-month-btn {
-    flex: 1 1 auto !important;
+    flex: 0 0 auto !important;
     min-height: 30px;
-    padding: 5px 8px !important;
+    padding: 5px 9px !important;
     font-size: 0.72rem !important;
   }
 
   .sotd-command-bar .command-group-right .aero-command-btn {
-    width: 100% !important;
-    flex: 1 1 100% !important;
-    min-height: 32px;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    min-height: 30px;
+    padding: 5px 9px !important;
+    font-size: 0.72rem !important;
   }
 }
 

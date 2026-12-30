@@ -997,6 +997,25 @@ body.dark-mode .wr-status-msg {
   }
 }
 
+@media (max-width: 520px) {
+  .webring-profile-trigger {
+    top: 10px;
+    right: 10px;
+    padding: 4px 7px 5px;
+    gap: 2px;
+  }
+
+  .webring-profile-trigger .wr-trig-ring {
+    width: 24px;
+    height: 24px;
+  }
+
+  .webring-profile-trigger .wr-trig-label {
+    font-size: 0.52rem;
+    letter-spacing: 0.06em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .webring-profile-trigger,
   .wr-trig-charm,

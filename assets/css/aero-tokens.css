@@ -1499,21 +1499,53 @@ body.dark-mode .sosa-footer-status-meta,
   color: var(--dark-muted-text, #a6b6cb);
 }
 
-/* Mobile Responsive */
+/* Mobile Responsive — Concept F1 (Centered Editorial Colophon) */
 @media (max-width: 768px) {
   footer.footer.sosa-global-footer {
-    padding: 18px 2px 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-top: 2rem !important;
+    padding: 20px 18px 14px !important;
+    box-sizing: border-box !important;
   }
   .sosa-footer-main {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    padding-bottom: 10px;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 11px;
+    padding-bottom: 12px;
+  }
+  .sosa-footer-brand {
+    display: flex;
+    justify-content: center;
+  }
+  .sosa-footer-logo {
+    height: 24px;
+  }
+  .sosa-footer-connect {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .sosa-footer-pill {
+    font-size: 0.78rem;
+    padding: 5px 12px;
+  }
+  .sosa-footer-link {
+    font-size: 0.78rem;
   }
   .sosa-footer-statusbar {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .sosa-footer-status-meta {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
   }
 }
 
@@ -2003,22 +2035,30 @@ body.dark-mode .spins-empty-copy {
   }
 
   body .post-filter {
-    padding: 0 14px !important;
+    padding: 0 10px !important;
   }
 
   body .post-filter .aero-filter-capsule {
-    display: flex !important;
+    display: inline-flex !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
+    gap: 2px !important;
     overflow-x: auto !important;
     overflow-y: hidden !important;
     max-width: 100% !important;
     border-radius: 9999px !important;
-    padding: 4px !important;
+    padding: 4px 5px !important;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  body .post-filter .aero-filter-capsule button.filter-item,
+  body .post-filter .aero-filter-capsule .filter-item {
+    padding: 5px 9px !important;
+    font-size: 0.77rem !important;
+    flex: 0 0 auto !important;
   }
 
   body .post-filter .aero-filter-capsule::-webkit-scrollbar {
