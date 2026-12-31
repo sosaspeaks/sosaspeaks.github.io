@@ -137,6 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const uploadInlineImageBtn = document.getElementById("uploadInlineImageBtn");
   const inlineImageFileInput = document.getElementById("inlineImageFileInput");
   const openAnnotationModalBtn = document.getElementById("openAnnotationModalBtn");
+  const openMusicEmbedModalBtn = document.getElementById("openMusicEmbedModalBtn");
 
   const annotationModal = document.getElementById("annotationModal");
   const annotPhraseInput = document.getElementById("annotPhraseInput");
@@ -146,6 +147,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   const annotImageCaptionInput = document.getElementById("annotImageCaptionInput");
   const cancelAnnotationBtn = document.getElementById("cancelAnnotationBtn");
   const confirmAnnotationBtn = document.getElementById("confirmAnnotationBtn");
+
+  const musicEmbedModal = document.getElementById("musicEmbedModal");
+  const closeMusicEmbedBtn = document.getElementById("closeMusicEmbedBtn");
+  const musicTabSongBtn = document.getElementById("musicTabSongBtn");
+  const musicTabSpinBtn = document.getElementById("musicTabSpinBtn");
+  const musicTabSongPanel = document.getElementById("musicTabSongPanel");
+  const musicTabSpinPanel = document.getElementById("musicTabSpinPanel");
+  const musicEmbedSearchInput = document.getElementById("musicEmbedSearchInput");
+  const musicStudyTracksSection = document.getElementById("musicStudyTracksSection");
+  const musicStudyTracksTitle = document.getElementById("musicStudyTracksTitle");
+  const musicStudyTracksList = document.getElementById("musicStudyTracksList");
+  const musicPoolTracksTitle = document.getElementById("musicPoolTracksTitle");
+  const musicPoolTracksCount = document.getElementById("musicPoolTracksCount");
+  const musicPoolTracksList = document.getElementById("musicPoolTracksList");
+  const musicManualLabelInput = document.getElementById("musicManualLabelInput");
+  const musicManualArtistInput = document.getElementById("musicManualArtistInput");
+  const musicManualUrlInput = document.getElementById("musicManualUrlInput");
+  const confirmManualSongEmbedBtn = document.getElementById("confirmManualSongEmbedBtn");
+  const musicSpinNoteInput = document.getElementById("musicSpinNoteInput");
+  const musicSpinListCount = document.getElementById("musicSpinListCount");
+  const musicSpinList = document.getElementById("musicSpinList");
 
   const livePreviewFrame = document.getElementById("livePreviewFrame");
   const previewStylesheetLabel = document.getElementById("previewStylesheetLabel");
@@ -1212,7 +1234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261208b" : "assets/css/style.css?v=20261225a";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231b" : "assets/css/style.css?v=20261231a";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -2030,6 +2052,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (e.key === "Escape") {
       closeAllRibbonDropdowns();
       closeAnnotationModal();
+      closeMusicEmbedModal();
     }
   });
 
@@ -2157,6 +2180,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           break;
         case "annotate":
           openAnnotationModal();
+          break;
+        case "music-embed":
+          openMusicEmbedModal("song");
           break;
         case "toc":
           generateTocSnippet();
@@ -2515,6 +2541,26 @@ document.addEventListener("DOMContentLoaded", async () => {
              ${descriptorsList.map((d) => `<span class="descriptor-pill">${escapeHtml(d)}</span>`).join("")}
            </div>`
         : "";
+      const renderStudioTrackWithArtistHighlight = (rawText) => {
+        const str = String(rawText || "");
+        if (!str.includes("[")) return escapeHtml(str);
+        let out = "";
+        let lastIdx = 0;
+        const re = /\[([^\[\]]{1,80})\]/g;
+        let m;
+        while ((m = re.exec(str)) !== null) {
+          out += escapeHtml(str.slice(lastIdx, m.index));
+          const inner = String(m[1] || "").trim();
+          if (!inner || /^\d+(?::\d{2})?$/.test(inner)) {
+            out += escapeHtml(m[0]);
+          } else {
+            out += `<span class="track-feat-artist-link">${escapeHtml(inner)}</span>`;
+          }
+          lastIdx = m.index + m[0].length;
+        }
+        out += escapeHtml(str.slice(lastIdx));
+        return out;
+      };
       const favList = toStudyMetaList(spin?.fav_tracks);
       const favTracksHtml = favList.length
         ? `<div class="fav-tracks-row">
@@ -2525,9 +2571,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                    if (t.includes("|")) {
                      const [tName] = t.split("|").map((s) => s.trim());
                      const cleanName = tName.replace(/^["“]|["”]$/g, "");
-                     return `<span class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeHtml(cleanName)}</span>`;
+                     return `<span class="fav-track-chip song-embed-link"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${renderStudioTrackWithArtistHighlight(cleanName)}</span>`;
                    }
-                   return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeHtml(t)}</span>`;
+                   return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${renderStudioTrackWithArtistHighlight(t)}</span>`;
                  })
                  .join("")}
              </div>
@@ -3132,23 +3178,181 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  function isStudioPlayableSongUrl(rawHref) {
+    const clean = String(rawHref || "").trim();
+    if (!clean || !/^https?:\/\//i.test(clean)) return false;
+    try {
+      const u = new URL(clean);
+      const host = u.hostname.toLowerCase().replace(/^www\./, "");
+      const path = u.pathname.toLowerCase();
+      if ((host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") && path === "/watch" && u.searchParams.get("v")) {
+        return true;
+      }
+      if (host === "youtu.be" && path.length > 1) return true;
+      if (host === "soundcloud.com" || host === "m.soundcloud.com") {
+        const segs = path.split("/").filter(Boolean);
+        if (segs.length === 2 && !["sets", "likes", "tracks", "albums", "popular-tracks", "reposts", "followers", "following"].includes(segs[1])) {
+          return true;
+        }
+      }
+      if (host.endsWith(".bandcamp.com") && path.startsWith("/track/")) return true;
+      if (/\.(mp3|m4a|ogg|wav|flac|aac)(?:$|\?)/i.test(path)) return true;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function enhancePreviewInlineSongs(container, doc, isStudy) {
+    if (!container || !doc) return;
+    const links = Array.from(container.querySelectorAll("a[href]"));
+    links.forEach((a) => {
+      if (a.closest(".study-spin-embed, .article-wrapup-award, .poem-soundtrack-bar, .toc-box")) return;
+      if (a.getAttribute("data-external") === "true") return;
+      const explicit = a.classList.contains("study-inline-song") || a.hasAttribute("data-play-url");
+      const href = a.getAttribute("href") || "";
+      if (!explicit && (!isStudy || !isStudioPlayableSongUrl(href))) return;
+      a.classList.add("study-inline-song");
+      if (!a.querySelector(".study-inline-orb")) {
+        const orb = doc.createElement("span");
+        orb.className = "study-inline-orb";
+        orb.setAttribute("aria-hidden", "true");
+        a.insertBefore(orb, a.firstChild);
+      }
+    });
+  }
+
+  function buildPreviewSpinEmbedHtml(artistQuery, albumQuery, noteText) {
+    const targetArtist = normalizeStudyMatch(artistQuery);
+    const targetAlbum = normalizeStudyMatch(albumQuery);
+    const spin = (studioSpinsRawList || []).find((s) => {
+      const sArtist = normalizeStudyMatch(s.artist);
+      const sAlbum = normalizeStudyMatch(s.title);
+      return sArtist === targetArtist && sAlbum === targetAlbum;
+    }) || (studioSpinsRawList || []).find((s) => normalizeStudyMatch(s.title) === targetAlbum && (!targetArtist || normalizeStudyMatch(s.artist).includes(targetArtist)));
+
+    if (!spin) {
+      return `
+        <aside class="study-spin-embed is-unresolved">
+          <div class="study-spin-embed-body">
+            <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> Referenced Spin${studioSpinsLoaded ? " · Not found in SosaSpins" : " · Loading..."}</div>
+            <div class="study-spin-embed-title">${escapeHtml(albumQuery)}</div>
+            <div class="study-spin-embed-meta">${escapeHtml(artistQuery)}</div>
+            ${noteText ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(noteText)}&rdquo;</div>` : ""}
+          </div>
+        </aside>
+      `;
+    }
+
+    const cover = spin.cover_url ? normalizeAssetPath(spin.cover_url) : "assets/images/spins/placeholder.png";
+    const metaParts = [spin.artist, spin.year, spin.type, spin.runtime].filter(Boolean);
+    const genres = Array.isArray(spin.genres)
+      ? spin.genres
+      : (typeof spin.genres === "string" ? spin.genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean) : []);
+    const topGenres = genres.slice(0, 2);
+    const ratingNum = spin.rating !== null && spin.rating !== undefined && !isNaN(Number(spin.rating))
+      ? Number(spin.rating).toFixed(1)
+      : "";
+    const starsHtml = ratingNum ? buildStudioStarsHtml(Number(spin.rating)) : "";
+
+    let firstTrack = null;
+    if (Array.isArray(spin.fav_tracks)) {
+      for (const raw of spin.fav_tracks) {
+        const parts = String(raw || "").split("|");
+        if (parts[1] && /^https?:\/\//i.test(parts[1].trim())) {
+          firstTrack = { title: parts[0].trim().replace(/^["“]|["”]$/g, ""), url: parts[1].trim() };
+          break;
+        }
+      }
+    }
+    if (!firstTrack && Array.isArray(spin.track_ratings)) {
+      const tr = spin.track_ratings.find((t) => t && t.url && /^https?:\/\//i.test(String(t.url).trim()));
+      if (tr) firstTrack = { title: String(tr.title || "Listen").trim(), url: String(tr.url).trim() };
+    }
+    const cleanFavTitle = firstTrack
+      ? firstTrack.title.replace(/\[([^\[\]]{1,80})\]/g, (f, i) => (/^\d+(?::\d{2})?$/.test(i.trim()) ? f : i.trim()))
+      : "";
+
+    return `
+      <aside class="study-spin-embed">
+        <img src="${escapeHtml(cover)}" alt="${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}" class="study-spin-embed-cover">
+        <div class="study-spin-embed-body">
+          <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> SosaSpins Archive · Referenced Spin</div>
+          <div class="study-spin-embed-title">${escapeHtml(spin.title)}</div>
+          <div class="study-spin-embed-meta">${escapeHtml(metaParts.join(" · "))}</div>
+          ${topGenres.length || cleanFavTitle ? `
+            <div class="study-spin-embed-chips">
+              ${topGenres.map((g) => `<span class="study-spin-embed-genre">${escapeHtml(g)}</span>`).join("")}
+              ${cleanFavTitle ? `<span class="study-spin-play-btn"><i class="bx bx-play"></i> ${escapeHtml(cleanFavTitle)}</span>` : ""}
+            </div>
+          ` : ""}
+          ${noteText ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(noteText)}&rdquo;</div>` : ""}
+        </div>
+        <div class="study-spin-embed-right">
+          ${ratingNum ? `<div class="study-spin-embed-rating">${starsHtml}<span class="study-spin-embed-score">${escapeHtml(ratingNum)}</span></div>` : ""}
+          <span class="study-spin-embed-link">${spin.review_url ? "Read Review ↗" : "Open Spin ↗"}</span>
+        </div>
+      </aside>
+    `;
+  }
+
+  function buildStudioStarsHtml(val) {
+    const rounded = Math.round(val * 2) / 2;
+    let out = "";
+    for (let i = 1; i <= 5; i++) {
+      if (rounded >= i) out += `<i class="bx bxs-star" aria-hidden="true"></i>`;
+      else if (rounded >= i - 0.5) out += `<i class="bx bxs-star-half" aria-hidden="true"></i>`;
+      else out += `<i class="bx bx-star" aria-hidden="true"></i>`;
+    }
+    return `<span class="study-spin-embed-stars">${out}</span>`;
+  }
+
+  function mountPreviewSpinEmbeds(container, doc) {
+    if (!container || !doc) return;
+    if (!/\[\[spin:/i.test(container.innerHTML)) return;
+    if (!studioSpinsLoaded && !studioSpinsLoadPromise) {
+      ensureStudioSpinsLoaded().then(() => updatePreview());
+    }
+    const re = /\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]/gi;
+    const blocks = Array.from(container.querySelectorAll("p, div"));
+    blocks.forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      const m = /^\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]$/i.exec(txt);
+      if (!m) return;
+      const wrap = doc.createElement("div");
+      wrap.innerHTML = buildPreviewSpinEmbedHtml(m[1].trim(), m[2].trim(), (m[3] || "").trim());
+      if (wrap.firstElementChild) el.replaceWith(wrap.firstElementChild);
+    });
+
+    // Catch any inline occurrences not wrapped in standalone <p>
+    if (/\[\[spin:/i.test(container.innerHTML)) {
+      container.innerHTML = container.innerHTML.replace(re, (_, artistQ, albumQ, noteQ) =>
+        buildPreviewSpinEmbedHtml(artistQ.trim(), albumQ.trim(), (noteQ || "").trim())
+      );
+    }
+  }
+
   function updatePreview() {
     if (!previewFrameReady || !livePreviewFrame?.contentDocument) return;
     const doc = livePreviewFrame.contentDocument;
     const headerMount = doc.getElementById("previewHeaderMount");
     const bodyMount = doc.getElementById("previewBodyMount");
     const isPoetry = metaPostType.value === "poetry";
+    const isStudy = metaPostType.value === "sosa-study";
     scheduleStudySpinLookup();
     applyHeroColorTint(doc, !!metaHeroTintEnabled?.checked, metaHeroTintColor?.value);
     if (headerMount) headerMount.innerHTML = buildPreviewHeaderHtml();
     if (bodyMount) {
       bodyMount.classList.toggle("is-poetry-mode", isPoetry);
       mountPoemPrefaceAndBody(bodyMount, bodyHtmlEditor.value || "", isPoetry, { doc });
+      mountPreviewSpinEmbeds(bodyMount, doc);
       const previewSong = getCompanionSongPayload();
       if (previewSong) {
         const songHtml = buildCompanionSongPreviewHtml(previewSong);
         if (songHtml) bodyMount.insertAdjacentHTML("afterbegin", songHtml);
       }
+      enhancePreviewInlineSongs(bodyMount, doc, isStudy);
       enhancePoetryStanzas(bodyMount);
       setupPoetryAnnotations(bodyMount, { doc, win: livePreviewFrame.contentWindow || window });
       enhancePreviewAeroMedia(bodyMount);
@@ -3383,10 +3587,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // --- COMPANION SONG / POEM SOUNDTRACK (SPIN QUICK-PICK) ---
+  // --- COMPANION SONG / POEM SOUNDTRACK & MUSIC / SPIN EMBEDDER ---
   let studioSpinTrackPool = [];
+  let studioSpinsRawList = [];
   let studioSpinsLoaded = false;
   let studioSpinsLoadPromise = null;
+  let pendingMusicRange = null;
+  let activeMusicEmbedTab = "song";
 
   function normalizeCompanionSong(raw) {
     if (!raw || typeof raw !== "object") return null;
@@ -3515,8 +3722,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (Array.isArray(s.track_ratings)) {
         s.track_ratings.forEach((tr) => {
           if (!tr || !tr.title) return;
+          const cleanTrTitle = String(tr.title).trim().replace(/\[([^\[\]]{1,80})\]/g, (f, i) => (/^\d+(?::\d{2})?$/.test(i.trim()) ? f : i.trim()));
           pushTrack({
-            title: String(tr.title).trim(),
+            title: cleanTrTitle,
             artist,
             album,
             year,
@@ -3532,7 +3740,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : (typeof s.fav_tracks === "string" && s.fav_tracks.trim() ? s.fav_tracks.split(/\s*;\s*/) : []);
       rawFavs.forEach((raw) => {
         const parts = String(raw || "").split("|");
-        const tTitle = (parts[0] || "").trim().replace(/^["“]|["”]$/g, "");
+        const tTitle = (parts[0] || "").trim().replace(/^["“]|["”]$/g, "").replace(/\[([^\[\]]{1,80})\]/g, (f, i) => (/^\d+(?::\d{2})?$/.test(i.trim()) ? f : i.trim()));
         const tUrl = parts[1] ? parts[1].trim() : (isSingle && String(raw).startsWith("http") ? String(raw).trim() : "");
         if (tTitle && !tTitle.startsWith("http")) {
           pushTrack({
@@ -3579,12 +3787,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!Array.isArray(data)) {
           const res = await sb
             .from("spins")
-            .select("id, artist, title, year, type, cover_url, fav_tracks, track_ratings")
+            .select("id, artist, title, year, type, runtime, rating, genres, review_url, cover_url, fav_tracks, track_ratings")
             .order("id", { ascending: false })
             .limit(500);
           if (!res.error && Array.isArray(res.data)) data = res.data;
         }
         if (Array.isArray(data)) {
+          studioSpinsRawList = data;
           buildStudioSpinTrackPool(data);
           studioSpinsLoaded = true;
         }
@@ -3596,6 +3805,462 @@ document.addEventListener("DOMContentLoaded", async () => {
       return studioSpinTrackPool;
     })();
     return studioSpinsLoadPromise;
+  }
+
+  // --- MUSIC / SPIN EMBED COMPOSER MODAL ---
+  function stripStudyTrackBrackets(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/^["“]|["”]$/g, "")
+      .replace(/\[([^\[\]]{1,80})\]/g, (f, i) => (/^\d+(?::\d{2})?$/.test(i.trim()) ? f : i.trim()));
+  }
+
+  function detectStreamBadge(url) {
+    const clean = String(url || "").trim();
+    if (!clean) return { label: "No URL", cls: "is-empty" };
+    try {
+      const u = new URL(clean);
+      const h = u.hostname.toLowerCase().replace(/^www\./, "");
+      if (h.includes("youtube.com") || h === "youtu.be") return { label: "YouTube", cls: "is-yt" };
+      if (h.includes("soundcloud.com")) return { label: "SoundCloud", cls: "is-sc" };
+      if (h.endsWith(".bandcamp.com")) return { label: "Bandcamp", cls: "is-bc" };
+      if (/\.(mp3|m4a|ogg|wav|flac|aac)(?:$|\?)/i.test(u.pathname)) return { label: "Audio", cls: "is-audio" };
+      return { label: "Link", cls: "is-link" };
+    } catch (_) {
+      return { label: "Link", cls: "is-link" };
+    }
+  }
+
+  function extractTracksFromStudySpin(spin) {
+    if (!spin) return [];
+    const artist = String(spin.artist || "").trim();
+    const album = String(spin.title || "").trim();
+    const cover = spin.cover_url ? normalizeAssetPath(spin.cover_url) : "";
+    const out = [];
+    const seen = new Set();
+
+    const addTrack = (item) => {
+      const cleanTitle = stripStudyTrackBrackets(item.title);
+      if (!cleanTitle || cleanTitle.startsWith("http")) return;
+      const key = cleanTitle.toLowerCase();
+      if (seen.has(key)) {
+        const prev = out.find((x) => x.title.toLowerCase() === key);
+        if (prev) {
+          if (!prev.audio_url && item.audio_url) prev.audio_url = item.audio_url;
+          if (item.isFav) prev.isFav = true;
+          if (prev.rating == null && item.rating != null) prev.rating = item.rating;
+        }
+        return;
+      }
+      seen.add(key);
+      out.push({
+        title: cleanTitle,
+        artist,
+        album,
+        cover_url: cover,
+        audio_url: String(item.audio_url || "").trim(),
+        rating: item.rating ?? null,
+        isFav: !!item.isFav
+      });
+    };
+
+    if (Array.isArray(spin.track_ratings)) {
+      spin.track_ratings.forEach((tr) => {
+        if (!tr || !tr.title) return;
+        addTrack({
+          title: tr.title,
+          audio_url: tr.url || "",
+          rating: tr.rating != null && tr.rating !== "" ? Number(tr.rating) : null,
+          isFav: false
+        });
+      });
+    }
+
+    const rawFavs = Array.isArray(spin.fav_tracks)
+      ? spin.fav_tracks
+      : (typeof spin.fav_tracks === "string" && spin.fav_tracks.trim() ? spin.fav_tracks.split(/\s*;\s*/) : []);
+    rawFavs.forEach((raw) => {
+      const parts = String(raw || "").split("|");
+      addTrack({
+        title: parts[0] || "",
+        audio_url: parts[1] || "",
+        rating: null,
+        isFav: true
+      });
+    });
+
+    return out;
+  }
+
+  function insertRangeOrCursor(markup) {
+    if (bodyHtmlEditor && pendingMusicRange) {
+      const { start, end } = pendingMusicRange;
+      bodyHtmlEditor.setRangeText(markup, start, end, "end");
+      bodyHtmlEditor.focus();
+      syncCodeHighlight();
+      markDirtyAndPreview();
+    } else {
+      insertTextAtCursor(markup, "", "");
+    }
+  }
+
+  function insertPlayableSongMarkup({ url, label, track, artist, album, cover }) {
+    const cleanUrl = String(url || "").trim();
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      showToast("Enter a valid http(s) stream URL first", true);
+      if (musicManualUrlInput) musicManualUrlInput.focus();
+      return false;
+    }
+    const cleanTrack = String(track || label || "Track").trim();
+    const selectedText =
+      bodyHtmlEditor && pendingMusicRange
+        ? bodyHtmlEditor.value.slice(pendingMusicRange.start, pendingMusicRange.end).trim()
+        : "";
+    const finalLabel = String(label || selectedText || cleanTrack).trim();
+    const attrs = [
+      `href="${escapeHtml(cleanUrl)}"`,
+      `class="study-inline-song song-embed-link"`,
+      `data-play-url="${escapeHtml(cleanUrl)}"`,
+      `data-play-track="${escapeHtml(cleanTrack)}"`
+    ];
+    if (artist) attrs.push(`data-play-artist="${escapeHtml(String(artist).trim())}"`);
+    if (album) attrs.push(`data-play-album="${escapeHtml(String(album).trim())}"`);
+    if (cover) attrs.push(`data-play-cover="${escapeHtml(String(cover).trim())}"`);
+
+    const html = `<a ${attrs.join(" ")}>${escapeHtml(finalLabel)}</a>`;
+    insertRangeOrCursor(html);
+    closeMusicEmbedModal();
+    showToast(`Embedded playable song "${finalLabel}"`);
+    return true;
+  }
+
+  function insertSpinCardShortcode(spin, noteText) {
+    if (!spin) return;
+    const artist = String(spin.artist || "").trim();
+    const album = String(spin.title || "").trim();
+    const cleanNote = String(noteText || "").replace(/[\[\]|]/g, "").trim();
+    const shortcode = cleanNote
+      ? `\n[[spin:${artist} | ${album} | ${cleanNote}]]\n`
+      : `\n[[spin:${artist} | ${album}]]\n`;
+    insertRangeOrCursor(shortcode);
+    closeMusicEmbedModal();
+    showToast(`Embedded spin card: ${artist} — ${album}`);
+  }
+
+  function setMusicEmbedTab(tabName) {
+    activeMusicEmbedTab = tabName === "spin" ? "spin" : "song";
+    const isSpin = activeMusicEmbedTab === "spin";
+    if (musicTabSongBtn) {
+      musicTabSongBtn.classList.toggle("is-active", !isSpin);
+      musicTabSongBtn.setAttribute("aria-selected", String(!isSpin));
+    }
+    if (musicTabSpinBtn) {
+      musicTabSpinBtn.classList.toggle("is-active", isSpin);
+      musicTabSpinBtn.setAttribute("aria-selected", String(isSpin));
+    }
+    if (musicTabSongPanel) {
+      musicTabSongPanel.style.display = isSpin ? "none" : "flex";
+      musicTabSongPanel.classList.toggle("is-active", !isSpin);
+    }
+    if (musicTabSpinPanel) {
+      musicTabSpinPanel.style.display = isSpin ? "flex" : "none";
+      musicTabSpinPanel.classList.toggle("is-active", isSpin);
+    }
+    if (musicEmbedSearchInput) {
+      musicEmbedSearchInput.placeholder = isSpin
+        ? "Search logged albums, artists, years, or genres..."
+        : "Search tracks, albums, or artists from SosaSpins...";
+    }
+    renderMusicEmbedModalLists();
+  }
+
+  function renderMusicEmbedModalLists() {
+    const q = (musicEmbedSearchInput?.value || "").trim().toLowerCase();
+
+    // 1. Current Study's own tracks (when editing a Sosa Study)
+    if (musicStudyTracksSection && musicStudyTracksList) {
+      const isStudy = metaPostType?.value === "sosa-study";
+      const studyTracks = isStudy && activeStudySpinData ? extractTracksFromStudySpin(activeStudySpinData) : [];
+      const filteredStudy = studyTracks.filter((t) => !q || t.title.toLowerCase().includes(q));
+      if (isStudy && studyTracks.length > 0) {
+        musicStudyTracksSection.style.display = "block";
+        if (musicStudyTracksTitle) {
+          musicStudyTracksTitle.textContent = `This Study's Tracks · ${activeStudySpinData.title || ""}`;
+        }
+        if (filteredStudy.length === 0) {
+          musicStudyTracksList.innerHTML = `<div class="studio-music-empty">No tracks on this album match "${escapeHtml(q)}".</div>`;
+        } else {
+          musicStudyTracksList.innerHTML = filteredStudy
+            .map((t, idx) => {
+              const badge = detectStreamBadge(t.audio_url);
+              const metaBits = [
+                t.isFav ? "★ Fav" : "",
+                t.rating != null && !isNaN(t.rating) ? `${t.rating.toFixed(1)}★` : ""
+              ].filter(Boolean).join(" · ");
+              return `
+                <div class="studio-music-row ${t.audio_url ? "" : "is-no-url"}" data-study-track-idx="${idx}">
+                  <div class="studio-music-row-main">
+                    <div class="studio-music-row-title">${escapeHtml(t.title)}</div>
+                    <div class="studio-music-row-sub">${escapeHtml(metaBits || `${t.artist} — ${t.album}`)}</div>
+                  </div>
+                  <span class="studio-music-src-badge ${badge.cls}">${escapeHtml(badge.label)}</span>
+                  <button type="button" class="studio-music-insert-btn" data-study-insert-idx="${idx}">
+                    ${t.audio_url ? "+ Insert" : "Add URL"}
+                  </button>
+                </div>
+              `;
+            })
+            .join("");
+
+          musicStudyTracksList.querySelectorAll("[data-study-insert-idx]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const item = filteredStudy[Number(btn.dataset.studyInsertIdx)];
+              if (!item) return;
+              if (item.audio_url) {
+                insertPlayableSongMarkup({
+                  url: item.audio_url,
+                  label: (musicManualLabelInput?.value || "").trim() || item.title,
+                  track: item.title,
+                  artist: item.artist,
+                  album: item.album,
+                  cover: item.cover_url
+                });
+              } else {
+                if (musicManualLabelInput && !musicManualLabelInput.value.trim()) musicManualLabelInput.value = item.title;
+                if (musicManualArtistInput) musicManualArtistInput.value = item.artist;
+                if (musicManualUrlInput) musicManualUrlInput.focus();
+                showToast("Paste a YouTube, SoundCloud, or Bandcamp URL below to insert");
+              }
+            });
+          });
+        }
+      } else {
+        musicStudyTracksSection.style.display = "none";
+      }
+    }
+
+    // 2. All Logged SosaSpins Track Pool
+    if (musicPoolTracksList) {
+      const poolMatches = studioSpinTrackPool
+        .filter((t) => {
+          if (!q) return !!t.audio_url;
+          return (
+            t.title.toLowerCase().includes(q) ||
+            t.artist.toLowerCase().includes(q) ||
+            (t.album && t.album.toLowerCase().includes(q))
+          );
+        })
+        .sort((a, b) => Number(!!b.audio_url) - Number(!!a.audio_url))
+        .slice(0, 24);
+
+      if (musicPoolTracksCount) {
+        musicPoolTracksCount.textContent = studioSpinsLoaded
+          ? `${poolMatches.length} shown`
+          : "Loading spins...";
+      }
+
+      if (!poolMatches.length) {
+        musicPoolTracksList.innerHTML = `<div class="studio-music-empty">${studioSpinsLoaded ? "No matching logged tracks found." : "Loading logged tracks from SosaSpins..."}</div>`;
+      } else {
+        musicPoolTracksList.innerHTML = poolMatches
+          .map((t, idx) => {
+            const badge = detectStreamBadge(t.audio_url);
+            const cover = t.cover_url ? normalizeAssetPath(t.cover_url) : "assets/images/spins/placeholder.png";
+            const sub = [t.artist, t.album, t.year].filter(Boolean).join(" · ");
+            return `
+              <div class="studio-music-row ${t.audio_url ? "" : "is-no-url"}">
+                <img src="${escapeHtml(cover)}" alt="" class="studio-music-row-cover" loading="lazy">
+                <div class="studio-music-row-main">
+                  <div class="studio-music-row-title">${escapeHtml(t.title)}</div>
+                  <div class="studio-music-row-sub">${escapeHtml(sub)}</div>
+                </div>
+                <span class="studio-music-src-badge ${badge.cls}">${escapeHtml(badge.label)}</span>
+                <button type="button" class="studio-music-insert-btn" data-pool-insert-idx="${idx}">
+                  ${t.audio_url ? "+ Insert" : "Add URL"}
+                </button>
+              </div>
+            `;
+          })
+          .join("");
+
+        musicPoolTracksList.querySelectorAll("[data-pool-insert-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = poolMatches[Number(btn.dataset.poolInsertIdx)];
+            if (!item) return;
+            if (item.audio_url) {
+              insertPlayableSongMarkup({
+                url: item.audio_url,
+                label: (musicManualLabelInput?.value || "").trim() || item.title,
+                track: item.title,
+                artist: item.artist,
+                album: item.album,
+                cover: item.cover_url
+              });
+            } else {
+              if (musicManualLabelInput && !musicManualLabelInput.value.trim()) musicManualLabelInput.value = item.title;
+              if (musicManualArtistInput) musicManualArtistInput.value = item.artist;
+              if (musicManualUrlInput) musicManualUrlInput.focus();
+              showToast("Paste a YouTube, SoundCloud, or Bandcamp URL below to insert");
+            }
+          });
+        });
+      }
+    }
+
+    // 3. Spin Card Search List (Tab 2)
+    if (musicSpinList) {
+      const seenSpinKey = new Set();
+      const dedupedSpins = [];
+      for (const s of studioSpinsRawList || []) {
+        const key = `${String(s.artist || "").trim().toLowerCase()}::${String(s.title || "").trim().toLowerCase()}`;
+        if (!s.artist || !s.title || seenSpinKey.has(key)) continue;
+        seenSpinKey.add(key);
+        dedupedSpins.push(s);
+      }
+
+      const spinMatches = dedupedSpins
+        .filter((s) => {
+          if (!q) return true;
+          const genresText = Array.isArray(s.genres) ? s.genres.join(" ") : String(s.genres || "");
+          return (
+            String(s.title || "").toLowerCase().includes(q) ||
+            String(s.artist || "").toLowerCase().includes(q) ||
+            String(s.year || "").includes(q) ||
+            genresText.toLowerCase().includes(q)
+          );
+        })
+        .slice(0, 30);
+
+      if (musicSpinListCount) {
+        musicSpinListCount.textContent = studioSpinsLoaded
+          ? `${spinMatches.length} of ${dedupedSpins.length} spins`
+          : "Loading spins...";
+      }
+
+      if (!spinMatches.length) {
+        musicSpinList.innerHTML = `<div class="studio-music-empty">${studioSpinsLoaded ? "No matching logged spins found." : "Loading logged spins from SosaSpins..."}</div>`;
+      } else {
+        musicSpinList.innerHTML = spinMatches
+          .map((s, idx) => {
+            const cover = s.cover_url ? normalizeAssetPath(s.cover_url) : "assets/images/spins/placeholder.png";
+            const metaBits = [s.artist, s.year, s.type].filter(Boolean).join(" · ");
+            const ratingStr = s.rating != null && !isNaN(Number(s.rating)) ? `★ ${Number(s.rating).toFixed(1)}` : "";
+            return `
+              <div class="studio-music-row">
+                <img src="${escapeHtml(cover)}" alt="" class="studio-music-row-cover" loading="lazy">
+                <div class="studio-music-row-main">
+                  <div class="studio-music-row-title">${escapeHtml(s.title)}</div>
+                  <div class="studio-music-row-sub">${escapeHtml(metaBits)}</div>
+                </div>
+                ${ratingStr ? `<span class="studio-music-score-pill">${escapeHtml(ratingStr)}</span>` : ""}
+                <button type="button" class="studio-music-insert-btn" data-spin-insert-idx="${idx}">+ Insert</button>
+              </div>
+            `;
+          })
+          .join("");
+
+        musicSpinList.querySelectorAll("[data-spin-insert-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const spin = spinMatches[Number(btn.dataset.spinInsertIdx)];
+            if (!spin) return;
+            insertSpinCardShortcode(spin, musicSpinNoteInput?.value || "");
+          });
+        });
+      }
+    }
+  }
+
+  async function openMusicEmbedModal(initialTab = "song") {
+    if (!musicEmbedModal || !bodyHtmlEditor) return;
+    const start = bodyHtmlEditor.selectionStart;
+    const end = bodyHtmlEditor.selectionEnd;
+    pendingMusicRange = { start, end };
+    const selectedText = bodyHtmlEditor.value.slice(start, end).trim();
+
+    if (musicEmbedSearchInput) musicEmbedSearchInput.value = "";
+    if (musicManualLabelInput) musicManualLabelInput.value = selectedText;
+    if (musicManualArtistInput) {
+      musicManualArtistInput.value = metaPostType?.value === "sosa-study" ? (metaStudyArtist?.value || "").trim() : "";
+    }
+    if (musicManualUrlInput) musicManualUrlInput.value = "";
+    if (musicSpinNoteInput) musicSpinNoteInput.value = "";
+
+    setMusicEmbedTab(initialTab);
+    openAeroModal(musicEmbedModal);
+    setTimeout(() => musicEmbedSearchInput && musicEmbedSearchInput.focus(), 40);
+
+    // Ensure current Sosa Study spin & full spin pool are loaded
+    const tasks = [ensureStudioSpinsLoaded()];
+    if (metaPostType?.value === "sosa-study" && !activeStudySpinData) {
+      const key = getCurrentStudyKey();
+      if (key) {
+        tasks.push(
+          fetchStudySpinForCurrentDraft(key).then((resolved) => {
+            if (getCurrentStudyKey() === key) {
+              activeStudySpinKey = key;
+              activeStudySpinData = resolved;
+            }
+          })
+        );
+      }
+    }
+    await Promise.all(tasks);
+    if (musicEmbedModal.style.display !== "none") {
+      renderMusicEmbedModalLists();
+    }
+  }
+
+  function closeMusicEmbedModal() {
+    closeAeroModal(musicEmbedModal, () => {
+      pendingMusicRange = null;
+    });
+  }
+
+  if (openMusicEmbedModalBtn) {
+    openMusicEmbedModalBtn.addEventListener("click", () => {
+      closeAllRibbonDropdowns();
+      openMusicEmbedModal("song");
+    });
+  }
+
+  if (closeMusicEmbedBtn) {
+    closeMusicEmbedBtn.addEventListener("click", closeMusicEmbedModal);
+  }
+
+  if (musicEmbedModal) {
+    musicEmbedModal.addEventListener("click", (e) => {
+      if (e.target === musicEmbedModal) closeMusicEmbedModal();
+    });
+  }
+
+  if (musicTabSongBtn) {
+    musicTabSongBtn.addEventListener("click", () => setMusicEmbedTab("song"));
+  }
+  if (musicTabSpinBtn) {
+    musicTabSpinBtn.addEventListener("click", () => setMusicEmbedTab("spin"));
+  }
+  if (musicEmbedSearchInput) {
+    musicEmbedSearchInput.addEventListener("input", renderMusicEmbedModalLists);
+  }
+  if (confirmManualSongEmbedBtn) {
+    confirmManualSongEmbedBtn.addEventListener("click", () => {
+      const url = (musicManualUrlInput?.value || "").trim();
+      const label = (musicManualLabelInput?.value || "").trim() || "Listen";
+      const artist = (musicManualArtistInput?.value || "").trim();
+      const album = metaPostType?.value === "sosa-study" ? (metaStudyAlbum?.value || "").trim() : "";
+      const cover =
+        metaPostType?.value === "sosa-study" && activeStudySpinData?.cover_url
+          ? normalizeAssetPath(activeStudySpinData.cover_url)
+          : "";
+      insertPlayableSongMarkup({
+        url,
+        label,
+        track: label,
+        artist,
+        album,
+        cover
+      });
+    });
   }
 
   function renderStudioSpinResults(query) {

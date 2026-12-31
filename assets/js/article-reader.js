@@ -1061,6 +1061,323 @@
     });
   }
 
+  function normalizeSpinMatchKey(str) {
+    return String(str || "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/['’`]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function stripBracketArtistTags(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/^["“]|["”]$/g, "")
+      .replace(/\[([^\[\]]{1,80})\]/g, (f, i) => (/^\d+(?::\d{2})?$/.test(i.trim()) ? f : i.trim()));
+  }
+
+  function isPlayableSongHref(rawHref) {
+    const clean = String(rawHref || "").trim();
+    if (!clean || !/^https?:\/\//i.test(clean)) return false;
+    try {
+      const u = new URL(clean);
+      const host = u.hostname.toLowerCase().replace(/^www\./, "");
+      const path = u.pathname.toLowerCase();
+      if ((host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") && path === "/watch" && u.searchParams.get("v")) {
+        return true;
+      }
+      if (host === "youtu.be" && path.length > 1) return true;
+      if (host === "soundcloud.com" || host === "m.soundcloud.com") {
+        const segs = path.split("/").filter(Boolean);
+        if (segs.length === 2 && !["sets", "likes", "tracks", "albums", "popular-tracks", "reposts", "followers", "following"].includes(segs[1])) {
+          return true;
+        }
+      }
+      if (host.endsWith(".bandcamp.com") && path.startsWith("/track/")) return true;
+      if (/\.(mp3|m4a|ogg|wav|flac|aac)(?:$|\?)/i.test(path)) return true;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function playUrlInMiniPlayer(url, track, artist, album, coverUrl) {
+    if (!url) return;
+    if (
+      typeof window.playAudioTrack !== "function" &&
+      typeof window.SosaMiniPlayer === "undefined" &&
+      window.SosaShared &&
+      typeof window.SosaShared.loadScriptOnce === "function"
+    ) {
+      try {
+        await Promise.all([
+          window.SosaShared.loadStylesheetOnce("assets/css/miniplayer.css?v=20261129d"),
+          window.SosaShared.loadScriptOnce("assets/js/miniplayer.js?v=20261208a")
+        ]);
+      } catch (err) {
+        console.warn("Could not lazy-load miniplayer:", err);
+      }
+    }
+    if (window.SosaMiniPlayer && typeof window.SosaMiniPlayer.play === "function") {
+      window.SosaMiniPlayer.play(url, track, artist, album, coverUrl);
+    } else if (typeof window.playAudioTrack === "function") {
+      window.playAudioTrack(url, track, artist, album, coverUrl);
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  function buildSpinEmbedStarsHtml(val) {
+    const rounded = Math.round(Number(val) * 2) / 2;
+    let out = "";
+    for (let i = 1; i <= 5; i++) {
+      if (rounded >= i) out += `<i class="bx bxs-star" aria-hidden="true"></i>`;
+      else if (rounded >= i - 0.5) out += `<i class="bx bxs-star-half" aria-hidden="true"></i>`;
+      else out += `<i class="bx bx-star" aria-hidden="true"></i>`;
+    }
+    return `<span class="study-spin-embed-stars" aria-hidden="true">${out}</span>`;
+  }
+
+  async function mountSpinEmbeds(container) {
+    if (!container || !sb) return;
+    const rawHtml = container.innerHTML || "";
+    if (!/\[\[spin:/i.test(rawHtml)) return;
+
+    const slots = [];
+    const registerSlot = (artistQ, albumQ, noteQ) => {
+      const idx = slots.length;
+      slots.push({
+        idx,
+        artistQ: String(artistQ || "").trim(),
+        albumQ: String(albumQ || "").trim(),
+        noteQ: String(noteQ || "").trim()
+      });
+      return `<div class="js-spin-embed-slot" data-spin-slot="${idx}"></div>`;
+    };
+
+    // Replace standalone <p>[[spin:...]]</p> cleanly without empty <p> wrappers
+    const standaloneBlocks = Array.from(container.querySelectorAll("p, div"));
+    standaloneBlocks.forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      const m = /^\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]$/i.exec(txt);
+      if (!m) return;
+      const wrap = document.createElement("div");
+      wrap.innerHTML = registerSlot(m[1], m[2], m[3]);
+      if (wrap.firstElementChild) el.replaceWith(wrap.firstElementChild);
+    });
+
+    // Replace any remaining inline shortcodes
+    const re = /\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]/gi;
+    if (re.test(container.innerHTML)) {
+      container.innerHTML = container.innerHTML.replace(re, (_, a, b, n) => registerSlot(a, b, n));
+    }
+
+    if (!slots.length) return;
+
+    // Single deduplicated Supabase query covering all referenced album titles
+    const uniqueTitles = Array.from(
+      new Set(
+        slots
+          .map((s) => s.albumQ.replace(/[%_\\,()]/g, "").trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 20);
+
+    let fetchedSpins = [];
+    if (uniqueTitles.length) {
+      try {
+        const orFilter = uniqueTitles.map((t) => `title.ilike.%${t}%`).join(",");
+        const { data, error } = await sb
+          .from("spins")
+          .select("id, artist, title, year, type, runtime, rating, genres, review_url, cover_url, fav_tracks, track_ratings")
+          .or(orFilter)
+          .order("id", { ascending: false })
+          .limit(120);
+        if (!error && Array.isArray(data)) fetchedSpins = data;
+      } catch (err) {
+        console.warn("Could not fetch referenced spin embeds:", err);
+      }
+    }
+
+    const resolveSpin = (artistQ, albumQ) => {
+      const nArtist = normalizeSpinMatchKey(artistQ);
+      const nAlbum = normalizeSpinMatchKey(albumQ);
+      let exact = fetchedSpins.find(
+        (s) => normalizeSpinMatchKey(s.artist) === nArtist && normalizeSpinMatchKey(s.title) === nAlbum
+      );
+      if (exact) return exact;
+      exact = fetchedSpins.find(
+        (s) => normalizeSpinMatchKey(s.title) === nAlbum && (!nArtist || normalizeSpinMatchKey(s.artist).includes(nArtist) || nArtist.includes(normalizeSpinMatchKey(s.artist)))
+      );
+      if (exact) return exact;
+      return fetchedSpins.find((s) => normalizeSpinMatchKey(s.title).includes(nAlbum) && normalizeSpinMatchKey(s.artist).includes(nArtist)) || null;
+    };
+
+    slots.forEach((slot) => {
+      const host = container.querySelector(`.js-spin-embed-slot[data-spin-slot="${slot.idx}"]`);
+      if (!host) return;
+      const spin = resolveSpin(slot.artistQ, slot.albumQ);
+      if (!spin) {
+        host.outerHTML = `
+          <aside class="study-spin-embed is-unresolved">
+            <div class="study-spin-embed-body">
+              <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> SosaSpins Archive · Referenced Spin</div>
+              <div class="study-spin-embed-title">${escapeHtml(slot.albumQ)}</div>
+              <div class="study-spin-embed-meta">${escapeHtml(slot.artistQ)}</div>
+              ${slot.noteQ ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(slot.noteQ)}&rdquo;</div>` : ""}
+            </div>
+            <div class="study-spin-embed-right">
+              <a href="/sosaspins?search=${encodeURIComponent(`${slot.artistQ} ${slot.albumQ}`)}" class="study-spin-embed-link">Search Archive ↗</a>
+            </div>
+          </aside>
+        `;
+        return;
+      }
+
+      const cover = spin.cover_url ? normalizeAssetPath(spin.cover_url) : "assets/images/spins/placeholder.png";
+      const metaParts = [spin.artist, spin.year, spin.type, spin.runtime].filter(Boolean);
+      const genres = Array.isArray(spin.genres)
+        ? spin.genres
+        : (typeof spin.genres === "string" ? spin.genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean) : []);
+      const topGenres = genres.slice(0, 2);
+      const ratingNum = spin.rating !== null && spin.rating !== undefined && !isNaN(Number(spin.rating))
+        ? Number(spin.rating).toFixed(1)
+        : "";
+      const starsHtml = ratingNum ? buildSpinEmbedStarsHtml(spin.rating) : "";
+
+      let firstTrack = null;
+      const rawFavs = Array.isArray(spin.fav_tracks)
+        ? spin.fav_tracks
+        : (typeof spin.fav_tracks === "string" && spin.fav_tracks.trim() ? spin.fav_tracks.split(/\s*;\s*/) : []);
+      for (const raw of rawFavs) {
+        const parts = String(raw || "").split("|");
+        if (parts[1] && /^https?:\/\//i.test(parts[1].trim())) {
+          firstTrack = { title: stripBracketArtistTags(parts[0]), url: parts[1].trim() };
+          break;
+        }
+      }
+      if (!firstTrack && Array.isArray(spin.track_ratings)) {
+        const tr = spin.track_ratings.find((t) => t && t.url && /^https?:\/\//i.test(String(t.url).trim()));
+        if (tr) firstTrack = { title: stripBracketArtistTags(tr.title || "Listen"), url: String(tr.url).trim() };
+      }
+
+      const reviewHref = spin.review_url && /^(\/|https?:\/\/)/i.test(String(spin.review_url).trim())
+        ? String(spin.review_url).trim()
+        : "";
+      const targetHref = reviewHref || `/sosaspins#spin-row-${encodeURIComponent(spin.id)}`;
+      const ctaLabel = reviewHref ? "Read Review ↗" : "Open Spin ↗";
+
+      host.outerHTML = `
+        <aside class="study-spin-embed" aria-label="Referenced Spin: ${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}">
+          <img src="${escapeHtml(cover)}" alt="${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}" class="study-spin-embed-cover" loading="lazy">
+          <div class="study-spin-embed-body">
+            <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> SosaSpins Archive · Referenced Spin</div>
+            <div class="study-spin-embed-title">${escapeHtml(spin.title)}</div>
+            <div class="study-spin-embed-meta">${escapeHtml(metaParts.join(" · "))}</div>
+            ${topGenres.length || firstTrack ? `
+              <div class="study-spin-embed-chips">
+                ${topGenres.map((g) => `<span class="study-spin-embed-genre">${escapeHtml(g)}</span>`).join("")}
+                ${firstTrack ? `
+                  <button type="button" class="study-spin-play-btn"
+                    data-play-url="${escapeHtml(firstTrack.url)}"
+                    data-play-track="${escapeHtml(firstTrack.title)}"
+                    data-play-artist="${escapeHtml(spin.artist)}"
+                    data-play-album="${escapeHtml(spin.title)}"
+                    data-play-cover="${escapeHtml(cover)}"
+                    title="Play ${escapeHtml(firstTrack.title)} in Aero Miniplayer">
+                    <i class="bx bx-play" aria-hidden="true"></i> ${escapeHtml(firstTrack.title)}
+                  </button>
+                ` : ""}
+              </div>
+            ` : ""}
+            ${slot.noteQ ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(slot.noteQ)}&rdquo;</div>` : ""}
+          </div>
+          <div class="study-spin-embed-right">
+            ${ratingNum ? `<div class="study-spin-embed-rating" aria-label="Rated ${escapeHtml(ratingNum)} out of 5">${starsHtml}<span class="study-spin-embed-score">${escapeHtml(ratingNum)}</span></div>` : ""}
+            <a href="${escapeHtml(targetHref)}" class="study-spin-embed-link">${escapeHtml(ctaLabel)}</a>
+          </div>
+        </aside>
+      `;
+    });
+  }
+
+  function enhancePlayableSongLinks(container, { isStudy = false, article = null } = {}) {
+    if (!container) return;
+    const defaultArtist = String(article?.study_artist || "").trim();
+    const defaultAlbum = String(article?.study_album || "").trim();
+    const defaultCover = article?.hero_image_url ? normalizeAssetPath(article.hero_image_url) : "";
+
+    const links = Array.from(container.querySelectorAll("a[href]"));
+    links.forEach((a) => {
+      if (a.closest(".study-spin-embed, .article-wrapup-award, .poem-soundtrack-bar, .toc-box, .study-artist-modal")) {
+        return;
+      }
+      if (a.getAttribute("data-external") === "true") return;
+
+      const href = (a.getAttribute("href") || "").trim();
+      const explicitUrl = (a.getAttribute("data-play-url") || "").trim();
+      const isExplicit = a.classList.contains("study-inline-song") || (a.classList.contains("song-embed-link") && !!explicitUrl);
+      const autoPlayable = isStudy && isPlayableSongHref(href);
+
+      if (!isExplicit && !autoPlayable) return;
+
+      const playUrl = explicitUrl || href;
+      if (!/^https?:\/\//i.test(playUrl)) return;
+
+      const labelText = (a.textContent || "").trim().replace(/^["“]|["”]$/g, "");
+      a.classList.add("study-inline-song", "song-embed-link");
+      if (!a.dataset.playUrl) a.dataset.playUrl = playUrl;
+      if (!a.dataset.playTrack) a.dataset.playTrack = labelText || "Track";
+      if (!a.dataset.playArtist && defaultArtist) a.dataset.playArtist = defaultArtist;
+      if (!a.dataset.playAlbum && defaultAlbum) a.dataset.playAlbum = defaultAlbum;
+      if (!a.dataset.playCover && defaultCover) a.dataset.playCover = defaultCover;
+
+      if (!a.querySelector(".study-inline-orb")) {
+        const orb = document.createElement("span");
+        orb.className = "study-inline-orb";
+        orb.setAttribute("aria-hidden", "true");
+        a.insertBefore(orb, a.firstChild);
+      }
+
+      if (!a.getAttribute("title")) {
+        a.setAttribute("title", `Play "${a.dataset.playTrack}" in Aero Miniplayer (Ctrl+Click to open link)`);
+      }
+    });
+
+    if (container.dataset.inlineSongBound === "1") return;
+    container.dataset.inlineSongBound = "1";
+
+    container.addEventListener("click", (e) => {
+      const trigger = e.target.closest("a.study-inline-song[data-play-url], button.study-spin-play-btn[data-play-url]");
+      if (!trigger) return;
+
+      // Preserve standard modifier-key / middle-click behavior on <a> links
+      if (trigger.tagName === "A" && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) {
+        return;
+      }
+
+      const url = (trigger.dataset.playUrl || trigger.getAttribute("href") || "").trim();
+      if (!url) return;
+      e.preventDefault();
+
+      const liveCoverFallback = document.getElementById("albumCover")?.getAttribute("src") || "";
+      const track = trigger.dataset.playTrack || (trigger.textContent || "").trim() || "Track";
+      const artist = trigger.dataset.playArtist || defaultArtist || "";
+      const album = trigger.dataset.playAlbum || defaultAlbum || "";
+      const cover = trigger.dataset.playCover || defaultCover || liveCoverFallback || "";
+
+      container.querySelectorAll(".study-inline-song.is-playing").forEach((el) => el.classList.remove("is-playing"));
+      if (trigger.classList.contains("study-inline-song")) {
+        trigger.classList.add("is-playing");
+      }
+
+      playUrlInMiniPlayer(url, track, artist, album, cover);
+    });
+  }
+
   // --- MAIN EXECUTION ---
   if (!sb) {
     showErrorWindow({
@@ -1187,11 +1504,13 @@
     const isPoetry = article.post_type === "poetry";
     const hasCompanionAudio = !!(article.companion_song && article.companion_song.audio_url);
     const hasWrapupEmbeds = /\[\[wrapup-(?:summary|award):/i.test(article.body_html || "");
+    const hasSpinEmbeds = /\[\[spin:/i.test(article.body_html || "");
     const needsMiniPlayer =
       isStudy ||
       hasCompanionAudio ||
       hasWrapupEmbeds ||
-      /video-embed|song-embed-link|playAudioTrack|<video\b|<audio\b/i.test(article.body_html || "");
+      hasSpinEmbeds ||
+      /video-embed|song-embed-link|study-inline-song|playAudioTrack|<video\b|<audio\b|youtube\.com\/watch|youtu\.be\/|music\.youtube\.com\/watch|soundcloud\.com\/[^"'\s]+\/[^"'\s]+|bandcamp\.com\/track\//i.test(article.body_html || "");
 
     if (needsMiniPlayer && window.SosaShared && typeof window.SosaShared.loadScriptOnce === "function") {
       try {
@@ -1206,7 +1525,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261208b");
+      await swapStylesheet("assets/css/review.css?v=20261231b");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -1218,6 +1537,10 @@
     if (hasWrapupEmbeds) {
       await mountWrapupEmbeds(bodySection);
     }
+    if (hasSpinEmbeds) {
+      await mountSpinEmbeds(bodySection);
+    }
+    enhancePlayableSongLinks(bodySection, { isStudy, article });
     enhancePoetryStanzas(bodySection);
     setupPoetryAnnotations(bodySection);
     enhanceAeroArticleMedia(bodySection, { isStudy });
@@ -1243,7 +1566,7 @@
 
     if (article.post_type === "sosa-study") {
       try {
-        await loadScript("assets/js/sosa-study.js?v=20261208a");
+        await loadScript("assets/js/sosa-study.js?v=20261231a");
       } catch (scriptErr) {
         console.warn("Could not load sosa-study.js:", scriptErr);
       }

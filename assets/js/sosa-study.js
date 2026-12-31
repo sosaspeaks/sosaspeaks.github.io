@@ -410,9 +410,43 @@
       `;
     }
 
-    // --- E. FAVORITE TRACKS (With Mini-Player Hook + Auto Track-Rating URL Fallback) ---
+    // --- E. FAVORITE TRACKS (With Mini-Player Hook + Auto Track-Rating URL Fallback + Clickable [Artist] Links) ---
+    const stripStudyArtistBrackets = (rawText) =>
+      String(rawText || "").replace(/\[([^\[\]]{1,80})\]/g, (full, inner) => {
+        const t = String(inner || "").trim();
+        if (!t || /^\d+(?::\d{2})?$/.test(t)) return full;
+        return t;
+      });
+
+    const renderStudyTrackTitleHtml = (rawTitle, trackCtx = {}) => {
+      const str = String(rawTitle || "");
+      if (!str.includes("[")) return escapeStudyHtml(str);
+      let out = "";
+      let lastIdx = 0;
+      const re = /\[([^\[\]]{1,80})\]/g;
+      let m;
+      const cleanTrack = stripStudyArtistBrackets(str).trim();
+      const ctxUrl = trackCtx.url ? String(trackCtx.url).trim() : "";
+      const ctxRating = trackCtx.rating !== null && trackCtx.rating !== undefined && trackCtx.rating !== ""
+        ? String(trackCtx.rating)
+        : "";
+      while ((m = re.exec(str)) !== null) {
+        out += escapeStudyHtml(str.slice(lastIdx, m.index));
+        const inner = String(m[1] || "").trim();
+        if (!inner || /^\d+(?::\d{2})?$/.test(inner)) {
+          out += escapeStudyHtml(m[0]);
+        } else {
+          const href = `/sosaspins?artist=${encodeURIComponent(inner)}`;
+          out += `<a href="${href}" class="track-feat-artist-link" data-study-artist="${escapeStudyHtml(inner)}" data-study-track="${escapeStudyHtml(cleanTrack)}" data-study-track-url="${escapeStudyHtml(ctxUrl)}" data-study-track-rating="${escapeStudyHtml(ctxRating)}" title="Inspect ${escapeStudyHtml(inner)}">${escapeStudyHtml(inner)}</a>`;
+        }
+        lastIdx = m.index + m[0].length;
+      }
+      out += escapeStudyHtml(str.slice(lastIdx));
+      return out;
+    };
+
     const trackRatings = parseTrackRatings(spin.track_ratings);
-    const normalizeStudyTrackKey = (raw) => String(raw || "")
+    const normalizeStudyTrackKey = (raw) => stripStudyArtistBrackets(String(raw || ""))
       .toLowerCase()
       .replace(/[“”"'`’‘]/g, "")
       .replace(/…|\.{2,}/g, "")
@@ -420,7 +454,7 @@
       .replace(/\s+/g, " ")
       .trim();
     const extractStudyTrackAliases = (title) => {
-      const raw = String(title || "").trim();
+      const raw = stripStudyArtistBrackets(String(title || "")).trim();
       if (!raw) return [];
       const keys = new Set();
       const full = normalizeStudyTrackKey(raw);
@@ -435,42 +469,468 @@
       }
       return Array.from(keys);
     };
+    const findStudyTrackRatingMatch = (trackName) => {
+      const qAliases = extractStudyTrackAliases(trackName);
+      if (!qAliases.length) return null;
+      for (const tr of trackRatings) {
+        if (!tr || !tr.title) continue;
+        const trAliases = extractStudyTrackAliases(tr.title);
+        if (qAliases.some(qa => trAliases.includes(qa))) return tr;
+      }
+      return null;
+    };
     const resolveStudyFavUrl = (trackName, explicitUrl) => {
       const cleanExplicit = String(explicitUrl || "").trim();
       if (/^https?:\/\//i.test(cleanExplicit)) return cleanExplicit;
-      const qAliases = extractStudyTrackAliases(trackName);
-      if (!qAliases.length) return "";
-      for (const tr of trackRatings) {
-        if (!tr || !tr.title || !tr.url) continue;
-        const trAliases = extractStudyTrackAliases(tr.title);
-        if (qAliases.some(qa => trAliases.includes(qa))) {
-          const candidate = String(tr.url).trim();
-          if (/^https?:\/\//i.test(candidate)) return candidate;
-        }
-      }
+      const matched = findStudyTrackRatingMatch(trackName);
+      const candidate = matched && matched.url ? String(matched.url).trim() : "";
+      if (/^https?:\/\//i.test(candidate)) return candidate;
       return "";
     };
+
+    // --- A1 COMPACT AERO DOSSIER: FEATURED ARTIST MODAL ---
+    const studyArtistCache = new Map();
+    let studyAliasesCache = null;
+    let studyProfilesCache = null;
+    let studyTopArtistsCache = null;
+
+    const normalizeStudyMediaUrl = (raw) => {
+      if (!raw) return "";
+      let s = String(raw).trim();
+      const pubMatch = s.match(/\/storage\/v1\/object\/public\/(.+)$/i);
+      if (pubMatch) {
+        const rest = pubMatch[1];
+        if (rest.startsWith("covers/") || rest.startsWith("artists/") || rest.startsWith("article-images/")) {
+          s = "https://assets.sosaspeaks.org/" + rest;
+        }
+      }
+      if (s.startsWith("assets/")) s = "/" + s;
+      return s;
+    };
+
+    async function ensureStudyArtistDirectoryLoaded() {
+      const tasks = [];
+      if (!studyAliasesCache) {
+        tasks.push(
+          sb.from("artist_aliases").select("primary_artist, alias_name").then((r) => {
+            studyAliasesCache = Array.isArray(r?.data) ? r.data : [];
+          }).catch(() => { studyAliasesCache = []; })
+        );
+      }
+      if (!studyProfilesCache) {
+        tasks.push(
+          sb.from("artist_profiles").select("canonical_artist, native_name, avatar_url, active_years, city, state_province, country").then((r) => {
+            const map = new Map();
+            (Array.isArray(r?.data) ? r.data : []).forEach((p) => {
+              if (p && p.canonical_artist) map.set(p.canonical_artist.trim().toLowerCase(), p);
+            });
+            studyProfilesCache = map;
+          }).catch(() => { studyProfilesCache = new Map(); })
+        );
+      }
+      if (!studyTopArtistsCache) {
+        tasks.push(
+          sb.from("top_artists").select("rank, artist, custom_image_url").order("rank", { ascending: true }).then((r) => {
+            studyTopArtistsCache = Array.isArray(r?.data) ? r.data : [];
+          }).catch(() => { studyTopArtistsCache = []; })
+        );
+      }
+      if (tasks.length) await Promise.all(tasks);
+    }
+
+    function resolveStudyCanonicalArtist(rawName) {
+      const trimmed = String(rawName || "").trim();
+      if (!trimmed) return { canonical: "", groupNames: [] };
+      const low = trimmed.toLowerCase();
+      let canonical = trimmed;
+      const aliases = new Set([trimmed]);
+      if (Array.isArray(studyAliasesCache)) {
+        const hit = studyAliasesCache.find(
+          (row) =>
+            String(row.primary_artist || "").trim().toLowerCase() === low ||
+            String(row.alias_name || "").trim().toLowerCase() === low
+        );
+        if (hit && hit.primary_artist) {
+          canonical = String(hit.primary_artist).trim();
+        }
+        const canonLow = canonical.toLowerCase();
+        studyAliasesCache.forEach((row) => {
+          if (String(row.primary_artist || "").trim().toLowerCase() === canonLow) {
+            if (row.primary_artist) aliases.add(String(row.primary_artist).trim());
+            if (row.alias_name) aliases.add(String(row.alias_name).trim());
+          }
+        });
+      }
+      return { canonical, groupNames: Array.from(aliases) };
+    }
+
+    function splitStudyArtistCredits(rawArtist) {
+      const raw = String(rawArtist || "").trim();
+      if (!raw) return [];
+      if (/^Tyler,\s*The Creator$/i.test(raw)) return [raw];
+      return raw.split(/(?:,|\s+(?:&|feat\.?|ft\.?|with|x)\s+)/i).map((s) => s.trim()).filter(Boolean);
+    }
+
+    function spinHasFeaturedArtist(s, groupSetLow) {
+      const checkText = (txt) => {
+        const str = String(txt || "");
+        if (!str.includes("[")) return false;
+        const re = /\[([^\[\]]{1,80})\]/g;
+        let m;
+        while ((m = re.exec(str)) !== null) {
+          const inner = String(m[1] || "").trim().toLowerCase();
+          if (inner && groupSetLow.has(inner)) return true;
+        }
+        return false;
+      };
+      if (Array.isArray(s.track_ratings) && s.track_ratings.some((tr) => tr && checkText(tr.title))) return true;
+      if (Array.isArray(s.fav_tracks) && s.fav_tracks.some(checkText)) return true;
+      if (typeof s.fav_tracks === "string" && checkText(s.fav_tracks)) return true;
+      return false;
+    }
+
+    async function fetchStudyArtistDossier(rawArtistName) {
+      await ensureStudyArtistDirectoryLoaded();
+      const { canonical, groupNames } = resolveStudyCanonicalArtist(rawArtistName);
+      const cacheKey = canonical.toLowerCase();
+      if (studyArtistCache.has(cacheKey)) return studyArtistCache.get(cacheKey);
+
+      const groupSetLow = new Set(groupNames.map((n) => n.toLowerCase()));
+      const profile = studyProfilesCache?.get(cacheKey) || {};
+      const topEntry = (studyTopArtistsCache || []).find(
+        (ta) => ta && ta.artist && groupSetLow.has(String(ta.artist).trim().toLowerCase())
+      ) || null;
+
+      // Query spins where artist matches OR featured in track_ratings/fav_tracks
+      const escapePat = (v) => String(v || "").replace(/[%_\\]/g, "\\$&").replace(/[,()"]/g, " ").trim();
+      const primaryFilters = groupNames
+        .map((n) => escapePat(n))
+        .filter(Boolean)
+        .map((n) => `artist.ilike.%${n}%`);
+
+      let primaryRows = [];
+      try {
+        if (primaryFilters.length) {
+          const { data } = await sb
+            .from("spins")
+            .select("id, artist, title, year, type, cover_url, rating, genres, review_url, log_date")
+            .or(primaryFilters.join(","))
+            .order("rating", { ascending: false, nullsFirst: false })
+            .limit(80);
+          primaryRows = Array.isArray(data) ? data : [];
+        }
+      } catch (_) {}
+
+      const exactPrimarySpins = primaryRows.filter((row) => {
+        if (!row || !row.artist) return false;
+        const low = String(row.artist).trim().toLowerCase();
+        if (groupSetLow.has(low)) return true;
+        return splitStudyArtistCredits(row.artist).some((c) => groupSetLow.has(c.toLowerCase()));
+      });
+
+      // Count guest feature appearances in other artists' spins
+      let featureCount = 0;
+      try {
+        const needle = escapePat(canonical);
+        if (needle) {
+          const { data: featRows } = await sb
+            .from("spins")
+            .select("id, artist, title, fav_tracks, track_ratings")
+            .or(`fav_tracks.ilike.%[${needle}]%,track_ratings.cs.[{"title":"${needle}"}]`)
+            .limit(40);
+          const counted = new Set();
+          (Array.isArray(featRows) ? featRows : []).forEach((fr) => {
+            if (!fr || counted.has(fr.id)) return;
+            if (spinHasFeaturedArtist(fr, groupSetLow)) {
+              counted.add(fr.id);
+              featureCount++;
+            }
+          });
+          // Ensure current study spin itself counts if featured here
+          if (spin && !counted.has(spin.id) && spinHasFeaturedArtist(spin, groupSetLow)) {
+            featureCount++;
+          }
+        }
+      } catch (_) {
+        if (spin && spinHasFeaturedArtist(spin, groupSetLow)) featureCount = 1;
+      }
+
+      // Deduplicate projects by normalized title (keeping highest/latest rating)
+      const projMap = new Map();
+      const genreCounts = new Map();
+      let ratingSum = 0;
+      let ratingCount = 0;
+
+      exactPrimarySpins.forEach((s) => {
+        const r = parseFloat(s.rating);
+        if (Number.isFinite(r) && r > 0) {
+          ratingSum += r;
+          ratingCount++;
+        }
+        toList(s.genres).forEach((g) => {
+          genreCounts.set(g, (genreCounts.get(g) || 0) + 1);
+        });
+        const pKey = String(s.title || "").trim().toLowerCase();
+        if (!pKey) return;
+        const prev = projMap.get(pKey);
+        const prevR = prev ? (parseFloat(prev.rating) || 0) : -1;
+        const curR = Number.isFinite(r) ? r : 0;
+        if (!prev || curR > prevR || (curR === prevR && Number(s.id) > Number(prev.id))) {
+          projMap.set(pKey, s);
+        }
+      });
+
+      const projects = Array.from(projMap.values()).sort((a, b) => {
+        const ra = parseFloat(a.rating) || 0;
+        const rb = parseFloat(b.rating) || 0;
+        if (rb !== ra) return rb - ra;
+        return (Number(b.year) || 0) - (Number(a.year) || 0);
+      });
+
+      const topGenres = Array.from(genreCounts.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 5);
+
+      const portraitUrl = normalizeStudyMediaUrl(
+        topEntry?.custom_image_url ||
+        profile.avatar_url ||
+        projects[0]?.cover_url ||
+        ""
+      );
+
+      const originParts = [];
+      [profile.city, profile.state_province, profile.country].forEach((part) => {
+        const clean = String(part || "").trim();
+        if (clean && !originParts.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+          originParts.push(clean);
+        }
+      });
+
+      const dossier = {
+        canonical,
+        nativeName: profile.native_name ? String(profile.native_name).trim() : "",
+        activeYears: profile.active_years ? String(profile.active_years).trim() : "",
+        origin: originParts.join(", "),
+        rank: topEntry && Number.isFinite(Number(topEntry.rank)) ? Number(topEntry.rank) : null,
+        portraitUrl,
+        spinsCount: exactPrimarySpins.length,
+        avgRating: ratingCount > 0 ? (ratingSum / ratingCount) : null,
+        featureCount,
+        topGenres,
+        projects: projects.slice(0, 5),
+        totalProjects: projects.length
+      };
+      studyArtistCache.set(cacheKey, dossier);
+      return dossier;
+    }
+
+    function ensureStudyArtistModalShell() {
+      let backdrop = document.getElementById("studyArtistModalBackdrop");
+      if (backdrop) return backdrop;
+      backdrop = document.createElement("div");
+      backdrop.id = "studyArtistModalBackdrop";
+      backdrop.className = "study-artist-backdrop";
+      backdrop.setAttribute("role", "dialog");
+      backdrop.setAttribute("aria-modal", "true");
+      backdrop.setAttribute("aria-labelledby", "studyArtistModalTitle");
+      backdrop.innerHTML = `
+        <div class="study-artist-modal" id="studyArtistModal">
+          <div class="study-artist-titlebar">
+            <span class="study-artist-titlebar-left">
+              <i class='bx bxs-user-badge' aria-hidden="true"></i>
+              <span id="studyArtistModalTitle">Artist Profile</span>
+            </span>
+            <button type="button" class="study-artist-close-x" id="studyArtistCloseX" aria-label="Close artist profile">&times;</button>
+          </div>
+          <div class="study-artist-body" id="studyArtistModalBody"></div>
+          <div class="study-artist-footer">
+            <button type="button" class="study-artist-btn-sec" id="studyArtistCloseBtn">Close</button>
+            <a href="/sosaspins" class="study-artist-btn-prim" id="studyArtistArchiveLink">
+              <span>View All in SosaSpins</span>
+              <i class='bx bx-link-external' aria-hidden="true"></i>
+            </a>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      const closeModal = () => {
+        backdrop.classList.remove("is-open");
+        document.body.classList.remove("study-artist-modal-open");
+      };
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeModal();
+      });
+      backdrop.querySelector("#studyArtistCloseX")?.addEventListener("click", closeModal);
+      backdrop.querySelector("#studyArtistCloseBtn")?.addEventListener("click", closeModal);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && backdrop.classList.contains("is-open")) closeModal();
+      });
+      return backdrop;
+    }
+
+    async function openStudyArtistModal(rawArtistName, trackCtx = {}) {
+      const cleanReq = String(rawArtistName || "").trim();
+      if (!cleanReq) return;
+      const backdrop = ensureStudyArtistModalShell();
+      const titleEl = backdrop.querySelector("#studyArtistModalTitle");
+      const bodyEl = backdrop.querySelector("#studyArtistModalBody");
+      const archiveLink = backdrop.querySelector("#studyArtistArchiveLink");
+
+      if (titleEl) titleEl.textContent = `Artist Profile — ${cleanReq}`;
+      if (archiveLink) archiveLink.href = `/sosaspins?artist=${encodeURIComponent(cleanReq)}`;
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="study-artist-loading">
+            <span class="study-artist-spinner" aria-hidden="true"></span>
+            <span>Loading ${escapeStudyHtml(cleanReq)} from SosaSpins...</span>
+          </div>
+        `;
+      }
+
+      backdrop.classList.add("is-open");
+      document.body.classList.add("study-artist-modal-open");
+
+      const dossier = await fetchStudyArtistDossier(cleanReq);
+      if (!backdrop.classList.contains("is-open")) return;
+
+      if (titleEl) titleEl.textContent = `Artist Profile — ${dossier.canonical}`;
+      if (archiveLink) archiveLink.href = `/sosaspins?artist=${encodeURIComponent(dossier.canonical)}`;
+
+      const metaSub = [dossier.activeYears, dossier.origin].filter(Boolean).join(" · ");
+      const rankHtml = dossier.rank
+        ? `<span class="study-artist-rank-pill"><i class='bx bxs-star' aria-hidden="true"></i> #${dossier.rank}</span>`
+        : "";
+      const portraitHtml = dossier.portraitUrl
+        ? `<img src="${escapeStudyHtml(dossier.portraitUrl)}" alt="${escapeStudyHtml(dossier.canonical)}" class="study-artist-portrait" onerror="this.onerror=null;this.src='/assets/images/spins/placeholder.png';">`
+        : `<div class="study-artist-portrait is-placeholder"><i class='bx bxs-user' aria-hidden="true"></i></div>`;
+
+      const ctxTrackTitle = trackCtx.track ? stripStudyArtistBrackets(trackCtx.track).trim() : "";
+      const ctxTrackUrl = trackCtx.url ? String(trackCtx.url).trim() : "";
+      const ctxRatingNum = trackCtx.rating ? parseFloat(trackCtx.rating) : NaN;
+      const ctxRatingHtml = Number.isFinite(ctxRatingNum) && ctxRatingNum > 0
+        ? ` · <span class="study-artist-ctx-score">★ ${ctxRatingNum.toFixed(1)}</span>`
+        : "";
+      const ctxPlayBtn = ctxTrackUrl
+        ? `<button type="button" class="study-artist-ctx-play" data-ctx-play-url="${escapeStudyHtml(ctxTrackUrl)}" data-ctx-play-title="${escapeStudyHtml(ctxTrackTitle)}" title="Play ${escapeStudyHtml(ctxTrackTitle)}"><i class='bx bx-play' aria-hidden="true"></i></button>`
+        : "";
+      const featuredHereHtml = ctxTrackTitle ? `
+        <div class="study-artist-ctx-banner">
+          <div class="study-artist-ctx-copy">
+            <div class="study-artist-ctx-eyebrow">Featured in this Sosa Study</div>
+            <div class="study-artist-ctx-track">${escapeStudyHtml(ctxTrackTitle)}${ctxRatingHtml}</div>
+          </div>
+          ${ctxPlayBtn}
+        </div>
+      ` : "";
+
+      const genresHtml = dossier.topGenres.length ? `
+        <div class="study-artist-sec">
+          <div class="study-artist-sec-label">Top Genres</div>
+          <div class="study-artist-genre-pills">
+            ${dossier.topGenres.map(([g, c]) => `<a href="/sosaspins?genre=${encodeURIComponent(g)}" class="genre-pill genre-primary study-artist-genre-link">${escapeStudyHtml(g)} <span class="study-artist-pill-cnt">(${c})</span></a>`).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const projectsHtml = dossier.projects.length ? `
+        <div class="study-artist-sec">
+          <div class="study-artist-sec-label">Top Rated in Archive (${dossier.totalProjects})</div>
+          <div class="study-artist-projects">
+            ${dossier.projects.map((p) => {
+              const r = parseFloat(p.rating);
+              const scoreTxt = Number.isFinite(r) && r > 0 ? `★ ${r.toFixed(1)}` : "—";
+              const cov = normalizeStudyMediaUrl(p.cover_url) || "/assets/images/spins/placeholder.png";
+              const cleanReview = p.review_url && typeof window.sosaResolvePageUrl === "function"
+                ? window.sosaResolvePageUrl(p.review_url)
+                : (p.review_url || "");
+              const destHref = cleanReview || `/sosaspins?recordArtist=${encodeURIComponent(p.artist || dossier.canonical)}&recordTitle=${encodeURIComponent(p.title || "")}`;
+              const subMeta = [p.year, p.type || "Album"].filter(Boolean).join(" · ");
+              return `
+                <a href="${escapeStudyHtml(destHref)}" class="study-artist-proj-row">
+                  <div class="study-artist-proj-left">
+                    <img src="${escapeStudyHtml(cov)}" alt="" class="study-artist-proj-cov" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/spins/placeholder.png';">
+                    <div class="study-artist-proj-info">
+                      <div class="study-artist-proj-title">${escapeStudyHtml(p.title || "Untitled")}</div>
+                      <div class="study-artist-proj-meta">${escapeStudyHtml(subMeta)}${cleanReview ? " · <span class='study-artist-review-flag'>Review</span>" : ""}</div>
+                    </div>
+                  </div>
+                  <span class="study-artist-score-pill">${scoreTxt}</span>
+                </a>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : `
+        <div class="study-artist-empty-note">
+          No solo projects logged for <strong>${escapeStudyHtml(dossier.canonical)}</strong> yet — check SosaSpins for guest appearances.
+        </div>
+      `;
+
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="study-artist-head">
+            ${portraitHtml}
+            <div class="study-artist-identity">
+              <div class="study-artist-name-row">
+                <h3 class="study-artist-name">${escapeStudyHtml(dossier.canonical)}</h3>
+                ${rankHtml}
+              </div>
+              ${dossier.nativeName ? `<div class="study-artist-native">${escapeStudyHtml(dossier.nativeName)}</div>` : ""}
+              ${metaSub ? `<div class="study-artist-sub">${escapeStudyHtml(metaSub)}</div>` : ""}
+              <div class="study-artist-stat-pills">
+                <span class="study-artist-stat"><strong>${dossier.spinsCount}</strong> ${dossier.spinsCount === 1 ? "Spin" : "Spins"}</span>
+                ${dossier.avgRating !== null ? `<span class="study-artist-stat">★ <strong>${dossier.avgRating.toFixed(2)}</strong> Avg</span>` : ""}
+                ${dossier.featureCount > 0 ? `<span class="study-artist-stat"><strong>${dossier.featureCount}</strong> ${dossier.featureCount === 1 ? "Feature" : "Features"}</span>` : ""}
+              </div>
+            </div>
+          </div>
+          ${featuredHereHtml}
+          ${genresHtml}
+          ${projectsHtml}
+        `;
+
+        const ctxBtn = bodyEl.querySelector(".study-artist-ctx-play");
+        if (ctxBtn) {
+          ctxBtn.addEventListener("click", () => {
+            const pUrl = ctxBtn.getAttribute("data-ctx-play-url") || "";
+            const pTitle = ctxBtn.getAttribute("data-ctx-play-title") || "Track";
+            if (pUrl && typeof window.playAudioTrack === "function") {
+              window.playAudioTrack(pUrl, pTitle, spin.artist || artist, spin.title || album, finalCover || "");
+            }
+          });
+        }
+      }
+    }
+
+    window.openStudyArtistModal = openStudyArtistModal;
 
     const favSlot = document.getElementById("studyFavTracksSlot");
     const favList = toList(spin.fav_tracks);
     if (favSlot && favList.length) {
-      const safeArt = (spin.artist || "").replace(/'/g, "\\'");
-      const safeAlb = (spin.title || "").replace(/'/g, "\\'");
-      const safeCov = (finalCover || "").replace(/'/g, "\\'");
+      const safeArt = (spin.artist || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const safeAlb = (spin.title || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const safeCov = (finalCover || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
       const chipsHtml = favList.map(t => {
         const parts = t.includes("|") ? t.split("|").map(s => s.trim()) : [t.trim(), ""];
-        const cleanName = parts[0].replace(/^["“]|["”]$/g, "");
-        const resolvedUrl = resolveStudyFavUrl(cleanName, parts[1]);
+        const rawName = parts[0].replace(/^["“]|["”]$/g, "");
+        const cleanName = stripStudyArtistBrackets(rawName).trim();
+        const resolvedUrl = resolveStudyFavUrl(rawName, parts[1]);
+        const matchedTr = findStudyTrackRatingMatch(rawName);
+        const linkedHtml = renderStudyTrackTitleHtml(rawName, {
+          url: resolvedUrl,
+          rating: matchedTr && matchedTr.rating ? matchedTr.rating : ""
+        });
         if (resolvedUrl) {
-          const safeName = cleanName.replace(/'/g, "\\'");
-          const safeUrl = resolvedUrl.replace(/'/g, "\\'");
+          const safeName = cleanName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+          const safeUrl = resolvedUrl.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
           return `
             <span class="fav-track-chip song-embed-link" onclick="playAudioTrack('${safeUrl}', '${safeName}', '${safeArt}', '${safeAlb}', '${safeCov}')">
-              <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> ${escapeStudyHtml(cleanName)}
+              <span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon"><span class="play-sheen-shine"></span></span> <span class="fav-track-text">${linkedHtml}</span>
             </span>`;
         }
-        return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> ${escapeStudyHtml(cleanName)}</span>`;
+        return `<span class="fav-track-chip"><img src="assets/icons/aero/favtrack.ico" alt="Track" class="aero-favtrack-icon"> <span class="fav-track-text">${linkedHtml}</span></span>`;
       }).join("");
 
       favSlot.innerHTML = `
@@ -481,6 +941,18 @@
           </div>
         </div>
       `;
+
+      favSlot.addEventListener("click", (ev) => {
+        const featLink = ev.target.closest(".track-feat-artist-link[data-study-artist]");
+        if (!featLink) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        openStudyArtistModal(featLink.getAttribute("data-study-artist"), {
+          track: featLink.getAttribute("data-study-track") || "",
+          url: featLink.getAttribute("data-study-track-url") || "",
+          rating: featLink.getAttribute("data-study-track-rating") || ""
+        });
+      }, true);
     }
 
     // --- F. TRACK RATINGS (Clean Collapsible Explorer Accordion) ---
@@ -498,7 +970,7 @@
       const favTitleSet = new Set(
         favList.map(rawFav => {
           const part = String(rawFav || "").split("|")[0].trim().replace(/^["“']|["”']$/g, "");
-          return part.toLowerCase();
+          return stripStudyArtistBrackets(part).trim().toLowerCase();
         }).filter(Boolean)
       );
       const ratedVals = trackRatings
@@ -519,7 +991,12 @@
           : NaN;
         const hasTrRating = !isNaN(parsedRating) && parsedRating > 0;
         const rawTitle = String((tr && tr.title) || "");
-        const isFavTrack = favTitleSet.has(rawTitle.trim().toLowerCase());
+        const cleanTitle = stripStudyArtistBrackets(rawTitle).trim();
+        const linkedTitleHtml = renderStudyTrackTitleHtml(rawTitle, {
+          url: rawUrl,
+          rating: hasTrRating ? parsedRating.toFixed(1) : ""
+        });
+        const isFavTrack = favTitleSet.has(cleanTitle.toLowerCase());
         const durHtml = tr && tr.duration
           ? `<span class="track-duration">${escapeStudyHtml(tr.duration)}</span>`
           : "";
@@ -527,11 +1004,11 @@
           ? `<span class="track-fav-star" data-fav-tooltip="Favorite Track" title="Favorite Track" aria-label="Favorite Track"><i class='bx bxs-star'></i></span>`
           : "";
         const playSlotHtml = hasUrl
-          ? `<button type="button" class="track-play-slot has-play" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}" title="Play ${escapeStudyHtml(rawTitle)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
+          ? `<button type="button" class="track-play-slot has-play" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(cleanTitle)}" title="Play ${escapeStudyHtml(cleanTitle)}"><span class="aero-play-wrap"><img src="assets/icons/aero/play.png" alt="Play" class="aero-play-icon track-play-icon"><span class="play-sheen-shine"></span></span></button>`
           : `<span class="track-play-slot is-empty" aria-hidden="true"></span>`;
         const titleHtml = hasUrl
-          ? `<span class="track-name song-embed-link" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(rawTitle)}">${escapeStudyHtml(rawTitle)}</span>`
-          : `<span class="track-name">${escapeStudyHtml(rawTitle)}</span>`;
+          ? `<span class="track-name song-embed-link" data-play-url="${escapeStudyHtml(rawUrl)}" data-play-title="${escapeStudyHtml(cleanTitle)}">${linkedTitleHtml}</span>`
+          : `<span class="track-name">${linkedTitleHtml}</span>`;
 
         return `
           <div class="track-rating-row ${isFavTrack ? "is-fav-track" : ""} ${parsedRating >= 5 ? "is-five-star" : ""}">
@@ -583,6 +1060,17 @@
         });
 
         listEl.addEventListener("click", (ev) => {
+          const featLink = ev.target.closest(".track-feat-artist-link[data-study-artist]");
+          if (featLink) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openStudyArtistModal(featLink.getAttribute("data-study-artist"), {
+              track: featLink.getAttribute("data-study-track") || "",
+              url: featLink.getAttribute("data-study-track-url") || "",
+              rating: featLink.getAttribute("data-study-track-rating") || ""
+            });
+            return;
+          }
           const trigger = ev.target.closest("[data-play-url]");
           if (!trigger || typeof window.playAudioTrack !== "function") return;
           const playUrl = trigger.getAttribute("data-play-url") || "";

@@ -28,7 +28,7 @@
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261229a">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261225a">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261231a">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -542,6 +542,9 @@
                                 <button type="button" class="ribbon-btn" id="openAnnotationModalBtn" title="Insert Genius-Style Line Annotation (with optional image)">
                                     <i class="bx bx-comment-detail"></i><span>Annotate</span>
                                 </button>
+                                <button type="button" class="ribbon-btn" id="openMusicEmbedModalBtn" title="Embed Playable Song Link (Miniplayer) or Referenced Spin Card">
+                                    <i class="bx bx-music"></i><span>Music / Spin</span>
+                                </button>
                                 <div class="ribbon-dropdown" data-ribbon-dropdown="insert">
                                     <button type="button" class="ribbon-btn ribbon-drop-trigger" aria-expanded="false" title="Insert Special Blocks">
                                         <i class="bx bx-plus-square"></i><span>Insert</span><i class="bx bx-chevron-down ribbon-caret"></i>
@@ -562,6 +565,10 @@
                                         <button type="button" class="ribbon-menu-item" data-snippet="interview-qa">
                                             <span class="ribbon-badge is-quote">Q&amp;A</span>
                                             <span class="ribbon-item-copy"><strong>Interview Q&amp;A</strong><small>Split-pane question + Georgia quote card</small></span>
+                                        </button>
+                                        <button type="button" class="ribbon-menu-item" data-snippet="music-embed">
+                                            <span class="ribbon-badge is-media"><i class="bx bx-music"></i></span>
+                                            <span class="ribbon-item-copy"><strong>Playable Song / Spin Card</strong><small>Miniplayer song link or [[spin:...]] card</small></span>
                                         </button>
                                         <button type="button" class="ribbon-menu-item" data-snippet="video-embed">
                                             <span class="ribbon-badge is-media"><i class="bx bx-film"></i></span>
@@ -1098,13 +1105,98 @@
         </div>
     </div>
 
+    <!-- Music / Spin Embed Composer Modal -->
+    <div id="musicEmbedModal" class="studio-modal-backdrop" style="display: none;">
+        <div class="w7-window w7-auth-window studio-music-modal">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <i class="bx bx-disc studio-music-title-ico" aria-hidden="true"></i>
+                    <span>Embed Song or Spin Reference</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeMusicEmbedBtn" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="window-body studio-music-modal-body">
+                <div class="studio-music-top-bar">
+                    <div class="studio-music-tabs" role="tablist" aria-label="Embed type">
+                        <button type="button" class="studio-music-tab is-active" id="musicTabSongBtn" data-music-tab="song" role="tab" aria-selected="true">
+                            <i class="bx bx-play-circle" aria-hidden="true"></i>
+                            <span>Song Link (Miniplayer)</span>
+                        </button>
+                        <button type="button" class="studio-music-tab" id="musicTabSpinBtn" data-music-tab="spin" role="tab" aria-selected="false">
+                            <i class="bx bx-album" aria-hidden="true"></i>
+                            <span>Spin Card ([[spin:...]])</span>
+                        </button>
+                    </div>
+                    <div class="studio-music-search-wrap">
+                        <i class="bx bx-search" aria-hidden="true"></i>
+                        <input type="search" id="musicEmbedSearchInput" class="studio-input studio-music-search-input" placeholder="Search tracks, albums, or artists from SosaSpins..." autocomplete="off">
+                    </div>
+                </div>
+
+                <!-- Tab 1: Playable Inline Song Link -->
+                <div id="musicTabSongPanel" class="studio-music-panel is-active" role="tabpanel">
+                    <div id="musicStudyTracksSection" class="studio-music-section" style="display: none;">
+                        <div class="studio-music-section-head">
+                            <span class="studio-music-section-kicker" id="musicStudyTracksTitle">This Study's Tracks</span>
+                            <span class="studio-music-section-hint">Click to insert playable P2 link</span>
+                        </div>
+                        <div id="musicStudyTracksList" class="studio-music-list"></div>
+                    </div>
+
+                    <div class="studio-music-section">
+                        <div class="studio-music-section-head">
+                            <span class="studio-music-section-kicker" id="musicPoolTracksTitle">All Logged SosaSpins Tracks</span>
+                            <span class="studio-music-section-hint" id="musicPoolTracksCount">Loading...</span>
+                        </div>
+                        <div id="musicPoolTracksList" class="studio-music-list"></div>
+                    </div>
+
+                    <div class="studio-music-manual-box">
+                        <div class="studio-music-section-head">
+                            <span class="studio-music-section-kicker">Manual Playable Song Link</span>
+                            <span class="studio-music-section-hint">YouTube, SoundCloud, Bandcamp, or audio URL</span>
+                        </div>
+                        <div class="studio-music-manual-grid">
+                            <input type="text" id="musicManualLabelInput" class="studio-input" placeholder="Link text (e.g. Where's Waldo)">
+                            <input type="text" id="musicManualArtistInput" class="studio-input" placeholder="Artist (optional)">
+                            <input type="url" id="musicManualUrlInput" class="studio-input is-span2" placeholder="https://www.youtube.com/watch?v=... or SoundCloud / Bandcamp URL">
+                        </div>
+                        <div class="studio-music-manual-actions">
+                            <span class="studio-music-tip">Plays in Aero Miniplayer · Ctrl+Click opens external URL</span>
+                            <button type="button" id="confirmManualSongEmbedBtn" class="aero-command-btn is-primary">
+                                <i class="bx bx-plus"></i> Insert Song Link
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Referenced Spin Card -->
+                <div id="musicTabSpinPanel" class="studio-music-panel" role="tabpanel" style="display: none;">
+                    <div class="studio-music-note-row">
+                        <label class="meta-label" for="musicSpinNoteInput">Optional short note (shown on card)</label>
+                        <input type="text" id="musicSpinNoteInput" class="studio-input" placeholder="e.g. The blueprint for his nocturnal production style">
+                    </div>
+                    <div class="studio-music-section">
+                        <div class="studio-music-section-head">
+                            <span class="studio-music-section-kicker">Logged Spins</span>
+                            <span class="studio-music-section-hint" id="musicSpinListCount">Loading...</span>
+                        </div>
+                        <div id="musicSpinList" class="studio-music-list is-tall"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/studio.js?v=20261231a"></script>
+    <script src="assets/js/studio.js?v=20261231c"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
