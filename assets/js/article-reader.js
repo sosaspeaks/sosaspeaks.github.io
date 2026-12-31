@@ -1185,7 +1185,7 @@
     }
   }
 
-  function buildSpinEmbedStarsHtml(val) {
+  function buildSpinModalStarsHtml(val) {
     const rounded = Math.round(Number(val) * 2) / 2;
     let out = "";
     for (let i = 1; i <= 5; i++) {
@@ -1193,170 +1193,328 @@
       else if (rounded >= i - 0.5) out += `<i class="bx bxs-star-half" aria-hidden="true"></i>`;
       else out += `<i class="bx bx-star" aria-hidden="true"></i>`;
     }
-    return `<span class="study-spin-embed-stars" aria-hidden="true">${out}</span>`;
+    return `<span class="study-spin-modal-stars" aria-hidden="true">${out}</span>`;
   }
 
-  async function mountSpinEmbeds(container) {
-    if (!container || !sb) return;
-    const rawHtml = container.innerHTML || "";
-    if (!/\[\[spin:/i.test(rawHtml)) return;
+  const referencedSpinCache = new Map();
+  let activeSpinModalBackdrop = null;
+  let activeSpinModalEscHandler = null;
 
-    const slots = [];
-    const registerSlot = (artistQ, albumQ, noteQ) => {
-      const idx = slots.length;
-      slots.push({
-        idx,
-        artistQ: String(artistQ || "").trim(),
-        albumQ: String(albumQ || "").trim(),
-        noteQ: String(noteQ || "").trim()
-      });
-      return `<div class="js-spin-embed-slot" data-spin-slot="${idx}"></div>`;
-    };
-
-    // Replace standalone <p>[[spin:...]]</p> cleanly without empty <p> wrappers
-    const standaloneBlocks = Array.from(container.querySelectorAll("p, div"));
-    standaloneBlocks.forEach((el) => {
-      if (el.children.length > 0) return;
-      const txt = (el.textContent || "").trim();
-      const m = /^\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]$/i.exec(txt);
-      if (!m) return;
-      const wrap = document.createElement("div");
-      wrap.innerHTML = registerSlot(m[1], m[2], m[3]);
-      if (wrap.firstElementChild) el.replaceWith(wrap.firstElementChild);
-    });
-
-    // Replace any remaining inline shortcodes
-    const re = /\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]/gi;
-    if (re.test(container.innerHTML)) {
-      container.innerHTML = container.innerHTML.replace(re, (_, a, b, n) => registerSlot(a, b, n));
+  function closeReferencedSpinModal() {
+    if (activeSpinModalEscHandler) {
+      document.removeEventListener("keydown", activeSpinModalEscHandler);
+      activeSpinModalEscHandler = null;
     }
+    if (activeSpinModalBackdrop) {
+      activeSpinModalBackdrop.remove();
+      activeSpinModalBackdrop = null;
+    }
+    document.body.style.overflow = "";
+  }
 
-    if (!slots.length) return;
+  async function fetchReferencedSpin({ spinId, artistQ, albumQ }) {
+    const cacheKey = spinId
+      ? `id:${spinId}`
+      : `${normalizeSpinMatchKey(artistQ)}::${normalizeSpinMatchKey(albumQ)}`;
+    if (referencedSpinCache.has(cacheKey)) {
+      return referencedSpinCache.get(cacheKey);
+    }
+    if (!sb) return null;
 
-    // Single deduplicated Supabase query covering all referenced album titles
-    const uniqueTitles = Array.from(
-      new Set(
-        slots
-          .map((s) => s.albumQ.replace(/[%_\\,()]/g, "").trim())
-          .filter(Boolean)
-      )
-    ).slice(0, 20);
+    const SPIN_MODAL_COLS =
+      "id, artist, title, year, type, runtime, rating, rating_shift, relisten, log_date, genres, secondary_genres, memo, fav_tracks, track_ratings, review_url, cover_url";
 
-    let fetchedSpins = [];
-    if (uniqueTitles.length) {
-      try {
-        const orFilter = uniqueTitles.map((t) => `title.ilike.%${t}%`).join(",");
-        const { data, error } = await sb
+    let resolved = null;
+    try {
+      if (spinId && /^\d+$/.test(String(spinId).trim())) {
+        const { data } = await sb
           .from("spins")
-          .select("id, artist, title, year, type, runtime, rating, genres, review_url, cover_url, fav_tracks, track_ratings")
-          .or(orFilter)
-          .order("id", { ascending: false })
-          .limit(120);
-        if (!error && Array.isArray(data)) fetchedSpins = data;
-      } catch (err) {
-        console.warn("Could not fetch referenced spin embeds:", err);
-      }
-    }
-
-    const resolveSpin = (artistQ, albumQ) => {
-      const nArtist = normalizeSpinMatchKey(artistQ);
-      const nAlbum = normalizeSpinMatchKey(albumQ);
-      let exact = fetchedSpins.find(
-        (s) => normalizeSpinMatchKey(s.artist) === nArtist && normalizeSpinMatchKey(s.title) === nAlbum
-      );
-      if (exact) return exact;
-      exact = fetchedSpins.find(
-        (s) => normalizeSpinMatchKey(s.title) === nAlbum && (!nArtist || normalizeSpinMatchKey(s.artist).includes(nArtist) || nArtist.includes(normalizeSpinMatchKey(s.artist)))
-      );
-      if (exact) return exact;
-      return fetchedSpins.find((s) => normalizeSpinMatchKey(s.title).includes(nAlbum) && normalizeSpinMatchKey(s.artist).includes(nArtist)) || null;
-    };
-
-    slots.forEach((slot) => {
-      const host = container.querySelector(`.js-spin-embed-slot[data-spin-slot="${slot.idx}"]`);
-      if (!host) return;
-      const spin = resolveSpin(slot.artistQ, slot.albumQ);
-      if (!spin) {
-        host.outerHTML = `
-          <aside class="study-spin-embed is-unresolved">
-            <div class="study-spin-embed-body">
-              <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> SosaSpins Archive · Referenced Spin</div>
-              <div class="study-spin-embed-title">${escapeHtml(slot.albumQ)}</div>
-              <div class="study-spin-embed-meta">${escapeHtml(slot.artistQ)}</div>
-              ${slot.noteQ ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(slot.noteQ)}&rdquo;</div>` : ""}
-            </div>
-            <div class="study-spin-embed-right">
-              <a href="/sosaspins?search=${encodeURIComponent(`${slot.artistQ} ${slot.albumQ}`)}" class="study-spin-embed-link">Search Archive ↗</a>
-            </div>
-          </aside>
-        `;
-        return;
+          .select(SPIN_MODAL_COLS)
+          .eq("id", parseInt(spinId, 10))
+          .maybeSingle();
+        if (data) resolved = data;
       }
 
-      const cover = spin.cover_url ? normalizeAssetPath(spin.cover_url) : "assets/images/spins/placeholder.png";
-      const metaParts = [spin.artist, spin.year, spin.type, spin.runtime].filter(Boolean);
-      const genres = Array.isArray(spin.genres)
-        ? spin.genres
-        : (typeof spin.genres === "string" ? spin.genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean) : []);
-      const topGenres = genres.slice(0, 2);
-      const ratingNum = spin.rating !== null && spin.rating !== undefined && !isNaN(Number(spin.rating))
-        ? Number(spin.rating).toFixed(1)
-        : "";
-      const starsHtml = ratingNum ? buildSpinEmbedStarsHtml(spin.rating) : "";
-
-      let firstTrack = null;
-      const rawFavs = Array.isArray(spin.fav_tracks)
-        ? spin.fav_tracks
-        : (typeof spin.fav_tracks === "string" && spin.fav_tracks.trim() ? spin.fav_tracks.split(/\s*;\s*/) : []);
-      for (const raw of rawFavs) {
-        const parts = String(raw || "").split("|");
-        if (parts[1] && /^https?:\/\//i.test(parts[1].trim())) {
-          firstTrack = { title: stripBracketArtistTags(parts[0]), url: parts[1].trim() };
-          break;
+      if (!resolved && albumQ) {
+        const cleanTitle = String(albumQ).replace(/[%_\\,()]/g, "").trim();
+        if (cleanTitle) {
+          const { data } = await sb
+            .from("spins")
+            .select(SPIN_MODAL_COLS)
+            .ilike("title", `%${cleanTitle}%`)
+            .order("id", { ascending: false })
+            .limit(30);
+          if (Array.isArray(data) && data.length) {
+            const nArtist = normalizeSpinMatchKey(artistQ);
+            const nAlbum = normalizeSpinMatchKey(albumQ);
+            resolved =
+              data.find((s) => normalizeSpinMatchKey(s.artist) === nArtist && normalizeSpinMatchKey(s.title) === nAlbum) ||
+              data.find((s) => normalizeSpinMatchKey(s.title) === nAlbum && (!nArtist || normalizeSpinMatchKey(s.artist).includes(nArtist) || nArtist.includes(normalizeSpinMatchKey(s.artist)))) ||
+              data.find((s) => normalizeSpinMatchKey(s.title).includes(nAlbum) && (!nArtist || normalizeSpinMatchKey(s.artist).includes(nArtist))) ||
+              data[0];
+          }
         }
       }
-      if (!firstTrack && Array.isArray(spin.track_ratings)) {
-        const tr = spin.track_ratings.find((t) => t && t.url && /^https?:\/\//i.test(String(t.url).trim()));
-        if (tr) firstTrack = { title: stripBracketArtistTags(tr.title || "Listen"), url: String(tr.url).trim() };
-      }
+    } catch (err) {
+      console.warn("Could not fetch referenced spin dossier:", err);
+    }
 
+    referencedSpinCache.set(cacheKey, resolved);
+    return resolved;
+  }
+
+  function extractSpinModalFavTracks(spin) {
+    const out = [];
+    const seen = new Set();
+    const push = (title, url) => {
+      const cleanTitle = stripBracketArtistTags(title);
+      if (!cleanTitle || cleanTitle.startsWith("http")) return;
+      const key = cleanTitle.toLowerCase();
+      if (seen.has(key)) {
+        const prev = out.find((t) => t.title.toLowerCase() === key);
+        if (prev && !prev.url && url) prev.url = url;
+        return;
+      }
+      seen.add(key);
+      out.push({ title: cleanTitle, url: url && /^https?:\/\//i.test(url) ? url : "" });
+    };
+
+    const rawFavs = Array.isArray(spin.fav_tracks)
+      ? spin.fav_tracks
+      : (typeof spin.fav_tracks === "string" && spin.fav_tracks.trim() ? spin.fav_tracks.split(/\s*;\s*/) : []);
+    rawFavs.forEach((raw) => {
+      const parts = String(raw || "").split("|");
+      push(parts[0] || "", (parts[1] || "").trim());
+    });
+
+    if (Array.isArray(spin.track_ratings)) {
+      spin.track_ratings.forEach((tr) => {
+        if (!tr || !tr.title || !tr.url) return;
+        const clean = stripBracketArtistTags(tr.title);
+        const match = out.find((t) => t.title.toLowerCase() === clean.toLowerCase());
+        if (match && !match.url) match.url = String(tr.url).trim();
+      });
+    }
+    return out;
+  }
+
+  async function openReferencedSpinModal({ spinId = "", artistQ = "", albumQ = "", noteQ = "" } = {}) {
+    closeReferencedSpinModal();
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "studySpinModalBackdrop";
+    backdrop.className = "study-spin-modal-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-label", `SosaSpins Dossier — ${albumQ || artistQ || "Referenced Spin"}`);
+
+    backdrop.innerHTML = `
+      <div class="study-spin-modal">
+        <div class="study-spin-modal-bar">
+          <span class="study-spin-modal-bar-title">
+            <i class="bx bx-disc" aria-hidden="true"></i>
+            <span>SosaSpins Dossier — ${escapeHtml(albumQ || artistQ || "Spin")}</span>
+          </span>
+          <button type="button" class="study-spin-modal-close" aria-label="Close">×</button>
+        </div>
+        <div class="study-spin-modal-body" id="studySpinModalBody">
+          <div class="study-spin-modal-loading">
+            <span class="study-spin-modal-spinner" aria-hidden="true"></span>
+            <span>Loading spin from SosaSpins Archive...</span>
+          </div>
+        </div>
+        <div class="study-spin-modal-foot" id="studySpinModalFoot">
+          <button type="button" class="study-spin-btn-sec js-spin-modal-close">Close</button>
+          <a href="/sosaspins?search=${encodeURIComponent(`${artistQ} ${albumQ}`.trim())}" class="study-spin-btn-prim">Open in SosaSpins ↗</a>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+    activeSpinModalBackdrop = backdrop;
+
+    const closeBtn = backdrop.querySelector(".study-spin-modal-close");
+    if (closeBtn) closeBtn.addEventListener("click", closeReferencedSpinModal);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop || e.target.closest(".js-spin-modal-close")) {
+        closeReferencedSpinModal();
+      }
+    });
+    activeSpinModalEscHandler = (e) => {
+      if (e.key === "Escape") closeReferencedSpinModal();
+    };
+    document.addEventListener("keydown", activeSpinModalEscHandler);
+
+    const spin = await fetchReferencedSpin({ spinId, artistQ, albumQ });
+    if (activeSpinModalBackdrop !== backdrop) return;
+
+    const bodyEl = backdrop.querySelector("#studySpinModalBody");
+    const footEl = backdrop.querySelector("#studySpinModalFoot");
+    if (!bodyEl) return;
+
+    if (!spin) {
+      bodyEl.innerHTML = `
+        <div class="study-spin-modal-empty">
+          <strong>${escapeHtml(albumQ || "Referenced Spin")}</strong>
+          ${artistQ ? `<div class="study-spin-modal-sub">${escapeHtml(artistQ)}</div>` : ""}
+          ${noteQ ? `<div class="study-spin-modal-ctx"><span class="study-spin-modal-ctx-kicker">Referenced in this piece</span>&ldquo;${escapeHtml(noteQ)}&rdquo;</div>` : ""}
+          <p style="margin-top:8px;">Could not find a matching entry in the SosaSpins archive yet.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const cover = spin.cover_url ? normalizeAssetPath(spin.cover_url) : "assets/images/spins/placeholder.png";
+    const metaParts = [spin.artist, spin.year, spin.type, spin.runtime].filter(Boolean);
+    const loggedLabel = spin.log_date ? ` · Logged ${spin.log_date}` : "";
+    const ratingVal = spin.rating !== null && spin.rating !== undefined && !isNaN(Number(spin.rating))
+      ? Number(spin.rating)
+      : null;
+    const shiftStr = String(spin.rating_shift || "").trim();
+    const primaryGenres = Array.isArray(spin.genres)
+      ? spin.genres
+      : (typeof spin.genres === "string" ? spin.genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean) : []);
+    const secondaryGenres = Array.isArray(spin.secondary_genres)
+      ? spin.secondary_genres
+      : (typeof spin.secondary_genres === "string" ? spin.secondary_genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean) : []);
+
+    const rawMemo = String(spin.memo || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const memoExcerpt = rawMemo.length > 320 ? `${rawMemo.slice(0, 317).trim()}…` : rawMemo;
+    const favTracks = extractSpinModalFavTracks(spin);
+
+    const relistenText = spin.relisten
+      ? (shiftStr ? `↺ ${shiftStr}` : "↺ Relisten")
+      : (shiftStr ? `↺ ${shiftStr}` : "");
+
+    bodyEl.innerHTML = `
+      <div class="study-spin-modal-top">
+        <img src="${escapeHtml(cover)}" alt="${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}" class="study-spin-modal-cover">
+        <div class="study-spin-modal-info">
+          <div class="study-spin-modal-eyebrow">SosaSpins Archive${escapeHtml(loggedLabel)}</div>
+          <div class="study-spin-modal-title">${escapeHtml(spin.title)}</div>
+          <div class="study-spin-modal-sub">${escapeHtml(metaParts.join(" · "))}</div>
+          ${ratingVal !== null || relistenText ? `
+            <div class="study-spin-modal-rating-row">
+              ${ratingVal !== null ? `${buildSpinModalStarsHtml(ratingVal)}<span class="study-spin-modal-score">${ratingVal.toFixed(1)} / 5</span>` : ""}
+              ${relistenText ? `<span class="study-spin-modal-relisten">${escapeHtml(relistenText)}</span>` : ""}
+            </div>
+          ` : ""}
+          ${primaryGenres.length || secondaryGenres.length ? `
+            <div class="study-spin-modal-genres">
+              ${primaryGenres.slice(0, 3).map((g) => `<span class="study-spin-modal-g-pri">${escapeHtml(g)}</span>`).join("")}
+              ${secondaryGenres.slice(0, 2).map((g) => `<span class="study-spin-modal-g-sec">${escapeHtml(g)}</span>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      </div>
+
+      ${noteQ ? `
+        <div class="study-spin-modal-ctx">
+          <span class="study-spin-modal-ctx-kicker">Referenced in this piece</span>
+          &ldquo;${escapeHtml(noteQ)}&rdquo;
+        </div>
+      ` : ""}
+
+      ${memoExcerpt ? `
+        <div class="study-spin-modal-memo">&ldquo;${escapeHtml(memoExcerpt)}&rdquo;</div>
+      ` : ""}
+
+      ${favTracks.length ? `
+        <div class="study-spin-modal-favs">
+          <span class="study-spin-modal-favs-lbl">Fav Tracks:</span>
+          ${favTracks.map((ft) =>
+            ft.url
+              ? `<button type="button" class="study-spin-modal-fav-pill"
+                  data-play-url="${escapeHtml(ft.url)}"
+                  data-play-track="${escapeHtml(ft.title)}"
+                  data-play-artist="${escapeHtml(spin.artist)}"
+                  data-play-album="${escapeHtml(spin.title)}"
+                  data-play-cover="${escapeHtml(cover)}"
+                  title="Play ${escapeHtml(ft.title)} in Aero Miniplayer">
+                  <i class="bx bx-play" aria-hidden="true"></i> ${escapeHtml(ft.title)}
+                </button>`
+              : `<span class="study-spin-modal-fav-plain">${escapeHtml(ft.title)}</span>`
+          ).join("")}
+        </div>
+      ` : ""}
+    `;
+
+    bodyEl.querySelectorAll(".study-spin-modal-fav-pill[data-play-url]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        playUrlInMiniPlayer(
+          btn.dataset.playUrl,
+          btn.dataset.playTrack || "Track",
+          btn.dataset.playArtist || spin.artist || "",
+          btn.dataset.playAlbum || spin.title || "",
+          btn.dataset.playCover || cover
+        );
+      });
+    });
+
+    if (footEl) {
       const reviewHref = spin.review_url && /^(\/|https?:\/\/)/i.test(String(spin.review_url).trim())
         ? String(spin.review_url).trim()
         : "";
-      const targetHref = reviewHref || `/sosaspins#spin-row-${encodeURIComponent(spin.id)}`;
-      const ctaLabel = reviewHref ? "Read Review ↗" : "Open Spin ↗";
-
-      host.outerHTML = `
-        <aside class="study-spin-embed" aria-label="Referenced Spin: ${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}">
-          <img src="${escapeHtml(cover)}" alt="${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}" class="study-spin-embed-cover" loading="lazy">
-          <div class="study-spin-embed-body">
-            <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> SosaSpins Archive · Referenced Spin</div>
-            <div class="study-spin-embed-title">${escapeHtml(spin.title)}</div>
-            <div class="study-spin-embed-meta">${escapeHtml(metaParts.join(" · "))}</div>
-            ${topGenres.length || firstTrack ? `
-              <div class="study-spin-embed-chips">
-                ${topGenres.map((g) => `<span class="study-spin-embed-genre">${escapeHtml(g)}</span>`).join("")}
-                ${firstTrack ? `
-                  <button type="button" class="study-spin-play-btn"
-                    data-play-url="${escapeHtml(firstTrack.url)}"
-                    data-play-track="${escapeHtml(firstTrack.title)}"
-                    data-play-artist="${escapeHtml(spin.artist)}"
-                    data-play-album="${escapeHtml(spin.title)}"
-                    data-play-cover="${escapeHtml(cover)}"
-                    title="Play ${escapeHtml(firstTrack.title)} in Aero Miniplayer">
-                    <i class="bx bx-play" aria-hidden="true"></i> ${escapeHtml(firstTrack.title)}
-                  </button>
-                ` : ""}
-              </div>
-            ` : ""}
-            ${slot.noteQ ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(slot.noteQ)}&rdquo;</div>` : ""}
-          </div>
-          <div class="study-spin-embed-right">
-            ${ratingNum ? `<div class="study-spin-embed-rating" aria-label="Rated ${escapeHtml(ratingNum)} out of 5">${starsHtml}<span class="study-spin-embed-score">${escapeHtml(ratingNum)}</span></div>` : ""}
-            <a href="${escapeHtml(targetHref)}" class="study-spin-embed-link">${escapeHtml(ctaLabel)}</a>
-          </div>
-        </aside>
+      const spinHref = `/sosaspins#spin-row-${encodeURIComponent(spin.id)}`;
+      footEl.innerHTML = `
+        <button type="button" class="study-spin-btn-sec js-spin-modal-close">Close</button>
+        <div class="study-spin-modal-foot-actions">
+          ${reviewHref ? `<a href="${escapeHtml(reviewHref)}" class="study-spin-btn-sec">Read Study ↗</a>` : ""}
+          <a href="${escapeHtml(spinHref)}" class="study-spin-btn-prim">Open in SosaSpins ↗</a>
+        </div>
       `;
+    }
+  }
+
+  function mountSpinEmbeds(container) {
+    if (!container) return;
+
+    // 1. Convert inline [[spin:Artist | Album]] or [[spin:Artist | Album | Note]] shortcodes into L1 triggers
+    const re = /\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]/gi;
+    if (re.test(container.innerHTML || "")) {
+      container.innerHTML = container.innerHTML.replace(re, (_, artistQ, albumQ, noteQ) => {
+        const a = String(artistQ || "").trim();
+        const b = String(albumQ || "").trim();
+        const n = String(noteQ || "").trim();
+        const attrs = [
+          `href="/sosaspins?search=${encodeURIComponent(`${a} ${b}`.trim())}"`,
+          `class="study-inline-spin"`,
+          `data-spin-artist="${escapeHtml(a)}"`,
+          `data-spin-album="${escapeHtml(b)}"`,
+          n ? `data-spin-note="${escapeHtml(n)}"` : ""
+        ].filter(Boolean);
+        return `<a ${attrs.join(" ")}><span class="study-inline-disc" aria-hidden="true"></span>${escapeHtml(b)}</a>`;
+      });
+    }
+
+    // 2. Ensure all L1 inline spin links have the disc orb & tooltip
+    container.querySelectorAll("a.study-inline-spin").forEach((a) => {
+      if (!a.querySelector(".study-inline-disc")) {
+        const disc = document.createElement("span");
+        disc.className = "study-inline-disc";
+        disc.setAttribute("aria-hidden", "true");
+        a.insertBefore(disc, a.firstChild);
+      }
+      if (!a.getAttribute("title")) {
+        const alb = a.dataset.spinAlbum || (a.textContent || "").trim();
+        a.setAttribute("title", `Open SosaSpins Dossier for "${alb}" (Ctrl+Click to open in SosaSpins)`);
+      }
+    });
+
+    if (container.dataset.inlineSpinBound === "1") return;
+    container.dataset.inlineSpinBound = "1";
+
+    container.addEventListener("click", (e) => {
+      const trigger = e.target.closest("a.study-inline-spin");
+      if (!trigger) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      openReferencedSpinModal({
+        spinId: trigger.dataset.spinId || "",
+        artistQ: trigger.dataset.spinArtist || "",
+        albumQ: trigger.dataset.spinAlbum || (trigger.textContent || "").trim(),
+        noteQ: trigger.dataset.spinNote || ""
+      });
     });
   }
 
@@ -1560,7 +1718,7 @@
     const isPoetry = article.post_type === "poetry";
     const hasCompanionAudio = !!(article.companion_song && article.companion_song.audio_url);
     const hasWrapupEmbeds = /\[\[wrapup-(?:summary|award):/i.test(article.body_html || "");
-    const hasSpinEmbeds = /\[\[spin:/i.test(article.body_html || "");
+    const hasSpinEmbeds = /\[\[spin:|study-inline-spin/i.test(article.body_html || "");
     const needsMiniPlayer =
       isStudy ||
       hasCompanionAudio ||
@@ -1581,7 +1739,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231e");
+      await swapStylesheet("assets/css/review.css?v=20261231f");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -1593,9 +1751,7 @@
     if (hasWrapupEmbeds) {
       await mountWrapupEmbeds(bodySection);
     }
-    if (hasSpinEmbeds) {
-      await mountSpinEmbeds(bodySection);
-    }
+    mountSpinEmbeds(bodySection);
     enhancePlayableSongLinks(bodySection, { isStudy, article });
     enhancePoetryStanzas(bodySection);
     setupPoetryAnnotations(bodySection);

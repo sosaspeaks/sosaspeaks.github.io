@@ -231,7 +231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231c";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231d";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1390,7 +1390,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231e" : "assets/css/style.css?v=20261231c";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231f" : "assets/css/style.css?v=20261231d";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -3630,115 +3630,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  function buildPreviewSpinEmbedHtml(artistQuery, albumQuery, noteText) {
-    const targetArtist = normalizeStudyMatch(artistQuery);
-    const targetAlbum = normalizeStudyMatch(albumQuery);
-    const spin = (studioSpinsRawList || []).find((s) => {
-      const sArtist = normalizeStudyMatch(s.artist);
-      const sAlbum = normalizeStudyMatch(s.title);
-      return sArtist === targetArtist && sAlbum === targetAlbum;
-    }) || (studioSpinsRawList || []).find((s) => normalizeStudyMatch(s.title) === targetAlbum && (!targetArtist || normalizeStudyMatch(s.artist).includes(targetArtist)));
-
-    if (!spin) {
-      return `
-        <aside class="study-spin-embed is-unresolved">
-          <div class="study-spin-embed-body">
-            <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> Referenced Spin${studioSpinsLoaded ? " · Not found in SosaSpins" : " · Loading..."}</div>
-            <div class="study-spin-embed-title">${escapeHtml(albumQuery)}</div>
-            <div class="study-spin-embed-meta">${escapeHtml(artistQuery)}</div>
-            ${noteText ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(noteText)}&rdquo;</div>` : ""}
-          </div>
-        </aside>
-      `;
-    }
-
-    const cover = spin.cover_url ? normalizeAssetPath(spin.cover_url) : "assets/images/spins/placeholder.png";
-    const metaParts = [spin.artist, spin.year, spin.type, spin.runtime].filter(Boolean);
-    const genres = Array.isArray(spin.genres)
-      ? spin.genres
-      : (typeof spin.genres === "string" ? spin.genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean) : []);
-    const topGenres = genres.slice(0, 2);
-    const ratingNum = spin.rating !== null && spin.rating !== undefined && !isNaN(Number(spin.rating))
-      ? Number(spin.rating).toFixed(1)
-      : "";
-    const starsHtml = ratingNum ? buildStudioStarsHtml(Number(spin.rating)) : "";
-
-    let firstTrack = null;
-    if (Array.isArray(spin.fav_tracks)) {
-      for (const raw of spin.fav_tracks) {
-        const parts = String(raw || "").split("|");
-        if (parts[1] && /^https?:\/\//i.test(parts[1].trim())) {
-          firstTrack = { title: parts[0].trim().replace(/^["“]|["”]$/g, ""), url: parts[1].trim() };
-          break;
-        }
-      }
-    }
-    if (!firstTrack && Array.isArray(spin.track_ratings)) {
-      const tr = spin.track_ratings.find((t) => t && t.url && /^https?:\/\//i.test(String(t.url).trim()));
-      if (tr) firstTrack = { title: String(tr.title || "Listen").trim(), url: String(tr.url).trim() };
-    }
-    const cleanFavTitle = firstTrack
-      ? firstTrack.title.replace(/\[([^\[\]]{1,80})\]/g, (f, i) => (/^\d+(?::\d{2})?$/.test(i.trim()) ? f : i.trim()))
-      : "";
-
-    return `
-      <aside class="study-spin-embed">
-        <img src="${escapeHtml(cover)}" alt="${escapeHtml(spin.artist)} — ${escapeHtml(spin.title)}" class="study-spin-embed-cover">
-        <div class="study-spin-embed-body">
-          <div class="study-spin-embed-eyebrow"><i class="bx bx-disc"></i> SosaSpins Archive · Referenced Spin</div>
-          <div class="study-spin-embed-title">${escapeHtml(spin.title)}</div>
-          <div class="study-spin-embed-meta">${escapeHtml(metaParts.join(" · "))}</div>
-          ${topGenres.length || cleanFavTitle ? `
-            <div class="study-spin-embed-chips">
-              ${topGenres.map((g) => `<span class="study-spin-embed-genre">${escapeHtml(g)}</span>`).join("")}
-              ${cleanFavTitle ? `<span class="study-spin-play-btn"><i class="bx bx-play"></i> ${escapeHtml(cleanFavTitle)}</span>` : ""}
-            </div>
-          ` : ""}
-          ${noteText ? `<div class="study-spin-embed-note">&ldquo;${escapeHtml(noteText)}&rdquo;</div>` : ""}
-        </div>
-        <div class="study-spin-embed-right">
-          ${ratingNum ? `<div class="study-spin-embed-rating">${starsHtml}<span class="study-spin-embed-score">${escapeHtml(ratingNum)}</span></div>` : ""}
-          <span class="study-spin-embed-link">${spin.review_url ? "Read Review ↗" : "Open Spin ↗"}</span>
-        </div>
-      </aside>
-    `;
-  }
-
-  function buildStudioStarsHtml(val) {
-    const rounded = Math.round(val * 2) / 2;
-    let out = "";
-    for (let i = 1; i <= 5; i++) {
-      if (rounded >= i) out += `<i class="bx bxs-star" aria-hidden="true"></i>`;
-      else if (rounded >= i - 0.5) out += `<i class="bx bxs-star-half" aria-hidden="true"></i>`;
-      else out += `<i class="bx bx-star" aria-hidden="true"></i>`;
-    }
-    return `<span class="study-spin-embed-stars">${out}</span>`;
+  function buildPreviewInlineSpinHtml(artistQuery, albumQuery, noteText, labelText) {
+    const label = String(labelText || albumQuery || "").trim();
+    const attrs = [
+      `href="/sosaspins?search=${encodeURIComponent(`${artistQuery} ${albumQuery}`.trim())}"`,
+      `class="study-inline-spin"`,
+      `data-spin-artist="${escapeHtml(artistQuery)}"`,
+      `data-spin-album="${escapeHtml(albumQuery)}"`
+    ];
+    if (noteText) attrs.push(`data-spin-note="${escapeHtml(noteText)}"`);
+    return `<a ${attrs.join(" ")}><span class="study-inline-disc" aria-hidden="true"></span>${escapeHtml(label)}</a>`;
   }
 
   function mountPreviewSpinEmbeds(container, doc) {
     if (!container || !doc) return;
-    if (!/\[\[spin:/i.test(container.innerHTML)) return;
-    if (!studioSpinsLoaded && !studioSpinsLoadPromise) {
-      ensureStudioSpinsLoaded().then(() => updatePreview());
-    }
     const re = /\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]/gi;
-    const blocks = Array.from(container.querySelectorAll("p, div"));
-    blocks.forEach((el) => {
-      if (el.children.length > 0) return;
-      const txt = (el.textContent || "").trim();
-      const m = /^\[\[spin:([^\]|]+)\|([^\]|]+)(?:\|([^\]]+))?\]\]$/i.exec(txt);
-      if (!m) return;
-      const wrap = doc.createElement("div");
-      wrap.innerHTML = buildPreviewSpinEmbedHtml(m[1].trim(), m[2].trim(), (m[3] || "").trim());
-      if (wrap.firstElementChild) el.replaceWith(wrap.firstElementChild);
-    });
-
-    // Catch any inline occurrences not wrapped in standalone <p>
-    if (/\[\[spin:/i.test(container.innerHTML)) {
+    if (re.test(container.innerHTML)) {
       container.innerHTML = container.innerHTML.replace(re, (_, artistQ, albumQ, noteQ) =>
-        buildPreviewSpinEmbedHtml(artistQ.trim(), albumQ.trim(), (noteQ || "").trim())
+        buildPreviewInlineSpinHtml(artistQ.trim(), albumQ.trim(), (noteQ || "").trim(), albumQ.trim())
       );
     }
+    container.querySelectorAll("a.study-inline-spin").forEach((a) => {
+      if (!a.querySelector(".study-inline-disc")) {
+        const disc = doc.createElement("span");
+        disc.className = "study-inline-disc";
+        disc.setAttribute("aria-hidden", "true");
+        a.insertBefore(disc, a.firstChild);
+      }
+    });
   }
 
   function updatePreview() {
@@ -4395,13 +4314,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!spin) return;
     const artist = String(spin.artist || "").trim();
     const album = String(spin.title || "").trim();
-    const cleanNote = String(noteText || "").replace(/[\[\]|]/g, "").trim();
-    const shortcode = cleanNote
-      ? `\n[[spin:${artist} | ${album} | ${cleanNote}]]\n`
-      : `\n[[spin:${artist} | ${album}]]\n`;
-    insertRangeOrCursor(shortcode);
+    const cleanNote = String(noteText || "").trim();
+    const selectedText =
+      bodyHtmlEditor && pendingMusicRange
+        ? bodyHtmlEditor.value.slice(pendingMusicRange.start, pendingMusicRange.end).trim()
+        : "";
+    const label = selectedText || album;
+    const href = spin.id != null
+      ? `/sosaspins#spin-row-${encodeURIComponent(spin.id)}`
+      : `/sosaspins?search=${encodeURIComponent(`${artist} ${album}`)}`;
+    const attrs = [
+      `href="${escapeHtml(href)}"`,
+      `class="study-inline-spin"`,
+      spin.id != null ? `data-spin-id="${escapeHtml(String(spin.id))}"` : "",
+      `data-spin-artist="${escapeHtml(artist)}"`,
+      `data-spin-album="${escapeHtml(album)}"`,
+      cleanNote ? `data-spin-note="${escapeHtml(cleanNote)}"` : ""
+    ].filter(Boolean);
+    const html = `<a ${attrs.join(" ")}>${escapeHtml(label)}</a>`;
+    insertRangeOrCursor(html);
     closeMusicEmbedModal();
-    showToast(`Embedded spin card: ${artist} — ${album}`);
+    showToast(`Linked spin modal: ${artist} — ${album}`);
   }
 
   function setMusicEmbedTab(tabName) {
