@@ -122,6 +122,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const heroImageFileInput = document.getElementById("heroImageFileInput");
   const metaHeroCaption = document.getElementById("metaHeroCaption");
   const metaHeroTintEnabled = document.getElementById("metaHeroTintEnabled");
+  const heroTintTitleText = document.getElementById("heroTintTitleText");
   const heroTintSwatchWrap = document.getElementById("heroTintSwatchWrap");
   const metaHeroTintColor = document.getElementById("metaHeroTintColor");
   const heroTintHexLabel = document.getElementById("heroTintHexLabel");
@@ -455,21 +456,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     body.classList.add("has-hero-tint");
   }
 
-  function extractHeroAccentColor(imgUrl) {
+  const heroTintPaletteCache = new Map();
+  let heroTintPaletteState = { url: "", index: -1 };
+  let heroTintColorLockedByArticle = false;
+
+  function normalizeStudyTintCoverUrl(rawUrl) {
+    if (!rawUrl) return "";
+    let s = String(rawUrl).trim();
+    const pubMatch = s.match(/\/storage\/v1\/object\/public\/(.+)$/i);
+    if (pubMatch) {
+      const rest = pubMatch[1];
+      if (rest.startsWith("covers/") || rest.startsWith("artists/") || rest.startsWith("article-images/")) {
+        s = "https://assets.sosaspeaks.org/" + rest;
+      }
+    }
+    return normalizeAssetPath(s);
+  }
+
+  function colorDistanceRgb(a, b) {
+    const dr = a[0] - b[0];
+    const dg = a[1] - b[1];
+    const db = a[2] - b[2];
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  function extractHeroAccentPalette(imgUrl) {
     return new Promise((resolve) => {
-      const normalized = normalizeAssetPath(imgUrl);
-      if (!normalized) return resolve(null);
+      const normalized = normalizeStudyTintCoverUrl(imgUrl);
+      if (!normalized) return resolve([]);
+      if (heroTintPaletteCache.has(normalized)) {
+        return resolve(heroTintPaletteCache.get(normalized));
+      }
       const img = new Image();
       img.crossOrigin = "Anonymous";
       img.onload = () => {
         try {
+          const size = 48;
           const canvas = document.createElement("canvas");
-          canvas.width = 24;
-          canvas.height = 24;
+          canvas.width = size;
+          canvas.height = size;
           const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, 24, 24);
-          const data = ctx.getImageData(0, 0, 24, 24).data;
+          ctx.drawImage(img, 0, 0, size, size);
+          const data = ctx.getImageData(0, 0, size, size).data;
           const buckets = new Map();
+          const neutralBuckets = new Map();
           let sumR = 0, sumG = 0, sumB = 0, count = 0;
 
           for (let i = 0; i < data.length; i += 4) {
@@ -477,51 +507,141 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (a < 180) continue;
             const max = Math.max(r, g, b);
             const min = Math.min(r, g, b);
-            if (max < 18 || (max > 246 && min > 236)) continue;
+            if (max < 16 || (max > 248 && min > 238)) continue;
 
             sumR += r; sumG += g; sumB += b; count++;
             const [h, s, l] = rgbToHsl(r, g, b);
-            if (s < 0.14) continue;
-            const lumWeight = 1 - Math.abs(l - 0.52) * 1.35;
-            const weight = Math.max(0.05, s * s * Math.max(0.25, lumWeight));
-            const bin = Math.min(23, Math.floor(h * 24));
-            const entry = buckets.get(bin) || { weight: 0, r: 0, g: 0, b: 0 };
+            if (s < 0.12) {
+              const lBin = Math.min(3, Math.floor(l * 4));
+              const nEntry = neutralBuckets.get(lBin) || { count: 0, r: 0, g: 0, b: 0 };
+              nEntry.count++;
+              nEntry.r += r; nEntry.g += g; nEntry.b += b;
+              neutralBuckets.set(lBin, nEntry);
+              continue;
+            }
+            const lumWeight = 1 - Math.abs(l - 0.5) * 1.25;
+            const weight = Math.max(0.05, s * s * Math.max(0.22, lumWeight));
+            const hueBin = Math.min(35, Math.floor(h * 36));
+            const lightTier = l < 0.44 ? 0 : 1;
+            const key = `${hueBin}:${lightTier}`;
+            const entry = buckets.get(key) || { weight: 0, count: 0, r: 0, g: 0, b: 0 };
             entry.weight += weight;
+            entry.count++;
             entry.r += r * weight;
             entry.g += g * weight;
             entry.b += b * weight;
-            buckets.set(bin, entry);
+            buckets.set(key, entry);
           }
 
-          if (buckets.size > 0) {
-            let best = null;
-            for (const entry of buckets.values()) {
-              if (!best || entry.weight > best.weight) best = entry;
+          const candidates = Array.from(buckets.values())
+            .map((entry) => {
+              const rgb = [
+                Math.round(entry.r / entry.weight),
+                Math.round(entry.g / entry.weight),
+                Math.round(entry.b / entry.weight)
+              ];
+              const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+              const score = entry.weight * Math.pow(Math.max(1, entry.count), 0.2);
+              return { rgb, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), h, s, l, score };
+            })
+            .sort((a, b) => b.score - a.score);
+
+          const picked = [];
+          const tryPush = (cand, minRgbDist, minHueDeg) => {
+            if (picked.length >= 8) return;
+            for (const existing of picked) {
+              const rgbDist = colorDistanceRgb(cand.rgb, existing.rgb);
+              const rawHueDiff = Math.abs(cand.h - existing.h);
+              const hueDeg = Math.min(rawHueDiff, 1 - rawHueDiff) * 360;
+              const slDiff = Math.abs(cand.l - existing.l) + Math.abs(cand.s - existing.s) * 0.6;
+              if (rgbDist < minRgbDist && (hueDeg < minHueDeg || slDiff < 0.2)) {
+                return;
+              }
             }
-            return resolve(
-              rgbToHex(
-                Math.round(best.r / best.weight),
-                Math.round(best.g / best.weight),
-                Math.round(best.b / best.weight)
-              )
-            );
+            picked.push(cand);
+          };
+
+          // First pass: pick clearly distinct hues/shades
+          for (const cand of candidates) tryPush(cand, 46, 28);
+          // Second pass: relax threshold slightly if cover is mostly monochromatic
+          if (picked.length < 4) {
+            for (const cand of candidates) tryPush(cand, 28, 16);
           }
 
-          if (count > 0) {
-            return resolve(rgbToHex(Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count)));
+          // Add distinct neutral shades if cover is largely monochrome
+          if (picked.length < 3 && neutralBuckets.size > 0) {
+            const neutrals = Array.from(neutralBuckets.values())
+              .sort((a, b) => b.count - a.count)
+              .map((n) => {
+                const rgb = [Math.round(n.r / n.count), Math.round(n.g / n.count), Math.round(n.b / n.count)];
+                const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+                return { rgb, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), h, s, l, score: n.count };
+              });
+            for (const n of neutrals) tryPush(n, 32, 0);
           }
-          resolve(null);
+
+          let hexList = picked.map((p) => p.hex);
+          if (hexList.length === 0 && count > 0) {
+            hexList = [rgbToHex(Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count))];
+          }
+
+          if (hexList.length > 0) {
+            heroTintPaletteCache.set(normalized, hexList);
+          }
+          resolve(hexList);
         } catch (err) {
-          resolve(null);
+          resolve([]);
         }
       };
-      img.onerror = () => resolve(null);
+      img.onerror = () => resolve([]);
       img.src = normalized;
     });
   }
 
+  async function extractHeroAccentColor(imgUrl) {
+    const palette = await extractHeroAccentPalette(imgUrl);
+    return palette.length > 0 ? palette[0] : null;
+  }
+
+  async function resolveTintSourceForDraft({ fetchIfNeeded = false } = {}) {
+    const isStudy = metaPostType?.value === "sosa-study";
+    if (isStudy) {
+      const key = getCurrentStudyKey();
+      let spin = activeStudySpinKey === key ? activeStudySpinData : null;
+      if (!spin && key && studySpinCache.has(key)) {
+        spin = studySpinCache.get(key);
+        activeStudySpinKey = key;
+        activeStudySpinData = spin;
+      }
+      if (!spin && key && fetchIfNeeded) {
+        spin = await fetchStudySpinForCurrentDraft(key);
+        if (getCurrentStudyKey() === key) {
+          activeStudySpinKey = key;
+          activeStudySpinData = spin;
+        }
+      }
+      const spinCover = normalizeStudyTintCoverUrl(spin?.cover_url || "");
+      if (spinCover && !spinCover.includes("placeholder")) {
+        return { url: spinCover, sourceLabel: "album cover", isStudyCover: true };
+      }
+    }
+    const heroUrl = metaHeroUrl?.value?.trim() || "";
+    return { url: heroUrl, sourceLabel: "hero image", isStudyCover: false };
+  }
+
   function syncHeroTintUI() {
     const enabled = !!metaHeroTintEnabled?.checked;
+    const isStudy = metaPostType?.value === "sosa-study";
+    if (heroTintTitleText) {
+      heroTintTitleText.textContent = isStudy
+        ? "Tint article theme from spin's album cover"
+        : "Tint article theme from hero image";
+    }
+    if (resampleHeroTintBtn) {
+      resampleHeroTintBtn.title = isStudy
+        ? "Cycle through sampled accent colors from the spin's album cover"
+        : "Cycle through sampled accent colors from the hero image";
+    }
     if (heroTintSwatchWrap) {
       heroTintSwatchWrap.style.display = enabled ? "inline-flex" : "none";
     }
@@ -530,21 +650,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  async function sampleHeroTintFromUrl({ quiet = false } = {}) {
-    const url = metaHeroUrl?.value?.trim() || "";
+  async function sampleHeroTintFromUrl({ quiet = false, cycle = false } = {}) {
+    const { url, sourceLabel, isStudyCover } = await resolveTintSourceForDraft({ fetchIfNeeded: true });
     if (!url) {
-      if (!quiet) showToast("Add a Hero Image URL or upload an image first", true);
+      if (!quiet) {
+        const isStudy = metaPostType?.value === "sosa-study";
+        showToast(
+          isStudy
+            ? "Match a SosaSpins album (Artist / Album) or add a Hero Image URL first"
+            : "Add a Hero Image URL or upload an image first",
+          true
+        );
+      }
       return null;
     }
-    const sampled = await extractHeroAccentColor(url);
-    if (!sampled) {
-      if (!quiet) showToast("Could not auto-sample (external CORS block) — pick a shade with the swatch", true);
+
+    const palette = await extractHeroAccentPalette(url);
+    if (!palette.length) {
+      if (!quiet) {
+        showToast(
+          `Could not auto-sample ${sourceLabel} (external CORS block) — pick a shade with the swatch`,
+          true
+        );
+      }
       return null;
     }
+
+    const currentHex = (metaHeroTintColor?.value || "").trim().toLowerCase();
+    let nextIdx = 0;
+
+    if (cycle) {
+      if (heroTintPaletteState.url === url && heroTintPaletteState.index >= 0) {
+        nextIdx = (heroTintPaletteState.index + 1) % palette.length;
+      } else {
+        const matchedIdx = palette.findIndex((c) => c.toLowerCase() === currentHex);
+        nextIdx = matchedIdx >= 0 ? (matchedIdx + 1) % palette.length : 0;
+      }
+      if (palette.length > 1 && palette[nextIdx].toLowerCase() === currentHex) {
+        nextIdx = (nextIdx + 1) % palette.length;
+      }
+    }
+
+    const sampled = palette[nextIdx];
+    heroTintPaletteState = { url, index: nextIdx };
     if (metaHeroTintColor) metaHeroTintColor.value = sampled;
     syncHeroTintUI();
     updatePreview();
-    return sampled;
+    return {
+      hex: sampled,
+      index: nextIdx,
+      total: palette.length,
+      sourceLabel,
+      isStudyCover
+    };
   }
 
   function setSaveStatus(state, message) {
@@ -1050,6 +1208,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (studyFieldsGroup) {
       studyFieldsGroup.style.display = isStudy ? "block" : "none";
     }
+    syncHeroTintUI();
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
@@ -1117,6 +1276,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (metaHeroTintEnabled) metaHeroTintEnabled.checked = false;
     if (metaHeroTintColor) metaHeroTintColor.value = "#10b981";
     if (metaHeroOriginalDims) metaHeroOriginalDims.checked = false;
+    heroTintPaletteState = { url: "", index: -1 };
+    heroTintColorLockedByArticle = false;
     syncHeroTintUI();
     populateCompanionSongUI(null);
     bodyHtmlEditor.value = `<p class="post-text">\n    \n</p>`;
@@ -1180,6 +1341,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (metaHeroTintColor) {
       metaHeroTintColor.value = loadedTintRgb ? rgbToHex(...loadedTintRgb) : "#10b981";
     }
+    heroTintPaletteState = { url: "", index: -1 };
+    heroTintColorLockedByArticle = !!loadedTintRgb;
     syncHeroTintUI();
     populateCompanionSongUI(article.companion_song || null);
     const hasCachedBody = typeof article.body_html === "string";
@@ -1204,8 +1367,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
     renderSidebarList();
     updatePreview();
-    if (article.hero_tint_enabled && !loadedTintRgb && article.hero_image_url) {
-      sampleHeroTintFromUrl({ quiet: true });
+    if (article.hero_tint_enabled && !loadedTintRgb && (article.hero_image_url || article.post_type === "sosa-study")) {
+      sampleHeroTintFromUrl({ quiet: true, cycle: false });
     }
 
     if (!hasCachedBody && sb && article.id) {
@@ -2266,6 +2429,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           const headerMount = livePreviewFrame.contentDocument.getElementById("previewHeaderMount");
           if (headerMount) headerMount.innerHTML = buildPreviewHeaderHtml();
         }
+        if (metaHeroTintEnabled?.checked && resolved?.cover_url && !heroTintColorLockedByArticle) {
+          await sampleHeroTintFromUrl({ quiet: true, cycle: false });
+        }
       }
     }, 180);
   }
@@ -3136,7 +3302,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     metaHeroTintEnabled.addEventListener("change", async () => {
       syncHeroTintUI();
       if (metaHeroTintEnabled.checked) {
-        await sampleHeroTintFromUrl({ quiet: true });
+        heroTintColorLockedByArticle = false;
+        await sampleHeroTintFromUrl({ quiet: true, cycle: false });
       } else {
         updatePreview();
       }
@@ -3146,6 +3313,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (metaHeroTintColor) {
     metaHeroTintColor.addEventListener("input", () => {
+      heroTintColorLockedByArticle = true;
       syncHeroTintUI();
       applyHeroColorTint(livePreviewFrame?.contentDocument, !!metaHeroTintEnabled?.checked, metaHeroTintColor.value);
       markDirtyAndPreview();
@@ -3154,10 +3322,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (resampleHeroTintBtn) {
     resampleHeroTintBtn.addEventListener("click", async () => {
-      const sampled = await sampleHeroTintFromUrl({ quiet: false });
-      if (sampled) {
+      const result = await sampleHeroTintFromUrl({ quiet: false, cycle: true });
+      if (result && result.hex) {
+        heroTintColorLockedByArticle = true;
         markDirtyAndPreview();
-        showToast(`Sampled ${sampled.toUpperCase()} from hero image`);
+        const countTag = result.total > 1 ? ` (${result.index + 1}/${result.total})` : "";
+        showToast(`Sampled ${result.hex.toUpperCase()}${countTag} from ${result.sourceLabel}`);
       }
     });
   }
@@ -3203,6 +3373,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       el.addEventListener("input", () => {
         if (el === metaSongTitle || el === metaSongArtist || el === metaSongAlbum || el === metaSongYear || el === metaSongAudioUrl || el === metaSongCoverUrl) {
           syncCompanionSongPreviewCard();
+        }
+        if (el === metaStudyArtist || el === metaStudyAlbum) {
+          heroTintColorLockedByArticle = false;
+          heroTintPaletteState = { url: "", index: -1 };
         }
         markDirtyAndPreview();
       });
