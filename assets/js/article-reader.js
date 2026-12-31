@@ -1581,7 +1581,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231d");
+      await swapStylesheet("assets/css/review.css?v=20261231e");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -1969,6 +1969,12 @@
       if (wrapper.dataset.aeroEnhanced === "1") return;
       wrapper.dataset.aeroEnhanced = "1";
       wrapper.classList.add("aero-media-window");
+      const rawMaxW = (wrapper.getAttribute("data-max-width") || "").trim();
+      if (/^\d+$/.test(rawMaxW)) {
+        const clamped = clampNum(parseInt(rawMaxW, 10), 160, 1200);
+        wrapper.classList.add("has-custom-width");
+        wrapper.style.setProperty("--img-max-w", `${clamped}px`);
+      }
 
       let captionHtml = "";
       const innerCaption = wrapper.querySelector(".image-caption, figcaption");

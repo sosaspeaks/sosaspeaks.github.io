@@ -28,7 +28,7 @@
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261231b">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261231b">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261231c">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -549,7 +549,7 @@
                         <!-- Group 3: Insert -->
                         <div class="ribbon-group">
                             <div class="ribbon-controls-row">
-                                <button type="button" class="ribbon-btn" id="uploadInlineImageBtn" title="Upload Image to Supabase &amp; Wrap in Aero Frame">
+                                <button type="button" class="ribbon-btn" id="uploadInlineImageBtn" title="Upload, Insert, or Resize Inline Image (supports original aspect ratio)">
                                     <i class="bx bx-image-add"></i><span>Image</span>
                                 </button>
                                 <input type="file" id="inlineImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" style="display:none;">
@@ -1204,13 +1204,87 @@
         </div>
     </div>
 
+    <!-- Inline Image Frame & Resize Composer Modal -->
+    <div id="imageEmbedModal" class="studio-modal-backdrop" style="display: none;">
+        <div class="w7-window w7-auth-window studio-img-modal">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <i class="bx bx-image-add studio-music-title-ico" aria-hidden="true"></i>
+                    <span id="imgEmbedModalTitle">Insert / Resize Image</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeImgEmbedBtn" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="window-body studio-img-modal-body">
+                <div class="meta-field">
+                    <label class="meta-label" for="imgEmbedUrlInput">Image URL or Upload to R2</label>
+                    <div class="studio-img-url-row">
+                        <input type="url" id="imgEmbedUrlInput" class="studio-input" placeholder="https://assets.sosaspeaks.org/article-images/...">
+                        <button type="button" id="imgEmbedUploadBtn" class="aero-command-btn" title="Upload an image file to Cloudflare R2">
+                            <i class="bx bx-upload"></i> Upload
+                        </button>
+                    </div>
+                </div>
+
+                <div class="studio-img-preview-box" id="imgEmbedPreviewBox">
+                    <img id="imgEmbedPreviewThumb" class="studio-img-preview-thumb" alt="" style="display: none;">
+                    <div id="imgEmbedPreviewMeta" class="studio-img-preview-meta">Paste an image URL or upload a file to preview natural dimensions</div>
+                </div>
+
+                <div class="meta-field">
+                    <span class="meta-label">Display Width</span>
+                    <div class="studio-img-size-row" id="imgEmbedSizeBtns" role="group" aria-label="Image display width">
+                        <button type="button" class="studio-img-size-btn is-active" data-img-size="full">Full</button>
+                        <button type="button" class="studio-img-size-btn" data-img-size="lg">Large (680px)</button>
+                        <button type="button" class="studio-img-size-btn" data-img-size="md">Medium (540px)</button>
+                        <button type="button" class="studio-img-size-btn" data-img-size="sm">Small (380px)</button>
+                        <span class="studio-img-custom-w-wrap">
+                            <input type="number" id="imgEmbedCustomWidth" class="studio-input studio-img-custom-w-input" min="160" max="1200" step="10" placeholder="px" title="Optional custom max-width in pixels">
+                            <span class="studio-music-section-hint">px</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="studio-img-checks-row">
+                    <label class="studio-img-check" for="imgEmbedOrigAspect">
+                        <input type="checkbox" id="imgEmbedOrigAspect">
+                        <span>Keep original aspect ratio (disables 480px height crop; past articles unchanged)</span>
+                    </label>
+                    <label class="studio-img-check" for="imgEmbedSharpCorners">
+                        <input type="checkbox" id="imgEmbedSharpCorners">
+                        <span>Sharp 0px corners (ideal for album art, flyers &amp; print scans)</span>
+                    </label>
+                </div>
+
+                <div class="studio-img-fields-grid">
+                    <div class="meta-field">
+                        <label class="meta-label" for="imgEmbedCaptionInput">Caption / Credit (optional)</label>
+                        <input type="text" id="imgEmbedCaptionInput" class="studio-input" placeholder="Photo credit or caption...">
+                    </div>
+                    <div class="meta-field">
+                        <label class="meta-label" for="imgEmbedAltInput">Alt Text (accessibility)</label>
+                        <input type="text" id="imgEmbedAltInput" class="studio-input" placeholder="Brief image description...">
+                    </div>
+                </div>
+
+                <div class="w7-auth-footer">
+                    <button type="button" id="cancelImgEmbedBtn" class="aero-command-btn">Cancel</button>
+                    <button type="button" id="confirmImgEmbedBtn" class="aero-command-btn is-primary">
+                        <i class="bx bx-check"></i> Insert Image
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/studio.js?v=20261231e"></script>
+    <script src="assets/js/studio.js?v=20261231f"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>

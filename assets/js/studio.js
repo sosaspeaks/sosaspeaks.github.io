@@ -173,6 +173,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   const musicSpinListCount = document.getElementById("musicSpinListCount");
   const musicSpinList = document.getElementById("musicSpinList");
 
+  const imageEmbedModal = document.getElementById("imageEmbedModal");
+  const imgEmbedModalTitle = document.getElementById("imgEmbedModalTitle");
+  const closeImgEmbedBtn = document.getElementById("closeImgEmbedBtn");
+  const imgEmbedUrlInput = document.getElementById("imgEmbedUrlInput");
+  const imgEmbedUploadBtn = document.getElementById("imgEmbedUploadBtn");
+  const imgEmbedPreviewThumb = document.getElementById("imgEmbedPreviewThumb");
+  const imgEmbedPreviewMeta = document.getElementById("imgEmbedPreviewMeta");
+  const imgEmbedSizeBtns = document.getElementById("imgEmbedSizeBtns");
+  const imgEmbedCustomWidth = document.getElementById("imgEmbedCustomWidth");
+  const imgEmbedOrigAspect = document.getElementById("imgEmbedOrigAspect");
+  const imgEmbedSharpCorners = document.getElementById("imgEmbedSharpCorners");
+  const imgEmbedCaptionInput = document.getElementById("imgEmbedCaptionInput");
+  const imgEmbedAltInput = document.getElementById("imgEmbedAltInput");
+  const cancelImgEmbedBtn = document.getElementById("cancelImgEmbedBtn");
+  const confirmImgEmbedBtn = document.getElementById("confirmImgEmbedBtn");
+
   const livePreviewFrame = document.getElementById("livePreviewFrame");
   const previewStylesheetLabel = document.getElementById("previewStylesheetLabel");
   const togglePreviewThemeBtn = document.getElementById("togglePreviewThemeBtn");
@@ -215,7 +231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231b";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231c";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1374,7 +1390,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231d" : "assets/css/style.css?v=20261231b";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231e" : "assets/css/style.css?v=20261231c";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -1909,20 +1925,161 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  if (uploadInlineImageBtn && inlineImageFileInput) {
+  // --- INLINE IMAGE FRAME & RESIZE COMPOSER MODAL ---
+  let pendingImgRange = null;
+  let activeImgSizePreset = "full";
+
+  function findImageWrapperBlockAtCursor() {
+    if (!bodyHtmlEditor) return null;
+    const val = bodyHtmlEditor.value || "";
+    const pos = bodyHtmlEditor.selectionStart;
+    const re = /<div\b[^>]*class=["'][^"']*\bpost-image-wrapper\b[^"']*["'][^>]*>[\s\S]*?<\/div>(?:\s*<p\b[^>]*class=["'][^"']*\bimage-caption\b[^"']*["'][^>]*>[\s\S]*?<\/p>)?/gi;
+    let m;
+    while ((m = re.exec(val)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (pos >= start && pos <= end) {
+        return { start, end, html: m[0] };
+      }
+    }
+    return null;
+  }
+
+  function setImgSizePreset(preset) {
+    activeImgSizePreset = preset || "full";
+    if (imgEmbedSizeBtns) {
+      imgEmbedSizeBtns.querySelectorAll("[data-img-size]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.imgSize === activeImgSizePreset);
+      });
+    }
+    if (activeImgSizePreset !== "custom" && imgEmbedCustomWidth) {
+      imgEmbedCustomWidth.value = "";
+    }
+  }
+
+  function syncImgEmbedPreview({ autoCheckPortrait = false } = {}) {
+    const rawUrl = (imgEmbedUrlInput?.value || "").trim();
+    const sharp = !!imgEmbedSharpCorners?.checked;
+    if (imgEmbedPreviewThumb) {
+      imgEmbedPreviewThumb.classList.toggle("is-sharp", sharp);
+    }
+    if (!rawUrl) {
+      if (imgEmbedPreviewThumb) {
+        imgEmbedPreviewThumb.style.display = "none";
+        imgEmbedPreviewThumb.removeAttribute("src");
+      }
+      if (imgEmbedPreviewMeta) {
+        imgEmbedPreviewMeta.textContent = "Paste an image URL or upload a file to preview natural dimensions";
+      }
+      return;
+    }
+    const norm = normalizeAssetPath(rawUrl);
+    if (imgEmbedPreviewThumb) {
+      imgEmbedPreviewThumb.onload = () => {
+        const w = imgEmbedPreviewThumb.naturalWidth || 0;
+        const h = imgEmbedPreviewThumb.naturalHeight || 0;
+        if (w && h && imgEmbedPreviewMeta) {
+          const orient = h > w ? "Portrait" : w > h ? "Landscape" : "Square";
+          imgEmbedPreviewMeta.textContent = `${w} × ${h} px · ${orient} (${(w / h).toFixed(2)}:1)`;
+          if (autoCheckPortrait && h > w && imgEmbedOrigAspect && !imgEmbedOrigAspect.checked) {
+            imgEmbedOrigAspect.checked = true;
+          }
+        }
+      };
+      imgEmbedPreviewThumb.onerror = () => {
+        if (imgEmbedPreviewMeta) {
+          imgEmbedPreviewMeta.textContent = "Preview unavailable — verify URL";
+        }
+      };
+      imgEmbedPreviewThumb.src = norm;
+      imgEmbedPreviewThumb.style.display = "block";
+    }
+  }
+
+  function openImageEmbedModal() {
+    if (!imageEmbedModal || !bodyHtmlEditor) return;
+    const existing = findImageWrapperBlockAtCursor();
+    if (existing) {
+      pendingImgRange = { start: existing.start, end: existing.end };
+      const parsed = new DOMParser().parseFromString(`<div>${existing.html}</div>`, "text/html");
+      const wrap = parsed.querySelector(".post-image-wrapper");
+      const img = wrap ? wrap.querySelector("img") : null;
+      const cap = parsed.querySelector(".image-caption, figcaption");
+
+      if (imgEmbedModalTitle) imgEmbedModalTitle.textContent = "Resize / Edit Inline Image";
+      if (confirmImgEmbedBtn) confirmImgEmbedBtn.innerHTML = `<i class="bx bx-check"></i> Update Image`;
+      if (imgEmbedUrlInput) imgEmbedUrlInput.value = img?.getAttribute("src") || "";
+      if (imgEmbedAltInput) imgEmbedAltInput.value = img?.getAttribute("alt") || "";
+      if (imgEmbedCaptionInput) imgEmbedCaptionInput.value = cap ? cap.innerHTML.trim() : "";
+      if (imgEmbedOrigAspect) imgEmbedOrigAspect.checked = !!(wrap && wrap.classList.contains("is-original-aspect"));
+      if (imgEmbedSharpCorners) imgEmbedSharpCorners.checked = !!(wrap && wrap.classList.contains("is-sharp-corners"));
+
+      const customW = wrap?.getAttribute("data-max-width") || "";
+      if (customW && /^\d+$/.test(customW.trim())) {
+        setImgSizePreset("custom");
+        if (imgEmbedCustomWidth) imgEmbedCustomWidth.value = customW.trim();
+      } else if (wrap?.classList.contains("is-size-sm")) {
+        setImgSizePreset("sm");
+      } else if (wrap?.classList.contains("is-size-md")) {
+        setImgSizePreset("md");
+      } else if (wrap?.classList.contains("is-size-lg")) {
+        setImgSizePreset("lg");
+      } else {
+        setImgSizePreset("full");
+      }
+      syncImgEmbedPreview({ autoCheckPortrait: false });
+    } else {
+      pendingImgRange = { start: bodyHtmlEditor.selectionStart, end: bodyHtmlEditor.selectionEnd };
+      if (imgEmbedModalTitle) imgEmbedModalTitle.textContent = "Insert / Resize Image";
+      if (confirmImgEmbedBtn) confirmImgEmbedBtn.innerHTML = `<i class="bx bx-check"></i> Insert Image`;
+      if (imgEmbedUrlInput) imgEmbedUrlInput.value = "";
+      if (imgEmbedAltInput) imgEmbedAltInput.value = "";
+      if (imgEmbedCaptionInput) imgEmbedCaptionInput.value = "";
+      if (imgEmbedOrigAspect) imgEmbedOrigAspect.checked = false;
+      if (imgEmbedSharpCorners) imgEmbedSharpCorners.checked = false;
+      setImgSizePreset("full");
+      syncImgEmbedPreview({ autoCheckPortrait: false });
+    }
+
+    openAeroModal(imageEmbedModal);
+    setTimeout(() => imgEmbedUrlInput && imgEmbedUrlInput.focus(), 35);
+  }
+
+  function closeImageEmbedModal() {
+    closeAeroModal(imageEmbedModal, () => {
+      pendingImgRange = null;
+    });
+  }
+
+  if (uploadInlineImageBtn) {
     uploadInlineImageBtn.addEventListener("click", () => {
+      closeAllRibbonDropdowns();
+      openImageEmbedModal();
+    });
+  }
+
+  if (imgEmbedUploadBtn && inlineImageFileInput) {
+    imgEmbedUploadBtn.addEventListener("click", () => {
       inlineImageFileInput.click();
     });
+  }
 
+  if (inlineImageFileInput) {
     inlineImageFileInput.addEventListener("change", async () => {
       const file = inlineImageFileInput.files?.[0];
       if (!file) return;
       try {
         const publicUrl = await uploadImageToStorage(file);
         if (publicUrl) {
-          const snippet = `\n<div class="post-image-wrapper">\n    <img src="${publicUrl}" alt="" class="post-image-content">\n</div>\n<p class="image-caption">Image caption or source credit.</p>\n`;
-          insertTextAtCursor(snippet, "", "");
-          showToast("Inline image uploaded & inserted!");
+          if (imageEmbedModal && imageEmbedModal.style.display !== "none" && imgEmbedUrlInput) {
+            imgEmbedUrlInput.value = publicUrl;
+            syncImgEmbedPreview({ autoCheckPortrait: true });
+            showToast("Uploaded to R2! Adjust size/aspect or click Insert Image.");
+          } else {
+            const snippet = `\n<div class="post-image-wrapper">\n    <img src="${publicUrl}" alt="" class="post-image-content">\n</div>\n<p class="image-caption">Image caption or source credit.</p>\n`;
+            insertTextAtCursor(snippet, "", "");
+            showToast("Inline image uploaded & inserted!");
+          }
         }
       } catch (err) {
         showToast("Upload failed: " + err.message, true);
@@ -1930,6 +2087,89 @@ document.addEventListener("DOMContentLoaded", async () => {
       } finally {
         inlineImageFileInput.value = "";
       }
+    });
+  }
+
+  if (imgEmbedUrlInput) {
+    imgEmbedUrlInput.addEventListener("input", () => syncImgEmbedPreview({ autoCheckPortrait: false }));
+  }
+  if (imgEmbedSharpCorners) {
+    imgEmbedSharpCorners.addEventListener("change", () => syncImgEmbedPreview({ autoCheckPortrait: false }));
+  }
+  if (imgEmbedSizeBtns) {
+    imgEmbedSizeBtns.querySelectorAll("[data-img-size]").forEach((btn) => {
+      btn.addEventListener("click", () => setImgSizePreset(btn.dataset.imgSize));
+    });
+  }
+  if (imgEmbedCustomWidth) {
+    imgEmbedCustomWidth.addEventListener("input", () => {
+      const v = imgEmbedCustomWidth.value.trim();
+      if (v) setImgSizePreset("custom");
+      else if (activeImgSizePreset === "custom") setImgSizePreset("full");
+    });
+  }
+  if (closeImgEmbedBtn) closeImgEmbedBtn.addEventListener("click", closeImageEmbedModal);
+  if (cancelImgEmbedBtn) cancelImgEmbedBtn.addEventListener("click", closeImageEmbedModal);
+  if (imageEmbedModal) {
+    imageEmbedModal.addEventListener("click", (e) => {
+      if (e.target === imageEmbedModal) closeImageEmbedModal();
+    });
+  }
+
+  if (confirmImgEmbedBtn) {
+    confirmImgEmbedBtn.addEventListener("click", () => {
+      const urlVal = (imgEmbedUrlInput?.value || "").trim();
+      if (!urlVal) {
+        showToast("Paste an image URL or upload a file first", true);
+        if (imgEmbedUrlInput) imgEmbedUrlInput.focus();
+        return;
+      }
+
+      const classes = ["post-image-wrapper"];
+      const origAspect = !!imgEmbedOrigAspect?.checked;
+      const sharp = !!imgEmbedSharpCorners?.checked;
+      if (origAspect) classes.push("is-original-aspect");
+      if (sharp) classes.push("is-sharp-corners");
+
+      const customPxRaw = (imgEmbedCustomWidth?.value || "").trim();
+      const customPx = /^\d+$/.test(customPxRaw) ? clampNum(parseInt(customPxRaw, 10), 160, 1200) : null;
+      let extraAttrs = "";
+      if (customPx) {
+        classes.push("has-custom-width");
+        extraAttrs = ` data-max-width="${customPx}" style="--img-max-w: ${customPx}px;"`;
+      } else if (activeImgSizePreset === "sm") {
+        classes.push("is-size-sm");
+      } else if (activeImgSizePreset === "md") {
+        classes.push("is-size-md");
+      } else if (activeImgSizePreset === "lg") {
+        classes.push("is-size-lg");
+      } else if (origAspect && activeImgSizePreset === "full") {
+        classes.push("is-size-full");
+      }
+
+      const altVal = (imgEmbedAltInput?.value || "").trim();
+      const capVal = (imgEmbedCaptionInput?.value || "").trim();
+      const isEditingExisting = !!(pendingImgRange && pendingImgRange.end > pendingImgRange.start);
+
+      let markup = `<div class="${classes.join(" ")}"${extraAttrs}>\n    <img src="${escapeHtml(urlVal)}" alt="${escapeHtml(altVal)}" class="post-image-content">\n</div>`;
+      if (capVal) {
+        markup += `\n<p class="image-caption">${capVal}</p>`;
+      }
+      if (!isEditingExisting) {
+        markup = `\n${markup}\n`;
+      }
+
+      if (bodyHtmlEditor && pendingImgRange) {
+        bodyHtmlEditor.setRangeText(markup, pendingImgRange.start, pendingImgRange.end, "end");
+        bodyHtmlEditor.focus();
+        syncCodeHighlight();
+        markDirtyAndPreview();
+      } else {
+        insertTextAtCursor(markup, "", "");
+      }
+
+      closeImageEmbedModal();
+      showToast(isEditingExisting ? "Image sizing updated!" : "Image inserted!");
     });
   }
 
@@ -2218,6 +2458,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       closeAllRibbonDropdowns();
       closeAnnotationModal();
       closeMusicEmbedModal();
+      closeImageEmbedModal();
     }
   });
 
@@ -2367,11 +2608,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           );
           break;
         case "image-frame":
-          insertTextAtCursor(
-            `\n<div class="post-image-wrapper">\n    <img src="`,
-            `" alt="" class="post-image-content">\n</div>\n<p class="image-caption">Image caption or source credit.</p>\n`,
-            "https://"
-          );
+          openImageEmbedModal();
           break;
         case "list":
           insertTextAtCursor('\n<ul>\n    <li>', "</li>\n    <li>Second item</li>\n</ul>\n", "First item");
@@ -3164,6 +3401,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (wrapper.dataset.aeroEnhanced === "1") return;
       wrapper.dataset.aeroEnhanced = "1";
       wrapper.classList.add("aero-media-window");
+      const rawMaxW = (wrapper.getAttribute("data-max-width") || "").trim();
+      if (/^\d+$/.test(rawMaxW)) {
+        const clamped = clampNum(parseInt(rawMaxW, 10), 160, 1200);
+        wrapper.classList.add("has-custom-width");
+        wrapper.style.setProperty("--img-max-w", `${clamped}px`);
+      }
 
       let captionHtml = "";
       const innerCaption = wrapper.querySelector(".image-caption, figcaption");

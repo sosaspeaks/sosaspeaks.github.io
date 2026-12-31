@@ -1260,6 +1260,81 @@ body.dark-mode #studyAlbumYear {
     border-radius: 0 !important;
 }
 
+/* Opt-in Per-Image Original Aspect Ratio & Resize Modifiers (zero impact on legacy images) */
+.post-image-wrapper.is-original-aspect,
+.aero-media-window.is-original-aspect {
+    width: fit-content;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.post-image-wrapper.is-original-aspect .post-image-content,
+.aero-media-window.is-original-aspect .post-image-content {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+}
+
+.post-image-wrapper.is-size-sm,
+.aero-media-window.is-size-sm {
+    width: 100%;
+    max-width: min(100%, 380px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.post-image-wrapper.is-size-md,
+.aero-media-window.is-size-md {
+    width: 100%;
+    max-width: min(100%, 540px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.post-image-wrapper.is-size-lg,
+.aero-media-window.is-size-lg {
+    width: 100%;
+    max-width: min(100%, 680px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.post-image-wrapper.has-custom-width,
+.aero-media-window.has-custom-width {
+    width: 100%;
+    max-width: min(100%, var(--img-max-w, 540px));
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.post-image-wrapper.is-original-aspect.is-size-sm .post-image-content,
+.post-image-wrapper.is-original-aspect.is-size-md .post-image-content,
+.post-image-wrapper.is-original-aspect.is-size-lg .post-image-content,
+.post-image-wrapper.is-original-aspect.has-custom-width .post-image-content,
+.post-image-wrapper.is-original-aspect.is-size-full .post-image-content {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+}
+
+.post-image-wrapper.is-size-full.is-original-aspect,
+.aero-media-window.is-size-full.is-original-aspect {
+    width: 100%;
+}
+
+.post-image-wrapper.is-sharp-corners,
+.aero-media-window.is-sharp-corners,
+.post-image-wrapper.is-sharp-corners .aero-media-viewport,
+.aero-media-window.is-sharp-corners .aero-media-viewport,
+.post-image-wrapper.is-sharp-corners .post-image-content,
+.aero-media-window.is-sharp-corners .aero-bottom-titlebar {
+    border-radius: 0 !important;
+}
+
 .aero-bottom-titlebar {
     margin: 5px -5px 0 -5px;
     width: calc(100% + 10px);
