@@ -534,121 +534,158 @@ document.addEventListener("DOMContentLoaded", async () => {
     return Math.sqrt(dr * dr + dg * dg + db * db);
   }
 
+  function loadCorsSafeImageForCanvas(normalizedUrl) {
+    return new Promise(async (resolve) => {
+      let objectUrl = "";
+      const finish = (img) => resolve({ img, cleanup: () => { if (objectUrl) URL.revokeObjectURL(objectUrl); } });
+
+      // 1. Prefer CORS fetch with cache:"no-store" to bypass any stale non-CORS <img> cache entry
+      if (/^https?:\/\//i.test(normalizedUrl) && typeof fetch === "function") {
+        try {
+          const res = await fetch(normalizedUrl, { mode: "cors", credentials: "omit", cache: "no-store" });
+          if (res.ok) {
+            const blob = await res.blob();
+            if (blob && blob.size > 0) {
+              objectUrl = URL.createObjectURL(blob);
+              const blobImg = new Image();
+              blobImg.onload = () => finish(blobImg);
+              blobImg.onerror = () => {
+                if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ""; }
+                finish(null);
+              };
+              blobImg.src = objectUrl;
+              return;
+            }
+          }
+        } catch (_fetchErr) {
+          // Fall through to <img> CORS attempt
+        }
+      }
+
+      // 2. Fallback: direct Image() with cache-busted CORS request (works for relative same-origin & CORS hosts)
+      const img = new Image();
+      img.crossOrigin = "Anonymous";
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
+      if (/^https?:\/\//i.test(normalizedUrl)) {
+        const sep = normalizedUrl.includes("?") ? "&" : "?";
+        img.src = `${normalizedUrl}${sep}_cors=1`;
+      } else {
+        img.src = normalizedUrl;
+      }
+    });
+  }
+
   function extractHeroAccentPalette(imgUrl) {
-    return new Promise((resolve) => {
+    return new Promise(async (resolve) => {
       const normalized = normalizeStudyTintCoverUrl(imgUrl);
       if (!normalized) return resolve([]);
       if (heroTintPaletteCache.has(normalized)) {
         return resolve(heroTintPaletteCache.get(normalized));
       }
-      const img = new Image();
-      img.crossOrigin = "Anonymous";
-      img.onload = () => {
-        try {
-          const size = 48;
-          const canvas = document.createElement("canvas");
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, size, size);
-          const data = ctx.getImageData(0, 0, size, size).data;
-          const buckets = new Map();
-          const neutralBuckets = new Map();
-          let sumR = 0, sumG = 0, sumB = 0, count = 0;
+      const { img, cleanup } = await loadCorsSafeImageForCanvas(normalized);
+      if (!img) return resolve([]);
+      try {
+        const size = 48;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
+        const buckets = new Map();
+        const neutralBuckets = new Map();
+        let sumR = 0, sumG = 0, sumB = 0, count = 0;
 
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
-            if (a < 180) continue;
-            const max = Math.max(r, g, b);
-            const min = Math.min(r, g, b);
-            if (max < 16 || (max > 248 && min > 238)) continue;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          if (a < 180) continue;
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          if (max < 16 || (max > 248 && min > 238)) continue;
 
-            sumR += r; sumG += g; sumB += b; count++;
-            const [h, s, l] = rgbToHsl(r, g, b);
-            if (s < 0.12) {
-              const lBin = Math.min(3, Math.floor(l * 4));
-              const nEntry = neutralBuckets.get(lBin) || { count: 0, r: 0, g: 0, b: 0 };
-              nEntry.count++;
-              nEntry.r += r; nEntry.g += g; nEntry.b += b;
-              neutralBuckets.set(lBin, nEntry);
-              continue;
-            }
-            const lumWeight = 1 - Math.abs(l - 0.5) * 1.25;
-            const weight = Math.max(0.05, s * s * Math.max(0.22, lumWeight));
-            const hueBin = Math.min(35, Math.floor(h * 36));
-            const lightTier = l < 0.44 ? 0 : 1;
-            const key = `${hueBin}:${lightTier}`;
-            const entry = buckets.get(key) || { weight: 0, count: 0, r: 0, g: 0, b: 0 };
-            entry.weight += weight;
-            entry.count++;
-            entry.r += r * weight;
-            entry.g += g * weight;
-            entry.b += b * weight;
-            buckets.set(key, entry);
+          sumR += r; sumG += g; sumB += b; count++;
+          const [h, s, l] = rgbToHsl(r, g, b);
+          if (s < 0.12) {
+            const lBin = Math.min(3, Math.floor(l * 4));
+            const nEntry = neutralBuckets.get(lBin) || { count: 0, r: 0, g: 0, b: 0 };
+            nEntry.count++;
+            nEntry.r += r; nEntry.g += g; nEntry.b += b;
+            neutralBuckets.set(lBin, nEntry);
+            continue;
           }
-
-          const candidates = Array.from(buckets.values())
-            .map((entry) => {
-              const rgb = [
-                Math.round(entry.r / entry.weight),
-                Math.round(entry.g / entry.weight),
-                Math.round(entry.b / entry.weight)
-              ];
-              const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
-              const score = entry.weight * Math.pow(Math.max(1, entry.count), 0.2);
-              return { rgb, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), h, s, l, score };
-            })
-            .sort((a, b) => b.score - a.score);
-
-          const picked = [];
-          const tryPush = (cand, minRgbDist, minHueDeg) => {
-            if (picked.length >= 8) return;
-            for (const existing of picked) {
-              const rgbDist = colorDistanceRgb(cand.rgb, existing.rgb);
-              const rawHueDiff = Math.abs(cand.h - existing.h);
-              const hueDeg = Math.min(rawHueDiff, 1 - rawHueDiff) * 360;
-              const slDiff = Math.abs(cand.l - existing.l) + Math.abs(cand.s - existing.s) * 0.6;
-              if (rgbDist < minRgbDist && (hueDeg < minHueDeg || slDiff < 0.2)) {
-                return;
-              }
-            }
-            picked.push(cand);
-          };
-
-          // First pass: pick clearly distinct hues/shades
-          for (const cand of candidates) tryPush(cand, 46, 28);
-          // Second pass: relax threshold slightly if cover is mostly monochromatic
-          if (picked.length < 4) {
-            for (const cand of candidates) tryPush(cand, 28, 16);
-          }
-
-          // Add distinct neutral shades if cover is largely monochrome
-          if (picked.length < 3 && neutralBuckets.size > 0) {
-            const neutrals = Array.from(neutralBuckets.values())
-              .sort((a, b) => b.count - a.count)
-              .map((n) => {
-                const rgb = [Math.round(n.r / n.count), Math.round(n.g / n.count), Math.round(n.b / n.count)];
-                const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
-                return { rgb, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), h, s, l, score: n.count };
-              });
-            for (const n of neutrals) tryPush(n, 32, 0);
-          }
-
-          let hexList = picked.map((p) => p.hex);
-          if (hexList.length === 0 && count > 0) {
-            hexList = [rgbToHex(Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count))];
-          }
-
-          if (hexList.length > 0) {
-            heroTintPaletteCache.set(normalized, hexList);
-          }
-          resolve(hexList);
-        } catch (err) {
-          resolve([]);
+          const lumWeight = 1 - Math.abs(l - 0.5) * 1.25;
+          const weight = Math.max(0.05, s * s * Math.max(0.22, lumWeight));
+          const hueBin = Math.min(35, Math.floor(h * 36));
+          const lightTier = l < 0.44 ? 0 : 1;
+          const key = `${hueBin}:${lightTier}`;
+          const entry = buckets.get(key) || { weight: 0, count: 0, r: 0, g: 0, b: 0 };
+          entry.weight += weight;
+          entry.count++;
+          entry.r += r * weight;
+          entry.g += g * weight;
+          entry.b += b * weight;
+          buckets.set(key, entry);
         }
-      };
-      img.onerror = () => resolve([]);
-      img.src = normalized;
+
+        const candidates = Array.from(buckets.values())
+          .map((entry) => {
+            const rgb = [
+              Math.round(entry.r / entry.weight),
+              Math.round(entry.g / entry.weight),
+              Math.round(entry.b / entry.weight)
+            ];
+            const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+            const score = entry.weight * Math.pow(Math.max(1, entry.count), 0.2);
+            return { rgb, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), h, s, l, score };
+          })
+          .sort((a, b) => b.score - a.score);
+
+        const picked = [];
+        const tryPush = (cand, minRgbDist, minHueDeg) => {
+          if (picked.length >= 8) return;
+          for (const existing of picked) {
+            const rgbDist = colorDistanceRgb(cand.rgb, existing.rgb);
+            const rawHueDiff = Math.abs(cand.h - existing.h);
+            const hueDeg = Math.min(rawHueDiff, 1 - rawHueDiff) * 360;
+            const slDiff = Math.abs(cand.l - existing.l) + Math.abs(cand.s - existing.s) * 0.6;
+            if (rgbDist < minRgbDist && (hueDeg < minHueDeg || slDiff < 0.2)) {
+              return;
+            }
+          }
+          picked.push(cand);
+        };
+
+        for (const cand of candidates) tryPush(cand, 46, 28);
+        if (picked.length < 4) {
+          for (const cand of candidates) tryPush(cand, 28, 16);
+        }
+
+        if (picked.length < 3 && neutralBuckets.size > 0) {
+          const neutrals = Array.from(neutralBuckets.values())
+            .sort((a, b) => b.count - a.count)
+            .map((n) => {
+              const rgb = [Math.round(n.r / n.count), Math.round(n.g / n.count), Math.round(n.b / n.count)];
+              const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+              return { rgb, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), h, s, l, score: n.count };
+            });
+          for (const n of neutrals) tryPush(n, 32, 0);
+        }
+
+        let hexList = picked.map((p) => p.hex);
+        if (hexList.length === 0 && count > 0) {
+          hexList = [rgbToHex(Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count))];
+        }
+
+        if (hexList.length > 0) {
+          heroTintPaletteCache.set(normalized, hexList);
+        }
+        resolve(hexList);
+      } catch (err) {
+        resolve([]);
+      } finally {
+        cleanup();
+      }
     });
   }
 
@@ -738,8 +775,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const palette = await extractHeroAccentPalette(url);
     if (!palette.length) {
       if (!quiet) {
+        const isLocal = /^(?:127\.0\.0\.1|localhost)$/i.test(window.location.hostname || "");
+        const isR2 = /assets\.sosaspeaks\.org/i.test(url);
         showToast(
-          `Could not auto-sample ${sourceLabel} (external CORS block) — pick a shade with the swatch`,
+          isLocal && isR2
+            ? `R2 CORS only allows sosaspeaks.org — works live on sosaspeaks.org (or add ${window.location.origin} to R2 CORS)`
+            : `Could not auto-sample ${sourceLabel} (external CORS block) — pick a shade with the swatch`,
           true
         );
       }
@@ -1333,7 +1374,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231c" : "assets/css/style.css?v=20261231b";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231d" : "assets/css/style.css?v=20261231b";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"

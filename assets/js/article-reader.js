@@ -314,67 +314,97 @@
   }
 
   function extractHeroAccentColor(imgUrl) {
-    return new Promise((resolve) => {
+    return new Promise(async (resolve) => {
       const normalized = normalizeAssetPath(imgUrl);
       if (!normalized) return resolve(null);
-      const img = new Image();
-      img.crossOrigin = "Anonymous";
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = 24;
-          canvas.height = 24;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, 24, 24);
-          const data = ctx.getImageData(0, 0, 24, 24).data;
-          const buckets = new Map();
-          let sumR = 0, sumG = 0, sumB = 0, count = 0;
 
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
-            if (a < 180) continue;
-            const max = Math.max(r, g, b);
-            const min = Math.min(r, g, b);
-            if (max < 18 || (max > 246 && min > 236)) continue;
-
-            sumR += r; sumG += g; sumB += b; count++;
-            const [h, s, l] = rgbToHsl(r, g, b);
-            if (s < 0.14) continue;
-            const lumWeight = 1 - Math.abs(l - 0.52) * 1.35;
-            const weight = Math.max(0.05, s * s * Math.max(0.25, lumWeight));
-            const bin = Math.min(23, Math.floor(h * 24));
-            const entry = buckets.get(bin) || { weight: 0, r: 0, g: 0, b: 0 };
-            entry.weight += weight;
-            entry.r += r * weight;
-            entry.g += g * weight;
-            entry.b += b * weight;
-            buckets.set(bin, entry);
+      let objectUrl = "";
+      const loadImg = () =>
+        new Promise(async (resImg) => {
+          if (/^https?:\/\//i.test(normalized) && typeof fetch === "function") {
+            try {
+              const r = await fetch(normalized, { mode: "cors", credentials: "omit", cache: "no-store" });
+              if (r.ok) {
+                const blob = await r.blob();
+                if (blob && blob.size > 0) {
+                  objectUrl = URL.createObjectURL(blob);
+                  const bImg = new Image();
+                  bImg.onload = () => resImg(bImg);
+                  bImg.onerror = () => resImg(null);
+                  bImg.src = objectUrl;
+                  return;
+                }
+              }
+            } catch (_) {}
           }
+          const fallbackImg = new Image();
+          fallbackImg.crossOrigin = "Anonymous";
+          fallbackImg.onload = () => resImg(fallbackImg);
+          fallbackImg.onerror = () => resImg(null);
+          fallbackImg.src = /^https?:\/\//i.test(normalized)
+            ? `${normalized}${normalized.includes("?") ? "&" : "?"}_cors=1`
+            : normalized;
+        });
 
-          if (buckets.size > 0) {
-            let best = null;
-            for (const entry of buckets.values()) {
-              if (!best || entry.weight > best.weight) best = entry;
-            }
-            return resolve(
-              rgbToHex(
-                Math.round(best.r / best.weight),
-                Math.round(best.g / best.weight),
-                Math.round(best.b / best.weight)
-              )
-            );
-          }
+      const img = await loadImg();
+      if (!img) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        return resolve(null);
+      }
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 24;
+        canvas.height = 24;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        const buckets = new Map();
+        let sumR = 0, sumG = 0, sumB = 0, count = 0;
 
-          if (count > 0) {
-            return resolve(rgbToHex(Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count)));
-          }
-          resolve(null);
-        } catch (err) {
-          resolve(null);
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          if (a < 180) continue;
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          if (max < 18 || (max > 246 && min > 236)) continue;
+
+          sumR += r; sumG += g; sumB += b; count++;
+          const [h, s, l] = rgbToHsl(r, g, b);
+          if (s < 0.14) continue;
+          const lumWeight = 1 - Math.abs(l - 0.52) * 1.35;
+          const weight = Math.max(0.05, s * s * Math.max(0.25, lumWeight));
+          const bin = Math.min(23, Math.floor(h * 24));
+          const entry = buckets.get(bin) || { weight: 0, r: 0, g: 0, b: 0 };
+          entry.weight += weight;
+          entry.r += r * weight;
+          entry.g += g * weight;
+          entry.b += b * weight;
+          buckets.set(bin, entry);
         }
-      };
-      img.onerror = () => resolve(null);
-      img.src = normalized;
+
+        if (buckets.size > 0) {
+          let best = null;
+          for (const entry of buckets.values()) {
+            if (!best || entry.weight > best.weight) best = entry;
+          }
+          return resolve(
+            rgbToHex(
+              Math.round(best.r / best.weight),
+              Math.round(best.g / best.weight),
+              Math.round(best.b / best.weight)
+            )
+          );
+        }
+
+        if (count > 0) {
+          return resolve(rgbToHex(Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count)));
+        }
+        resolve(null);
+      } catch (err) {
+        resolve(null);
+      } finally {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      }
     });
   }
 
@@ -1551,7 +1581,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231c");
+      await swapStylesheet("assets/css/review.css?v=20261231d");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
