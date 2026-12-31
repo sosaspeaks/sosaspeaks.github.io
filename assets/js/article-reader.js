@@ -266,25 +266,51 @@
     };
   }
 
-  function applyHeroColorTint(targetDoc, enabled, hexColor) {
+  function deriveSecondaryTintHex(primaryHex) {
+    const rgb = parseHexColor(primaryHex);
+    if (!rgb) return "#0ea5e9";
+    const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+    const shiftedH = (h + 28 / 360) % 1;
+    const nextS = s < 0.08 ? Math.min(0.24, s + 0.12) : clampNum(s * 0.96, 0.38, 0.82);
+    const nextL = clampNum(l < 0.35 ? l + 0.16 : l > 0.65 ? l - 0.12 : l + 0.04, 0.34, 0.62);
+    return rgbToHex(...hslToRgb(shiftedH, nextS, nextL));
+  }
+
+  function normalizeHeroTintStyle(raw) {
+    return String(raw || "").trim().toLowerCase() === "immersion" ? "immersion" : "wash";
+  }
+
+  function applyHeroColorTint(targetDoc, enabled, hexColor, { secondaryHex = null, style = "wash" } = {}) {
     const body = targetDoc?.body;
     if (!body) return;
     const tokens = enabled ? computeHeroTintTokens(hexColor) : null;
     if (!tokens) {
-      body.classList.remove("has-hero-tint");
-      body.style.removeProperty("--hero-tint-rgb");
-      body.style.removeProperty("--hero-tint-hex");
-      body.style.removeProperty("--hero-tint-deep");
-      body.style.removeProperty("--hero-tint-mid");
-      body.style.removeProperty("--hero-tint-bright");
+      body.classList.remove("has-hero-tint", "hero-tint-style-wash", "hero-tint-style-immersion");
+      [
+        "--hero-tint-rgb", "--hero-tint-hex", "--hero-tint-deep", "--hero-tint-mid", "--hero-tint-bright",
+        "--hero-tint2-rgb", "--hero-tint2-hex", "--hero-tint2-deep", "--hero-tint2-mid", "--hero-tint2-bright"
+      ].forEach((prop) => body.style.removeProperty(prop));
       return;
     }
+    const resolvedSecHex = parseHexColor(secondaryHex) ? secondaryHex : deriveSecondaryTintHex(tokens.hex);
+    const tokens2 = computeHeroTintTokens(resolvedSecHex) || tokens;
+    const normStyle = normalizeHeroTintStyle(style);
+
     body.style.setProperty("--hero-tint-rgb", tokens.ambientRgb);
     body.style.setProperty("--hero-tint-hex", tokens.hex);
     body.style.setProperty("--hero-tint-deep", tokens.deepHex);
     body.style.setProperty("--hero-tint-mid", tokens.midHex);
     body.style.setProperty("--hero-tint-bright", tokens.brightHex);
+
+    body.style.setProperty("--hero-tint2-rgb", tokens2.ambientRgb);
+    body.style.setProperty("--hero-tint2-hex", tokens2.hex);
+    body.style.setProperty("--hero-tint2-deep", tokens2.deepHex);
+    body.style.setProperty("--hero-tint2-mid", tokens2.midHex);
+    body.style.setProperty("--hero-tint2-bright", tokens2.brightHex);
+
     body.classList.add("has-hero-tint");
+    body.classList.toggle("hero-tint-style-immersion", normStyle === "immersion");
+    body.classList.toggle("hero-tint-style-wash", normStyle !== "immersion");
   }
 
   function extractHeroAccentColor(imgUrl) {
@@ -1525,7 +1551,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231b");
+      await swapStylesheet("assets/css/review.css?v=20261231c");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -1545,17 +1571,27 @@
     setupPoetryAnnotations(bodySection);
     enhanceAeroArticleMedia(bodySection, { isStudy });
 
+    const resolvedTintStyle = normalizeHeroTintStyle(article.hero_tint_style);
+    const resolvedTintSecondary = article.hero_tint_color_secondary ? String(article.hero_tint_color_secondary) : "";
     document.body.dataset.heroTintEnabled = article.hero_tint_enabled ? "1" : "0";
     document.body.dataset.heroTintColor = article.hero_tint_color ? String(article.hero_tint_color) : "";
+    document.body.dataset.heroTintSecondary = resolvedTintSecondary;
+    document.body.dataset.heroTintStyle = resolvedTintStyle;
     window.__applyHeroColorTint = applyHeroColorTint;
     window.__extractHeroAccentColor = extractHeroAccentColor;
 
     if (article.hero_tint_enabled) {
       if (article.hero_tint_color) {
-        applyHeroColorTint(document, true, article.hero_tint_color);
+        applyHeroColorTint(document, true, article.hero_tint_color, {
+          secondaryHex: resolvedTintSecondary || null,
+          style: resolvedTintStyle
+        });
       } else if (article.hero_image_url) {
         const sampledHex = await extractHeroAccentColor(article.hero_image_url);
-        applyHeroColorTint(document, !!sampledHex, sampledHex);
+        applyHeroColorTint(document, !!sampledHex, sampledHex, {
+          secondaryHex: resolvedTintSecondary || null,
+          style: resolvedTintStyle
+        });
       }
     } else {
       applyHeroColorTint(document, false, null);

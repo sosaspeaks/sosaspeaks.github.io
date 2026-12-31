@@ -1199,6 +1199,101 @@ body.dark-mode .hero-tint-copy small {
   gap: 6px;
 }
 
+.hero-tint-style-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(226, 238, 248, 0.8);
+  border: 1px solid rgba(116, 165, 196, 0.45);
+  flex-shrink: 0;
+}
+
+body.dark-mode .hero-tint-style-switcher {
+  background: rgba(15, 23, 38, 0.85);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.hero-tint-style-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.hero-tint-style-btn.is-active {
+  background: linear-gradient(180deg, #ffffff 0%, #e6f4ff 100%);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #0369a1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+body.dark-mode .hero-tint-style-btn {
+  color: #94a3b8;
+}
+
+body.dark-mode .hero-tint-style-btn.is-active {
+  background: linear-gradient(180deg, #1e3a5f 0%, #172a45 100%);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #bae6fd;
+}
+
+.hero-tint-dual-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 5px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(248, 251, 255, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+}
+
+body.dark-mode .hero-tint-dual-row {
+  background: rgba(15, 23, 38, 0.62);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.hero-tint-swatch-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-tint-slot-tag {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+}
+
+body.dark-mode .hero-tint-slot-tag {
+  color: #94a3b8;
+}
+
+.hero-tint-swatch-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(148, 163, 184, 0.38);
+}
+
+@media (max-width: 600px) {
+  .hero-tint-swatch-sep {
+    display: none;
+  }
+}
+
 .hero-tint-color-input {
   width: 26px;
   height: 22px;

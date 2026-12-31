@@ -124,9 +124,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const metaHeroTintEnabled = document.getElementById("metaHeroTintEnabled");
   const heroTintTitleText = document.getElementById("heroTintTitleText");
   const heroTintSwatchWrap = document.getElementById("heroTintSwatchWrap");
+  const heroTintStyleSwitcher = document.getElementById("heroTintStyleSwitcher");
   const metaHeroTintColor = document.getElementById("metaHeroTintColor");
   const heroTintHexLabel = document.getElementById("heroTintHexLabel");
   const resampleHeroTintBtn = document.getElementById("resampleHeroTintBtn");
+  const metaHeroTintSecondaryColor = document.getElementById("metaHeroTintSecondaryColor");
+  const heroTintSecondaryHexLabel = document.getElementById("heroTintSecondaryHexLabel");
+  const resampleHeroTintSecondaryBtn = document.getElementById("resampleHeroTintSecondaryBtn");
   const metaHeroOriginalDims = document.getElementById("metaHeroOriginalDims");
 
   const bodyHtmlEditor = document.getElementById("bodyHtmlEditor");
@@ -211,7 +215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261225a";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231b";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -457,30 +461,58 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
   }
 
-  function applyHeroColorTint(targetDoc, enabled, hexColor) {
+  function deriveSecondaryTintHex(primaryHex) {
+    const rgb = parseHexColor(primaryHex);
+    if (!rgb) return "#0ea5e9";
+    const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+    const shiftedH = (h + 28 / 360) % 1;
+    const nextS = s < 0.08 ? Math.min(0.24, s + 0.12) : clampNum(s * 0.96, 0.38, 0.82);
+    const nextL = clampNum(l < 0.35 ? l + 0.16 : l > 0.65 ? l - 0.12 : l + 0.04, 0.34, 0.62);
+    return rgbToHex(...hslToRgb(shiftedH, nextS, nextL));
+  }
+
+  function normalizeHeroTintStyle(raw) {
+    return String(raw || "").trim().toLowerCase() === "immersion" ? "immersion" : "wash";
+  }
+
+  function applyHeroColorTint(targetDoc, enabled, hexColor, { secondaryHex = null, style = "wash" } = {}) {
     const body = targetDoc?.body;
     if (!body) return;
     const tokens = enabled ? computeHeroTintTokens(hexColor) : null;
     if (!tokens) {
-      body.classList.remove("has-hero-tint");
-      body.style.removeProperty("--hero-tint-rgb");
-      body.style.removeProperty("--hero-tint-hex");
-      body.style.removeProperty("--hero-tint-deep");
-      body.style.removeProperty("--hero-tint-mid");
-      body.style.removeProperty("--hero-tint-bright");
+      body.classList.remove("has-hero-tint", "hero-tint-style-wash", "hero-tint-style-immersion");
+      [
+        "--hero-tint-rgb", "--hero-tint-hex", "--hero-tint-deep", "--hero-tint-mid", "--hero-tint-bright",
+        "--hero-tint2-rgb", "--hero-tint2-hex", "--hero-tint2-deep", "--hero-tint2-mid", "--hero-tint2-bright"
+      ].forEach((prop) => body.style.removeProperty(prop));
       return;
     }
+    const resolvedSecondaryHex = parseHexColor(secondaryHex) ? secondaryHex : deriveSecondaryTintHex(tokens.hex);
+    const tokens2 = computeHeroTintTokens(resolvedSecondaryHex) || tokens;
+    const normStyle = normalizeHeroTintStyle(style);
+
     body.style.setProperty("--hero-tint-rgb", tokens.ambientRgb);
     body.style.setProperty("--hero-tint-hex", tokens.hex);
     body.style.setProperty("--hero-tint-deep", tokens.deepHex);
     body.style.setProperty("--hero-tint-mid", tokens.midHex);
     body.style.setProperty("--hero-tint-bright", tokens.brightHex);
+
+    body.style.setProperty("--hero-tint2-rgb", tokens2.ambientRgb);
+    body.style.setProperty("--hero-tint2-hex", tokens2.hex);
+    body.style.setProperty("--hero-tint2-deep", tokens2.deepHex);
+    body.style.setProperty("--hero-tint2-mid", tokens2.midHex);
+    body.style.setProperty("--hero-tint2-bright", tokens2.brightHex);
+
     body.classList.add("has-hero-tint");
+    body.classList.toggle("hero-tint-style-immersion", normStyle === "immersion");
+    body.classList.toggle("hero-tint-style-wash", normStyle !== "immersion");
   }
 
   const heroTintPaletteCache = new Map();
-  let heroTintPaletteState = { url: "", index: -1 };
+  let heroTintPaletteState = { url: "", index: -1, secondaryIndex: -1 };
   let heroTintColorLockedByArticle = false;
+  let heroTintSecondaryLockedByArticle = false;
+  let currentHeroTintStyle = "wash";
 
   function normalizeStudyTintCoverUrl(rawUrl) {
     if (!rawUrl) return "";
@@ -661,18 +693,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (resampleHeroTintBtn) {
       resampleHeroTintBtn.title = isStudy
-        ? "Cycle through sampled accent colors from the spin's album cover"
-        : "Cycle through sampled accent colors from the hero image";
+        ? "Cycle through sampled primary accent colors from the spin's album cover"
+        : "Cycle through sampled primary accent colors from the hero image";
+    }
+    if (resampleHeroTintSecondaryBtn) {
+      resampleHeroTintSecondaryBtn.title = isStudy
+        ? "Cycle through sampled secondary accent colors from the spin's album cover"
+        : "Cycle through sampled secondary accent colors from the hero image";
+    }
+    if (heroTintStyleSwitcher) {
+      heroTintStyleSwitcher.style.display = enabled ? "inline-flex" : "none";
+      heroTintStyleSwitcher.querySelectorAll("[data-tint-style]").forEach((btn) => {
+        const active = btn.dataset.tintStyle === currentHeroTintStyle;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
     }
     if (heroTintSwatchWrap) {
-      heroTintSwatchWrap.style.display = enabled ? "inline-flex" : "none";
+      heroTintSwatchWrap.style.display = enabled ? "flex" : "none";
     }
     if (heroTintHexLabel && metaHeroTintColor) {
       heroTintHexLabel.textContent = (metaHeroTintColor.value || "#10b981").toUpperCase();
     }
+    if (heroTintSecondaryHexLabel && metaHeroTintSecondaryColor) {
+      heroTintSecondaryHexLabel.textContent = (metaHeroTintSecondaryColor.value || deriveSecondaryTintHex(metaHeroTintColor?.value)).toUpperCase();
+    }
   }
 
-  async function sampleHeroTintFromUrl({ quiet = false, cycle = false } = {}) {
+  async function sampleHeroTintFromUrl({ quiet = false, cycle = false, slot = "primary" } = {}) {
     const { url, sourceLabel, isStudyCover } = await resolveTintSourceForDraft({ fetchIfNeeded: true });
     if (!url) {
       if (!quiet) {
@@ -698,6 +746,38 @@ document.addEventListener("DOMContentLoaded", async () => {
       return null;
     }
 
+    if (slot === "secondary") {
+      const currentSec = (metaHeroTintSecondaryColor?.value || "").trim().toLowerCase();
+      const primaryHexLower = (metaHeroTintColor?.value || "").trim().toLowerCase();
+      let nextIdx = palette.length > 1 ? 1 : 0;
+      if (cycle) {
+        if (heroTintPaletteState.url === url && heroTintPaletteState.secondaryIndex >= 0) {
+          nextIdx = (heroTintPaletteState.secondaryIndex + 1) % palette.length;
+        } else {
+          const matchedIdx = palette.findIndex((c) => c.toLowerCase() === currentSec);
+          nextIdx = matchedIdx >= 0 ? (matchedIdx + 1) % palette.length : (palette.length > 1 ? 1 : 0);
+        }
+        if (palette.length > 1 && palette[nextIdx].toLowerCase() === currentSec) {
+          nextIdx = (nextIdx + 1) % palette.length;
+        }
+        if (palette.length > 2 && palette[nextIdx].toLowerCase() === primaryHexLower) {
+          nextIdx = (nextIdx + 1) % palette.length;
+        }
+      }
+      const sampledSec = palette[nextIdx] || deriveSecondaryTintHex(metaHeroTintColor?.value);
+      heroTintPaletteState = { ...heroTintPaletteState, url, secondaryIndex: nextIdx };
+      if (metaHeroTintSecondaryColor) metaHeroTintSecondaryColor.value = sampledSec;
+      syncHeroTintUI();
+      updatePreview();
+      return {
+        hex: sampledSec,
+        index: nextIdx,
+        total: palette.length,
+        sourceLabel,
+        isStudyCover
+      };
+    }
+
     const currentHex = (metaHeroTintColor?.value || "").trim().toLowerCase();
     let nextIdx = 0;
 
@@ -714,8 +794,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const sampled = palette[nextIdx];
-    heroTintPaletteState = { url, index: nextIdx };
+    const autoSecIdx = palette.length > 1 ? (nextIdx + 1) % palette.length : -1;
+    heroTintPaletteState = {
+      url,
+      index: nextIdx,
+      secondaryIndex: heroTintSecondaryLockedByArticle ? heroTintPaletteState.secondaryIndex : autoSecIdx
+    };
     if (metaHeroTintColor) metaHeroTintColor.value = sampled;
+    if (metaHeroTintSecondaryColor && !heroTintSecondaryLockedByArticle) {
+      metaHeroTintSecondaryColor.value = autoSecIdx >= 0 ? palette[autoSecIdx] : deriveSecondaryTintHex(sampled);
+    }
     syncHeroTintUI();
     updatePreview();
     return {
@@ -922,16 +1010,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // --- DATA LOADING ---
-  const STUDIO_SIDEBAR_COLS =
+  const STUDIO_SIDEBAR_COLS_BASE =
     "id, slug, title, title_subtitle, subtitle, hero_image_url, hero_image_caption, hero_tint_enabled, hero_tint_color, hero_original_dimensions, companion_song, categories, read_time, review_rating, authors, post_type, study_artist, study_album, study_year, legacy_url, published, unlisted, published_at, created_at, updated_at";
+  const STUDIO_SIDEBAR_COLS =
+    `${STUDIO_SIDEBAR_COLS_BASE}, hero_tint_color_secondary, hero_tint_style`;
 
   async function loadArticlesFromSupabase() {
     if (!sb || !isAdmin) return;
     try {
-      const { data, error } = await sb
+      let { data, error } = await sb
         .from("articles")
         .select(STUDIO_SIDEBAR_COLS)
         .order("updated_at", { ascending: false });
+
+      if (error && /hero_tint_color_secondary|hero_tint_style/i.test(error.message || "")) {
+        const fallback = await sb
+          .from("articles")
+          .select(STUDIO_SIDEBAR_COLS_BASE)
+          .order("updated_at", { ascending: false });
+        data = fallback.data;
+        error = fallback.error;
+      }
 
       if (error) throw error;
       // Preserve any already-fetched body_html cached in memory across sidebar refreshes
@@ -1234,7 +1333,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231b" : "assets/css/style.css?v=20261231a";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231c" : "assets/css/style.css?v=20261231b";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -1297,9 +1396,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     metaHeroCaption.value = "";
     if (metaHeroTintEnabled) metaHeroTintEnabled.checked = false;
     if (metaHeroTintColor) metaHeroTintColor.value = "#10b981";
+    if (metaHeroTintSecondaryColor) metaHeroTintSecondaryColor.value = deriveSecondaryTintHex("#10b981");
+    currentHeroTintStyle = "wash";
     if (metaHeroOriginalDims) metaHeroOriginalDims.checked = false;
-    heroTintPaletteState = { url: "", index: -1 };
+    heroTintPaletteState = { url: "", index: -1, secondaryIndex: -1 };
     heroTintColorLockedByArticle = false;
+    heroTintSecondaryLockedByArticle = false;
     syncHeroTintUI();
     populateCompanionSongUI(null);
     bodyHtmlEditor.value = `<p class="post-text">\n    \n</p>`;
@@ -1360,11 +1462,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (metaHeroTintEnabled) metaHeroTintEnabled.checked = !!article.hero_tint_enabled;
     if (metaHeroOriginalDims) metaHeroOriginalDims.checked = !!article.hero_original_dimensions;
     const loadedTintRgb = parseHexColor(article.hero_tint_color);
+    const primaryHexVal = loadedTintRgb ? rgbToHex(...loadedTintRgb) : "#10b981";
     if (metaHeroTintColor) {
-      metaHeroTintColor.value = loadedTintRgb ? rgbToHex(...loadedTintRgb) : "#10b981";
+      metaHeroTintColor.value = primaryHexVal;
     }
-    heroTintPaletteState = { url: "", index: -1 };
+    const loadedSecRgb = parseHexColor(article.hero_tint_color_secondary);
+    if (metaHeroTintSecondaryColor) {
+      metaHeroTintSecondaryColor.value = loadedSecRgb ? rgbToHex(...loadedSecRgb) : deriveSecondaryTintHex(primaryHexVal);
+    }
+    currentHeroTintStyle = normalizeHeroTintStyle(article.hero_tint_style);
+    heroTintPaletteState = { url: "", index: -1, secondaryIndex: -1 };
     heroTintColorLockedByArticle = !!loadedTintRgb;
+    heroTintSecondaryLockedByArticle = !!loadedSecRgb;
     syncHeroTintUI();
     populateCompanionSongUI(article.companion_song || null);
     const hasCachedBody = typeof article.body_html === "string";
@@ -1465,6 +1574,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       hero_image_caption: metaHeroCaption.value.trim() || null,
       hero_tint_enabled: !!metaHeroTintEnabled?.checked,
       hero_tint_color: metaHeroTintEnabled?.checked ? metaHeroTintColor?.value || null : null,
+      hero_tint_color_secondary: metaHeroTintEnabled?.checked ? metaHeroTintSecondaryColor?.value || null : null,
+      hero_tint_style: metaHeroTintEnabled?.checked ? currentHeroTintStyle : "wash",
       hero_original_dimensions: !!metaHeroOriginalDims?.checked,
       companion_song: getCompanionSongPayload(),
       categories: currentCategories,
@@ -1542,24 +1653,37 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
       const STUDIO_SAVE_RETURN_COLS = "id, slug, updated_at, published, unlisted, published_at, created_at";
-      let savedRow = null;
-      if (targetIdAtStart) {
-        const { data, error } = await sb
+      const runSaveQuery = async (rowPayload) => {
+        if (targetIdAtStart) {
+          return sb
+            .from("articles")
+            .update(rowPayload)
+            .eq("id", targetIdAtStart)
+            .select(STUDIO_SAVE_RETURN_COLS)
+            .single();
+        }
+        return sb
           .from("articles")
-          .update(payload)
-          .eq("id", targetIdAtStart)
+          .insert(rowPayload)
           .select(STUDIO_SAVE_RETURN_COLS)
           .single();
-        if (error) throw error;
+      };
+
+      let saveRes = await runSaveQuery(payload);
+      if (saveRes.error && /hero_tint_color_secondary|hero_tint_style/i.test(saveRes.error.message || "")) {
+        const { hero_tint_color_secondary, hero_tint_style, ...legacyPayload } = payload;
+        saveRes = await runSaveQuery(legacyPayload);
+        if (!saveRes.error && !isAutoSave) {
+          showToast("Saved (run sql/034_article_hero_tint_v2.sql to persist Tint 2 & T1/T2 style)");
+        }
+      }
+      if (saveRes.error) throw saveRes.error;
+      const data = saveRes.data;
+      let savedRow = null;
+      if (targetIdAtStart) {
         const prior = allArticles.find((a) => a.id === targetIdAtStart) || {};
         savedRow = { ...prior, ...payload, ...data };
       } else {
-        const { data, error } = await sb
-          .from("articles")
-          .insert(payload)
-          .select(STUDIO_SAVE_RETURN_COLS)
-          .single();
-        if (error) throw error;
         savedRow = { ...payload, ...data };
         // Bind ID immediately so a lock RPC error never orphans or duplicates this row on retry
         if (editorSessionToken === sessionTokenAtStart) {
@@ -3341,7 +3465,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isPoetry = metaPostType.value === "poetry";
     const isStudy = metaPostType.value === "sosa-study";
     scheduleStudySpinLookup();
-    applyHeroColorTint(doc, !!metaHeroTintEnabled?.checked, metaHeroTintColor?.value);
+    applyHeroColorTint(doc, !!metaHeroTintEnabled?.checked, metaHeroTintColor?.value, {
+      secondaryHex: metaHeroTintSecondaryColor?.value,
+      style: currentHeroTintStyle
+    });
     if (headerMount) headerMount.innerHTML = buildPreviewHeaderHtml();
     if (bodyMount) {
       bodyMount.classList.toggle("is-poetry-mode", isPoetry);
@@ -3507,7 +3634,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       syncHeroTintUI();
       if (metaHeroTintEnabled.checked) {
         heroTintColorLockedByArticle = false;
-        await sampleHeroTintFromUrl({ quiet: true, cycle: false });
+        heroTintSecondaryLockedByArticle = false;
+        await sampleHeroTintFromUrl({ quiet: true, cycle: false, slot: "primary" });
       } else {
         updatePreview();
       }
@@ -3518,20 +3646,64 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (metaHeroTintColor) {
     metaHeroTintColor.addEventListener("input", () => {
       heroTintColorLockedByArticle = true;
+      if (metaHeroTintSecondaryColor && !heroTintSecondaryLockedByArticle) {
+        metaHeroTintSecondaryColor.value = deriveSecondaryTintHex(metaHeroTintColor.value);
+      }
       syncHeroTintUI();
-      applyHeroColorTint(livePreviewFrame?.contentDocument, !!metaHeroTintEnabled?.checked, metaHeroTintColor.value);
+      applyHeroColorTint(livePreviewFrame?.contentDocument, !!metaHeroTintEnabled?.checked, metaHeroTintColor.value, {
+        secondaryHex: metaHeroTintSecondaryColor?.value,
+        style: currentHeroTintStyle
+      });
       markDirtyAndPreview();
+    });
+  }
+
+  if (metaHeroTintSecondaryColor) {
+    metaHeroTintSecondaryColor.addEventListener("input", () => {
+      heroTintSecondaryLockedByArticle = true;
+      syncHeroTintUI();
+      applyHeroColorTint(livePreviewFrame?.contentDocument, !!metaHeroTintEnabled?.checked, metaHeroTintColor?.value, {
+        secondaryHex: metaHeroTintSecondaryColor.value,
+        style: currentHeroTintStyle
+      });
+      markDirtyAndPreview();
+    });
+  }
+
+  if (heroTintStyleSwitcher) {
+    heroTintStyleSwitcher.querySelectorAll("[data-tint-style]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentHeroTintStyle = normalizeHeroTintStyle(btn.dataset.tintStyle);
+        syncHeroTintUI();
+        applyHeroColorTint(livePreviewFrame?.contentDocument, !!metaHeroTintEnabled?.checked, metaHeroTintColor?.value, {
+          secondaryHex: metaHeroTintSecondaryColor?.value,
+          style: currentHeroTintStyle
+        });
+        markDirtyAndPreview();
+      });
     });
   }
 
   if (resampleHeroTintBtn) {
     resampleHeroTintBtn.addEventListener("click", async () => {
-      const result = await sampleHeroTintFromUrl({ quiet: false, cycle: true });
+      const result = await sampleHeroTintFromUrl({ quiet: false, cycle: true, slot: "primary" });
       if (result && result.hex) {
         heroTintColorLockedByArticle = true;
         markDirtyAndPreview();
         const countTag = result.total > 1 ? ` (${result.index + 1}/${result.total})` : "";
-        showToast(`Sampled ${result.hex.toUpperCase()}${countTag} from ${result.sourceLabel}`);
+        showToast(`Tint 1: ${result.hex.toUpperCase()}${countTag} from ${result.sourceLabel}`);
+      }
+    });
+  }
+
+  if (resampleHeroTintSecondaryBtn) {
+    resampleHeroTintSecondaryBtn.addEventListener("click", async () => {
+      const result = await sampleHeroTintFromUrl({ quiet: false, cycle: true, slot: "secondary" });
+      if (result && result.hex) {
+        heroTintSecondaryLockedByArticle = true;
+        markDirtyAndPreview();
+        const countTag = result.total > 1 ? ` (${result.index + 1}/${result.total})` : "";
+        showToast(`Tint 2: ${result.hex.toUpperCase()}${countTag} from ${result.sourceLabel}`);
       }
     });
   }
@@ -3580,7 +3752,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (el === metaStudyArtist || el === metaStudyAlbum) {
           heroTintColorLockedByArticle = false;
-          heroTintPaletteState = { url: "", index: -1 };
+          heroTintSecondaryLockedByArticle = false;
+          heroTintPaletteState = { url: "", index: -1, secondaryIndex: -1 };
         }
         markDirtyAndPreview();
       });

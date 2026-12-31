@@ -1695,6 +1695,109 @@ body.dark-mode .nav-coin-shadow,
   );
 }
 
+/* Hero-tinted Collectible Header Logo Glow (replaces Aero green/cyan with dual tints) */
+body.has-hero-tint .nav-logo-aura {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(var(--hero-tint-rgb, 52, 211, 153), 0.36) 38%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.3) 58%,
+    transparent 74%
+  );
+}
+
+body.has-hero-tint .nav-logo-orbit {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(var(--hero-tint-rgb, 52, 211, 153), 0.6) 55deg,
+    rgba(255, 255, 255, 0.82) 90deg,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.62) 128deg,
+    transparent 195deg,
+    transparent 360deg
+  );
+  filter: drop-shadow(0 0 4px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.52));
+}
+
+body.has-hero-tint .nav-logo-link .logo-icon {
+  filter:
+    drop-shadow(0 2px 3px rgba(15, 23, 42, 0.26))
+    drop-shadow(0 0 4px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.58));
+}
+
+body.has-hero-tint .nav-coin-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--hero-tint-rgb, 52, 211, 153), 0.6) 0%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.28) 55%,
+    rgba(15, 23, 42, 0) 76%
+  );
+}
+
+body.has-hero-tint header.shadow .nav-logo-orbit {
+  filter: drop-shadow(0 0 4px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.44));
+}
+
+body.dark-mode.has-hero-tint .nav-logo-aura {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(var(--hero-tint-rgb, 52, 211, 153), 0.44) 40%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.34) 62%,
+    transparent 76%
+  );
+}
+
+body.dark-mode.has-hero-tint .nav-logo-link .logo-icon {
+  filter:
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.58))
+    drop-shadow(0 0 6px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.68));
+}
+
+body.dark-mode.has-hero-tint .nav-coin-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--hero-tint-rgb, 52, 211, 153), 0.68) 0%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.34) 55%,
+    rgba(0, 0, 0, 0) 76%
+  );
+}
+
+/* T2 Immersion: heightened dual-color logo halo */
+body.has-hero-tint.hero-tint-style-immersion .nav-logo-aura {
+  opacity: 0.78;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(var(--hero-tint-rgb, 52, 211, 153), 0.52) 38%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.42) 60%,
+    transparent 76%
+  );
+}
+
+body.has-hero-tint.hero-tint-style-immersion .nav-logo-orbit {
+  opacity: 0.72;
+  filter:
+    drop-shadow(0 0 5px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.68))
+    drop-shadow(0 0 9px rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.44));
+}
+
+body.has-hero-tint.hero-tint-style-immersion .nav-logo-link .logo-icon {
+  filter:
+    drop-shadow(0 2px 3px rgba(15, 23, 42, 0.28))
+    drop-shadow(0 0 6px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.72))
+    drop-shadow(0 0 11px rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.48));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body.has-hero-tint .nav-logo-link:hover .nav-logo-orbit {
+    opacity: 0.92;
+    filter:
+      drop-shadow(0 0 7px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.78))
+      drop-shadow(0 0 11px rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 56, 189, 248)), 0.52));
+  }
+}
+
 /* Pure GPU-composited transform-only spin (zero per-frame drop-shadow rasterization) */
 @keyframes sosaCollectibleFloat {
   0% {

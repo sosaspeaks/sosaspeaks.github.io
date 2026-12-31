@@ -26,9 +26,9 @@
     <link rel="preconnect" href="https://assets.sosaspeaks.org" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Noto+Sans+Mono:wght@400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261229a">
+    <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261231a">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261231a">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261231b">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -382,13 +382,27 @@
                                     <input type="checkbox" id="metaHeroTintEnabled" class="hero-tint-checkbox">
                                     <span class="hero-tint-copy">
                                         <strong id="heroTintTitleText">Tint article theme from hero image</strong>
-                                        <small>Applies hero color accent to header gradient, quotes &amp; Aero chrome</small>
+                                        <small>Applies dual-tint backdrop, navbar, collectible logo glow, quotes &amp; footer</small>
                                     </span>
                                 </label>
-                                <span id="heroTintSwatchWrap" class="hero-tint-swatch-wrap" style="display:none;">
-                                    <input type="color" id="metaHeroTintColor" class="hero-tint-color-input" value="#10b981" title="Fine-tune hero tint color">
+                                <div id="heroTintStyleSwitcher" class="hero-tint-style-switcher" role="group" aria-label="Hero tint intensity style" style="display:none;">
+                                    <button type="button" class="hero-tint-style-btn is-active" data-tint-style="wash" title="T1: Dual-Tint Atmospheric Wash">T1 Wash</button>
+                                    <button type="button" class="hero-tint-style-btn" data-tint-style="immersion" title="T2: Full Dual-Palette Aero Immersion">T2 Immersion</button>
+                                </div>
+                            </div>
+                            <div id="heroTintSwatchWrap" class="hero-tint-dual-row" style="display:none;">
+                                <span class="hero-tint-swatch-group">
+                                    <span class="hero-tint-slot-tag">Tint 1</span>
+                                    <input type="color" id="metaHeroTintColor" class="hero-tint-color-input" value="#10b981" title="Primary hero tint color">
                                     <span id="heroTintHexLabel" class="hero-tint-hex-label">#10B981</span>
-                                    <button type="button" id="resampleHeroTintBtn" class="mini-aero-btn" title="Re-sample accent color from hero image">Sample</button>
+                                    <button type="button" id="resampleHeroTintBtn" class="mini-aero-btn" title="Cycle through sampled primary accent colors">Sample</button>
+                                </span>
+                                <span class="hero-tint-swatch-sep" aria-hidden="true"></span>
+                                <span class="hero-tint-swatch-group">
+                                    <span class="hero-tint-slot-tag">Tint 2</span>
+                                    <input type="color" id="metaHeroTintSecondaryColor" class="hero-tint-color-input" value="#0ea5e9" title="Secondary companion tint color">
+                                    <span id="heroTintSecondaryHexLabel" class="hero-tint-hex-label">#0EA5E9</span>
+                                    <button type="button" id="resampleHeroTintSecondaryBtn" class="mini-aero-btn" title="Cycle through sampled secondary accent colors">Sample</button>
                                 </span>
                             </div>
                             <div class="hero-tint-toggle-row" style="margin-top:5px;">
@@ -1196,7 +1210,7 @@
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/studio.js?v=20261231c"></script>
+    <script src="assets/js/studio.js?v=20261231d"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
