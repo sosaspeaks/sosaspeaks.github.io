@@ -1243,9 +1243,16 @@
       const gatewayAlbum = p.gatewayAlbum || (artistInfo && artistInfo.gatewayAlbum) || "";
       const runtime = spin && spin.runtime ? spin.runtime : "";
       const relYear = p.year || (spin && spin.year) || "";
-      const genres = spin && Array.isArray(spin.genres)
-        ? spin.genres.slice(0, 2)
-        : (spin && typeof spin.genres === "string" ? spin.genres.split(/[,;]+/).map((g) => g.trim()).filter(Boolean).slice(0, 2) : []);
+      const parseGenreList = (val) => {
+        if (Array.isArray(val)) return val.map((g) => String(g || "").trim()).filter(Boolean);
+        if (typeof val === "string") return val.split(/[,;]+/).map((g) => g.trim()).filter(Boolean);
+        return [];
+      };
+      const genres = spin ? parseGenreList(spin.genres) : [];
+      const primaryNorm = new Set(genres.map((g) => g.toLowerCase()));
+      const secondaryGenres = spin
+        ? parseGenreList(spin.secondary_genres).filter((g) => !primaryNorm.has(g.toLowerCase()))
+        : [];
 
       // Playable track URL
       let playUrl = p.trackUrl || "";
@@ -1289,6 +1296,7 @@
         runtime,
         relYear,
         genres,
+        secondaryGenres,
         playUrl,
         playTrack,
         roleTag: p.roleTag || "",
@@ -1332,7 +1340,8 @@
     ].filter(Boolean).join("");
 
     const firstChipsHtml = [
-      ...first.genres.map((g) => `<span class="ye-chip">${esc(g)}</span>`),
+      ...first.genres.map((g) => `<span class="ye-chip is-primary-genre">${esc(g)}</span>`),
+      ...first.secondaryGenres.map((g) => `<span class="ye-chip is-secondary-genre">${esc(g)}</span>`),
       first.playUrl
         ? `<button type="button" class="ye-chip is-play" data-ye-play-url="${esc(first.playUrl)}" data-ye-play-track="${esc(first.playTrack || first.displayTitle)}" data-ye-play-artist="${esc(first.artist)}" data-ye-play-album="${esc(first.albumTitle)}" data-ye-play-cover="${esc(first.cover)}"><i class="bx bx-play" aria-hidden="true"></i> ${esc(isTrack ? "Play in Miniplayer" : (first.playTrack || "Listen"))}</button>`
         : ""
@@ -1358,6 +1367,12 @@
               : r.spinModalAttrs
                 ? `<button type="button" class="ye-runner-spin-title"${r.spinModalAttrs}>${esc(r.displayTitle)}</button>`
                 : `<span>${esc(r.displayTitle)}</span>`;
+            const rGenresHtml = (!isArtist && (r.genres.length || r.secondaryGenres.length))
+              ? `<div class="ye-runner-genres">${[
+                  ...r.genres.map((g) => `<span class="ye-chip is-primary-genre">${esc(g)}</span>`),
+                  ...r.secondaryGenres.map((g) => `<span class="ye-chip is-secondary-genre">${esc(g)}</span>`)
+                ].join("")}</div>`
+              : "";
             return `
               <div class="ye-runner-item">
                 <img src="${esc(r.cover)}" alt="${esc(r.displayTitle)}" class="ye-runner-art${isArtist ? " is-portrait" : ""}" loading="lazy"${r.spinModalAttrs}>
@@ -1369,6 +1384,7 @@
                   </div>
                   <div class="ye-runner-title">${rTitleMarkup}</div>
                   ${rSub ? `<div class="ye-runner-sub">${rSub}</div>` : ""}
+                  ${rGenresHtml}
                   ${r.note ? `<div class="ye-runner-note">&ldquo;${esc(r.note)}&rdquo;</div>` : ""}
                 </div>
               </div>

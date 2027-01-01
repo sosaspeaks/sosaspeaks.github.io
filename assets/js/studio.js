@@ -1415,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231h" : "assets/css/style.css?v=20261231g";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231j" : "assets/css/style.css?v=20261231h";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -4278,7 +4278,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!Array.isArray(data)) {
           const res = await sb
             .from("spins")
-            .select("id, artist, title, year, type, runtime, rating, rym_rating, relisten, rating_shift, log_date, genres, review_url, cover_url, fav_tracks, track_ratings")
+            .select("id, artist, title, year, type, runtime, rating, rym_rating, relisten, rating_shift, log_date, genres, secondary_genres, review_url, cover_url, fav_tracks, track_ratings")
             .order("id", { ascending: false })
             .limit(1000);
           if (!res.error && Array.isArray(res.data)) data = res.data;
@@ -5764,7 +5764,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20261231b";
+      s.src = "assets/js/article-export.js?v=20261231c";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {

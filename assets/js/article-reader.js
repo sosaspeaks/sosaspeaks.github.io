@@ -1253,7 +1253,7 @@
       ),
       safeQuery(
         sb.from("spins")
-          .select("id, artist, title, year, type, runtime, rating, rym_rating, relisten, rating_shift, log_date, genres, review_url, cover_url, fav_tracks, track_ratings")
+          .select("id, artist, title, year, type, runtime, rating, rym_rating, relisten, rating_shift, log_date, genres, secondary_genres, review_url, cover_url, fav_tracks, track_ratings")
           .order("id", { ascending: false })
           .limit(1200)
       ),
@@ -2027,7 +2027,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231h");
+      await swapStylesheet("assets/css/review.css?v=20261231j");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);

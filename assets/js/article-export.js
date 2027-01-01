@@ -1294,33 +1294,41 @@
       }
 
       const albumDisplay = studyAlbum || titleText;
-      const yearSuffix = studyYear ? ` (${studyYear})` : "";
+      const yearText = studyYear ? `(${studyYear})` : "";
       const sTitleSize = theme.chrome === "dos"
         ? 24
         : (albumDisplay.length > 28 ? (isSquare ? 28 : 34) : (isSquare ? 34 : 42));
       const sTitleLH = Math.round(sTitleSize * 1.08);
+      const yearSize = Math.max(11, Math.round(sTitleSize * 0.34));
+      const yearFontFamily = theme.chrome === "dos" ? theme.bodyFont : theme.monoFont;
+
       ctx.save();
       ctx.font = `${theme.chrome === "dos" ? "700" : "italic 400"} ${sTitleSize}px ${theme.displayFont}`;
       ctx.fillStyle = theme.ink;
       ctx.textBaseline = "top";
-      const fullAlbumLine = `${albumDisplay}${yearSuffix}`;
-      const sLines = wrapLines(ctx, fullAlbumLine, box.w, 2);
+      const sLines = wrapLines(ctx, albumDisplay, box.w, 2);
+      let lastLineW = 0;
       for (let li = 0; li < sLines.length; li++) {
         const sl = sLines[li];
-        if (li === sLines.length - 1 && yearSuffix && sl.endsWith(yearSuffix)) {
-          const mainPart = sl.slice(0, -yearSuffix.length);
-          ctx.fillStyle = theme.ink;
-          ctx.fillText(mainPart, box.x, curY);
-          const mw = ctx.measureText(mainPart).width;
-          ctx.font = `600 ${Math.round(sTitleSize * 0.48)}px ${theme.monoFont}`;
-          ctx.fillStyle = theme.inkFaint;
-          ctx.fillText(yearSuffix, box.x + mw + 4, curY + Math.round(sTitleSize * 0.36));
-          ctx.font = `${theme.chrome === "dos" ? "700" : "italic 400"} ${sTitleSize}px ${theme.displayFont}`;
-        } else {
-          ctx.fillStyle = theme.ink;
-          ctx.fillText(sl, box.x, curY);
+        ctx.fillText(sl, box.x, curY);
+        if (li === sLines.length - 1) {
+          lastLineW = ctx.measureText(sl).width;
         }
         curY += sTitleLH;
+      }
+
+      if (yearText) {
+        const yearGap = 9;
+        ctx.font = `600 ${yearSize}px ${yearFontFamily}`;
+        ctx.fillStyle = theme.inkFaint;
+        const yearW = ctx.measureText(yearText).width;
+        if (sLines.length > 0 && lastLineW + yearGap + yearW <= box.w) {
+          const inlineY = curY - sTitleLH + Math.round(sTitleSize * 0.48);
+          ctx.fillText(yearText, box.x + lastLineW + yearGap, inlineY);
+        } else {
+          ctx.fillText(yearText, box.x, curY + 2);
+          curY += Math.round(yearSize * 1.45);
+        }
       }
       ctx.restore();
 

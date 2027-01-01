@@ -9379,6 +9379,45 @@ body.dark-mode .ye-chip {
   border-color: rgba(148, 163, 184, 0.28);
 }
 
+.ye-chip.is-primary-genre {
+  color: #065f46;
+  background: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.42);
+  font-weight: 700;
+}
+
+body.dark-mode .ye-chip.is-primary-genre {
+  color: #a7f3d0;
+  background: rgba(6, 95, 70, 0.36);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.ye-chip.is-secondary-genre {
+  color: #475569;
+  background: rgba(241, 245, 249, 0.88);
+  border-color: rgba(148, 163, 184, 0.38);
+  font-style: italic;
+  font-weight: 500;
+}
+
+body.dark-mode .ye-chip.is-secondary-genre {
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.62);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.ye-runner-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.ye-runner-genres .ye-chip {
+  padding: 1px 6.5px;
+  font-size: 0.64rem;
+}
+
 .ye-chip.is-play {
   cursor: pointer;
   color: #0369a1;
