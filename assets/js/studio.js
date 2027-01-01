@@ -256,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231f";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231g";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1415,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231h" : "assets/css/style.css?v=20261231f";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231h" : "assets/css/style.css?v=20261231g";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -5744,7 +5744,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20261225a";
+      s.src = "assets/js/article-export.js?v=20261231a";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {
@@ -5757,21 +5757,37 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getActiveArticleForExport() {
+    const postType = metaPostType ? metaPostType.value : "standard";
+    const isStudy = postType === "sosa-study";
+    const studyKey = isStudy ? getCurrentStudyKey() : "";
+    const spin = isStudy
+      ? (activeStudySpinKey === studyKey ? activeStudySpinData : (studyKey ? studySpinCache.get(studyKey) : null))
+      : null;
+    const rawHero = metaHeroUrl ? metaHeroUrl.value.trim() : "";
+    const spinCover = spin?.cover_url ? normalizeStudyTintCoverUrl(spin.cover_url) : "";
+    const resolvedHero = isStudy
+      ? (rawHero || (spinCover && !spinCover.includes("placeholder") ? spinCover : ""))
+      : rawHero;
+    const rawRating = metaReviewRating ? metaReviewRating.value : "";
+    const resolvedRating = rawRating !== "" && rawRating !== null && rawRating !== undefined
+      ? rawRating
+      : (spin?.rating !== null && spin?.rating !== undefined ? String(spin.rating) : "");
+
     return {
       title: metaTitle ? metaTitle.value : "",
       title_subtitle: metaTitleSubtitle ? metaTitleSubtitle.value.trim() : "",
       slug: metaSlug ? metaSlug.value : "",
-      post_type: metaPostType ? metaPostType.value : "standard",
+      post_type: postType,
       subtitle: metaSubtitle ? metaSubtitle.value : "",
-      study_artist: metaStudyArtist ? metaStudyArtist.value : "",
-      study_album: metaStudyAlbum ? metaStudyAlbum.value : "",
-      study_year: metaStudyYear ? metaStudyYear.value : "",
+      study_artist: (metaStudyArtist ? metaStudyArtist.value.trim() : "") || (spin?.artist || ""),
+      study_album: (metaStudyAlbum ? metaStudyAlbum.value.trim() : "") || (spin?.title || ""),
+      study_year: (metaStudyYear ? metaStudyYear.value.trim() : "") || (spin?.year ? String(spin.year) : ""),
       categories: Array.isArray(currentCategories) ? [...currentCategories] : [],
       authors: Array.isArray(currentAuthors) ? [...currentAuthors] : [{ name: "Sosa" }],
       read_time: metaReadTime ? metaReadTime.value : "",
       published_at: metaPublishedAt ? metaPublishedAt.value : "",
-      review_rating: metaReviewRating ? metaReviewRating.value : "",
-      hero_image: metaHeroUrl ? metaHeroUrl.value.trim() : "",
+      review_rating: resolvedRating,
+      hero_image: resolvedHero,
       hero_caption: metaHeroCaption ? metaHeroCaption.value.trim() : "",
       hero_tint_enabled: Boolean(metaHeroTintEnabled && metaHeroTintEnabled.checked),
       hero_tint_color: metaHeroTintColor ? metaHeroTintColor.value : "#10b981",
@@ -5849,7 +5865,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function openArticleExportStudio() {
     if (!articleExportModal) return;
     try {
-      const exporter = await ensureArticleExportScript();
+      const [exporter] = await Promise.all([
+        ensureArticleExportScript(),
+        metaPostType?.value === "sosa-study"
+          ? resolveTintSourceForDraft({ fetchIfNeeded: true }).catch(() => null)
+          : Promise.resolve(null)
+      ]);
       const article = getActiveArticleForExport();
       const typeLabel = article.post_type === "poetry"
         ? "Poetry piece"

@@ -328,6 +328,26 @@
     if (imageCache.has(clean)) return imageCache.get(clean);
 
     const isRemote = /^https?:\/\//i.test(clean);
+    // Prefer CORS fetch -> Blob -> ObjectURL so R2 covers avoid stale non-CORS browser cache
+    if (isRemote && typeof fetch === "function") {
+      try {
+        const res = await fetch(clean, { mode: "cors", credentials: "omit", cache: "no-store" });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob && blob.size > 0) {
+            const objUrl = URL.createObjectURL(blob);
+            try {
+              const img = await loadImageRaw(objUrl, false);
+              imageCache.set(clean, img);
+              return img;
+            } finally {
+              URL.revokeObjectURL(objUrl);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     const tryCors = isRemote && !isLocalOrigin();
     try {
       const img = await loadImageRaw(clean, tryCors);
@@ -1103,16 +1123,66 @@
         curY += 28;
       }
 
-      // Study Headline
-      const sTitleSize = theme.chrome === "dos" ? 26 : (isSquare ? 34 : 44);
-      const sTitleLH = Math.round(sTitleSize * 1.06);
+      // Study Headline — clean 2-line Artist (line 1) + Project Title (Year) (line 2)
+      let studyArtist = normalizeInlineText(article.study_artist || "");
+      let studyAlbum = normalizeInlineText(article.study_album || "");
+      let studyYear = normalizeInlineText(article.study_year || "");
+
+      if (!studyArtist || !studyAlbum) {
+        const cleaned = titleText.replace(/^\s*a\s+sosa\s+study\s*:\s*/i, "").trim();
+        const ym = cleaned.match(/\((\d{4})\)\s*$/);
+        if (!studyYear && ym) studyYear = ym[1];
+        const noYr = cleaned.replace(/\s*\(\d{4}\)\s*$/, "").trim();
+        const parts = noYr.match(/^(.+?)\s+[—–-]\s+(.+)$/);
+        if (parts) {
+          if (!studyArtist) studyArtist = parts[1].trim();
+          if (!studyAlbum) studyAlbum = parts[2].trim();
+        } else if (!studyAlbum) {
+          studyAlbum = noYr;
+        }
+      }
+
+      if (studyArtist) {
+        const artistSize = theme.chrome === "dos" ? 15 : (isSquare ? 16 : 19);
+        ctx.save();
+        ctx.font = `700 ${artistSize}px ${theme.bodyFont}`;
+        ctx.fillStyle = theme.inkMuted;
+        ctx.textBaseline = "top";
+        const aLines = wrapLines(ctx, studyArtist, box.w, 1);
+        for (const al of aLines) {
+          ctx.fillText(al, box.x, curY);
+          curY += Math.round(artistSize * 1.32);
+        }
+        ctx.restore();
+      }
+
+      const albumDisplay = studyAlbum || titleText;
+      const yearSuffix = studyYear ? ` (${studyYear})` : "";
+      const sTitleSize = theme.chrome === "dos"
+        ? 24
+        : (albumDisplay.length > 28 ? (isSquare ? 28 : 34) : (isSquare ? 34 : 42));
+      const sTitleLH = Math.round(sTitleSize * 1.08);
       ctx.save();
-      ctx.font = `400 ${sTitleSize}px ${theme.displayFont}`;
+      ctx.font = `${theme.chrome === "dos" ? "700" : "italic 400"} ${sTitleSize}px ${theme.displayFont}`;
       ctx.fillStyle = theme.ink;
       ctx.textBaseline = "top";
-      const sLines = wrapLines(ctx, titleText, box.w, 2);
-      for (const sl of sLines) {
-        ctx.fillText(sl, box.x, curY);
+      const fullAlbumLine = `${albumDisplay}${yearSuffix}`;
+      const sLines = wrapLines(ctx, fullAlbumLine, box.w, 2);
+      for (let li = 0; li < sLines.length; li++) {
+        const sl = sLines[li];
+        if (li === sLines.length - 1 && yearSuffix && sl.endsWith(yearSuffix)) {
+          const mainPart = sl.slice(0, -yearSuffix.length);
+          ctx.fillStyle = theme.ink;
+          ctx.fillText(mainPart, box.x, curY);
+          const mw = ctx.measureText(mainPart).width;
+          ctx.font = `600 ${Math.round(sTitleSize * 0.48)}px ${theme.monoFont}`;
+          ctx.fillStyle = theme.inkFaint;
+          ctx.fillText(yearSuffix, box.x + mw + 4, curY + Math.round(sTitleSize * 0.36));
+          ctx.font = `${theme.chrome === "dos" ? "700" : "italic 400"} ${sTitleSize}px ${theme.displayFont}`;
+        } else {
+          ctx.fillStyle = theme.ink;
+          ctx.fillText(sl, box.x, curY);
+        }
         curY += sTitleLH;
       }
       ctx.restore();
