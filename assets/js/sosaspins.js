@@ -4373,7 +4373,7 @@ function getDominantColorFromImg(imgUrl) {
       if (!root) return "";
 
       root.querySelectorAll(
-        ".toc-box, .table-of-contents, .toc, [class*='toc-'], [id*='toc'], nav, details, .interview-qa, .quote-block, blockquote, figure, figcaption, .image-caption, .article-metadata-row, .embed-spin-card, .ye-summary-card, .ye-award-card, script, style"
+        ".toc-box, .table-of-contents, .toc, [class*='toc-'], [id*='toc'], nav, details, .interview-qa, .quote-block, blockquote, figure, figcaption, .image-caption, .article-metadata-row, .embed-spin-card, .ye-summary-card, .ye-award-card, .footnotes, .footnote-list, p.source, p.qa-question-text, p.qa-answer-text, sup, script, style"
       ).forEach(n => n.remove());
 
       let pNodes = Array.from(root.querySelectorAll("p.post-text"));
@@ -4383,13 +4383,14 @@ function getDominantColorFromImg(imgUrl) {
 
       const paragraphs = [];
       for (const p of pNodes) {
-        if (p.closest(".toc-box, .table-of-contents, .interview-qa, nav, details, blockquote")) continue;
+        if (p.closest(".toc-box, .table-of-contents, .interview-qa, .footnotes, nav, details, blockquote")) continue;
         const txt = String(p.textContent || "")
           .replace(/\[\[[^\]]+\]\]/g, "")
           .replace(/\s+/g, " ")
           .trim();
         if (txt.length < 28) continue;
         if (/^table of contents\b/i.test(txt)) continue;
+        if (/^\d+\s+[A-Z].*(?:https?:\/\/|§\s*\d)/i.test(txt)) continue;
         paragraphs.push(txt);
         if (paragraphs.join(" ").length >= 420 || paragraphs.length >= 2) break;
       }
@@ -4563,6 +4564,9 @@ function getDominantColorFromImg(imgUrl) {
             if (/^table of contents\b/i.test(s)) return true;
             if (/\btable of contents\b.*\b1\./i.test(s)) return true;
             if (/\[\[[a-z0-9_-]+:/i.test(s)) return true;
+            // Footnote / citation dumps (e.g. "1 Texas Penal Code § 7.02(b) 2 Trahan, Kevin... https://...")
+            if (/^1[\.\s]+[A-Z].*(?:https?:\/\/|§\s*\d|\b2[\.\s]+[A-Z])/i.test(s)) return true;
+            if (/https?:\/\/\S+/i.test(s)) return true;
             return false;
           };
 

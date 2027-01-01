@@ -1,7 +1,6 @@
--- Migration 036: Clean Article Excerpts (Skip TOC, Interview Q&A, Shortcodes & Decode Entities)
--- Fixes SosaSpins / Sosa Study review preview cards that previously surfaced
--- "Table of Contents ..." and un-decoded HTML entities (&quot;, &#39;, etc.) from
--- public.extract_article_excerpt().
+-- Migration 036: Clean Article Excerpts (Skip TOC, Interview Q&A, Footnotes & Decode Entities)
+-- Note: In PostgreSQL regexes without the 'n' flag, '.' already matches newlines (whereas [\s\S] does NOT).
+-- Fixes SosaSpins / Sosa Study review preview cards that previously surfaced TOC or footnote citations.
 -- Run once in the Supabase SQL Editor (idempotent).
 
 BEGIN;
@@ -10,10 +9,13 @@ CREATE OR REPLACE FUNCTION public.extract_article_excerpt(raw_html TEXT, max_len
 RETURNS TEXT
 LANGUAGE plpgsql
 IMMUTABLE
-AS $$
+AS $extract_excerpt$
 DECLARE
   cleaned TEXT;
-  prose_match TEXT[];
+  rec RECORD;
+  para_plain TEXT;
+  out_text TEXT := '';
+  para_count INT := 0;
 BEGIN
   IF raw_html IS NULL OR length(btrim(raw_html)) = 0 THEN
     RETURN NULL;
@@ -21,71 +23,87 @@ BEGIN
 
   cleaned := raw_html;
 
-  -- Remove scripts, styles, TOC containers, nav/details, figures/captions, and interview Q&A blocks
-  cleaned := regexp_replace(cleaned, '<script[^>]*>[\s\S]*?</script>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<style[^>]*>[\s\S]*?</style>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<nav[^>]*>[\s\S]*?</nav>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<details[^>]*>[\s\S]*?</details>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<figure[^>]*>[\s\S]*?</figure>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<figcaption[^>]*>[\s\S]*?</figcaption>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<div[^>]*class=["''][^"'']*(?:toc-box|table-of-contents|interview-qa|article-metadata-row|quote-block)[^"'']*["''][^>]*>[\s\S]*?</div>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<(?:ol|ul)[^>]*class=["''][^"'']*toc[^"'']*["''][^>]*>[\s\S]*?</(?:ol|ul)>', ' ', 'gi');
-  cleaned := regexp_replace(cleaned, '<h[1-6][^>]*>[\s\S]*?</h[1-6]>', ' ', 'gi');
-
-  -- Strip studio/wrap-up shortcodes like [[yearend-summary:2026]] or [[spin:...]]
+  -- Strip scripts, styles, footnote superscripts, nav/details, figures, blockquotes,
+  -- headings, and non-prose paragraphs (TOC, interview Q&A, citations, captions).
+  -- Note: In PostgreSQL 'gi' mode (without 'n'), '.' already matches newlines.
+  cleaned := regexp_replace(cleaned, '<script[^>]*>.*?</script>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<style[^>]*>.*?</style>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<sup[^>]*>.*?</sup>', '', 'gi');
+  cleaned := regexp_replace(cleaned, '<nav[^>]*>.*?</nav>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<details[^>]*>.*?</details>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<figure[^>]*>.*?</figure>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<figcaption[^>]*>.*?</figcaption>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<blockquote[^>]*>.*?</blockquote>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<p[^>]*class=["''][^"'']*(?:toc|qa-question-text|qa-answer-text|source|image-caption|footnote|citation|quote-text)[^"'']*["''][^>]*>.*?</p>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<(?:ol|ul)[^>]*class=["''][^"'']*(?:toc|footnote|citation|references)[^"'']*["''][^>]*>.*?</(?:ol|ul)>', ' ', 'gi');
+  cleaned := regexp_replace(cleaned, '<h[1-6][^>]*>.*?</h[1-6]>', ' ', 'gi');
   cleaned := regexp_replace(cleaned, '\[\[[^\]]+\]\]', ' ', 'g');
 
-  -- Prefer actual <p class="post-text"> prose paragraphs when present
-  SELECT array_agg(m[1])
-  INTO prose_match
-  FROM regexp_matches(cleaned, '<p[^>]*class=["''][^"'']*post-text[^"'']*["''][^>]*>([\s\S]*?)</p>', 'gi') AS m;
-
-  IF prose_match IS NOT NULL AND array_length(prose_match, 1) > 0 THEN
-    cleaned := array_to_string(prose_match[1:3], ' ');
-  ELSE
-    SELECT array_agg(m[1])
-    INTO prose_match
-    FROM regexp_matches(cleaned, '<p\b[^>]*>([\s\S]*?)</p>', 'gi') AS m;
-
-    IF prose_match IS NOT NULL AND array_length(prose_match, 1) > 0 THEN
-      cleaned := array_to_string(prose_match[1:3], ' ');
+  -- Pass 1: Prefer actual <p class="post-text"> prose paragraphs
+  FOR rec IN
+    SELECT t.m[1] AS raw_p
+    FROM regexp_matches(
+      cleaned,
+      '<p[^>]*class=["''][^"'']*post-text[^"'']*["''][^>]*>(.*?)</p>',
+      'gi'
+    ) AS t(m)
+  LOOP
+    para_plain := btrim(regexp_replace(regexp_replace(rec.raw_p, '<[^>]+>', ' ', 'g'), '\s+', ' ', 'g'));
+    IF length(para_plain) >= 28 THEN
+      out_text := CASE WHEN out_text = '' THEN para_plain ELSE out_text || ' ' || para_plain END;
+      para_count := para_count + 1;
+      EXIT WHEN para_count >= 3 OR length(out_text) >= max_len;
     END IF;
+  END LOOP;
+
+  -- Pass 2: Fallback to any remaining plain <p> paragraph if article has no .post-text
+  IF out_text = '' THEN
+    FOR rec IN
+      SELECT t.m[1] AS raw_p
+      FROM regexp_matches(cleaned, '<p(?:\s[^>]*)?>(.*?)</p>', 'gi') AS t(m)
+    LOOP
+      para_plain := btrim(regexp_replace(regexp_replace(rec.raw_p, '<[^>]+>', ' ', 'g'), '\s+', ' ', 'g'));
+      IF length(para_plain) >= 28 THEN
+        out_text := CASE WHEN out_text = '' THEN para_plain ELSE out_text || ' ' || para_plain END;
+        para_count := para_count + 1;
+        EXIT WHEN para_count >= 3 OR length(out_text) >= max_len;
+      END IF;
+    END LOOP;
   END IF;
 
-  -- Strip remaining HTML tags
-  cleaned := regexp_replace(cleaned, '<[^>]+>', ' ', 'g');
+  -- Pass 3: Final fallback if raw HTML had no <p> tags at all
+  IF out_text = '' THEN
+    out_text := btrim(regexp_replace(regexp_replace(cleaned, '<[^>]+>', ' ', 'g'), '\s+', ' ', 'g'));
+  END IF;
 
   -- Decode common HTML entities cleanly
-  cleaned := replace(cleaned, '&nbsp;', ' ');
-  cleaned := replace(cleaned, '&quot;', '"');
-  cleaned := replace(cleaned, '&ldquo;', '“');
-  cleaned := replace(cleaned, '&rdquo;', '”');
-  cleaned := replace(cleaned, '&lsquo;', '‘');
-  cleaned := replace(cleaned, '&rsquo;', '’');
-  cleaned := replace(cleaned, '&#39;', '''');
-  cleaned := replace(cleaned, '&apos;', '''');
-  cleaned := replace(cleaned, '&mdash;', '—');
-  cleaned := replace(cleaned, '&ndash;', '–');
-  cleaned := replace(cleaned, '&hellip;', '…');
-  cleaned := replace(cleaned, '&lt;', '<');
-  cleaned := replace(cleaned, '&gt;', '>');
-  cleaned := replace(cleaned, '&amp;', '&');
+  out_text := replace(out_text, '&nbsp;', ' ');
+  out_text := replace(out_text, '&quot;', '"');
+  out_text := replace(out_text, '&ldquo;', '“');
+  out_text := replace(out_text, '&rdquo;', '”');
+  out_text := replace(out_text, '&lsquo;', '‘');
+  out_text := replace(out_text, '&rsquo;', '’');
+  out_text := replace(out_text, '&#39;', '''');
+  out_text := replace(out_text, '&apos;', '''');
+  out_text := replace(out_text, '&mdash;', '—');
+  out_text := replace(out_text, '&ndash;', '–');
+  out_text := replace(out_text, '&hellip;', '…');
+  out_text := replace(out_text, '&lt;', '<');
+  out_text := replace(out_text, '&gt;', '>');
+  out_text := replace(out_text, '&amp;', '&');
+  out_text := btrim(regexp_replace(out_text, '\s+', ' ', 'g'));
 
-  -- Collapse whitespace
-  cleaned := regexp_replace(cleaned, '\s+', ' ', 'g');
-  cleaned := btrim(cleaned);
-
-  IF length(cleaned) = 0 THEN
+  IF length(out_text) = 0 THEN
     RETURN NULL;
   END IF;
-  IF length(cleaned) <= max_len THEN
-    RETURN cleaned;
+  IF length(out_text) <= max_len THEN
+    RETURN out_text;
   END IF;
-  RETURN rtrim(regexp_replace(left(cleaned, max_len - 1), '\s+\S*$', '')) || '…';
+  RETURN rtrim(regexp_replace(left(out_text, max_len - 1), '\s+\S*$', '')) || '…';
 END;
-$$;
+$extract_excerpt$;
 
--- Re-backfill all articles so existing TOC-polluted excerpts are immediately cleaned
+-- Re-backfill all articles so existing TOC/footnote-polluted excerpts are immediately cleaned
 UPDATE public.articles
 SET excerpt = public.extract_article_excerpt(body_html, 360)
 WHERE body_html IS NOT NULL;
