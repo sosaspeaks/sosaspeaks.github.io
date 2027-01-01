@@ -4773,8 +4773,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!sb || !isAdmin || studioArtistsLoaded) return;
     try {
       const [profRes, topRes] = await Promise.all([
-        sb.from("artist_profiles").select("artist_name, image_url").limit(600),
-        sb.from("top_artists").select("artist_name, image_url").limit(200)
+        sb.from("artist_profiles").select("canonical_artist, aliases, portrait_url").limit(1000),
+        sb.from("top_artists").select("artist, custom_image").limit(200)
       ]);
       if (!profRes.error && Array.isArray(profRes.data)) studioArtistProfiles = profRes.data;
       if (!topRes.error && Array.isArray(topRes.data)) studioTopArtists = topRes.data;
@@ -5049,11 +5049,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isTrackOrMixed = cat.kind === "track" || cat.kind === "mixed";
     const isSinglesOnly = cat.kind === "track" && (Boolean(cat.singlesOnly) || String(cat.key || "").toLowerCase().includes("single"));
 
+    const artistLookupMap = new Map();
+    if (isArtist && window.SosaYearEndWrapups) {
+      window.SosaYearEndWrapups
+        .computeArtistSummaries(studioSpinsRawList || [], yr, studioArtistProfiles, studioTopArtists)
+        .forEach((a) => artistLookupMap.set(a.key, a));
+    }
+
     yeSlotsContainer.innerHTML = rankLabels.map((meta, idx) => {
       const p = (cat.placements && cat.placements[idx]) || { rank: meta.rank };
       const hasPick = !!(p.title || p.artist || p.trackTitle || p.videoUrl);
       const ytThumb = isVideo && window.SosaYearEndWrapups ? window.SosaYearEndWrapups.getYouTubeThumbUrl(p.videoUrl || p.trackUrl) : "";
-      const cover = p.coverUrl ? normalizeAssetPath(p.coverUrl) : (ytThumb || "assets/images/spins/placeholder.png");
+      let resolvedCover = p.coverUrl || "";
+      if (isArtist && window.SosaYearEndWrapups) {
+        const aInfo = artistLookupMap.get(window.SosaYearEndWrapups.normKey(p.artist || p.title));
+        if (aInfo && aInfo.hasRealPortrait && (!resolvedCover || /\/covers\//i.test(resolvedCover))) {
+          resolvedCover = aInfo.portraitUrl;
+          p.coverUrl = aInfo.portraitUrl;
+        }
+      }
+      const cover = resolvedCover ? normalizeAssetPath(resolvedCover) : (ytThumb || "assets/images/spins/placeholder.png");
       const displayMain = isArtist
         ? (p.artist || p.title || "")
         : (p.trackTitle || p.title || "");

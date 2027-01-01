@@ -1257,8 +1257,8 @@
           .order("id", { ascending: false })
           .limit(1200)
       ),
-      safeQuery(sb.from("artist_profiles").select("artist_name, image_url")),
-      safeQuery(sb.from("top_artists").select("artist_name, image_url"))
+      safeQuery(sb.from("artist_profiles").select("canonical_artist, aliases, portrait_url")),
+      safeQuery(sb.from("top_artists").select("artist, custom_image"))
     ]);
 
     const wrapupByYear = new Map();

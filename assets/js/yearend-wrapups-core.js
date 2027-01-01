@@ -510,13 +510,20 @@
     const portraitByArtist = new Map();
 
     (artistProfiles || []).forEach((p) => {
-      const k = normKey(p && (p.artist_name || p.name || p.artist));
-      const img = String((p && (p.image_url || p.avatar_url || p.photo_url)) || "").trim();
-      if (k && img) portraitByArtist.set(k, img);
+      if (!p) return;
+      const img = String(p.portrait_url || p.custom_image || p.image_url || p.avatar_url || p.photo_url || "").trim();
+      if (!img) return;
+      const names = [p.canonical_artist, p.artist_name, p.artist, p.name]
+        .concat(Array.isArray(p.aliases) ? p.aliases : []);
+      names.forEach((n) => {
+        const k = normKey(n);
+        if (k) portraitByArtist.set(k, img);
+      });
     });
     (topArtists || []).forEach((t) => {
-      const k = normKey(t && (t.artist_name || t.name || t.artist));
-      const img = String((t && (t.image_url || t.avatar_url)) || "").trim();
+      if (!t) return;
+      const k = normKey(t.artist || t.artist_name || t.canonical_artist || t.name);
+      const img = String(t.custom_image || t.portrait_url || t.image_url || t.avatar_url || "").trim();
       if (k && img && !portraitByArtist.has(k)) portraitByArtist.set(k, img);
     });
 
@@ -575,6 +582,7 @@
       avgRating: e.ratingCount > 0 ? Number((e.ratingSum / e.ratingCount).toFixed(2)) : null,
       fiveStarCount: e.fiveStarCount,
       portraitUrl: e.portraitUrl || e.fallbackCoverUrl || "",
+      hasRealPortrait: Boolean(e.portraitUrl),
       isFreshman: e.isFreshman,
       gatewayAlbum: e.bestSpin ? String(e.bestSpin.title || "").trim() : "",
       gatewaySpinId: e.bestSpin ? e.bestSpin.id : null
@@ -1216,7 +1224,11 @@
         null;
       const artistInfo = isArtist && artistMap ? artistMap.get(normKey(p.artist || p.title)) : null;
 
-      const rawCover = p.coverUrl || (artistInfo && artistInfo.portraitUrl) || (spin && spin.cover_url) || "assets/images/spins/placeholder.png";
+      const savedIsCoverFallback = Boolean(p.coverUrl) && /\/covers\//i.test(p.coverUrl);
+      const preferArtistPortrait = isArtist && artistInfo && artistInfo.hasRealPortrait && (!p.coverUrl || savedIsCoverFallback);
+      const rawCover = preferArtistPortrait
+        ? artistInfo.portraitUrl
+        : (p.coverUrl || (artistInfo && artistInfo.portraitUrl) || (spin && spin.cover_url) || "assets/images/spins/placeholder.png");
       const cover = normAsset(rawCover);
       const artist = p.artist || (spin && spin.artist) || (artistInfo && artistInfo.artist) || "";
       const albumTitle = p.title || (spin && spin.title) || "";
