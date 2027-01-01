@@ -4914,7 +4914,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (cat.kind === "track" || cat.kind === "video") {
-      const tracks = YearEnd.extractYearTrackPool(studioSpinsRawList || [], yr, { releaseYearOnly: !!cat.releaseYearOnly });
+      const isSinglesOnly = cat.kind === "track" && (Boolean(cat.singlesOnly) || String(cat.key || "").toLowerCase().includes("single"));
+      const tracks = YearEnd.extractYearTrackPool(studioSpinsRawList || [], yr, {
+        releaseYearOnly: !!cat.releaseYearOnly,
+        singlesOnly: isSinglesOnly
+      });
       const filtered = tracks
         .filter((t) => !q || t.trackTitle.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || (t.album || "").toLowerCase().includes(q))
         .sort((a, b) => {
@@ -5043,6 +5047,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isArtist = cat.kind === "artist";
     const isVideo = cat.kind === "video";
     const isTrackOrMixed = cat.kind === "track" || cat.kind === "mixed";
+    const isSinglesOnly = cat.kind === "track" && (Boolean(cat.singlesOnly) || String(cat.key || "").toLowerCase().includes("single"));
 
     yeSlotsContainer.innerHTML = rankLabels.map((meta, idx) => {
       const p = (cat.placements && cat.placements[idx]) || { rank: meta.rank };
@@ -5063,7 +5068,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="studio-ye-slot-top">
             <span class="studio-ye-rank-pill ${meta.cls}">${meta.tag}</span>
             <div class="studio-ye-picker-wrap">
-              <input type="search" class="studio-input studio-ye-picker-input" data-slot-search="${idx}" placeholder="${isArtist ? `Search ${yr} artists...` : isVideo ? `Search ${yr} logged tracks w/ YouTube or paste URL below...` : isTrackOrMixed ? `Search ${cat.releaseYearOnly ? yr : "all"} tracks or type manually below...` : `Search ${cat.releaseYearOnly ? `${yr} releases` : `all ${yr} spins`}...`}" autocomplete="off">
+              <input type="search" class="studio-input studio-ye-picker-input" data-slot-search="${idx}" placeholder="${isArtist ? `Search ${yr} artists...` : isVideo ? `Search ${yr} logged tracks w/ YouTube or paste URL below...` : isSinglesOnly ? `Search ${cat.releaseYearOnly ? yr : "all"} singles (type: Single) or type manually below...` : isTrackOrMixed ? `Search ${cat.releaseYearOnly ? yr : "all"} tracks or type manually below...` : `Search ${cat.releaseYearOnly ? `${yr} releases` : `all ${yr} spins`}...`}" autocomplete="off">
               <div class="studio-ye-picker-results" data-slot-results="${idx}" style="display:none;"></div>
             </div>
             <div class="studio-ye-slot-btns">
@@ -5744,7 +5749,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20261231a";
+      s.src = "assets/js/article-export.js?v=20261231b";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {

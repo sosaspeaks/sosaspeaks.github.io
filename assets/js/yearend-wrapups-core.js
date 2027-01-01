@@ -93,6 +93,7 @@
         act: "act1",
         kind: "track",
         releaseYearOnly: true,
+        singlesOnly: true,
         label: "Best Single",
         meaning: `Favorite standalone or lead singles dropped in ${yr}`,
         icon: "bx-radio-circle-marked",
@@ -391,12 +392,15 @@
     };
   }
 
-  function extractYearTrackPool(spins, year, { releaseYearOnly = true } = {}) {
+  function extractYearTrackPool(spins, year, { releaseYearOnly = true, singlesOnly = false } = {}) {
     const yr = Number(year);
     const yearSpins = filterSpinsForYear(spins, yr);
-    const filtered = releaseYearOnly
+    let filtered = releaseYearOnly
       ? yearSpins.filter((s) => Number(s.year) === yr)
       : yearSpins;
+    if (singlesOnly) {
+      filtered = filtered.filter((s) => String(s.type || "").trim().toLowerCase() === "single");
+    }
 
     const pool = [];
     const seen = new Set();
@@ -702,11 +706,14 @@
     }
 
     if (category.kind === "track") {
-      const pool = extractYearTrackPool(allSpins, yr, { releaseYearOnly: !!category.releaseYearOnly });
+      const isSinglesOnly = Boolean(category.singlesOnly) || key.includes("single");
+      const pool = extractYearTrackPool(allSpins, yr, {
+        releaseYearOnly: !!category.releaseYearOnly,
+        singlesOnly: isSinglesOnly
+      });
       let candidates = pool;
-      if (key.includes("single")) {
-        const singles = pool.filter((t) => t.isSingle);
-        if (singles.length) candidates = singles;
+      if (isSinglesOnly) {
+        candidates = pool.filter((t) => t.isSingle);
       } else if (key.includes("opener") || key.includes("closer")) {
         const bookends = pool.filter((t) => t.isOpener || t.isCloser);
         if (bookends.length) candidates = bookends;
@@ -799,6 +806,7 @@
         kind: ["album", "artist", "track", "mixed", "video"].includes(c.kind) ? c.kind : "album",
         releaseYearOnly: Boolean(c.releaseYearOnly),
         archivalOnly: Boolean(c.archivalOnly),
+        singlesOnly: Boolean(c.singlesOnly) || String(c.key || "").toLowerCase().includes("single"),
         allowRoleTag: Boolean(c.allowRoleTag),
         allowGateway: Boolean(c.allowGateway),
         label: String(c.label || "Untitled Award").trim(),

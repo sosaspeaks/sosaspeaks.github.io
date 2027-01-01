@@ -528,6 +528,129 @@
     return 5 * size + 4 * gap;
   }
 
+  function mixRgb(rgb, target, t) {
+    return {
+      r: Math.round(rgb.r + (target.r - rgb.r) * t),
+      g: Math.round(rgb.g + (target.g - rgb.g) * t),
+      b: Math.round(rgb.b + (target.b - rgb.b) * t)
+    };
+  }
+
+  function rgbCss(rgb, alpha = 1) {
+    return alpha >= 1
+      ? `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
+      : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+  }
+
+  function measureTrackedText(ctx, text, tracking) {
+    const str = String(text || "");
+    if (!str.length) return 0;
+    let w = 0;
+    for (let i = 0; i < str.length; i++) {
+      w += ctx.measureText(str[i]).width;
+      if (i < str.length - 1) w += tracking;
+    }
+    return w;
+  }
+
+  function fillTrackedText(ctx, text, startX, y, tracking) {
+    const str = String(text || "");
+    let x = startX;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      ctx.fillText(ch, x, y);
+      x += ctx.measureText(ch).width + tracking;
+    }
+  }
+
+  // SE-1: Glossy Aero Study Pill Badge centered above the cover
+  function drawAeroStudyPill(ctx, centerX, topY, label, theme, compact = false) {
+    const text = String(label || "A SOSA STUDY").toUpperCase();
+    const fontSize = compact ? 10 : 11.5;
+    const tracking = compact ? 1.5 : 1.9;
+    const padX = compact ? 16 : 20;
+    const pillH = compact ? 24 : 28;
+
+    ctx.save();
+    ctx.font = `800 ${fontSize}px ${theme.bodyFont}`;
+    const textW = measureTrackedText(ctx, text, tracking);
+    const pillW = Math.ceil(textW + padX * 2);
+    const x = Math.round(centerX - pillW / 2);
+    const y = Math.round(topY);
+    const rad = pillH / 2;
+
+    if (theme.chrome === "dos") {
+      roundRectPath(ctx, x, y, pillW, pillH, 4);
+      ctx.fillStyle = "rgba(51, 255, 153, 0.14)";
+      ctx.fill();
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.font = `700 ${fontSize}px ${theme.monoFont}`;
+      const monoW = measureTrackedText(ctx, text, tracking);
+      ctx.fillStyle = theme.accent;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      fillTrackedText(ctx, text, x + (pillW - monoW) / 2, y + pillH / 2 + 0.5, tracking);
+      ctx.restore();
+      return pillH;
+    }
+
+    const baseRgb = theme.tintRgb || { r: 16, g: 185, b: 129 };
+    const topRgb = mixRgb(baseRgb, { r: 255, g: 255, b: 255 }, 0.34);
+    const midHiRgb = mixRgb(baseRgb, { r: 255, g: 255, b: 255 }, 0.04);
+    const midLoRgb = mixRgb(baseRgb, { r: 0, g: 0, b: 0 }, 0.18);
+    const botRgb = mixRgb(baseRgb, { r: 0, g: 0, b: 0 }, 0.32);
+    const borderRgb = mixRgb(baseRgb, { r: 255, g: 255, b: 255 }, 0.58);
+
+    // Outer ambient glow + jewel fill
+    ctx.save();
+    ctx.shadowColor = rgbCss(baseRgb, theme.isDark ? 0.44 : 0.32);
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
+    roundRectPath(ctx, x, y, pillW, pillH, rad);
+    const grad = ctx.createLinearGradient(0, y, 0, y + pillH);
+    grad.addColorStop(0, rgbCss(topRgb));
+    grad.addColorStop(0.48, rgbCss(midHiRgb));
+    grad.addColorStop(0.51, rgbCss(midLoRgb));
+    grad.addColorStop(1, rgbCss(botRgb));
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    // Specular upper glass sheen
+    ctx.save();
+    roundRectPath(ctx, x + 2, y + 1.5, pillW - 4, pillH * 0.48, rad);
+    const sheen = ctx.createLinearGradient(0, y + 1.5, 0, y + pillH * 0.52);
+    sheen.addColorStop(0, "rgba(255, 255, 255, 0.52)");
+    sheen.addColorStop(1, "rgba(255, 255, 255, 0.06)");
+    ctx.fillStyle = sheen;
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp jewel rim
+    roundRectPath(ctx, x + 0.5, y + 0.5, pillW - 1, pillH - 1, rad);
+    ctx.strokeStyle = rgbCss(borderRgb, 0.68);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Crisp white tracked label
+    ctx.save();
+    ctx.font = `800 ${fontSize}px ${theme.bodyFont}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
+    ctx.shadowBlur = 2;
+    ctx.shadowOffsetY = 1;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    fillTrackedText(ctx, text, x + (pillW - textW) / 2, y + pillH / 2 + 0.5, tracking);
+    ctx.restore();
+
+    ctx.restore();
+    return pillH;
+  }
+
   // ---- BACKGROUND & CHROME ----
   function drawBackdrop(ctx, w, h, theme) {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -1075,29 +1198,43 @@
     }
 
     // =========================================================================
-    // LAYOUT 3: A SOSA STUDY (Square Cover + Vector Stars + Essay)
+    // LAYOUT 3: A SOSA STUDY (SE-1 Glossy Aero Pill + Square Cover + Stars + 2-Line Title)
     // =========================================================================
     else if (layout === "study") {
       let curY = box.y;
 
-      // Kicker row
+      // Subtle top meta row (ALBUM REVIEW / custom kicker left, read time right)
+      const studyMetaLeft = (options.customKicker && options.customKicker.trim())
+        ? options.customKicker.trim().toUpperCase()
+        : "ALBUM REVIEW";
       ctx.save();
-      ctx.font = `600 11px ${theme.monoFont}`;
+      ctx.font = `600 10.5px ${theme.monoFont}`;
       ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = theme.accent;
+      ctx.fillStyle = theme.inkFaint;
       ctx.textAlign = "left";
-      ctx.fillText(kickerText.slice(0, 36), box.x, curY + 12);
+      ctx.fillText(studyMetaLeft.slice(0, 32), box.x, curY + 11);
 
       if (showMeta && readTimeStr) {
         ctx.fillStyle = theme.inkFaint;
         ctx.textAlign = "right";
-        ctx.fillText(readTimeStr, box.x + box.w, curY + 12);
+        ctx.fillText(readTimeStr, box.x + box.w, curY + 11);
       }
       ctx.restore();
-      curY += 28;
+      curY += isSquare ? 18 : 24;
+
+      // SE-1 Centered Glossy Aero "A SOSA STUDY" Pill Badge
+      const pillH = drawAeroStudyPill(
+        ctx,
+        box.x + box.w / 2,
+        curY,
+        "A SOSA STUDY",
+        theme,
+        isSquare
+      );
+      curY += pillH + (isSquare ? 12 : 18);
 
       // Centered sharp 90° square cover
-      const coverSize = isStory ? 286 : (isSquare ? 186 : 230);
+      const coverSize = isStory ? 268 : (isSquare ? 162 : 206);
       const coverX = box.x + Math.round((box.w - coverSize) / 2);
       ctx.save();
       ctx.shadowColor = theme.isDark ? "rgba(0, 0, 0, 0.65)" : "rgba(15, 23, 42, 0.22)";
@@ -1108,7 +1245,7 @@
       ctx.restore();
 
       drawCoverPhoto(ctx, heroImg, coverX, curY, coverSize, coverSize, focal, theme.photoBorder);
-      curY += coverSize + 22;
+      curY += coverSize + (isSquare ? 16 : 22);
 
       // Optional Vector 5-Star Rating Row
       if (hasRating) {
