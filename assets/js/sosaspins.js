@@ -4372,7 +4372,9 @@ function getDominantColorFromImg(imgUrl) {
         : (doc.getElementById("revRoot") || doc.body);
       if (!root) return "";
 
-      root.querySelectorAll(".toc-box, .interview-qa, script, style, figcaption, .image-caption, .article-metadata-row").forEach(n => n.remove());
+      root.querySelectorAll(
+        ".toc-box, .table-of-contents, .toc, [class*='toc-'], [id*='toc'], nav, details, .interview-qa, .quote-block, blockquote, figure, figcaption, .image-caption, .article-metadata-row, .embed-spin-card, .ye-summary-card, .ye-award-card, script, style"
+      ).forEach(n => n.remove());
 
       let pNodes = Array.from(root.querySelectorAll("p.post-text"));
       if (!pNodes.length) {
@@ -4381,8 +4383,13 @@ function getDominantColorFromImg(imgUrl) {
 
       const paragraphs = [];
       for (const p of pNodes) {
-        const txt = String(p.textContent || "").replace(/\s+/g, " ").trim();
+        if (p.closest(".toc-box, .table-of-contents, .interview-qa, nav, details, blockquote")) continue;
+        const txt = String(p.textContent || "")
+          .replace(/\[\[[^\]]+\]\]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
         if (txt.length < 28) continue;
+        if (/^table of contents\b/i.test(txt)) continue;
         paragraphs.push(txt);
         if (paragraphs.join(" ").length >= 420 || paragraphs.length >= 2) break;
       }
@@ -4550,23 +4557,60 @@ function getDominantColorFromImg(imgUrl) {
           artErr = fallbackRes.error;
         }
         if (!artErr && Array.isArray(artRows)) {
+          const isPollutedExcerpt = (txt) => {
+            const s = String(txt || "").trim();
+            if (!s || s.length < 24) return true;
+            if (/^table of contents\b/i.test(s)) return true;
+            if (/\btable of contents\b.*\b1\./i.test(s)) return true;
+            if (/\[\[[a-z0-9_-]+:/i.test(s)) return true;
+            return false;
+          };
+
+          const slugsNeedingCleanExcerpt = [];
           artRows.forEach((row) => {
             const urls = slugToUrls.get(row.slug) || [];
             const isStudy =
               row.post_type === "sosa-study" ||
               /sosa\s*study/i.test(row.title || "") ||
               (Array.isArray(row.categories) && row.categories.some(c => /sosa\s*study/i.test(String(c))));
+            const decodedExcerpt = stripHtmlToPlainText(row.excerpt || "");
+            const polluted = isPollutedExcerpt(decodedExcerpt);
+            if (polluted && row.slug) {
+              slugsNeedingCleanExcerpt.push(row.slug);
+            }
             const previewObj = {
               eyebrow: isStudy ? "Sosa Study" : "Full Review",
               readTime: String(row.read_time || "").trim(),
               quote: stripHtmlToPlainText(row.subtitle || "") || stripHtmlToPlainText(row.title || ""),
-              excerpt: String(row.excerpt || "").trim()
+              excerpt: polluted ? "" : decodedExcerpt
             };
             urls.forEach((u) => {
               reviewPreviewCache.set(u, previewObj);
               hydrateReviewPreviewCards(u);
             });
           });
+
+          // Selectively fetch body_html ONLY for review slugs whose DB excerpt had a TOC/shortcode
+          if (slugsNeedingCleanExcerpt.length > 0) {
+            const { data: bodyRows, error: bodyErr } = await supabaseClient
+              .from("articles")
+              .select("slug, body_html")
+              .in("slug", slugsNeedingCleanExcerpt);
+            if (!bodyErr && Array.isArray(bodyRows)) {
+              bodyRows.forEach((bRow) => {
+                const cleanProse = extractReviewExcerptFromHtml(bRow.body_html || "", false);
+                if (!cleanProse) return;
+                const urls = slugToUrls.get(bRow.slug) || [];
+                urls.forEach((u) => {
+                  const existing = reviewPreviewCache.get(u);
+                  if (existing) {
+                    reviewPreviewCache.set(u, { ...existing, excerpt: cleanProse });
+                    hydrateReviewPreviewCards(u);
+                  }
+                });
+              });
+            }
+          }
         }
       } catch (err) {
         console.warn("Could not prefetch review previews from articles:", err);
