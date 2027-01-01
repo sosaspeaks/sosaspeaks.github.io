@@ -142,6 +142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const inlineImageFileInput = document.getElementById("inlineImageFileInput");
   const openAnnotationModalBtn = document.getElementById("openAnnotationModalBtn");
   const openMusicEmbedModalBtn = document.getElementById("openMusicEmbedModalBtn");
+  const openYearEndModalBtn = document.getElementById("openYearEndModalBtn");
 
   const annotationModal = document.getElementById("annotationModal");
   const annotPhraseInput = document.getElementById("annotPhraseInput");
@@ -189,6 +190,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cancelImgEmbedBtn = document.getElementById("cancelImgEmbedBtn");
   const confirmImgEmbedBtn = document.getElementById("confirmImgEmbedBtn");
 
+  const yearendBuilderModal = document.getElementById("yearendBuilderModal");
+  const yeModalTitleText = document.getElementById("yeModalTitleText");
+  const closeYearEndBtn = document.getElementById("closeYearEndBtn");
+  const yeYearSelect = document.getElementById("yeYearSelect");
+  const yeStatusSelect = document.getElementById("yeStatusSelect");
+  const yeQuickStatsPill = document.getElementById("yeQuickStatsPill");
+  const yeCategoryRailList = document.getElementById("yeCategoryRailList");
+  const yeAddCustomCatBtn = document.getElementById("yeAddCustomCatBtn");
+  const yeCatLabelInput = document.getElementById("yeCatLabelInput");
+  const yeCatMeaningInput = document.getElementById("yeCatMeaningInput");
+  const yeAutoSuggestBtn = document.getElementById("yeAutoSuggestBtn");
+  const yeDuplicateToAct3Btn = document.getElementById("yeDuplicateToAct3Btn");
+  const yeDeleteCatBtn = document.getElementById("yeDeleteCatBtn");
+  const yeCatActSelect = document.getElementById("yeCatActSelect");
+  const yeCatKindSelect = document.getElementById("yeCatKindSelect");
+  const yeCatReleaseOnlyCheck = document.getElementById("yeCatReleaseOnlyCheck");
+  const yeCatReleaseOnlyLabel = document.getElementById("yeCatReleaseOnlyLabel");
+  const yeSlotsContainer = document.getElementById("yeSlotsContainer");
+  const yeCatHmInput = document.getElementById("yeCatHmInput");
+  const yeSaveHintText = document.getElementById("yeSaveHintText");
+  const yeSaveBtn = document.getElementById("yeSaveBtn");
+  const yeInsertSingleBtn = document.getElementById("yeInsertSingleBtn");
+  const yeScaffoldArticleBtn = document.getElementById("yeScaffoldArticleBtn");
+
   const livePreviewFrame = document.getElementById("livePreviewFrame");
   const previewStylesheetLabel = document.getElementById("previewStylesheetLabel");
   const togglePreviewThemeBtn = document.getElementById("togglePreviewThemeBtn");
@@ -231,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231d";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231e";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1390,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231f" : "assets/css/style.css?v=20261231d";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231g" : "assets/css/style.css?v=20261231e";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -2459,6 +2484,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       closeAnnotationModal();
       closeMusicEmbedModal();
       closeImageEmbedModal();
+      closeYearEndModal();
     }
   });
 
@@ -2589,6 +2615,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           break;
         case "music-embed":
           openMusicEmbedModal("song");
+          break;
+        case "yearend-builder":
+          openYearEndModal();
           break;
         case "toc":
           generateTocSnippet();
@@ -3660,6 +3689,84 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  function mountPreviewYearEndEmbeds(container, doc) {
+    const YearEnd = window.SosaYearEndWrapups;
+    if (!container || !doc || !YearEnd) return;
+    const raw = container.innerHTML || "";
+    if (!/\[\[yearend-(?:summary|award):/i.test(raw)) return;
+
+    const { summaries, awards } = YearEnd.parseYearEndShortcodes(raw);
+    const yearsNeeded = Array.from(new Set([...summaries.map((s) => s.year), ...awards.map((a) => a.year)]));
+
+    if (!studioSpinsLoaded && !studioSpinsLoadPromise) {
+      ensureStudioSpinsLoaded().then(() => updatePreview());
+    }
+    yearsNeeded.forEach((yr) => {
+      if (!studioYearEndCache.has(yr) && !studioYearEndLoading.has(yr)) {
+        loadStudioYearEndWrapup(yr).then(() => updatePreview());
+      }
+    });
+
+    const buildMaps = (yr) => {
+      const spinMap = new Map();
+      (studioSpinsRawList || []).forEach((s) => {
+        if (s.id != null) spinMap.set(String(s.id), s);
+        const k = `${normalizeStudyMatch(s.artist)}::${normalizeStudyMatch(s.title)}`;
+        if (k && !spinMap.has(k)) spinMap.set(k, s);
+      });
+      const artistMap = new Map();
+      YearEnd.computeArtistSummaries(studioSpinsRawList || [], yr, studioArtistProfiles, studioTopArtists).forEach((a) => {
+        artistMap.set(a.key, a);
+      });
+      return { spinMap, artistMap };
+    };
+
+    const replaceBlockOrInline = (regex, replacer) => {
+      Array.from(container.querySelectorAll("p, div")).forEach((el) => {
+        if (el.children.length > 0) return;
+        const txt = (el.textContent || "").trim();
+        regex.lastIndex = 0;
+        const m = regex.exec(txt);
+        if (!m || m[0] !== txt) return;
+        const wrap = doc.createElement("div");
+        wrap.innerHTML = replacer(m);
+        if (wrap.firstElementChild) el.replaceWith(wrap.firstElementChild);
+      });
+      regex.lastIndex = 0;
+      if (regex.test(container.innerHTML)) {
+        regex.lastIndex = 0;
+        container.innerHTML = container.innerHTML.replace(regex, (...args) => replacer(args));
+      }
+    };
+
+    replaceBlockOrInline(/\[\[yearend-summary:(\d{4})\]\]/gi, (m) => {
+      const yr = parseInt(m[1], 10);
+      const rec = (studioYearEndState && studioYearEndState.year === yr)
+        ? studioYearEndState
+        : (studioYearEndCache.get(yr) || YearEnd.normalizeWrapupRecord(null, yr));
+      const stats = YearEnd.computeYearlyStats(studioSpinsRawList || [], yr);
+      return YearEnd.renderSummaryBannerHtml(rec, stats, { esc: escapeHtml });
+    });
+
+    replaceBlockOrInline(/\[\[yearend-award:(\d{4}):([a-z0-9_-]+)\]\]/gi, (m) => {
+      const yr = parseInt(m[1], 10);
+      const key = m[2];
+      const rec = (studioYearEndState && studioYearEndState.year === yr)
+        ? studioYearEndState
+        : (studioYearEndCache.get(yr) || YearEnd.normalizeWrapupRecord(null, yr));
+      const cat = (rec.categories || []).find((c) => c.key === key);
+      if (!cat) return "";
+      const { spinMap, artistMap } = buildMaps(yr);
+      return YearEnd.renderY1AwardCardHtml(cat, {
+        year: yr,
+        spinMap,
+        artistMap,
+        esc: escapeHtml,
+        normAsset: normalizeAssetPath
+      });
+    });
+  }
+
   function updatePreview() {
     if (!previewFrameReady || !livePreviewFrame?.contentDocument) return;
     const doc = livePreviewFrame.contentDocument;
@@ -3676,6 +3783,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (bodyMount) {
       bodyMount.classList.toggle("is-poetry-mode", isPoetry);
       mountPoemPrefaceAndBody(bodyMount, bodyHtmlEditor.value || "", isPoetry, { doc });
+      mountPreviewYearEndEmbeds(bodyMount, doc);
       mountPreviewSpinEmbeds(bodyMount, doc);
       const previewSong = getCompanionSongPayload();
       if (previewSong) {
@@ -3963,13 +4071,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // --- COMPANION SONG / POEM SOUNDTRACK & MUSIC / SPIN EMBEDDER ---
+  // --- COMPANION SONG / POEM SOUNDTRACK, MUSIC / SPIN & YEAR-END BUILDER ---
   let studioSpinTrackPool = [];
   let studioSpinsRawList = [];
   let studioSpinsLoaded = false;
   let studioSpinsLoadPromise = null;
   let pendingMusicRange = null;
   let activeMusicEmbedTab = "song";
+  let studioArtistProfiles = [];
+  let studioTopArtists = [];
+  let studioArtistsLoaded = false;
+  const studioYearEndCache = new Map();
+  const studioYearEndLoading = new Set();
+  let studioYearEndState = null;
+  let activeYearEndCatKey = "album_of_the_year";
 
   function normalizeCompanionSong(raw) {
     if (!raw || typeof raw !== "object") return null;
@@ -4163,9 +4278,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!Array.isArray(data)) {
           const res = await sb
             .from("spins")
-            .select("id, artist, title, year, type, runtime, rating, genres, review_url, cover_url, fav_tracks, track_ratings")
+            .select("id, artist, title, year, type, runtime, rating, rym_rating, relisten, rating_shift, log_date, genres, review_url, cover_url, fav_tracks, track_ratings")
             .order("id", { ascending: false })
-            .limit(500);
+            .limit(1000);
           if (!res.error && Array.isArray(res.data)) data = res.data;
         }
         if (Array.isArray(data)) {
@@ -4650,6 +4765,715 @@ document.addEventListener("DOMContentLoaded", async () => {
         album,
         cover
       });
+    });
+  }
+
+  // --- ANNUAL YEAR-END WRAP-UP BUILDER ---
+  async function ensureStudioArtistsLoaded() {
+    if (!sb || !isAdmin || studioArtistsLoaded) return;
+    try {
+      const [profRes, topRes] = await Promise.all([
+        sb.from("artist_profiles").select("artist_name, image_url").limit(600),
+        sb.from("top_artists").select("artist_name, image_url").limit(200)
+      ]);
+      if (!profRes.error && Array.isArray(profRes.data)) studioArtistProfiles = profRes.data;
+      if (!topRes.error && Array.isArray(topRes.data)) studioTopArtists = topRes.data;
+      studioArtistsLoaded = true;
+    } catch (err) {
+      console.warn("Could not lazy-load artist portraits for Year-End Builder:", err);
+    }
+  }
+
+  async function loadStudioYearEndWrapup(year) {
+    const YearEnd = window.SosaYearEndWrapups;
+    const yr = Number(year) || new Date().getFullYear();
+    if (!YearEnd) return null;
+    if (studioYearEndCache.has(yr)) return studioYearEndCache.get(yr);
+    if (!sb || !isAdmin) {
+      const fallback = YearEnd.normalizeWrapupRecord(null, yr);
+      studioYearEndCache.set(yr, fallback);
+      return fallback;
+    }
+    studioYearEndLoading.add(yr);
+    try {
+      const { data, error } = await sb
+        .from("yearly_wrapups")
+        .select("*")
+        .eq("year", yr)
+        .maybeSingle();
+      const rec = !error && data
+        ? YearEnd.normalizeWrapupRecord(data, yr)
+        : YearEnd.normalizeWrapupRecord(null, yr);
+      studioYearEndCache.set(yr, rec);
+      return rec;
+    } catch (_err) {
+      const fallback = YearEnd.normalizeWrapupRecord(null, yr);
+      studioYearEndCache.set(yr, fallback);
+      return fallback;
+    } finally {
+      studioYearEndLoading.delete(yr);
+    }
+  }
+
+  function getActiveYearEndCategory() {
+    if (!studioYearEndState || !Array.isArray(studioYearEndState.categories)) return null;
+    let cat = studioYearEndState.categories.find((c) => c.key === activeYearEndCatKey);
+    if (!cat && studioYearEndState.categories.length) {
+      cat = studioYearEndState.categories[0];
+      activeYearEndCatKey = cat.key;
+    }
+    return cat || null;
+  }
+
+  function renderYearEndStatsPill() {
+    const YearEnd = window.SosaYearEndWrapups;
+    if (!yeQuickStatsPill || !YearEnd || !studioYearEndState) return;
+    const st = YearEnd.computeYearlyStats(studioSpinsRawList || [], studioYearEndState.year);
+    const yy = String(studioYearEndState.year).slice(-2);
+    yeQuickStatsPill.textContent = studioSpinsLoaded
+      ? `${st.totalSpins} spins (${st.releasesCount} '${yy} · ${st.archivalCount} backlog) · ${st.uniqueArtists} artists`
+      : "Loading SosaSpins logs...";
+  }
+
+  function renderYearEndCategoryRail() {
+    const YearEnd = window.SosaYearEndWrapups;
+    if (!yeCategoryRailList || !YearEnd || !studioYearEndState) return;
+    const yr = studioYearEndState.year;
+
+    const html = YearEnd.ACT_ORDER.map((actId) => {
+      const meta = YearEnd.getActMeta(actId, yr);
+      const cats = studioYearEndState.categories.filter((c) => c.act === actId);
+      const rows = cats.map((cat) => {
+        const filled = (cat.placements || []).filter((p) => p && (p.title || p.artist || p.trackTitle)).length;
+        const active = cat.key === activeYearEndCatKey;
+        return `
+          <div class="studio-ye-cat-item${active ? " is-active" : ""}${cat.enabled === false ? " is-disabled" : ""}" data-ye-cat-key="${escapeHtml(cat.key)}">
+            <input type="checkbox" class="studio-ye-cat-check" data-ye-toggle-key="${escapeHtml(cat.key)}" ${cat.enabled !== false ? "checked" : ""} title="Include in Year-End article">
+            <span class="studio-ye-cat-name"><i class="bx ${escapeHtml(cat.icon || "bxs-award")}" aria-hidden="true"></i> ${escapeHtml(cat.label)}</span>
+            <span class="studio-ye-cat-badge">${filled}/3</span>
+          </div>
+        `;
+      }).join("");
+      return `
+        <div class="studio-ye-act-group">
+          <div class="studio-ye-act-head">${escapeHtml(meta.label)}</div>
+          ${rows || `<div class="studio-ye-empty-act">No awards in this act</div>`}
+        </div>
+      `;
+    }).join("");
+
+    yeCategoryRailList.innerHTML = html;
+
+    yeCategoryRailList.querySelectorAll("[data-ye-cat-key]").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".studio-ye-cat-check")) return;
+        activeYearEndCatKey = row.dataset.yeCatKey;
+        renderYearEndCategoryRail();
+        renderYearEndActiveEditor();
+      });
+    });
+
+    yeCategoryRailList.querySelectorAll("[data-ye-toggle-key]").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        const cat = studioYearEndState.categories.find((c) => c.key === chk.dataset.yeToggleKey);
+        if (cat) {
+          cat.enabled = chk.checked;
+          renderYearEndCategoryRail();
+        }
+      });
+    });
+  }
+
+  function getYearEndPickerCandidates(cat, query) {
+    const YearEnd = window.SosaYearEndWrapups;
+    if (!YearEnd || !cat || !studioYearEndState) return [];
+    const yr = studioYearEndState.year;
+    const q = String(query || "").trim().toLowerCase();
+
+    if (cat.kind === "artist") {
+      const summaries = YearEnd.computeArtistSummaries(studioSpinsRawList || [], yr, studioArtistProfiles, studioTopArtists);
+      return summaries
+        .filter((a) => !q || a.artist.toLowerCase().includes(q) || (a.gatewayAlbum || "").toLowerCase().includes(q))
+        .sort((a, b) => (cat.key.includes("freshman") ? (Number(b.isFreshman) - Number(a.isFreshman)) : 0) || b.spinCount - a.spinCount)
+        .slice(0, 18)
+        .map((a) => ({
+          kind: "artist",
+          label: a.artist,
+          sub: `${a.spinCount} spin${a.spinCount === 1 ? "" : "s"}${a.avgRating != null ? ` · Avg ${a.avgRating.toFixed(1)}★` : ""}${a.isFreshman ? " · Freshman" : ""}`,
+          cover: a.portraitUrl,
+          payload: {
+            artist: a.artist,
+            title: a.artist,
+            coverUrl: a.portraitUrl,
+            spinCount: a.spinCount,
+            avgRating: a.avgRating,
+            gatewayAlbum: a.gatewayAlbum,
+            gatewaySpinId: a.gatewaySpinId
+          }
+        }));
+    }
+
+    if (cat.kind === "track") {
+      const tracks = YearEnd.extractYearTrackPool(studioSpinsRawList || [], yr, { releaseYearOnly: !!cat.releaseYearOnly });
+      return tracks
+        .filter((t) => !q || t.trackTitle.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || (t.album || "").toLowerCase().includes(q))
+        .slice(0, 20)
+        .map((t) => ({
+          kind: "track",
+          label: t.trackTitle,
+          sub: `${t.artist}${t.album ? ` · ${t.album}` : ""}${t.year ? ` (${t.year})` : ""}${t.trackUrl ? " · ♪" : ""}`,
+          cover: t.coverUrl,
+          payload: {
+            spinId: t.spinId,
+            artist: t.artist,
+            title: t.album || "",
+            trackTitle: t.trackTitle,
+            trackUrl: t.trackUrl || "",
+            year: t.year || null,
+            coverUrl: t.coverUrl || "",
+            rating: t.trackRating ?? t.albumRating ?? null,
+            roleTag: t.isOpener ? "Opener" : t.isCloser ? "Closer" : ""
+          }
+        }));
+    }
+
+    // Album or Mixed
+    const yearSpins = YearEnd.filterSpinsForYear(studioSpinsRawList || [], yr);
+    const filteredSpins = cat.releaseYearOnly
+      ? yearSpins.filter((s) => Number(s.year) === yr)
+      : (cat.archivalOnly ? yearSpins.filter((s) => Number(s.year) > 0 && Number(s.year) < yr) : yearSpins);
+    const seen = new Set();
+    const albumItems = [];
+    for (const s of filteredSpins) {
+      const k = `${String(s.artist || "").toLowerCase()}::${String(s.title || "").toLowerCase()}`;
+      if (seen.has(k)) continue;
+      if (q && !String(s.title || "").toLowerCase().includes(q) && !String(s.artist || "").toLowerCase().includes(q)) continue;
+      seen.add(k);
+      const shift = YearEnd.parseRatingShiftDelta(s);
+      albumItems.push({
+        kind: "album",
+        label: s.title,
+        sub: `${s.artist}${s.year ? ` · ${s.year}` : ""}${s.rating != null ? ` · ★ ${Number(s.rating).toFixed(1)}` : ""}${shift ? ` · ↺ ${shift.label}` : ""}`,
+        cover: s.cover_url || "",
+        payload: {
+          spinId: s.id,
+          artist: s.artist,
+          title: s.title,
+          year: s.year || null,
+          coverUrl: s.cover_url || "",
+          rating: s.rating != null ? Number(s.rating) : null,
+          ratingShift: shift ? shift.label : "",
+          delta: shift ? shift.delta : null
+        }
+      });
+      if (albumItems.length >= 20) break;
+    }
+
+    if (cat.kind === "mixed") {
+      const trackItems = YearEnd.extractYearTrackPool(studioSpinsRawList || [], yr, { releaseYearOnly: !!cat.releaseYearOnly })
+        .filter((t) => !q || t.trackTitle.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q))
+        .slice(0, 10)
+        .map((t) => ({
+          kind: "track",
+          label: `♪ ${t.trackTitle}`,
+          sub: `${t.artist}${t.album ? ` · ${t.album}` : ""}`,
+          cover: t.coverUrl,
+          payload: {
+            spinId: t.spinId,
+            artist: t.artist,
+            title: t.album || "",
+            trackTitle: t.trackTitle,
+            trackUrl: t.trackUrl || "",
+            year: t.year || null,
+            coverUrl: t.coverUrl || "",
+            rating: t.trackRating ?? t.albumRating ?? null
+          }
+        }));
+      return [...albumItems.slice(0, 14), ...trackItems];
+    }
+    return albumItems;
+  }
+
+  function renderYearEndActiveEditor() {
+    const cat = getActiveYearEndCategory();
+    if (!cat || !studioYearEndState) return;
+    const yr = studioYearEndState.year;
+
+    if (yeCatLabelInput) yeCatLabelInput.value = cat.label || "";
+    if (yeCatMeaningInput) yeCatMeaningInput.value = cat.meaning || "";
+    if (yeCatActSelect) yeCatActSelect.value = cat.act || "act1";
+    if (yeCatKindSelect) yeCatKindSelect.value = cat.kind || "album";
+    if (yeCatReleaseOnlyCheck) {
+      yeCatReleaseOnlyCheck.checked = !!cat.releaseYearOnly;
+      yeCatReleaseOnlyCheck.disabled = cat.kind === "artist";
+    }
+    if (yeCatReleaseOnlyLabel) yeCatReleaseOnlyLabel.textContent = `${yr} Releases Only`;
+    if (yeDuplicateToAct3Btn) {
+      yeDuplicateToAct3Btn.style.display = cat.act === "act1" ? "inline-flex" : "none";
+    }
+    if (yeDeleteCatBtn) {
+      const isCustom = cat.key.startsWith("custom_") || cat.key.endsWith("_archival");
+      yeDeleteCatBtn.style.display = isCustom ? "inline-flex" : "none";
+    }
+    if (yeCatHmInput) {
+      yeCatHmInput.value = (cat.honorableMentions || [])
+        .map((h) => (typeof h === "string" ? h : (h.label || h.title || "")))
+        .filter(Boolean)
+        .join(", ");
+    }
+
+    if (!yeSlotsContainer) return;
+    const rankLabels = [
+      { rank: 1, tag: "#1 WINNER", cls: "is-1" },
+      { rank: 2, tag: "#2 SILVER", cls: "is-2" },
+      { rank: 3, tag: "#3 BRONZE", cls: "is-3" }
+    ];
+
+    const isArtist = cat.kind === "artist";
+    const isTrackOrMixed = cat.kind === "track" || cat.kind === "mixed";
+
+    yeSlotsContainer.innerHTML = rankLabels.map((meta, idx) => {
+      const p = (cat.placements && cat.placements[idx]) || { rank: meta.rank };
+      const hasPick = !!(p.title || p.artist || p.trackTitle);
+      const cover = p.coverUrl ? normalizeAssetPath(p.coverUrl) : "assets/images/spins/placeholder.png";
+      const displayMain = isArtist
+        ? (p.artist || p.title || "")
+        : (p.trackTitle || p.title || "");
+      const displaySub = isArtist
+        ? [p.spinCount != null ? `${p.spinCount} spins` : "", p.avgRating != null ? `Avg ${Number(p.avgRating).toFixed(1)}★` : ""].filter(Boolean).join(" · ")
+        : [p.artist, p.trackTitle && p.title ? p.title : p.year, p.rating != null ? `★ ${Number(p.rating).toFixed(1)}` : ""].filter(Boolean).join(" · ");
+
+      return `
+        <div class="studio-ye-slot-card ${meta.cls}" data-slot-idx="${idx}">
+          <div class="studio-ye-slot-top">
+            <span class="studio-ye-rank-pill ${meta.cls}">${meta.tag}</span>
+            <div class="studio-ye-picker-wrap">
+              <input type="search" class="studio-input studio-ye-picker-input" data-slot-search="${idx}" placeholder="${isArtist ? `Search ${yr} artists...` : isTrackOrMixed ? `Search ${cat.releaseYearOnly ? yr : "all"} tracks or type manually below...` : `Search ${cat.releaseYearOnly ? `${yr} releases` : `all ${yr} spins`}...`}" autocomplete="off">
+              <div class="studio-ye-picker-results" data-slot-results="${idx}" style="display:none;"></div>
+            </div>
+            <div class="studio-ye-slot-btns">
+              ${idx > 0 ? `<button type="button" class="mini-aero-btn" data-slot-move-up="${idx}" title="Move up">↑</button>` : ""}
+              ${idx < 2 ? `<button type="button" class="mini-aero-btn" data-slot-move-down="${idx}" title="Move down">↓</button>` : ""}
+              <button type="button" class="mini-aero-btn" data-slot-clear="${idx}" title="Clear slot">×</button>
+            </div>
+          </div>
+
+          ${hasPick ? `
+            <div class="studio-ye-selected-bar">
+              <img src="${escapeHtml(cover)}" alt="" class="studio-ye-sel-art${isArtist ? " is-portrait" : ""}">
+              <div class="studio-ye-sel-copy">
+                <strong>${escapeHtml(displayMain)}</strong>
+                <span>${escapeHtml(displaySub || "Custom / Manual entry")}</span>
+              </div>
+            </div>
+          ` : ""}
+
+          <div class="studio-ye-slot-fields">
+            ${isTrackOrMixed ? `
+              <input type="text" class="studio-input" data-slot-field="${idx}:trackTitle" value="${escapeHtml(p.trackTitle || "")}" placeholder="Track title (manual or picked)">
+              <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist">
+              <input type="url" class="studio-input is-span2" data-slot-field="${idx}:trackUrl" value="${escapeHtml(p.trackUrl || "")}" placeholder="Stream URL (YouTube / SoundCloud / Bandcamp for Miniplayer)">
+            ` : isArtist ? `
+              <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist name">
+              <input type="text" class="studio-input" data-slot-field="${idx}:gatewayAlbum" value="${escapeHtml(p.gatewayAlbum || "")}" placeholder="Gateway album (optional)">
+            ` : `
+              <input type="text" class="studio-input" data-slot-field="${idx}:title" value="${escapeHtml(p.title || "")}" placeholder="Album title">
+              <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist">
+            `}
+            ${cat.allowRoleTag ? `
+              <select class="studio-input" data-slot-field="${idx}:roleTag">
+                <option value="" ${!p.roleTag ? "selected" : ""}>Role tag (optional)</option>
+                <option value="Opener" ${p.roleTag === "Opener" ? "selected" : ""}>Opener</option>
+                <option value="Closer" ${p.roleTag === "Closer" ? "selected" : ""}>Closer</option>
+              </select>
+            ` : ""}
+            <input type="text" class="studio-input ${cat.allowRoleTag ? "" : "is-span2"}" data-slot-field="${idx}:note" value="${escapeHtml(p.note || "")}" placeholder="Short note shown on the award card (optional)...">
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // Wire search pickers
+    yeSlotsContainer.querySelectorAll("[data-slot-search]").forEach((input) => {
+      const idx = Number(input.dataset.slotSearch);
+      const resBox = yeSlotsContainer.querySelector(`[data-slot-results="${idx}"]`);
+      const showResults = () => {
+        if (!resBox) return;
+        const items = getYearEndPickerCandidates(cat, input.value);
+        if (!items.length) {
+          resBox.innerHTML = `<div class="studio-ye-pick-empty">No matches — type directly into the fields below.</div>`;
+        } else {
+          resBox.innerHTML = items.map((it, cIdx) => {
+            const cCover = it.cover ? normalizeAssetPath(it.cover) : "assets/images/spins/placeholder.png";
+            return `
+              <button type="button" class="studio-ye-pick-opt" data-pick-idx="${cIdx}">
+                <img src="${escapeHtml(cCover)}" alt="" class="studio-ye-pick-thumb${it.kind === "artist" ? " is-portrait" : ""}">
+                <span class="studio-ye-pick-copy">
+                  <strong>${escapeHtml(it.label)}</strong>
+                  <small>${escapeHtml(it.sub)}</small>
+                </span>
+              </button>
+            `;
+          }).join("");
+          resBox.querySelectorAll("[data-pick-idx]").forEach((btn) => {
+            btn.addEventListener("mousedown", (e) => {
+              e.preventDefault();
+              const chosen = items[Number(btn.dataset.pickIdx)];
+              if (!chosen) return;
+              while (cat.placements.length <= idx) cat.placements.push({ rank: cat.placements.length + 1 });
+              const existingNote = cat.placements[idx]?.note || "";
+              cat.placements[idx] = { ...chosen.payload, rank: idx + 1, note: existingNote };
+              renderYearEndCategoryRail();
+              renderYearEndActiveEditor();
+              updatePreview();
+            });
+          });
+        }
+        resBox.style.display = "block";
+      };
+      input.addEventListener("focus", showResults);
+      input.addEventListener("input", showResults);
+      input.addEventListener("blur", () => {
+        setTimeout(() => { if (resBox) resBox.style.display = "none"; }, 140);
+      });
+    });
+
+    // Wire inline field edits
+    yeSlotsContainer.querySelectorAll("[data-slot-field]").forEach((el) => {
+      const [idxStr, field] = el.dataset.slotField.split(":");
+      const idx = Number(idxStr);
+      const handler = () => {
+        while (cat.placements.length <= idx) cat.placements.push({ rank: cat.placements.length + 1 });
+        cat.placements[idx][field] = el.value.trim();
+        if (field === "artist" && cat.kind === "artist") {
+          cat.placements[idx].title = el.value.trim();
+        }
+        renderYearEndCategoryRail();
+        updatePreview();
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
+    });
+
+    // Wire up/down/clear
+    yeSlotsContainer.querySelectorAll("[data-slot-move-up]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const i = Number(btn.dataset.slotMoveUp);
+        if (i <= 0) return;
+        while (cat.placements.length <= i) cat.placements.push({ rank: cat.placements.length + 1 });
+        const tmp = cat.placements[i - 1];
+        cat.placements[i - 1] = { ...cat.placements[i], rank: i };
+        cat.placements[i] = { ...tmp, rank: i + 1 };
+        renderYearEndActiveEditor();
+        updatePreview();
+      });
+    });
+    yeSlotsContainer.querySelectorAll("[data-slot-move-down]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const i = Number(btn.dataset.slotMoveDown);
+        if (i >= 2) return;
+        while (cat.placements.length <= i + 1) cat.placements.push({ rank: cat.placements.length + 1 });
+        const tmp = cat.placements[i + 1];
+        cat.placements[i + 1] = { ...cat.placements[i], rank: i + 2 };
+        cat.placements[i] = { ...tmp, rank: i + 1 };
+        renderYearEndActiveEditor();
+        updatePreview();
+      });
+    });
+    yeSlotsContainer.querySelectorAll("[data-slot-clear]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const i = Number(btn.dataset.slotClear);
+        if (cat.placements && cat.placements[i]) {
+          cat.placements[i] = { rank: i + 1 };
+          renderYearEndCategoryRail();
+          renderYearEndActiveEditor();
+          updatePreview();
+        }
+      });
+    });
+  }
+
+  async function saveYearEndWrapup({ quiet = false } = {}) {
+    if (!sb || !isAdmin || !studioYearEndState) return false;
+    const yr = studioYearEndState.year;
+    studioYearEndState.status = yeStatusSelect ? yeStatusSelect.value : studioYearEndState.status;
+    const payload = {
+      year: yr,
+      title: studioYearEndState.title || `The ${yr} SosaSpins Year-End Awards`,
+      subtitle: studioYearEndState.subtitle || null,
+      status: studioYearEndState.status === "published" ? "published" : "draft",
+      article_slug: metaSlug?.value?.trim() || studioYearEndState.article_slug || `yearend-wrapup-${yr}`,
+      categories: studioYearEndState.categories,
+      updated_at: new Date().toISOString()
+    };
+    studioYearEndCache.set(yr, studioYearEndState);
+    try {
+      const { error } = await sb
+        .from("yearly_wrapups")
+        .upsert(payload, { onConflict: "year" });
+      if (error) {
+        if (/yearly_wrapups|relation .* does not exist/i.test(error.message || "")) {
+          showToast("Run sql/035_yearly_wrapups.sql in Supabase SQL Editor first to save!", true);
+        } else {
+          showToast("Could not save Year-End wrap-up: " + error.message, true);
+        }
+        return false;
+      }
+      if (yeSaveHintText) yeSaveHintText.textContent = `Saved ${yr} Year-End Wrap-Up (${payload.status})`;
+      if (!quiet) showToast(`Saved ${yr} Year-End Wrap-Up!`);
+      updatePreview();
+      return true;
+    } catch (err) {
+      showToast("Save failed: " + err.message, true);
+      return false;
+    }
+  }
+
+  async function openYearEndModal() {
+    if (!yearendBuilderModal || !window.SosaYearEndWrapups) return;
+    const targetYear = Number(yeYearSelect?.value) || new Date().getFullYear();
+    if (yeModalTitleText) yeModalTitleText.textContent = `Year-End Wrap-Up Builder — ${targetYear}`;
+    openAeroModal(yearendBuilderModal);
+
+    await Promise.all([
+      ensureStudioSpinsLoaded(),
+      ensureStudioArtistsLoaded(),
+      loadStudioYearEndWrapup(targetYear).then((rec) => {
+        studioYearEndState = rec;
+      })
+    ]);
+
+    if (yeStatusSelect && studioYearEndState) yeStatusSelect.value = studioYearEndState.status || "draft";
+    renderYearEndStatsPill();
+    renderYearEndCategoryRail();
+    renderYearEndActiveEditor();
+  }
+
+  function closeYearEndModal() {
+    closeAeroModal(yearendBuilderModal);
+  }
+
+  if (openYearEndModalBtn) {
+    openYearEndModalBtn.addEventListener("click", () => {
+      closeAllRibbonDropdowns();
+      openYearEndModal();
+    });
+  }
+  if (closeYearEndBtn) closeYearEndBtn.addEventListener("click", closeYearEndModal);
+  if (yearendBuilderModal) {
+    yearendBuilderModal.addEventListener("click", (e) => {
+      if (e.target === yearendBuilderModal) closeYearEndModal();
+    });
+  }
+  if (yeYearSelect) {
+    yeYearSelect.addEventListener("change", async () => {
+      const yr = Number(yeYearSelect.value) || new Date().getFullYear();
+      if (yeModalTitleText) yeModalTitleText.textContent = `Year-End Wrap-Up Builder — ${yr}`;
+      studioYearEndState = await loadStudioYearEndWrapup(yr);
+      if (yeStatusSelect && studioYearEndState) yeStatusSelect.value = studioYearEndState.status || "draft";
+      activeYearEndCatKey = studioYearEndState?.categories?.[0]?.key || "album_of_the_year";
+      renderYearEndStatsPill();
+      renderYearEndCategoryRail();
+      renderYearEndActiveEditor();
+    });
+  }
+  if (yeStatusSelect) {
+    yeStatusSelect.addEventListener("change", () => {
+      if (studioYearEndState) studioYearEndState.status = yeStatusSelect.value;
+    });
+  }
+  if (yeCatLabelInput) {
+    yeCatLabelInput.addEventListener("input", () => {
+      const cat = getActiveYearEndCategory();
+      if (cat) {
+        cat.label = yeCatLabelInput.value.trim() || "Untitled Award";
+        renderYearEndCategoryRail();
+        updatePreview();
+      }
+    });
+  }
+  if (yeCatMeaningInput) {
+    yeCatMeaningInput.addEventListener("input", () => {
+      const cat = getActiveYearEndCategory();
+      if (cat) {
+        cat.meaning = yeCatMeaningInput.value.trim();
+        updatePreview();
+      }
+    });
+  }
+  if (yeCatActSelect) {
+    yeCatActSelect.addEventListener("change", () => {
+      const cat = getActiveYearEndCategory();
+      if (cat) {
+        cat.act = yeCatActSelect.value;
+        if (cat.act === "act3") cat.releaseYearOnly = false;
+        renderYearEndCategoryRail();
+        renderYearEndActiveEditor();
+        updatePreview();
+      }
+    });
+  }
+  if (yeCatKindSelect) {
+    yeCatKindSelect.addEventListener("change", () => {
+      const cat = getActiveYearEndCategory();
+      if (cat) {
+        cat.kind = yeCatKindSelect.value;
+        if (cat.kind === "artist") cat.releaseYearOnly = false;
+        renderYearEndActiveEditor();
+        updatePreview();
+      }
+    });
+  }
+  if (yeCatReleaseOnlyCheck) {
+    yeCatReleaseOnlyCheck.addEventListener("change", () => {
+      const cat = getActiveYearEndCategory();
+      if (cat) {
+        cat.releaseYearOnly = yeCatReleaseOnlyCheck.checked;
+        renderYearEndActiveEditor();
+        updatePreview();
+      }
+    });
+  }
+  if (yeCatHmInput) {
+    yeCatHmInput.addEventListener("input", () => {
+      const cat = getActiveYearEndCategory();
+      if (cat) {
+        cat.honorableMentions = yeCatHmInput.value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((label) => ({ label }));
+        updatePreview();
+      }
+    });
+  }
+  if (yeAutoSuggestBtn) {
+    yeAutoSuggestBtn.addEventListener("click", () => {
+      const YearEnd = window.SosaYearEndWrapups;
+      const cat = getActiveYearEndCategory();
+      if (!YearEnd || !cat || !studioYearEndState) return;
+      const suggested = YearEnd.autoSuggestPlacements(cat, {
+        allSpins: studioSpinsRawList || [],
+        artistProfiles: studioArtistProfiles,
+        topArtists: studioTopArtists,
+        year: studioYearEndState.year
+      });
+      if (!suggested.length) {
+        showToast("No matching logged spins found for this category & year", true);
+        return;
+      }
+      cat.placements = suggested;
+      renderYearEndCategoryRail();
+      renderYearEndActiveEditor();
+      updatePreview();
+      showToast(`Auto-suggested Top ${suggested.length} for ${cat.label}`);
+    });
+  }
+  if (yeDuplicateToAct3Btn) {
+    yeDuplicateToAct3Btn.addEventListener("click", () => {
+      const cat = getActiveYearEndCategory();
+      if (!cat || !studioYearEndState) return;
+      const dupKey = `${cat.key}_archival`;
+      if (studioYearEndState.categories.some((c) => c.key === dupKey)) {
+        activeYearEndCatKey = dupKey;
+        renderYearEndCategoryRail();
+        renderYearEndActiveEditor();
+        showToast("Archival Act III copy already exists — switched to it");
+        return;
+      }
+      const copy = {
+        ...cat,
+        key: dupKey,
+        act: "act3",
+        releaseYearOnly: false,
+        label: `${cat.label} (All '${String(studioYearEndState.year).slice(-2)} Logs)`,
+        placements: [],
+        honorableMentions: []
+      };
+      studioYearEndState.categories.push(copy);
+      activeYearEndCatKey = dupKey;
+      renderYearEndCategoryRail();
+      renderYearEndActiveEditor();
+      showToast(`Added "${copy.label}" to Act III!`);
+    });
+  }
+  if (yeAddCustomCatBtn) {
+    yeAddCustomCatBtn.addEventListener("click", () => {
+      if (!studioYearEndState) return;
+      const customKey = `custom_${Date.now().toString(36)}`;
+      const currentAct = getActiveYearEndCategory()?.act || "act1";
+      const customCat = {
+        key: customKey,
+        act: currentAct,
+        kind: currentAct === "act2" ? "artist" : "album",
+        releaseYearOnly: currentAct === "act1",
+        label: "Custom Award",
+        meaning: "Custom Year-End superlative",
+        icon: "bxs-award",
+        tone: "emerald",
+        enabled: true,
+        placements: [],
+        honorableMentions: []
+      };
+      studioYearEndState.categories.push(customCat);
+      activeYearEndCatKey = customKey;
+      renderYearEndCategoryRail();
+      renderYearEndActiveEditor();
+      if (yeCatLabelInput) { yeCatLabelInput.focus(); yeCatLabelInput.select(); }
+    });
+  }
+  if (yeDeleteCatBtn) {
+    yeDeleteCatBtn.addEventListener("click", () => {
+      const cat = getActiveYearEndCategory();
+      if (!cat || !studioYearEndState) return;
+      studioYearEndState.categories = studioYearEndState.categories.filter((c) => c.key !== cat.key);
+      activeYearEndCatKey = studioYearEndState.categories[0]?.key || "";
+      renderYearEndCategoryRail();
+      renderYearEndActiveEditor();
+      updatePreview();
+    });
+  }
+  if (yeSaveBtn) {
+    yeSaveBtn.addEventListener("click", () => saveYearEndWrapup({ quiet: false }));
+  }
+  if (yeInsertSingleBtn) {
+    yeInsertSingleBtn.addEventListener("click", () => {
+      const cat = getActiveYearEndCategory();
+      if (!cat || !studioYearEndState) return;
+      insertTextAtCursor(`\n[[yearend-award:${studioYearEndState.year}:${cat.key}]]\n`, "", "");
+      closeYearEndModal();
+      showToast(`Inserted [[yearend-award:${studioYearEndState.year}:${cat.key}]]`);
+    });
+  }
+  if (yeScaffoldArticleBtn) {
+    yeScaffoldArticleBtn.addEventListener("click", async () => {
+      const YearEnd = window.SosaYearEndWrapups;
+      if (!YearEnd || !studioYearEndState) return;
+      const existingBody = (bodyHtmlEditor?.value || "").trim();
+      if (existingBody && existingBody !== '<p class="post-text">\n    \n</p>' && !confirm("Replace the current editor body with the full 3-Act Year-End article scaffold?")) {
+        return;
+      }
+      await saveYearEndWrapup({ quiet: true });
+      const yr = studioYearEndState.year;
+      if (metaTitle && !metaTitle.value.trim()) {
+        metaTitle.value = `The ${yr} SosaSpins Year-End Awards`;
+      }
+      if (metaSubtitle && !metaSubtitle.value.trim()) {
+        metaSubtitle.value = `The albums, songs, and artists that defined my ${yr} in listening.`;
+      }
+      if (metaSlug && !metaSlug.value.trim()) {
+        metaSlug.value = `yearend-wrapup-${yr}`;
+      }
+      if (!currentCategories.some((c) => c.toLowerCase() === "sosaspins")) {
+        addCategory("SosaSpins");
+      }
+      if (bodyHtmlEditor) {
+        bodyHtmlEditor.value = YearEnd.scaffoldYearEndArticleHtml(studioYearEndState);
+        syncCodeHighlight();
+        markDirtyAndPreview();
+      }
+      closeYearEndModal();
+      showToast(`Scaffolded ${yr} Year-End Wrap-Up article!`);
     });
   }
 

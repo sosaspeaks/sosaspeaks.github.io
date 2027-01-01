@@ -1117,6 +1117,152 @@
     });
   }
 
+  async function mountYearEndEmbeds(container) {
+    const YearEnd = window.SosaYearEndWrapups;
+    if (!container || !YearEnd || !sb) return;
+
+    const rawHtml = container.innerHTML || "";
+    const parsed = YearEnd.parseYearEndShortcodes(rawHtml);
+    if (!parsed.summaries.length && !parsed.awards.length) return;
+
+    let slotIdx = 0;
+    const slotDefs = [];
+    const tokenRe = /(?:<p[^>]*>\s*)?(\[\[yearend-(summary|award):(\d{4})(?::([a-z0-9_-]+))?\]\])(?:\s*<\/p>)?/gi;
+    const nextHtml = rawHtml.replace(tokenRe, (fullMatch, _rawTok, kindRaw, yearRaw, keyRaw) => {
+      const kind = String(kindRaw || "").toLowerCase();
+      const year = parseInt(yearRaw, 10);
+      const key = keyRaw ? String(keyRaw).trim() : null;
+      if (!Number.isFinite(year)) return fullMatch;
+      if (kind === "award" && !key) return fullMatch;
+      const id = `sosaYearEndEmbed_${slotIdx++}`;
+      slotDefs.push({ id, kind, year, key });
+      return `<div id="${id}" class="article-ye-embed-slot" data-ye-embed="${kind}"></div>`;
+    });
+
+    if (!slotDefs.length) return;
+    container.innerHTML = nextHtml;
+
+    const years = Array.from(new Set(slotDefs.map((s) => s.year)));
+    const safeQuery = async (promise) => {
+      try {
+        const res = await promise;
+        return res && !res.error && Array.isArray(res.data) ? res.data : [];
+      } catch (_) {
+        return [];
+      }
+    };
+
+    const [wrapupRows, spinRows, profileRows, topRows] = await Promise.all([
+      safeQuery(
+        sb.from("yearly_wrapups")
+          .select("year, title, subtitle, status, article_slug, categories, stats_override")
+          .in("year", years)
+      ),
+      safeQuery(
+        sb.from("spins")
+          .select("id, artist, title, year, type, runtime, rating, rym_rating, relisten, rating_shift, log_date, genres, review_url, cover_url, fav_tracks, track_ratings")
+          .order("id", { ascending: false })
+          .limit(1200)
+      ),
+      safeQuery(sb.from("artist_profiles").select("artist_name, image_url")),
+      safeQuery(sb.from("top_artists").select("artist_name, image_url"))
+    ]);
+
+    const wrapupByYear = new Map();
+    wrapupRows.forEach((row) => {
+      if (!row || !row.year) return;
+      wrapupByYear.set(Number(row.year), YearEnd.normalizeWrapupRecord(row, row.year));
+    });
+
+    const spinMap = new Map();
+    spinRows.forEach((s) => {
+      if (!s) return;
+      if (s.cover_url) s.cover_url = normalizeAssetPath(s.cover_url);
+      if (s.id != null) spinMap.set(String(s.id), s);
+      const k = `${normalizeSpinMatchKey(s.artist)}::${normalizeSpinMatchKey(s.title)}`;
+      if (k && !spinMap.has(k)) spinMap.set(k, s);
+    });
+
+    const statsCache = new Map();
+    const artistMapCache = new Map();
+    const getStats = (yr) => {
+      if (!statsCache.has(yr)) {
+        statsCache.set(yr, YearEnd.computeYearlyStats(spinRows, yr));
+      }
+      return statsCache.get(yr);
+    };
+    const getArtistMap = (yr) => {
+      if (!artistMapCache.has(yr)) {
+        const list = YearEnd.computeArtistSummaries(spinRows, yr, profileRows, topRows);
+        const map = new Map();
+        list.forEach((a) => { if (a && a.key) map.set(a.key, a); });
+        artistMapCache.set(yr, map);
+      }
+      return artistMapCache.get(yr);
+    };
+
+    slotDefs.forEach((slot) => {
+      const host = container.querySelector(`#${slot.id}`);
+      if (!host) return;
+      const rec = wrapupByYear.get(slot.year);
+      if (!rec) {
+        host.innerHTML = `<div class="aw-missing">Year-End Wrap-Up data for ${escapeHtml(slot.year)} is not published yet.</div>`;
+        return;
+      }
+
+      if (slot.kind === "summary") {
+        host.innerHTML = YearEnd.renderSummaryBannerHtml(rec, getStats(slot.year), { esc: escapeHtml });
+        return;
+      }
+
+      const cat = (rec.categories || []).find((c) => c.key === slot.key);
+      if (!cat || cat.enabled === false) {
+        host.innerHTML = "";
+        return;
+      }
+
+      host.innerHTML = YearEnd.renderY1AwardCardHtml(cat, {
+        year: slot.year,
+        spinMap,
+        artistMap: getArtistMap(slot.year),
+        esc: escapeHtml,
+        normAsset: normalizeAssetPath
+      });
+    });
+
+    if (container.dataset.yearEndBound === "1") return;
+    container.dataset.yearEndBound = "1";
+
+    container.addEventListener("click", (e) => {
+      const playBtn = e.target.closest("[data-ye-play-url]");
+      if (playBtn) {
+        const url = (playBtn.getAttribute("data-ye-play-url") || "").trim();
+        if (!url) return;
+        e.preventDefault();
+        playUrlInMiniPlayer(
+          url,
+          playBtn.getAttribute("data-ye-play-track") || "Track",
+          playBtn.getAttribute("data-ye-play-artist") || "",
+          playBtn.getAttribute("data-ye-play-album") || "",
+          playBtn.getAttribute("data-ye-play-cover") || "assets/images/spins/placeholder.png"
+        );
+        return;
+      }
+
+      const spinTrigger = e.target.closest("[data-ye-spin-id], [data-ye-spin-artist]");
+      if (spinTrigger) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        const spinId = (spinTrigger.getAttribute("data-ye-spin-id") || "").trim();
+        const artistQ = (spinTrigger.getAttribute("data-ye-spin-artist") || "").trim();
+        const albumQ = (spinTrigger.getAttribute("data-ye-spin-album") || "").trim();
+        const noteQ = (spinTrigger.getAttribute("data-ye-spin-note") || "").trim();
+        if (!spinId && !albumQ) return;
+        e.preventDefault();
+        openReferencedSpinModal({ spinId, artistQ, albumQ, noteQ });
+      }
+    });
+  }
+
   function normalizeSpinMatchKey(str) {
     return String(str || "")
       .toLowerCase()
@@ -1526,7 +1672,7 @@
 
     const links = Array.from(container.querySelectorAll("a[href]"));
     links.forEach((a) => {
-      if (a.closest(".study-spin-embed, .article-wrapup-award, .poem-soundtrack-bar, .toc-box, .study-artist-modal")) {
+      if (a.closest(".study-spin-embed, .article-wrapup-award, .ye-award-card, .ye-summary-banner, .poem-soundtrack-bar, .toc-box, .study-artist-modal")) {
         return;
       }
       if (a.getAttribute("data-external") === "true") return;
@@ -1718,11 +1864,13 @@
     const isPoetry = article.post_type === "poetry";
     const hasCompanionAudio = !!(article.companion_song && article.companion_song.audio_url);
     const hasWrapupEmbeds = /\[\[wrapup-(?:summary|award):/i.test(article.body_html || "");
+    const hasYearEndEmbeds = /\[\[yearend-(?:summary|award):/i.test(article.body_html || "");
     const hasSpinEmbeds = /\[\[spin:|study-inline-spin/i.test(article.body_html || "");
     const needsMiniPlayer =
       isStudy ||
       hasCompanionAudio ||
       hasWrapupEmbeds ||
+      hasYearEndEmbeds ||
       hasSpinEmbeds ||
       /video-embed|song-embed-link|study-inline-song|playAudioTrack|<video\b|<audio\b|youtube\.com\/watch|youtu\.be\/|music\.youtube\.com\/watch|soundcloud\.com\/[^"'\s]+\/[^"'\s]+|bandcamp\.com\/track\//i.test(article.body_html || "");
 
@@ -1739,7 +1887,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231f");
+      await swapStylesheet("assets/css/review.css?v=20261231g");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -1750,6 +1898,9 @@
     mountCompanionSoundtrackBar(bodySection, article.companion_song);
     if (hasWrapupEmbeds) {
       await mountWrapupEmbeds(bodySection);
+    }
+    if (hasYearEndEmbeds) {
+      await mountYearEndEmbeds(bodySection);
     }
     mountSpinEmbeds(bodySection);
     enhancePlayableSongLinks(bodySection, { isStudy, article });

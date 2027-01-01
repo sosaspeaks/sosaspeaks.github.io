@@ -28,7 +28,7 @@
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261231b">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20261231c">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20261231d">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -556,8 +556,11 @@
                                 <button type="button" class="ribbon-btn" id="openAnnotationModalBtn" title="Insert Genius-Style Line Annotation (with optional image)">
                                     <i class="bx bx-comment-detail"></i><span>Annotate</span>
                                 </button>
-                                <button type="button" class="ribbon-btn" id="openMusicEmbedModalBtn" title="Embed Playable Song Link (Miniplayer) or Referenced Spin Card">
+                                <button type="button" class="ribbon-btn" id="openMusicEmbedModalBtn" title="Embed Playable Song Link (Miniplayer) or Referenced Spin Modal">
                                     <i class="bx bx-music"></i><span>Music / Spin</span>
+                                </button>
+                                <button type="button" class="ribbon-btn" id="openYearEndModalBtn" title="Configure Annual Year-End Wrap-Up Awards (Top 3 Ranked)">
+                                    <i class="bx bx-trophy"></i><span>Year-End</span>
                                 </button>
                                 <div class="ribbon-dropdown" data-ribbon-dropdown="insert">
                                     <button type="button" class="ribbon-btn ribbon-drop-trigger" aria-expanded="false" title="Insert Special Blocks">
@@ -582,7 +585,11 @@
                                         </button>
                                         <button type="button" class="ribbon-menu-item" data-snippet="music-embed">
                                             <span class="ribbon-badge is-media"><i class="bx bx-music"></i></span>
-                                            <span class="ribbon-item-copy"><strong>Playable Song / Spin Card</strong><small>Miniplayer song link or [[spin:...]] card</small></span>
+                                            <span class="ribbon-item-copy"><strong>Playable Song / Spin Modal</strong><small>Miniplayer song link or [[spin:...]] modal</small></span>
+                                        </button>
+                                        <button type="button" class="ribbon-menu-item" data-snippet="yearend-builder">
+                                            <span class="ribbon-badge is-quote"><i class="bx bx-trophy"></i></span>
+                                            <span class="ribbon-item-copy"><strong>Year-End Wrap-Up Builder</strong><small>Top-3 ranked annual awards &amp; summary</small></span>
                                         </button>
                                         <button type="button" class="ribbon-menu-item" data-snippet="video-embed">
                                             <span class="ribbon-badge is-media"><i class="bx bx-film"></i></span>
@@ -1278,13 +1285,122 @@
         </div>
     </div>
 
+    <!-- Annual Year-End Wrap-Up Builder Modal -->
+    <div id="yearendBuilderModal" class="studio-modal-backdrop" style="display: none;">
+        <div class="w7-window w7-auth-window studio-ye-modal">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <i class="bx bx-trophy studio-music-title-ico" aria-hidden="true"></i>
+                    <span id="yeModalTitleText">Year-End Wrap-Up Builder — 2026</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeYearEndBtn" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="window-body studio-ye-modal-body">
+                <div class="studio-ye-layout">
+                    <!-- Left Rail: Year, Status, Grouped 3-Act Slate -->
+                    <aside class="studio-ye-rail">
+                        <div class="studio-ye-rail-controls">
+                            <select id="yeYearSelect" class="studio-input studio-ye-year-select" aria-label="Wrap-Up Year">
+                                <option value="2026" selected>2026</option>
+                                <option value="2025">2025</option>
+                                <option value="2024">2024</option>
+                                <option value="2023">2023</option>
+                            </select>
+                            <select id="yeStatusSelect" class="studio-input studio-ye-status-select" aria-label="Wrap-Up Visibility">
+                                <option value="draft">Draft</option>
+                                <option value="published">Published</option>
+                            </select>
+                        </div>
+                        <div id="yeQuickStatsPill" class="studio-ye-stats-pill">Loading year logs...</div>
+                        <div id="yeCategoryRailList" class="studio-ye-cat-list"></div>
+                        <button type="button" id="yeAddCustomCatBtn" class="studio-ye-add-cat-btn">
+                            <i class="bx bx-plus"></i> Add Custom Award
+                        </button>
+                    </aside>
+
+                    <!-- Right Pane: Active Category Top-3 Editor -->
+                    <section class="studio-ye-editor" id="yeEditorPane">
+                        <div class="studio-ye-cat-head">
+                            <div class="studio-ye-cat-titles">
+                                <input type="text" id="yeCatLabelInput" class="studio-input studio-ye-label-input" placeholder="Award Title">
+                                <input type="text" id="yeCatMeaningInput" class="studio-input studio-ye-meaning-input" placeholder="Short description of what this award celebrates...">
+                            </div>
+                            <div class="studio-ye-cat-actions">
+                                <button type="button" id="yeAutoSuggestBtn" class="aero-command-btn" title="Auto-fill Top 3 suggestions from your SosaSpins logs">
+                                    <i class="bx bxs-magic-wand"></i> Auto-Suggest
+                                </button>
+                                <button type="button" id="yeDuplicateToAct3Btn" class="aero-command-btn" title="Duplicate this category to Act III (e.g. keep both 2026 Releases &amp; Archival versions)">
+                                    <i class="bx bx-copy-alt"></i> Copy to Act III
+                                </button>
+                                <button type="button" id="yeDeleteCatBtn" class="aero-command-btn is-danger" title="Delete custom/duplicated category" style="display:none;">
+                                    <i class="bx bx-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="studio-ye-scope-bar">
+                            <label class="studio-ye-scope-field">
+                                <span>Act:</span>
+                                <select id="yeCatActSelect" class="studio-input studio-ye-mini-select">
+                                    <option value="act1">Act I — Released in Year</option>
+                                    <option value="act2">Act II — Artists</option>
+                                    <option value="act3">Act III — In Listening (All Logs)</option>
+                                </select>
+                            </label>
+                            <label class="studio-ye-scope-field">
+                                <span>Type:</span>
+                                <select id="yeCatKindSelect" class="studio-input studio-ye-mini-select">
+                                    <option value="album">Album / Project</option>
+                                    <option value="artist">Artist</option>
+                                    <option value="track">Song / Track</option>
+                                    <option value="mixed">Album or Track</option>
+                                </select>
+                            </label>
+                            <label class="studio-ye-scope-check" for="yeCatReleaseOnlyCheck">
+                                <input type="checkbox" id="yeCatReleaseOnlyCheck">
+                                <span id="yeCatReleaseOnlyLabel">2026 Releases Only</span>
+                            </label>
+                        </div>
+
+                        <!-- Top 3 Ranked Slots -->
+                        <div id="yeSlotsContainer" class="studio-ye-slots"></div>
+
+                        <!-- Honorable Mentions -->
+                        <div class="studio-ye-hm-wrap">
+                            <label class="meta-label" for="yeCatHmInput">Honorable Mentions (comma-separated, optional)</label>
+                            <input type="text" id="yeCatHmInput" class="studio-input" placeholder="e.g. SISTERHOOD (lostrushi), Dreamcast Summer Songs">
+                        </div>
+                    </section>
+                </div>
+
+                <div class="studio-ye-footer">
+                    <span id="yeSaveHintText" class="studio-music-tip">Saves to yearly_wrapups · Embeds cleanly into any article draft</span>
+                    <div class="studio-ye-footer-actions">
+                        <button type="button" id="yeSaveBtn" class="aero-command-btn">
+                            <i class="bx bx-save"></i> Save Wrap-Up
+                        </button>
+                        <button type="button" id="yeInsertSingleBtn" class="aero-command-btn">
+                            <i class="bx bx-code-alt"></i> Insert This Award
+                        </button>
+                        <button type="button" id="yeScaffoldArticleBtn" class="aero-command-btn is-primary">
+                            <i class="bx bxs-file-plus"></i> Scaffold Year-End Article
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
+    <script src="assets/js/yearend-wrapups-core.js?v=20261231b"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/studio.js?v=20261231g"></script>
+    <script src="assets/js/studio.js?v=20261231h"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
