@@ -4132,6 +4132,12 @@ body.dark-mode .studio-ye-selected-bar {
   border-radius: 6px;
 }
 
+.studio-ye-sel-art.is-video {
+  width: 64px;
+  height: 36px;
+  border-radius: 4px;
+}
+
 .studio-ye-sel-copy {
   display: flex;
   flex-direction: column;

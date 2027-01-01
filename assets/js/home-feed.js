@@ -19,18 +19,20 @@
       if (!parsed || !Array.isArray(parsed.articles) || parsed.articles.length === 0) return null;
       return {
         articles: parsed.articles,
-        covers: Array.isArray(parsed.covers) ? parsed.covers : []
+        covers: Array.isArray(parsed.covers) ? parsed.covers : [],
+        yearEndCovers: Array.isArray(parsed.yearEndCovers) ? parsed.yearEndCovers : []
       };
     } catch (_) {
       return null;
     }
   }
 
-  function writeCachedFeed(articles, coverMap) {
+  function writeCachedFeed(articles, coverMap, yearEndCoverMap) {
     try {
       const payload = {
         articles,
-        covers: Array.from(coverMap.entries())
+        covers: Array.from(coverMap.entries()),
+        yearEndCovers: yearEndCoverMap ? Array.from(yearEndCoverMap.entries()) : []
       };
       localStorage.setItem(HOME_FEED_CACHE_KEY, JSON.stringify(payload));
     } catch (_) {}
@@ -275,9 +277,66 @@
     return coverMap;
   }
 
-  function renderPostCard(article, studyCoverMap = new Map(), idx = 0) {
+  function detectYearEndArticleYear(article) {
+    if (!article) return null;
+    const slug = String(article.slug || "");
+    const title = stripHtml(article.title || "");
+    const cats = Array.isArray(article.categories) ? article.categories.map(normalizeCategoryToken) : [];
+    const isYE =
+      /yearend|year-end/i.test(slug) ||
+      /year[- ]end/i.test(title) ||
+      cats.some((c) => c === "year-end" || c === "yearend" || c === "year-end-wrap-up");
+    if (!isYE) return null;
+    const yrMatch = /(20\d{2})/.exec(slug) || /(20\d{2})/.exec(title) || /(20\d{2})/.exec(String(article.published_at || article.created_at || ""));
+    return yrMatch ? parseInt(yrMatch[1], 10) : new Date().getFullYear();
+  }
+
+  async function resolveYearEndCoversMap(articles) {
+    const map = new Map();
+    const wantedYears = Array.from(new Set(
+      (articles || [])
+        .filter((a) => a && !a.hero_image_url)
+        .map(detectYearEndArticleYear)
+        .filter(Boolean)
+    ));
+    if (!wantedYears.length) return map;
+
+    try {
+      const { data } = await sb
+        .from("spins")
+        .select("cover_url, year, log_date")
+        .not("cover_url", "is", null)
+        .order("id", { ascending: false })
+        .limit(240);
+      const rows = Array.isArray(data) ? data : [];
+      wantedYears.forEach((yr) => {
+        const yy = String(yr).slice(-2);
+        const yearRows = rows.filter((r) => {
+          const ld = String(r.log_date || "");
+          return ld.includes(String(yr)) || new RegExp(`[/-]${yy}$`).test(ld) || Number(r.year) === yr;
+        });
+        const source = yearRows.length >= 6 ? yearRows : rows;
+        const unique = [];
+        const seen = new Set();
+        for (const r of source) {
+          const u = normalizeLegacyStorageUrl(r.cover_url || "");
+          if (!u || seen.has(u)) continue;
+          seen.add(u);
+          unique.push(u);
+          if (unique.length >= 15) break;
+        }
+        if (unique.length) map.set(String(yr), unique);
+      });
+    } catch (err) {
+      console.warn("Could not resolve Year-End post-box covers:", err);
+    }
+    return map;
+  }
+
+  function renderPostCard(article, studyCoverMap = new Map(), idx = 0, yearEndCoverMap = new Map()) {
     const imgLoading = idx < 3 ? "eager" : "lazy";
     const isStudy = article.post_type === "sosa-study";
+    const yearEndYr = !isStudy && !article.hero_image_url ? detectYearEndArticleYear(article) : null;
     const categories = Array.isArray(article.categories) && article.categories.length > 0
       ? article.categories
       : ["Essay"];
@@ -309,6 +368,14 @@
 
     const articleUrl = `/article?slug=${encodeURIComponent(article.slug)}`;
 
+    const yeCovers = yearEndYr ? (yearEndCoverMap.get(String(yearEndYr)) || []) : [];
+    const yeWallImgs = yearEndYr
+      ? Array.from({ length: 15 }, (_, i) => {
+          const u = yeCovers.length ? yeCovers[i % yeCovers.length] : "assets/images/spins/placeholder.png";
+          return `<img src="${sanitizeUrl(u) || "assets/images/spins/placeholder.png"}" alt="" loading="${imgLoading}" decoding="async">`;
+        }).join("")
+      : "";
+
     const mediaBlockHtml = isStudy
       ? `
         <a href="${articleUrl}" class="img-wrapper is-study-cover-wrapper" aria-label="${escapeHtml(studyMeta.album || article.title || "Album review")}">
@@ -325,11 +392,26 @@
           </div>
         </a>
       `
-      : `
-        <div class="img-wrapper">
-          <img src="${heroSrc}" alt="" class="post-img" loading="${imgLoading}">
-        </div>
-      `;
+      : yearEndYr
+        ? `
+          <a href="${articleUrl}" class="img-wrapper is-yearend-cover-wrapper" aria-label="${escapeHtml(stripHtml(article.title || `${yearEndYr} Year-End Wrap-Up`))}">
+            <div class="ye-postbox-stage">
+              <div class="ye-postbox-wall" aria-hidden="true">${yeWallImgs}</div>
+              <div class="ye-postbox-veil" aria-hidden="true"></div>
+              <div class="ye-postbox-year-bg" aria-hidden="true">${escapeHtml(yearEndYr)}</div>
+              <div class="ye-postbox-plaque">
+                <div class="ye-postbox-plaque-k">★ SosaSpins Annual Edition</div>
+                <div class="ye-postbox-plaque-t">${escapeHtml(yearEndYr)} <em>Wrap-Up</em></div>
+                <div class="ye-postbox-plaque-s">3 ACTS &middot; ANNUAL AWARDS</div>
+              </div>
+            </div>
+          </a>
+        `
+        : `
+          <div class="img-wrapper">
+            <img src="${heroSrc}" alt="" class="post-img" loading="${imgLoading}">
+          </div>
+        `;
 
     let titleHtml = "";
     if (isStudy && (studyMeta.artist || studyMeta.album)) {
@@ -455,7 +537,7 @@
     });
   }
 
-  function renderFeedPayload(articles, coverMap) {
+  function renderFeedPayload(articles, coverMap, yearEndCoverMap = new Map()) {
     renderDynamicFilterTabs(articles);
     if (articles.length === 0) {
       postGrid.innerHTML = `
@@ -465,7 +547,7 @@
       `;
       return;
     }
-    postGrid.innerHTML = articles.map((article, idx) => renderPostCard(article, coverMap, idx)).join("");
+    postGrid.innerHTML = articles.map((article, idx) => renderPostCard(article, coverMap, idx, yearEndCoverMap)).join("");
     applyCurrentCategoryFilter();
   }
 
@@ -473,8 +555,13 @@
   const cached = readCachedFeed();
   if (cached) {
     const cachedCoverMap = new Map(cached.covers);
-    renderFeedPayload(cached.articles, cachedCoverMap);
-    renderedSignature = JSON.stringify({ articles: cached.articles, covers: cached.covers });
+    const cachedYearEndMap = new Map(cached.yearEndCovers || []);
+    renderFeedPayload(cached.articles, cachedCoverMap, cachedYearEndMap);
+    renderedSignature = JSON.stringify({
+      articles: cached.articles,
+      covers: cached.covers,
+      yearEndCovers: cached.yearEndCovers || []
+    });
   }
 
   async function refreshFromSupabase() {
@@ -492,17 +579,21 @@
       if (error) throw error;
       if (!Array.isArray(data)) return;
 
-      const studyCoverMap = await resolveStudyCoversMap(data);
+      const [studyCoverMap, yearEndCoverMap] = await Promise.all([
+        resolveStudyCoversMap(data),
+        resolveYearEndCoversMap(data)
+      ]);
       const nextSignature = JSON.stringify({
         articles: data,
-        covers: Array.from(studyCoverMap.entries())
+        covers: Array.from(studyCoverMap.entries()),
+        yearEndCovers: Array.from(yearEndCoverMap.entries())
       });
 
       if (nextSignature !== renderedSignature) {
-        renderFeedPayload(data, studyCoverMap);
+        renderFeedPayload(data, studyCoverMap, yearEndCoverMap);
         renderedSignature = nextSignature;
       }
-      writeCachedFeed(data, studyCoverMap);
+      writeCachedFeed(data, studyCoverMap, yearEndCoverMap);
     } catch (err) {
       console.warn("Failed to hydrate articles from Supabase; retaining fallback cards.", err);
     }

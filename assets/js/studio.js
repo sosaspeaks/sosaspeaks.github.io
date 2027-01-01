@@ -256,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231e";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231f";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1415,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231g" : "assets/css/style.css?v=20261231e";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231h" : "assets/css/style.css?v=20261231f";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -4913,28 +4913,39 @@ document.addEventListener("DOMContentLoaded", async () => {
         }));
     }
 
-    if (cat.kind === "track") {
+    if (cat.kind === "track" || cat.kind === "video") {
       const tracks = YearEnd.extractYearTrackPool(studioSpinsRawList || [], yr, { releaseYearOnly: !!cat.releaseYearOnly });
-      return tracks
+      const filtered = tracks
         .filter((t) => !q || t.trackTitle.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || (t.album || "").toLowerCase().includes(q))
-        .slice(0, 20)
-        .map((t) => ({
-          kind: "track",
+        .sort((a, b) => {
+          if (cat.kind === "video") {
+            return Number(!!YearEnd.extractYouTubeId(b.trackUrl)) - Number(!!YearEnd.extractYouTubeId(a.trackUrl));
+          }
+          return 0;
+        })
+        .slice(0, 20);
+      return filtered.map((t) => {
+        const ytThumb = cat.kind === "video" ? YearEnd.getYouTubeThumbUrl(t.trackUrl) : "";
+        return {
+          kind: cat.kind,
           label: t.trackTitle,
-          sub: `${t.artist}${t.album ? ` · ${t.album}` : ""}${t.year ? ` (${t.year})` : ""}${t.trackUrl ? " · ♪" : ""}`,
-          cover: t.coverUrl,
+          sub: `${t.artist}${t.album ? ` · ${t.album}` : ""}${t.year ? ` (${t.year})` : ""}${t.trackUrl ? (cat.kind === "video" && ytThumb ? " · YT" : " · ♪") : ""}`,
+          cover: ytThumb || t.coverUrl,
           payload: {
             spinId: t.spinId,
             artist: t.artist,
             title: t.album || "",
             trackTitle: t.trackTitle,
             trackUrl: t.trackUrl || "",
+            videoUrl: cat.kind === "video" ? (t.trackUrl || "") : "",
+            director: "",
             year: t.year || null,
-            coverUrl: t.coverUrl || "",
+            coverUrl: ytThumb || t.coverUrl || "",
             rating: t.trackRating ?? t.albumRating ?? null,
             roleTag: t.isOpener ? "Opener" : t.isCloser ? "Closer" : ""
           }
-        }));
+        };
+      });
     }
 
     // Album or Mixed
@@ -5030,25 +5041,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
 
     const isArtist = cat.kind === "artist";
+    const isVideo = cat.kind === "video";
     const isTrackOrMixed = cat.kind === "track" || cat.kind === "mixed";
 
     yeSlotsContainer.innerHTML = rankLabels.map((meta, idx) => {
       const p = (cat.placements && cat.placements[idx]) || { rank: meta.rank };
-      const hasPick = !!(p.title || p.artist || p.trackTitle);
-      const cover = p.coverUrl ? normalizeAssetPath(p.coverUrl) : "assets/images/spins/placeholder.png";
+      const hasPick = !!(p.title || p.artist || p.trackTitle || p.videoUrl);
+      const ytThumb = isVideo && window.SosaYearEndWrapups ? window.SosaYearEndWrapups.getYouTubeThumbUrl(p.videoUrl || p.trackUrl) : "";
+      const cover = p.coverUrl ? normalizeAssetPath(p.coverUrl) : (ytThumb || "assets/images/spins/placeholder.png");
       const displayMain = isArtist
         ? (p.artist || p.title || "")
         : (p.trackTitle || p.title || "");
       const displaySub = isArtist
         ? [p.spinCount != null ? `${p.spinCount} spins` : "", p.avgRating != null ? `Avg ${Number(p.avgRating).toFixed(1)}★` : ""].filter(Boolean).join(" · ")
-        : [p.artist, p.trackTitle && p.title ? p.title : p.year, p.rating != null ? `★ ${Number(p.rating).toFixed(1)}` : ""].filter(Boolean).join(" · ");
+        : isVideo
+          ? [p.artist, p.director ? `Dir. ${p.director}` : "", p.year || yr].filter(Boolean).join(" · ")
+          : [p.artist, p.trackTitle && p.title ? p.title : p.year, p.rating != null ? `★ ${Number(p.rating).toFixed(1)}` : ""].filter(Boolean).join(" · ");
 
       return `
         <div class="studio-ye-slot-card ${meta.cls}" data-slot-idx="${idx}">
           <div class="studio-ye-slot-top">
             <span class="studio-ye-rank-pill ${meta.cls}">${meta.tag}</span>
             <div class="studio-ye-picker-wrap">
-              <input type="search" class="studio-input studio-ye-picker-input" data-slot-search="${idx}" placeholder="${isArtist ? `Search ${yr} artists...` : isTrackOrMixed ? `Search ${cat.releaseYearOnly ? yr : "all"} tracks or type manually below...` : `Search ${cat.releaseYearOnly ? `${yr} releases` : `all ${yr} spins`}...`}" autocomplete="off">
+              <input type="search" class="studio-input studio-ye-picker-input" data-slot-search="${idx}" placeholder="${isArtist ? `Search ${yr} artists...` : isVideo ? `Search ${yr} logged tracks w/ YouTube or paste URL below...` : isTrackOrMixed ? `Search ${cat.releaseYearOnly ? yr : "all"} tracks or type manually below...` : `Search ${cat.releaseYearOnly ? `${yr} releases` : `all ${yr} spins`}...`}" autocomplete="off">
               <div class="studio-ye-picker-results" data-slot-results="${idx}" style="display:none;"></div>
             </div>
             <div class="studio-ye-slot-btns">
@@ -5060,7 +5075,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
           ${hasPick ? `
             <div class="studio-ye-selected-bar">
-              <img src="${escapeHtml(cover)}" alt="" class="studio-ye-sel-art${isArtist ? " is-portrait" : ""}">
+              <img src="${escapeHtml(cover)}" alt="" class="studio-ye-sel-art${isArtist ? " is-portrait" : isVideo ? " is-video" : ""}">
               <div class="studio-ye-sel-copy">
                 <strong>${escapeHtml(displayMain)}</strong>
                 <span>${escapeHtml(displaySub || "Custom / Manual entry")}</span>
@@ -5069,7 +5084,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           ` : ""}
 
           <div class="studio-ye-slot-fields">
-            ${isTrackOrMixed ? `
+            ${isVideo ? `
+              <input type="text" class="studio-input" data-slot-field="${idx}:trackTitle" value="${escapeHtml(p.trackTitle || p.title || "")}" placeholder="Music video / track title">
+              <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist">
+              <input type="url" class="studio-input is-span2" data-slot-field="${idx}:videoUrl" value="${escapeHtml(p.videoUrl || p.trackUrl || "")}" placeholder="YouTube URL (auto-pulls 16:9 thumbnail + plays inline & in Miniplayer)">
+              <input type="text" class="studio-input" data-slot-field="${idx}:director" value="${escapeHtml(p.director || "")}" placeholder="Director (optional)">
+              <input type="url" class="studio-input" data-slot-field="${idx}:coverUrl" value="${escapeHtml(p.coverUrl || "")}" placeholder="Custom thumbnail URL (optional)">
+            ` : isTrackOrMixed ? `
               <input type="text" class="studio-input" data-slot-field="${idx}:trackTitle" value="${escapeHtml(p.trackTitle || "")}" placeholder="Track title (manual or picked)">
               <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist">
               <input type="url" class="studio-input is-span2" data-slot-field="${idx}:trackUrl" value="${escapeHtml(p.trackUrl || "")}" placeholder="Stream URL (YouTube / SoundCloud / Bandcamp for Miniplayer)">
@@ -5147,6 +5168,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         cat.placements[idx][field] = el.value.trim();
         if (field === "artist" && cat.kind === "artist") {
           cat.placements[idx].title = el.value.trim();
+        }
+        if (field === "videoUrl" && cat.kind === "video") {
+          cat.placements[idx].trackUrl = el.value.trim();
+          const autoThumb = window.SosaYearEndWrapups ? window.SosaYearEndWrapups.getYouTubeThumbUrl(el.value.trim()) : "";
+          const curCover = cat.placements[idx].coverUrl || "";
+          if (autoThumb && (!curCover || /^https:\/\/i\.ytimg\.com\/vi\//i.test(curCover))) {
+            cat.placements[idx].coverUrl = autoThumb;
+          }
         }
         renderYearEndCategoryRail();
         updatePreview();

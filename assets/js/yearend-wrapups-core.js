@@ -128,6 +128,19 @@
         honorableMentions: []
       },
       {
+        key: "best_music_video",
+        act: "act1",
+        kind: "video",
+        releaseYearOnly: true,
+        label: "Best Music Video",
+        meaning: `Standout visual direction, editing, or world-building in a ${yr} music video`,
+        icon: "bxs-movie-play",
+        tone: "rose",
+        enabled: true,
+        placements: [],
+        honorableMentions: []
+      },
+      {
         key: "best_opener_closer",
         act: "act1",
         kind: "track",
@@ -676,6 +689,18 @@
       return mvps.slice(0, 3).map((a, idx) => artistToPlacement(a, idx + 1));
     }
 
+    if (category.kind === "video") {
+      const pool = extractYearTrackPool(allSpins, yr, { releaseYearOnly: !!category.releaseYearOnly })
+        .filter((t) => extractYouTubeId(t.trackUrl));
+      return pool.slice(0, 3).map((t, idx) =>
+        trackToPlacement(t, idx + 1, {
+          videoUrl: t.trackUrl || "",
+          director: "",
+          coverUrl: getYouTubeThumbUrl(t.trackUrl) || t.coverUrl || ""
+        })
+      );
+    }
+
     if (category.kind === "track") {
       const pool = extractYearTrackPool(allSpins, yr, { releaseYearOnly: !!category.releaseYearOnly });
       let candidates = pool;
@@ -771,7 +796,7 @@
       categories = raw.categories.map((c, idx) => ({
         key: String(c.key || `custom_${idx + 1}`).trim(),
         act: ACT_ORDER.includes(c.act) ? c.act : "act1",
-        kind: ["album", "artist", "track", "mixed"].includes(c.kind) ? c.kind : "album",
+        kind: ["album", "artist", "track", "mixed", "video"].includes(c.kind) ? c.kind : "album",
         releaseYearOnly: Boolean(c.releaseYearOnly),
         archivalOnly: Boolean(c.archivalOnly),
         allowRoleTag: Boolean(c.allowRoleTag),
@@ -789,6 +814,8 @@
               title: String(p.title || "").trim(),
               trackTitle: String(p.trackTitle || "").trim(),
               trackUrl: String(p.trackUrl || "").trim(),
+              videoUrl: String(p.videoUrl || p.trackUrl || "").trim(),
+              director: String(p.director || "").trim(),
               year: p.year || null,
               coverUrl: String(p.coverUrl || "").trim(),
               rating: p.rating !== null && p.rating !== undefined && p.rating !== "" ? Number(p.rating) : null,
@@ -863,6 +890,36 @@
     return lines.join("\n").trim() + "\n";
   }
 
+  function extractYouTubeId(rawUrl) {
+    const clean = String(rawUrl || "").trim();
+    if (!clean) return "";
+    try {
+      const u = new URL(clean);
+      const host = u.hostname.toLowerCase().replace(/^www\./, "");
+      if (host === "youtu.be") {
+        const seg = u.pathname.replace(/^\/+/, "").split("/")[0];
+        return /^[a-zA-Z0-9_-]{11}$/.test(seg) ? seg : "";
+      }
+      if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com") {
+        const v = u.searchParams.get("v");
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = /^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/.exec(u.pathname);
+        if (m) return m[1];
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function getYouTubeThumbUrl(rawUrl) {
+    const id = extractYouTubeId(rawUrl);
+    return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "";
+  }
+
+  function getYouTubeEmbedUrl(rawUrl) {
+    const id = extractYouTubeId(rawUrl);
+    return id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0` : "";
+  }
+
   function renderStarsGlyphs(rating) {
     const val = Number(rating);
     if (!Number.isFinite(val)) return "";
@@ -874,6 +931,40 @@
       else out += `<i class="bx bx-star" aria-hidden="true"></i>`;
     }
     return `<span class="ye-stars" aria-hidden="true">${out}</span>`;
+  }
+
+  function renderMarginTocHtml(wrapup, { esc = defaultEsc } = {}) {
+    const norm = normalizeWrapupRecord(wrapup, wrapup && wrapup.year);
+    const yr = norm.year;
+    const enabled = norm.categories.filter((c) => c.enabled !== false);
+    if (!enabled.length) return "";
+
+    const groupsHtml = ACT_ORDER.map((actId) => {
+      const cats = enabled.filter((c) => c.act === actId);
+      if (!cats.length) return "";
+      const meta = getActMeta(actId, yr);
+      const links = cats
+        .map((c) => {
+          const targetId = `ye-award-${yr}-${c.key}`;
+          const isGold = c.tone === "gold" || c.key === "album_of_the_year";
+          return `<a href="#${esc(targetId)}" class="ye-toc-link${isGold ? " is-gold" : ""}" data-ye-toc-target="${esc(targetId)}"><span class="ye-toc-dot" aria-hidden="true"></span><span>${esc(c.label)}</span></a>`;
+        })
+        .join("");
+      return `
+        <div class="ye-toc-group">
+          <div class="ye-toc-act">${esc(meta.shortTag)}</div>
+          ${links}
+        </div>
+      `;
+    }).filter(Boolean).join("");
+
+    if (!groupsHtml) return "";
+    return `
+      <aside class="ye-margin-toc" id="yeMarginToc" aria-label="${esc(yr)} Year-End Awards Contents">
+        <div class="ye-toc-kicker">On This Page</div>
+        ${groupsHtml}
+      </aside>
+    `;
   }
 
   function renderSummaryBannerHtml(wrapup, stats, { esc = defaultEsc } = {}) {
@@ -896,68 +987,206 @@
       norm.stats_override || {}
     );
 
-    const enabled = norm.categories.filter((c) => c.enabled !== false && (c.placements && c.placements.length > 0));
-    const jumpActs = ACT_ORDER.map((actId) => {
+    const enabled = norm.categories.filter((c) => c.enabled !== false);
+    const mobileGroups = ACT_ORDER.map((actId) => {
       const cats = enabled.filter((c) => c.act === actId);
       if (!cats.length) return "";
       const meta = getActMeta(actId, yr);
-      const chips = cats
+      const links = cats
         .map((c) => {
           const isGold = c.tone === "gold" || c.key === "album_of_the_year";
-          return `<a href="#ye-award-${esc(yr)}-${esc(c.key)}" class="ye-jump-chip${isGold ? " is-gold" : ""}"><i class="bx ${esc(c.icon || "bxs-award")}" aria-hidden="true"></i> ${esc(c.label)}</a>`;
+          return `<a href="#ye-award-${esc(yr)}-${esc(c.key)}" class="ye-mobile-toc-link${isGold ? " is-gold" : ""}">${esc(c.label)}</a>`;
         })
         .join("");
       return `
-        <div class="ye-jump-line">
-          <span class="ye-act-tag">${esc(meta.shortTag)}</span>
-          <div class="ye-jump-chips-wrap">${chips}</div>
+        <div class="ye-mobile-toc-group">
+          <div class="ye-mobile-toc-act">${esc(meta.label)}</div>
+          <div class="ye-mobile-toc-links">${links}</div>
         </div>
       `;
     }).filter(Boolean).join("");
 
     return `
-      <section class="ye-summary-banner" aria-label="${esc(yr)} Year-End Listening Summary">
-        <div class="ye-sum-head">
-          <div>
-            <div class="ye-sum-kicker">SosaSpins Annual Wrap-Up · Auto-Computed</div>
-            <div class="ye-sum-title">${esc(yr)} in Listening — By the Numbers</div>
-          </div>
-          <span class="ye-year-pill">JAN – DEC ${esc(yr)}</span>
-        </div>
-        <div class="ye-stats-grid">
-          <div class="ye-stat is-split">
-            <div class="ye-stat-num is-green">${esc(st.totalSpins)}</div>
-            <div class="ye-stat-lbl">Total Spins Logged</div>
+      <section class="ye-summary-s1" aria-label="${esc(yr)} Year-End Listening Summary">
+        <div class="ye-s1-ribbon">
+          <div class="ye-s1-cell is-split">
+            <div class="ye-s1-top-row">
+              <span class="ye-s1-num is-green">${esc(st.totalSpins)}</span>
+              <span class="ye-s1-inline-lbl">Spins Logged</span>
+            </div>
             <div class="ye-split-bar" aria-hidden="true">
               <span class="ye-split-new" style="width:${esc(st.releasesPct)}%;"></span>
               <span class="ye-split-arch" style="width:${esc(st.archivalPct)}%;"></span>
             </div>
-            <div class="ye-split-legend">${esc(st.releasesCount)} from '${esc(yy)} · ${esc(st.archivalCount)} Backlog</div>
+            <div class="ye-split-legend">${esc(st.releasesCount)} from '${esc(yy)} (${esc(st.releasesPct)}%) · ${esc(st.archivalCount)} Backlog</div>
           </div>
-          <div class="ye-stat">
-            <div class="ye-stat-num">${esc(st.uniqueArtists)}</div>
-            <div class="ye-stat-lbl">Unique Artists</div>
+          <div class="ye-s1-cell">
+            <div class="ye-s1-num">${esc(st.uniqueArtists)}</div>
+            <div class="ye-s1-lbl">Unique Artists</div>
           </div>
-          <div class="ye-stat">
-            <div class="ye-stat-num is-gold">${st.avgRating !== null ? `${esc(st.avgRating.toFixed(2))}★` : "—"}</div>
-            <div class="ye-stat-lbl">Avg Rating</div>
+          <div class="ye-s1-cell">
+            <div class="ye-s1-num is-gold">${st.avgRating !== null ? `${esc(st.avgRating.toFixed(2))}★` : "—"}</div>
+            <div class="ye-s1-lbl">Avg Rating</div>
           </div>
-          <div class="ye-stat">
-            <div class="ye-stat-num is-gold">${esc(st.fiveStarCount)}</div>
-            <div class="ye-stat-lbl">5.0★ Classics</div>
+          <div class="ye-s1-cell">
+            <div class="ye-s1-num is-gold">${esc(st.fiveStarCount)}</div>
+            <div class="ye-s1-lbl">5.0★ Classics</div>
           </div>
-          <div class="ye-stat">
-            <div class="ye-stat-num">${esc(st.totalHours)}h</div>
-            <div class="ye-stat-lbl">Logged Time</div>
+          <div class="ye-s1-cell">
+            <div class="ye-s1-num">${esc(st.totalHours)}h</div>
+            <div class="ye-s1-lbl">Logged Time</div>
           </div>
         </div>
-        ${jumpActs ? `<div class="ye-jump-groups">${jumpActs}</div>` : ""}
+        ${mobileGroups ? `
+          <details class="ye-mobile-toc">
+            <summary class="ye-mobile-toc-summary">
+              <span><i class="bx bx-list-ul" aria-hidden="true"></i> Jump to an Award (${esc(enabled.length)} Categories)</span>
+              <i class="bx bx-chevron-down ye-mobile-toc-caret" aria-hidden="true"></i>
+            </summary>
+            <div class="ye-mobile-toc-body">${mobileGroups}</div>
+          </details>
+        ` : ""}
       </section>
+    `;
+  }
+
+  function renderY1VideoCardHtml(category, { year, esc = defaultEsc, normAsset = (u) => u } = {}) {
+    const yr = Number(year) || new Date().getFullYear();
+    const yy = String(yr).slice(-2);
+    const tone = category.tone || "rose";
+    const anchorId = `ye-award-${yr}-${category.key}`;
+    const placements = (category.placements || []).filter((p) => p && (p.trackTitle || p.title || p.artist || p.videoUrl || p.trackUrl)).slice(0, 3);
+    const pillText = category.releaseYearOnly
+      ? `${yr} · TOP ${Math.max(1, placements.length)}`
+      : `ALL '${yy} LOGS · TOP ${Math.max(1, placements.length)}`;
+
+    if (!placements.length) {
+      return `
+        <aside id="${esc(anchorId)}" class="ye-award-card tone-${esc(tone)}" aria-label="${esc(category.label)}">
+          <div class="ye-award-head tone-${esc(tone)}">
+            <div>
+              <div class="ye-award-kicker"><i class="bx ${esc(category.icon || "bxs-movie-play")}" aria-hidden="true"></i> ${esc(category.label)}</div>
+              ${category.meaning ? `<div class="ye-award-meaning">${esc(category.meaning)}</div>` : ""}
+            </div>
+            <span class="ye-year-pill">${esc(pillText)}</span>
+          </div>
+          <div class="ye-award-empty">No music videos selected yet — open the Year-End Builder in Writing Studio to add your Top 3.</div>
+        </aside>
+      `;
+    }
+
+    const hydrateVid = (p) => {
+      const videoUrl = String(p.videoUrl || p.trackUrl || "").trim();
+      const embedUrl = getYouTubeEmbedUrl(videoUrl);
+      const ytThumb = getYouTubeThumbUrl(videoUrl);
+      const rawThumb = p.coverUrl || ytThumb || "assets/images/spins/placeholder.png";
+      const thumb = normAsset(rawThumb);
+      const title = p.trackTitle || p.title || "Untitled Video";
+      const artist = p.artist || "";
+      const director = p.director || "";
+      const relYear = p.year || yr;
+      return { title, artist, director, relYear, videoUrl, embedUrl, thumb, note: p.note || "" };
+    };
+
+    const first = hydrateVid(placements[0]);
+    const runners = placements.slice(1, 3).map(hydrateVid);
+
+    const runnersHtml = runners.length
+      ? `
+        <div class="ye-mv-runners${runners.length === 1 ? " is-single" : ""}">
+          ${runners.map((r, idx) => {
+            const medalNum = idx + 2;
+            const stageAttrs = r.embedUrl
+              ? ` data-ye-mv-inline="${esc(r.embedUrl)}" data-ye-mv-title="${esc(r.title)}"`
+              : (r.videoUrl ? ` data-ye-play-url="${esc(r.videoUrl)}" data-ye-play-track="${esc(r.title)}" data-ye-play-artist="${esc(r.artist)}" data-ye-play-album="${esc(r.director ? `Dir. ${r.director}` : String(r.relYear))}" data-ye-play-cover="${esc(r.thumb)}"` : "");
+            return `
+              <div class="ye-mv-runner-card">
+                <div class="ye-mv-runner-stage${stageAttrs ? " is-playable" : ""}"${stageAttrs}>
+                  <img src="${esc(r.thumb)}" alt="${esc(r.title)}" loading="lazy">
+                  ${stageAttrs ? `<button type="button" class="ye-mv-runner-orb" aria-label="Play ${esc(r.title)} inline"><i class="bx bx-play" aria-hidden="true"></i></button>` : ""}
+                </div>
+                <div class="ye-mv-runner-body">
+                  <div class="ye-mv-runner-meta">
+                    <div class="ye-mv-runner-top">
+                      <span class="ye-medal is-${medalNum}">#${medalNum}</span>
+                      ${r.director ? `<span class="ye-mv-dir-mini">Dir. ${esc(r.director)}</span>` : ""}
+                    </div>
+                    <div class="ye-mv-runner-title">${esc(r.title)}</div>
+                    <div class="ye-mv-runner-sub">${esc([r.artist, r.relYear].filter(Boolean).join(" · "))}</div>
+                    ${r.note ? `<div class="ye-runner-note">&ldquo;${esc(r.note)}&rdquo;</div>` : ""}
+                  </div>
+                  ${r.videoUrl ? `
+                    <button type="button" class="ye-mv-mini-btn"
+                      data-ye-play-url="${esc(r.videoUrl)}"
+                      data-ye-play-track="${esc(r.title)}"
+                      data-ye-play-artist="${esc(r.artist)}"
+                      data-ye-play-album="${esc(r.director ? `Dir. ${r.director}` : String(r.relYear))}"
+                      data-ye-play-cover="${esc(r.thumb)}"
+                      title="Open in floating Aero Miniplayer">
+                      <i class="bx bx-window-open" aria-hidden="true"></i> Miniplayer
+                    </button>
+                  ` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `
+      : "";
+
+    const hmList = (category.honorableMentions || [])
+      .map((h) => (typeof h === "string" ? h : (h.label || [h.title, h.artist ? `(${h.artist})` : ""].filter(Boolean).join(" "))))
+      .filter(Boolean);
+    const hmHtml = hmList.length
+      ? `<div class="ye-hm-bar"><span class="ye-hm-kicker">Honorable Mentions:</span><span class="ye-hm-items">${hmList.map(esc).join(" · ")}</span></div>`
+      : "";
+
+    const firstInlineAttrs = first.embedUrl
+      ? ` data-ye-mv-inline="${esc(first.embedUrl)}" data-ye-mv-title="${esc(first.title)}"`
+      : "";
+
+    return `
+      <aside id="${esc(anchorId)}" class="ye-award-card tone-${esc(tone)} is-video-award" aria-label="${esc(category.label)}">
+        <div class="ye-award-head tone-${esc(tone)}">
+          <div>
+            <div class="ye-award-kicker"><i class="bx ${esc(category.icon || "bxs-movie-play")}" aria-hidden="true"></i> ${esc(category.label)}</div>
+            ${category.meaning ? `<div class="ye-award-meaning">${esc(category.meaning)}</div>` : ""}
+          </div>
+          <span class="ye-year-pill">${esc(pillText)}</span>
+        </div>
+        <div class="ye-mv-cinema-wrap">
+          <div class="ye-mv-stage${first.embedUrl ? " is-playable" : ""}"${firstInlineAttrs}>
+            <img src="${esc(first.thumb)}" alt="${esc(first.title)}" class="ye-mv-poster" loading="lazy">
+            <div class="ye-mv-scrim" aria-hidden="true"></div>
+            ${first.embedUrl ? `<button type="button" class="ye-mv-big-play" aria-label="Play ${esc(first.title)} inline"><i class="bx bx-play" aria-hidden="true"></i></button>` : ""}
+            <div class="ye-mv-overlay-bot">
+              <div class="ye-mv-overlay-meta">
+                <div class="ye-mv-overlay-badges">
+                  <span class="ye-medal is-1">#1 WINNER</span>
+                  ${first.director ? `<span class="ye-mv-dir-pill">Dir. ${esc(first.director)}</span>` : ""}
+                </div>
+                <div class="ye-mv-overlay-title">${esc(first.title)}</div>
+                <div class="ye-mv-overlay-sub">${esc([first.artist, first.relYear].filter(Boolean).join(" · "))}</div>
+              </div>
+              <div class="ye-mv-overlay-actions">
+                ${first.embedUrl ? `<button type="button" class="ye-mv-btn-inline" data-ye-mv-inline="${esc(first.embedUrl)}" data-ye-mv-title="${esc(first.title)}"><i class="bx bx-play" aria-hidden="true"></i> Play Inline</button>` : ""}
+                ${first.videoUrl ? `<button type="button" class="ye-mv-btn-mini" data-ye-play-url="${esc(first.videoUrl)}" data-ye-play-track="${esc(first.title)}" data-ye-play-artist="${esc(first.artist)}" data-ye-play-album="${esc(first.director ? `Dir. ${first.director}` : String(first.relYear))}" data-ye-play-cover="${esc(first.thumb)}"><i class="bx bx-window-open" aria-hidden="true"></i> Miniplayer</button>` : ""}
+              </div>
+            </div>
+          </div>
+          ${first.note ? `<div class="ye-hero-note">&ldquo;${esc(first.note)}&rdquo;</div>` : ""}
+        </div>
+        ${runnersHtml}
+        ${hmHtml}
+      </aside>
     `;
   }
 
   function renderY1AwardCardHtml(category, { year, spinMap, artistMap, esc = defaultEsc, normAsset = (u) => u } = {}) {
     if (!category) return "";
+    if (category.kind === "video") {
+      return renderY1VideoCardHtml(category, { year, esc, normAsset });
+    }
     const yr = Number(year) || new Date().getFullYear();
     const yy = String(yr).slice(-2);
     const tone = category.tone || "emerald";
@@ -1079,7 +1308,7 @@
       first.shiftLabel ? `<span class="ye-chip is-delta">↺ ${esc(first.shiftLabel)}</span>` : "",
       isArtist && first.spinCount != null ? `<span class="ye-chip is-stat">${esc(first.spinCount)} Spin${first.spinCount === 1 ? "" : "s"} in '${esc(yy)}</span>` : "",
       isArtist && first.avgRating != null ? `<span class="ye-score">Avg ${esc(Number(first.avgRating).toFixed(1))}★</span>` : "",
-      !isArtist && first.rating !== null ? `${renderStarsGlyphs(first.rating)}<span class="ye-score">${esc(first.rating.toFixed(1))}</span>` : ""
+      !isArtist && first.rating !== null ? `${renderStarsGlyphs(first.rating)}<span class="ye-score is-badge">${esc(first.rating.toFixed(1))}</span>` : ""
     ].filter(Boolean).join("");
 
     const firstChipsHtml = [
@@ -1185,6 +1414,10 @@
     autoSuggestPlacements,
     parseYearEndShortcodes,
     scaffoldYearEndArticleHtml,
+    extractYouTubeId,
+    getYouTubeThumbUrl,
+    getYouTubeEmbedUrl,
+    renderMarginTocHtml,
     renderSummaryBannerHtml,
     renderY1AwardCardHtml
   });

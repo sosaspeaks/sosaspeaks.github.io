@@ -1117,7 +1117,100 @@
     });
   }
 
-  async function mountYearEndEmbeds(container) {
+  function renderYearEndA2Header(article, year, coverUrls) {
+    if (!headerSection || !article) return;
+    const yr = Number(year) || new Date().getFullYear();
+    const covers = Array.isArray(coverUrls) && coverUrls.length
+      ? coverUrls
+      : ["assets/images/spins/placeholder.png"];
+    const buildLane = (offset) => {
+      const seq = Array.from({ length: 12 }, (_, i) => {
+        const u = normalizeAssetPath(covers[(i + offset) % covers.length]);
+        return `<img src="${escapeHtml(u)}" alt="" loading="eager" decoding="async">`;
+      }).join("");
+      return `${seq}${seq}`;
+    };
+
+    const categories = Array.isArray(article.categories) && article.categories.length
+      ? article.categories
+      : ["SosaSpins", "Year-End"];
+    const categoriesHtml = categories.map((c) => `<span class="category">${escapeHtml(c)}</span>`).join("");
+    const dateStr = formatDisplayDate(article.published_at || article.created_at);
+    const readTimeHtml = article.read_time
+      ? `<span class="read-time"><i class='bx bx-time-five'></i> ${escapeHtml(article.read_time)}</span>`
+      : "";
+    const titleSubHtml = article.title_subtitle ? sanitizeInlineTitle(article.title_subtitle) : "";
+
+    headerSection.classList.add("is-yearend-a2-header");
+    headerSection.innerHTML = `
+      <div class="ye-a2-canopy">
+        <div class="ye-a2-lanes" aria-hidden="true">
+          <div class="ye-a2-lane is-left">${buildLane(0)}</div>
+          <div class="ye-a2-lane is-right">${buildLane(4)}</div>
+          <div class="ye-a2-lane is-left-slow">${buildLane(8)}</div>
+        </div>
+        <div class="ye-a2-veil" aria-hidden="true"></div>
+        <div class="ye-a2-year-bg" aria-hidden="true">${escapeHtml(yr)}</div>
+        <div class="ye-a2-plaque-wrap post-container">
+          <a href="/" class="back-home ye-a2-back">Back To Home</a>
+          <div class="ye-a2-plaque">
+            <div class="ye-a2-kicker"><i class="bx bxs-star" aria-hidden="true"></i> SosaSpins Annual Edition · Jan – Dec ${escapeHtml(yr)}</div>
+            <h1 class="ye-a2-title${titleSubHtml ? " has-title-subtitle" : ""}">
+              <span class="header-title-main">${sanitizeInlineTitle(article.title)}</span>
+              ${titleSubHtml ? `<span class="header-title-sub">${titleSubHtml}</span>` : ""}
+            </h1>
+            ${article.subtitle ? `<p class="ye-a2-sub">${sanitizeInlineRichText(article.subtitle)}</p>` : ""}
+            <div class="article-metadata-row ye-a2-meta">
+              ${buildAuthorsMarkup(article.authors)}
+              <div class="metadata-divider"></div>
+              <div class="metadata-details-column">
+                <div class="category-group">${categoriesHtml}</div>
+                <div class="ye-a2-meta-line">
+                  ${dateStr ? `<span>${escapeHtml(dateStr)}</span>` : ""}
+                  ${dateStr && readTimeHtml ? `<span aria-hidden="true">&middot;</span>` : ""}
+                  ${readTimeHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindYearEndMarginTocScrollspy(tocEl) {
+    if (!tocEl || typeof IntersectionObserver !== "function") return;
+    const links = Array.from(tocEl.querySelectorAll("[data-ye-toc-target]"));
+    if (!links.length) return;
+
+    const setActive = (id) => {
+      links.forEach((a) => {
+        a.classList.toggle("is-active", a.getAttribute("data-ye-toc-target") === id);
+      });
+    };
+
+    const targets = links
+      .map((a) => document.getElementById(a.getAttribute("data-ye-toc-target")))
+      .filter(Boolean);
+    if (!targets.length) return;
+    setActive(targets[0].id);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((en) => en.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length) {
+          setActive(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-18% 0px -65% 0px", threshold: 0.01 }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+  }
+
+  async function mountYearEndEmbeds(container, { article = null } = {}) {
     const YearEnd = window.SosaYearEndWrapups;
     if (!container || !YearEnd || !sb) return;
 
@@ -1201,6 +1294,7 @@
       return artistMapCache.get(yr);
     };
 
+    let primaryWrapup = null;
     slotDefs.forEach((slot) => {
       const host = container.querySelector(`#${slot.id}`);
       if (!host) return;
@@ -1209,6 +1303,7 @@
         host.innerHTML = `<div class="aw-missing">Year-End Wrap-Up data for ${escapeHtml(slot.year)} is not published yet.</div>`;
         return;
       }
+      if (!primaryWrapup) primaryWrapup = rec;
 
       if (slot.kind === "summary") {
         host.innerHTML = YearEnd.renderSummaryBannerHtml(rec, getStats(slot.year), { esc: escapeHtml });
@@ -1230,6 +1325,35 @@
       });
     });
 
+    // Upgrade article header to A2 Soft-Fade infinite-scrolling cover wall when no custom hero image is set
+    if (article && article.post_type !== "sosa-study" && !article.hero_image_url) {
+      const heroYear = primaryWrapup ? primaryWrapup.year : years[0];
+      const yearSpins = YearEnd.filterSpinsForYear(spinRows, heroYear);
+      const coverSource = yearSpins.filter((s) => s && s.cover_url);
+      const pool = coverSource.length >= 6 ? coverSource : spinRows.filter((s) => s && s.cover_url);
+      const uniqueCovers = [];
+      const seenCovers = new Set();
+      for (const s of pool) {
+        const u = normalizeAssetPath(s.cover_url);
+        if (!u || seenCovers.has(u)) continue;
+        seenCovers.add(u);
+        uniqueCovers.push(u);
+        if (uniqueCovers.length >= 16) break;
+      }
+      renderYearEndA2Header(article, heroYear, uniqueCovers);
+    }
+
+    // Mount TOC-2 sticky right-margin rail on desktop
+    const prevToc = document.getElementById("yeMarginToc");
+    if (prevToc) prevToc.remove();
+    if (primaryWrapup && typeof YearEnd.renderMarginTocHtml === "function") {
+      const tocHtml = YearEnd.renderMarginTocHtml(primaryWrapup, { esc: escapeHtml });
+      if (tocHtml) {
+        document.body.insertAdjacentHTML("beforeend", tocHtml);
+        bindYearEndMarginTocScrollspy(document.getElementById("yeMarginToc"));
+      }
+    }
+
     if (container.dataset.yearEndBound === "1") return;
     container.dataset.yearEndBound = "1";
 
@@ -1239,6 +1363,7 @@
         const url = (playBtn.getAttribute("data-ye-play-url") || "").trim();
         if (!url) return;
         e.preventDefault();
+        e.stopPropagation();
         playUrlInMiniPlayer(
           url,
           playBtn.getAttribute("data-ye-play-track") || "Track",
@@ -1247,6 +1372,21 @@
           playBtn.getAttribute("data-ye-play-cover") || "assets/images/spins/placeholder.png"
         );
         return;
+      }
+
+      const inlineVidTrigger = e.target.closest("[data-ye-mv-inline]");
+      if (inlineVidTrigger) {
+        const embedUrl = (inlineVidTrigger.getAttribute("data-ye-mv-inline") || "").trim();
+        if (/^https:\/\/www\.youtube-nocookie\.com\/embed\/[a-zA-Z0-9_-]{11}/i.test(embedUrl)) {
+          const stage = inlineVidTrigger.closest(".ye-mv-stage, .ye-mv-runner-stage") || inlineVidTrigger;
+          if (stage && !stage.classList.contains("is-playing-inline")) {
+            e.preventDefault();
+            const vidTitle = inlineVidTrigger.getAttribute("data-ye-mv-title") || "Music Video";
+            stage.classList.add("is-playing-inline");
+            stage.innerHTML = `<iframe class="ye-mv-iframe" src="${escapeHtml(embedUrl)}" title="${escapeHtml(vidTitle)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+            return;
+          }
+        }
       }
 
       const spinTrigger = e.target.closest("[data-ye-spin-id], [data-ye-spin-artist]");
@@ -1887,7 +2027,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231g");
+      await swapStylesheet("assets/css/review.css?v=20261231h");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);
@@ -1900,7 +2040,7 @@
       await mountWrapupEmbeds(bodySection);
     }
     if (hasYearEndEmbeds) {
-      await mountYearEndEmbeds(bodySection);
+      await mountYearEndEmbeds(bodySection, { article });
     }
     mountSpinEmbeds(bodySection);
     enhancePlayableSongLinks(bodySection, { isStudy, article });

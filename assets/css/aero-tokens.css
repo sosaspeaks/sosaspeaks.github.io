@@ -3370,22 +3370,24 @@ body.dark-mode.has-hero-tint .sosa-footer-pill:hover {
     0 0 12px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.35);
 }
 
-/* T2 Immersion: subtle tinted colophon wash + richer pill */
+/* T2 Immersion: soft fading colophon mist (zero boxy borders) */
 body.has-hero-tint.hero-tint-style-immersion footer.footer.sosa-global-footer {
-  padding: 20px 14px 12px !important;
-  border-radius: 12px;
-  background: linear-gradient(
-    180deg,
-    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.08) 0%,
-    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.14) 100%
+  padding: 24px 10px 14px !important;
+  border-radius: 0 !important;
+  background: radial-gradient(
+    ellipse 86% 115% at 50% 100%,
+    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.14) 0%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.06) 46%,
+    transparent 82%
   ) !important;
 }
 
 body.dark-mode.has-hero-tint.hero-tint-style-immersion footer.footer.sosa-global-footer {
-  background: linear-gradient(
-    180deg,
-    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.12) 0%,
-    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.18) 100%
+  background: radial-gradient(
+    ellipse 86% 115% at 50% 100%,
+    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.18) 0%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.07) 48%,
+    transparent 82%
   ) !important;
 }
 
