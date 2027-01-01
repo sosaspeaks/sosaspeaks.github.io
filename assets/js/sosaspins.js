@@ -4420,24 +4420,6 @@ function getDominantColorFromImg(imgUrl) {
     }
   }
 
-  function formatReviewPreviewPath(rawUrl) {
-    const clean = String(rawUrl || "").trim();
-    if (!clean) return "sosaspeaks.org";
-    try {
-      const parsed = new URL(clean, "https://sosaspeaks.org/");
-      const host = (parsed.hostname || "sosaspeaks.org").replace(/^www\./i, "");
-      if (host === "sosaspeaks.org" || host === "localhost" || host === "127.0.0.1") {
-        const slug = parsed.searchParams.get("slug");
-        if (slug) return `sosaspeaks.org/article?slug=${slug}`;
-        const pathPart = parsed.pathname.replace(/\.html$/i, "");
-        return `sosaspeaks.org${pathPart === "/" ? "" : pathPart}`;
-      }
-      return host;
-    } catch (_) {
-      return "sosaspeaks.org";
-    }
-  }
-
   function buildReviewPreviewCardInnerHtml(item, previewData) {
     const urlInfo = parseSafeReviewUrl(item?.review_url);
     const cleanUrl = urlInfo.href;
@@ -4446,9 +4428,9 @@ function getDominantColorFromImg(imgUrl) {
     const isStudy = previewData?.eyebrow
       ? /study/i.test(previewData.eyebrow)
       : /sosa-study/i.test(cleanUrl);
-    const titlebarLabel = isStudy
-      ? "A Sosa Study — Album Review"
-      : (previewData?.eyebrow ? `${previewData.eyebrow} — Full Review` : "Full Review");
+    const kickerLabel = isStudy
+      ? "A Sosa Study"
+      : (previewData?.eyebrow || "Full Review");
     const readTimeText = previewData?.readTime ? String(previewData.readTime).toUpperCase() : "";
     const hasQuote = !!(previewData && previewData.quote);
     const fallbackTitle = `${item?.artist || ""}${item?.artist && item?.title ? " — " : ""}${item?.title || "Full Review"}${item?.year ? ` (${item.year})` : ""}`;
@@ -4458,27 +4440,21 @@ function getDominantColorFromImg(imgUrl) {
     const excerptText = previewData?.excerpt || "";
     const ctaHref = cleanUrl || "#";
     const ctaLabel = isStudy ? "Read Full Study" : "Read Full Review";
-    const pathLabel = formatReviewPreviewPath(cleanUrl);
 
     return `
-      <div class="review-preview-tb">
-        <span class="review-preview-tb-left">
-          <span class="review-preview-orb" aria-hidden="true"></span>
-          <span class="review-preview-tb-title">${escapeHtml(titlebarLabel)}</span>
+      <div class="review-preview-sp1-head">
+        <span class="review-preview-sp1-kicker">
+          <i class='bx ${isStudy ? "bxs-star" : "bx-book-open"}' aria-hidden="true"></i>
+          <span>${escapeHtml(kickerLabel)}</span>
+          ${readTimeText ? `<span class="review-preview-sp1-time">&middot; ${escapeHtml(readTimeText)}</span>` : ""}
         </span>
-        ${readTimeText ? `<span class="review-preview-time">${escapeHtml(readTimeText)}</span>` : ""}
-      </div>
-      <div class="review-preview-body">
-        <div class="review-preview-quote ${hasQuote ? "is-quote" : ""}">${leadHtml}</div>
-        ${excerptText ? `<p class="review-preview-prose">${escapeHtml(excerptText)}</p>` : ""}
-      </div>
-      <div class="review-preview-foot">
-        <span class="review-preview-path" title="${escapeHtml(pathLabel)}">${escapeHtml(pathLabel)}</span>
         <a href="${escapeHtml(ctaHref)}"${linkAttrs} class="review-preview-cta">
           <span class="review-preview-cta-label">${escapeHtml(ctaLabel)}</span>
           <i class='bx bx-right-arrow-alt review-preview-arr' aria-hidden="true"></i>
         </a>
       </div>
+      <div class="review-preview-quote ${hasQuote ? "is-quote" : ""}">${leadHtml}</div>
+      ${excerptText ? `<p class="review-preview-prose">${escapeHtml(excerptText)}</p>` : ""}
     `;
   }
 
