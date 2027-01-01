@@ -78,6 +78,9 @@ function safeStorageSet(key, val) {
         const shouldShow = value === "all" || box.classList.contains(value);
         box.classList.toggle("is-hidden", !shouldShow);
       });
+      if (typeof window.layoutPostGridMasonry === "function") {
+        window.layoutPostGridMasonry();
+      }
       return;
     }
 
@@ -119,6 +122,7 @@ function safeStorageSet(key, val) {
           ghost.style.top = `${rect.top - gridRectBefore.top}px`;
           ghost.style.width = `${rect.width}px`;
           ghost.style.height = `${rect.height}px`;
+          ghost.style.gridRowEnd = "";
           postGrid.appendChild(ghost);
 
           const exitAnim = ghost.animate(
@@ -144,6 +148,11 @@ function safeStorageSet(key, val) {
         box.classList.add("is-hidden");
       }
     });
+
+    // Recompute D-3 masonry spans BEFORE measuring FLIP destination coordinates
+    if (typeof window.layoutPostGridMasonry === "function") {
+      window.layoutPostGridMasonry();
+    }
 
     // 3. INVERT & PLAY — surviving cards glide smoothly into their new slots without blinking
     surviving.forEach((box) => {

@@ -10843,6 +10843,511 @@ body.dark-mode .ye-mv-mini-btn {
   }
 }
 
+/* ============================================================
+   K-1 + S-3 + SS-1 HOMEPAGE POST-BOX REDESIGN (index.html)
+   Full-bleed 154px flush top media · S-3 charcoal italic serif subtitles
+   SS-1 split Sosa Study cover + genres · 30px Aero avatar · full dates
+   ============================================================ */
+.post-box.is-k1-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  border-radius: 13px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(110, 175, 155, 0.42);
+  box-shadow:
+    0 11px 24px rgba(10, 40, 25, 0.085),
+    0 2px 6px rgba(0, 0, 0, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.dark-mode .post-box.is-k1-card,
+body.dark-mode .post-box.is-k1-card {
+  background: rgba(20, 32, 34, 0.9);
+  border-color: rgba(52, 211, 153, 0.26);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.post-box.is-k1-card .img-wrapper {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 154px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(110, 175, 155, 0.24) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dark-mode .post-box.is-k1-card .img-wrapper,
+body.dark-mode .post-box.is-k1-card .img-wrapper {
+  border-bottom-color: rgba(52, 211, 153, 0.2) !important;
+}
+
+.post-box.is-k1-card .img-wrapper .post-img {
+  width: 100%;
+  height: 100%;
+  border: none !important;
+  border-radius: 0 !important;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .post-box.is-k1-card:not(.is-study-post):hover .img-wrapper > .post-img {
+    transform: scale(1.035);
+  }
+}
+
+/* Floating Frosted Category Pills inside Top Media */
+.post-media-cats {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  right: 9px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.post-float-cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px 8.5px;
+  border-radius: 999px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  color: #064e3b;
+  background: rgba(255, 255, 255, 0.93);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.16);
+}
+
+.dark-mode .post-float-cat,
+body.dark-mode .post-float-cat {
+  color: #ecfdf5;
+  background: rgba(10, 24, 22, 0.88);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+/* SS-1: Sosa Study Split Cover Stage (154x154 Left + Genre Studio Right) */
+.study-split-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 154px minmax(0, 1fr);
+  background: #141820;
+  overflow: hidden;
+}
+
+.study-split-left {
+  position: relative;
+  width: 154px;
+  height: 100%;
+  overflow: hidden;
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.study-split-left .post-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.study-split-right {
+  position: relative;
+  overflow: hidden;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.study-split-bg {
+  position: absolute;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  filter: blur(24px) brightness(0.42) saturate(1.32);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.study-split-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.study-split-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.study-split-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.49rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ecfdf5;
+  background: rgba(16, 185, 129, 0.28);
+  border: 1px solid rgba(110, 231, 183, 0.48);
+  white-space: nowrap;
+}
+
+.study-split-yr {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.study-split-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-content: flex-end;
+}
+
+.study-panel-genre {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.6rem;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.study-panel-genre.is-pri {
+  font-weight: 700;
+  color: #ecfdf5;
+  background: rgba(16, 185, 129, 0.34);
+  border: 1px solid rgba(110, 231, 183, 0.48);
+}
+
+.study-panel-genre.is-sec {
+  font-style: italic;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.9);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+/* Flush Year-End Post-Box Stage inside K-1 154px Header */
+.post-box.is-k1-card .ye-postbox-stage {
+  border-radius: 0;
+  border: none;
+}
+
+.post-box.is-k1-card .ye-postbox-plaque {
+  padding: 7px 14px;
+  border-radius: 8px;
+}
+
+.post-box.is-k1-card .ye-postbox-plaque-t {
+  font-size: 1.08rem;
+}
+
+.post-box.is-k1-card .ye-postbox-year-bg {
+  font-size: 7.4rem;
+}
+
+/* D-3: Zero-Gap Chronological Masonry Grid (Desktop > 768px) */
+@media (min-width: 769px) {
+  .post.container.is-masonry-grid {
+    grid-auto-rows: 1px;
+    row-gap: 0;
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+}
+
+/* K-1 Card Body & S-3 Pure-Text Charcoal Italic Subtitle */
+.post-card-body {
+  flex: 1 1 auto;
+  padding: 13px 16px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.post-box.is-k1-card .post-title {
+  font-size: 1.125rem !important;
+  line-height: 1.2 !important;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+
+.dark-mode .post-box.is-k1-card .post-title,
+body.dark-mode .post-box.is-k1-card .post-title {
+  color: #f8fafc !important;
+}
+
+.post-box.is-k1-card .post-title.has-title-subtitle .post-title-main {
+  line-height: 1.2;
+}
+
+.post-box.is-k1-card .post-title.has-title-subtitle .post-title-sub {
+  margin-top: 4px;
+  font-family: "Newsreader", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1rem !important;
+  line-height: 1.26 !important;
+  color: #1e293b !important;
+}
+
+.dark-mode .post-box.is-k1-card .post-title.has-title-subtitle .post-title-sub,
+body.dark-mode .post-box.is-k1-card .post-title.has-title-subtitle .post-title-sub {
+  color: #e2e8f0 !important;
+}
+
+/* Sosa Study Title Lockup & Larger Stars + (5.0) */
+.post-box.is-k1-card .study-card-artist {
+  font-size: 0.79rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #475569;
+  margin-bottom: 1px;
+}
+
+.dark-mode .post-box.is-k1-card .study-card-artist,
+body.dark-mode .post-box.is-k1-card .study-card-artist {
+  color: #cbd5e1 !important;
+}
+
+.post-box.is-k1-card .study-card-album {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.post-box.is-k1-card .study-card-year {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-left: 2px;
+}
+
+.dark-mode .post-box.is-k1-card .study-card-year,
+body.dark-mode .post-box.is-k1-card .study-card-year {
+  color: #94a3b8 !important;
+}
+
+.post-rating-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.post-rating-row .review-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  font-size: 1.08rem !important;
+  line-height: 1;
+  color: #d97706;
+}
+
+.dark-mode .post-rating-row .review-rating,
+body.dark-mode .post-rating-row .review-rating {
+  color: #fbbf24;
+}
+
+.post-rating-paren {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.dark-mode .post-rating-paren,
+body.dark-mode .post-rating-paren {
+  color: #94a3b8;
+}
+
+/* D-3 Full Unclamped Tagline / Description (Zero 2-Line Cutoffs) */
+.post-box.is-k1-card .post-description {
+  display: block;
+  margin: 10px 0 16px !important;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-style: normal;
+  font-size: 0.825rem !important;
+  line-height: 1.54 !important;
+  color: #475569;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+
+.dark-mode .post-box.is-k1-card .post-description,
+body.dark-mode .post-box.is-k1-card .post-description {
+  color: #cbd5e1 !important;
+}
+
+/* Ensure generous breathing room above pinned footer (matches or beats .post-description specificity) */
+.post-box.is-k1-card .post-card-body > :nth-last-child(2) {
+  margin-bottom: 16px !important;
+}
+
+/* Pinned K-1 Footer: 30px Aero Avatar Left + Full Date & Read Time Right */
+.post-card-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 185, 172, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dark-mode .post-card-footer,
+body.dark-mode .post-card-footer {
+  border-top-color: rgba(148, 163, 184, 0.16);
+}
+
+.post-card-authors {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.post-card-authors .profile {
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 8px !important;
+}
+
+.post-card-authors .profile-img-frame {
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.55) !important;
+  box-shadow: 0 3px 7px rgba(6, 78, 59, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+  flex-shrink: 0;
+}
+
+.post-card-authors .profile-img {
+  border: none !important;
+  border-radius: 5px !important;
+}
+
+.post-card-authors .profile-name {
+  font-size: 0.78rem !important;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dark-mode .post-card-authors .profile-name,
+body.dark-mode .post-card-authors .profile-name {
+  color: #f1f5f9 !important;
+}
+
+.post-card-meta {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dark-mode .post-card-meta,
+body.dark-mode .post-card-meta {
+  color: #cbd5e1;
+}
+
+.post-card-meta .meta-dot {
+  color: #10b981;
+  margin: 0 4px;
+}
+
+.dark-mode .post-card-meta .meta-dot,
+body.dark-mode .post-card-meta .meta-dot {
+  color: #34d399;
+}
+
+@media (max-width: 768px) {
+  .post-box.is-k1-card {
+    padding: 0 !important;
+  }
+
+  .post-box.is-k1-card .img-wrapper {
+    height: 158px !important;
+  }
+
+  .study-split-stage {
+    grid-template-columns: 158px minmax(0, 1fr);
+  }
+
+  .study-split-left {
+    width: 158px;
+  }
+}
+
+@media (max-width: 440px) {
+  .post-box.is-k1-card .img-wrapper {
+    height: 144px !important;
+  }
+
+  .study-split-stage {
+    grid-template-columns: 136px minmax(0, 1fr);
+  }
+
+  .study-split-left {
+    width: 136px;
+  }
+
+  .study-split-right {
+    padding: 9px 9px;
+  }
+
+  .post-card-body {
+    padding: 11px 13px 10px;
+  }
+
+  .post-card-meta {
+    font-size: 0.62rem;
+  }
+}
+
 /* Tactile Press Feedback & Reduced-Motion Baseline */
 .aero-filter-capsule button.filter-item:active,
 .aero-filter-capsule .filter-item:active,

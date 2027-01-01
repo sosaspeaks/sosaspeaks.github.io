@@ -1415,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231j" : "assets/css/style.css?v=20261231h";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231j" : "assets/css/style.css?v=20261231k";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"

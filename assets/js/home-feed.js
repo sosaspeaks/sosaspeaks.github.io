@@ -6,7 +6,7 @@
 (function initHomeFeed() {
   const SUPABASE_URL = "https://gxgfuomkjrhixcjfvhvj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_tgeBo35B4k__uyfMyaxXnA_O5KUKlL7";
-  const HOME_FEED_CACHE_KEY = "sosa_home_feed_cache_v1";
+  const HOME_FEED_CACHE_KEY = "sosa_home_feed_cache_v2";
 
   const postGrid = document.getElementById("postGrid");
   if (!postGrid) return;
@@ -19,7 +19,7 @@
       if (!parsed || !Array.isArray(parsed.articles) || parsed.articles.length === 0) return null;
       return {
         articles: parsed.articles,
-        covers: Array.isArray(parsed.covers) ? parsed.covers : [],
+        studyMeta: Array.isArray(parsed.studyMeta) ? parsed.studyMeta : [],
         yearEndCovers: Array.isArray(parsed.yearEndCovers) ? parsed.yearEndCovers : []
       };
     } catch (_) {
@@ -27,11 +27,11 @@
     }
   }
 
-  function writeCachedFeed(articles, coverMap, yearEndCoverMap) {
+  function writeCachedFeed(articles, studyMetaMap, yearEndCoverMap) {
     try {
       const payload = {
         articles,
-        covers: Array.from(coverMap.entries()),
+        studyMeta: Array.from(studyMetaMap.entries()),
         yearEndCovers: yearEndCoverMap ? Array.from(yearEndCoverMap.entries()) : []
       };
       localStorage.setItem(HOME_FEED_CACHE_KEY, JSON.stringify(payload));
@@ -154,14 +154,28 @@
     const d = new Date(isoString);
     if (Number.isNaN(d.getTime())) return "";
     return d.toLocaleDateString("en-US", {
-      month: "long",
+      month: "short",
       day: "numeric",
       year: "numeric",
       timeZone: "UTC"
     });
   }
 
-  function renderStars(rating) {
+  function formatCompactReadTime(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const m = s.match(/(\d+)/);
+    if (m) return `${m[1]}m read`;
+    return s;
+  }
+
+  function parseGenreList(val) {
+    if (Array.isArray(val)) return val.map((g) => String(g || "").trim()).filter(Boolean);
+    if (typeof val === "string") return val.split(/[,;]+/).map((g) => g.trim()).filter(Boolean);
+    return [];
+  }
+
+  function renderStarsWithParen(rating) {
     const num = Number(rating);
     if (!Number.isFinite(num) || num <= 0 || num > 5) return "";
     const rounded = Math.round(num * 2) / 2;
@@ -176,7 +190,12 @@
       }
     }
     const ratingText = Number.isInteger(rounded) ? `${rounded}.0` : rounded.toFixed(1);
-    return `<span class="review-rating aero-review-stars" data-review-tooltip="Album Review · ${ratingText} / 5.0" title="Album Review · ${ratingText} / 5.0">${stars}</span>`;
+    return `
+      <div class="post-rating-row" title="Album Review · ${ratingText} / 5.0">
+        <span class="review-rating aero-review-stars" data-review-tooltip="Album Review · ${ratingText} / 5.0">${stars}</span>
+        <span class="post-rating-paren">(${ratingText})</span>
+      </div>
+    `;
   }
 
   function buildAuthorsMarkup(authors) {
@@ -241,40 +260,52 @@
     return { artist, album, year };
   }
 
-  async function resolveStudyCoversMap(articles) {
-    const coverMap = new Map();
-    const missingStudies = (articles || []).filter(
-      (a) => a && a.post_type === "sosa-study" && !a.hero_image_url
+  async function resolveStudySpinMetaMap(articles) {
+    const metaMap = new Map();
+    const studyArticles = (articles || []).filter(
+      (a) => a && a.post_type === "sosa-study"
     );
-    if (!missingStudies.length) return coverMap;
+    if (!studyArticles.length) return metaMap;
 
     const wantedTitles = [...new Set(
-      missingStudies
+      studyArticles
         .map((a) => parseStudyTitleMeta(a).album)
         .filter(Boolean)
     )];
-    if (!wantedTitles.length) return coverMap;
+    if (!wantedTitles.length) return metaMap;
 
     try {
       const [spinsRes, backlogRes] = await Promise.all([
-        sb.from("spins").select("artist, title, cover_url").in("title", wantedTitles),
-        sb.from("challenge_backlog").select("artist, title, cover_url").in("title", wantedTitles)
+        sb.from("spins").select("artist, title, cover_url, genres, secondary_genres, year").in("title", wantedTitles),
+        sb.from("challenge_backlog").select("artist, title, cover_url, genres, secondary_genres, release_year").in("title", wantedTitles)
       ]);
       const addRows = (rows) => {
         (Array.isArray(rows) ? rows : []).forEach((r) => {
-          if (!r?.cover_url) return;
+          if (!r) return;
           const k = normalizeStudyKey(r.artist, r.title);
-          if (k !== "::" && !coverMap.has(k)) {
-            coverMap.set(k, normalizeLegacyStorageUrl(r.cover_url));
-          }
+          if (k === "::") return;
+          const existing = metaMap.get(k) || { cover: "", genres: [], secondaryGenres: [], year: "" };
+          const nextCover = existing.cover || (r.cover_url ? normalizeLegacyStorageUrl(r.cover_url) : "");
+          const nextGenres = existing.genres.length ? existing.genres : parseGenreList(r.genres);
+          const priSet = new Set(nextGenres.map((g) => g.toLowerCase()));
+          const nextSec = existing.secondaryGenres.length
+            ? existing.secondaryGenres
+            : parseGenreList(r.secondary_genres).filter((g) => !priSet.has(g.toLowerCase()));
+          const nextYear = existing.year || (r.year || r.release_year ? String(r.year || r.release_year) : "");
+          metaMap.set(k, {
+            cover: nextCover,
+            genres: nextGenres,
+            secondaryGenres: nextSec,
+            year: nextYear
+          });
         });
       };
       addRows(spinsRes?.data);
       addRows(backlogRes?.data);
     } catch (err) {
-      console.warn("Could not resolve study album covers:", err);
+      console.warn("Could not resolve study spin metadata:", err);
     }
-    return coverMap;
+    return metaMap;
   }
 
   function detectYearEndArticleYear(article) {
@@ -333,7 +364,7 @@
     return map;
   }
 
-  function renderPostCard(article, studyCoverMap = new Map(), idx = 0, yearEndCoverMap = new Map()) {
+  function renderPostCard(article, studyMetaMap = new Map(), idx = 0, yearEndCoverMap = new Map()) {
     const imgLoading = idx < 3 ? "eager" : "lazy";
     const isStudy = article.post_type === "sosa-study";
     const yearEndYr = !isStudy && !article.hero_image_url ? detectYearEndArticleYear(article) : null;
@@ -347,26 +378,27 @@
       .join(" ");
 
     const studyMeta = isStudy ? parseStudyTitleMeta(article) : null;
-    const matchedCover = studyMeta
-      ? studyCoverMap.get(normalizeStudyKey(studyMeta.artist, studyMeta.album))
-      : "";
+    const matchedSpin = studyMeta
+      ? studyMetaMap.get(normalizeStudyKey(studyMeta.artist, studyMeta.album))
+      : null;
 
     const rawHero =
       (article.hero_image_url && /^(https?:\/\/|assets\/|\.\/|\/)/i.test(String(article.hero_image_url).trim())
         ? String(article.hero_image_url).trim()
         : "") ||
-      (matchedCover && /^(https?:\/\/|assets\/|\.\/|\/)/i.test(String(matchedCover).trim())
-        ? String(matchedCover).trim()
+      (matchedSpin?.cover && /^(https?:\/\/|assets\/|\.\/|\/)/i.test(String(matchedSpin.cover).trim())
+        ? String(matchedSpin.cover).trim()
         : "") ||
       "assets/images/homepics/Sosa-Icon-V3.png";
     const heroSrc = sanitizeUrl(rawHero) || "assets/images/homepics/Sosa-Icon-V3.png";
-    const heroCssUrl = sanitizeCssUrl(rawHero) || "assets/images/homepics/Sosa-Icon-V3.png";
 
-    const categoriesHtml = categories
-      .map((c) => `<h2 class="category">${escapeHtml(c)}</h2>`)
+    const floatingCatsHtml = categories
+      .slice(0, 3)
+      .map((c) => `<span class="post-float-cat">${escapeHtml(c)}</span>`)
       .join("");
 
     const articleUrl = `/article?slug=${encodeURIComponent(article.slug)}`;
+    const plainTitle = stripHtml(article.title || "Untitled Essay");
 
     const yeCovers = yearEndYr ? (yearEndCoverMap.get(String(yearEndYr)) || []) : [];
     const yeWallImgs = yearEndYr
@@ -376,41 +408,63 @@
         }).join("")
       : "";
 
+    // SS-1 Sosa Study right-panel genres (up to 3 primary + remaining secondary up to 4 total chips)
+    let studyPanelGenresHtml = "";
+    if (isStudy) {
+      const pri = (matchedSpin?.genres || []).slice(0, 3);
+      const secSlots = Math.max(0, 4 - pri.length);
+      const sec = (matchedSpin?.secondaryGenres || []).slice(0, Math.max(1, secSlots)).slice(0, 4 - pri.length);
+      const chips = [
+        ...pri.map((g) => `<span class="study-panel-genre is-pri">${escapeHtml(g)}</span>`),
+        ...sec.map((g) => `<span class="study-panel-genre is-sec">${escapeHtml(g)}</span>`)
+      ];
+      studyPanelGenresHtml = chips.length
+        ? chips.join("")
+        : `<span class="study-panel-genre is-sec">Album Review</span>`;
+    }
+    const studyPanelYear = studyMeta?.year || matchedSpin?.year || "";
+
     const mediaBlockHtml = isStudy
       ? `
-        <a href="${articleUrl}" class="img-wrapper is-study-cover-wrapper" aria-label="${escapeHtml(studyMeta.album || article.title || "Album review")}">
-          <span class="study-corner-badge">A Sosa Study <span class="study-corner-kind">&middot; Review</span></span>
-          <div class="study-blur-stage">
-            <img src="${heroSrc}" alt="" class="study-blur-bg" loading="${imgLoading}" decoding="async" aria-hidden="true">
-            <div class="study-cf-floor" aria-hidden="true"></div>
-            <div class="study-card-sleeve">
+        <a href="${articleUrl}" class="img-wrapper is-study-cover-wrapper" aria-label="${escapeHtml(studyMeta.album || plainTitle || "Album review")}">
+          <div class="study-split-stage">
+            <div class="study-split-left">
               <img src="${heroSrc}" alt="${escapeHtml([studyMeta.artist, studyMeta.album].filter(Boolean).join(" — "))}" class="post-img" loading="${imgLoading}" decoding="async">
             </div>
-            <div class="study-cf-reflect" aria-hidden="true">
-              <img src="${heroSrc}" alt="" class="study-cf-reflect-img" loading="${imgLoading}" decoding="async">
+            <div class="study-split-right">
+              <img src="${heroSrc}" alt="" class="study-split-bg" loading="${imgLoading}" decoding="async" aria-hidden="true">
+              <div class="study-split-content">
+                <div class="study-split-top">
+                  <span class="study-split-kicker">A Sosa Study</span>
+                  ${studyPanelYear ? `<span class="study-split-yr">${escapeHtml(studyPanelYear)}</span>` : ""}
+                </div>
+                <div class="study-split-genres">${studyPanelGenresHtml}</div>
+              </div>
             </div>
           </div>
+          <div class="post-media-cats">${floatingCatsHtml}</div>
         </a>
       `
       : yearEndYr
         ? `
-          <a href="${articleUrl}" class="img-wrapper is-yearend-cover-wrapper" aria-label="${escapeHtml(stripHtml(article.title || `${yearEndYr} Year-End Wrap-Up`))}">
+          <a href="${articleUrl}" class="img-wrapper is-yearend-cover-wrapper" aria-label="${escapeHtml(plainTitle || `${yearEndYr} Year-End Wrap-Up`)}">
             <div class="ye-postbox-stage">
               <div class="ye-postbox-wall" aria-hidden="true">${yeWallImgs}</div>
               <div class="ye-postbox-veil" aria-hidden="true"></div>
               <div class="ye-postbox-year-bg" aria-hidden="true">${escapeHtml(yearEndYr)}</div>
               <div class="ye-postbox-plaque">
-                <div class="ye-postbox-plaque-k">★ SosaSpins Annual Edition</div>
+                <div class="ye-postbox-plaque-k">★ Annual Edition</div>
                 <div class="ye-postbox-plaque-t">${escapeHtml(yearEndYr)} <em>Wrap-Up</em></div>
-                <div class="ye-postbox-plaque-s">3 ACTS &middot; ANNUAL AWARDS</div>
               </div>
             </div>
+            <div class="post-media-cats">${floatingCatsHtml}</div>
           </a>
         `
         : `
-          <div class="img-wrapper">
-            <img src="${heroSrc}" alt="" class="post-img" loading="${imgLoading}">
-          </div>
+          <a href="${articleUrl}" class="img-wrapper" aria-label="${escapeHtml(plainTitle)}">
+            <img src="${heroSrc}" alt="" class="post-img" loading="${imgLoading}" decoding="async">
+            <div class="post-media-cats">${floatingCatsHtml}</div>
+          </a>
         `;
 
     let titleHtml = "";
@@ -418,8 +472,8 @@
       const artistLine = studyMeta.artist
         ? `<span class="study-card-artist">${escapeHtml(studyMeta.artist)}</span>`
         : "";
-      const yearInline = studyMeta.year
-        ? ` <span class="study-card-year">(${escapeHtml(studyMeta.year)})</span>`
+      const yearInline = studyPanelYear
+        ? ` <span class="study-card-year">(${escapeHtml(studyPanelYear)})</span>`
         : "";
       const albumLine = studyMeta.album
         ? `<span class="study-card-album"><i>${escapeHtml(studyMeta.album)}</i>${yearInline}</span>`
@@ -431,7 +485,6 @@
         </a>
       `;
     } else {
-      const plainTitle = stripHtml(article.title || "");
       const titleSubHtml = article.title_subtitle
         ? sanitizeInlineRichText(article.title_subtitle)
         : "";
@@ -452,31 +505,30 @@
       }
     }
 
+    const ratingRowHtml = renderStarsWithParen(article.review_rating);
     const dateStr = formatDisplayDate(article.published_at || article.created_at);
-    const starsHtml = renderStars(article.review_rating);
-    const readTimeHtml = !starsHtml && article.read_time
-      ? `<span class="read-time"><i>${escapeHtml(article.read_time)}</i></span>`
-      : "";
-    const metaSuffix = starsHtml || readTimeHtml;
-    const dateLine =
-      dateStr && metaSuffix
-        ? `${dateStr}<span class="meta-dot">&middot;</span>${metaSuffix}`
-        : dateStr || metaSuffix;
+    const readStr = formatCompactReadTime(article.read_time);
+    const footerMetaHtml =
+      dateStr && readStr
+        ? `${escapeHtml(dateStr)}<span class="meta-dot">&middot;</span>${escapeHtml(readStr)}`
+        : escapeHtml(dateStr || readStr);
 
     const subtitleHtml = article.subtitle
       ? `<p class="post-description">${sanitizeInlineRichText(article.subtitle)}</p>`
       : "";
 
     return `
-      <div class="post-box ${escapeHtml(filterClasses)} ${isStudy ? "is-study-post" : ""}">
+      <div class="post-box is-k1-card ${escapeHtml(filterClasses)} ${isStudy ? "is-study-post" : ""}">
         ${mediaBlockHtml}
-        <div class="category-group">
-          ${categoriesHtml}
+        <div class="post-card-body">
+          ${titleHtml}
+          ${ratingRowHtml}
+          ${subtitleHtml}
+          <div class="post-card-footer">
+            <div class="post-card-authors">${buildAuthorsMarkup(article.authors)}</div>
+            ${footerMetaHtml ? `<span class="post-card-meta">${footerMetaHtml}</span>` : ""}
+          </div>
         </div>
-        ${titleHtml}
-        ${dateLine ? `<p class="post-date">${dateLine}</p>` : ""}
-        ${subtitleHtml}
-        ${buildAuthorsMarkup(article.authors)}
       </div>
     `;
   }
@@ -528,6 +580,64 @@
     filterBar.innerHTML = `<div class="aero-filter-capsule" role="group" aria-label="Category filters">\n        ${tabsHtml}\n      </div>`;
   }
 
+  let masonryRafId = 0;
+
+  function layoutPostGridMasonry() {
+    if (!postGrid) return;
+    const isDesktopMasonry = window.innerWidth > 768;
+    const boxes = Array.from(postGrid.querySelectorAll(".post-box:not(.post-box-exit-ghost)"));
+
+    if (!isDesktopMasonry || !boxes.length) {
+      postGrid.classList.remove("is-masonry-grid");
+      boxes.forEach((b) => {
+        if (b.style.gridRowEnd) b.style.gridRowEnd = "";
+      });
+      return;
+    }
+
+    const colStyle = window.getComputedStyle(postGrid).gridTemplateColumns || "";
+    const colCount = colStyle.trim().split(/\s+/).filter(Boolean).length;
+    if (colCount <= 1) {
+      postGrid.classList.remove("is-masonry-grid");
+      boxes.forEach((b) => {
+        if (b.style.gridRowEnd) b.style.gridRowEnd = "";
+      });
+      return;
+    }
+
+    postGrid.classList.add("is-masonry-grid");
+    const rowGapPx = 24; // matches 1.5rem column-gap
+    boxes.forEach((box) => {
+      if (box.classList.contains("is-hidden")) {
+        box.style.gridRowEnd = "";
+        return;
+      }
+      const h = box.getBoundingClientRect().height;
+      if (h > 0) {
+        box.style.gridRowEnd = `span ${Math.ceil(h + rowGapPx)}`;
+      }
+    });
+  }
+
+  function schedulePostGridMasonry() {
+    if (masonryRafId) cancelAnimationFrame(masonryRafId);
+    masonryRafId = requestAnimationFrame(() => {
+      masonryRafId = 0;
+      layoutPostGridMasonry();
+    });
+  }
+
+  window.layoutPostGridMasonry = layoutPostGridMasonry;
+
+  if (typeof ResizeObserver === "function") {
+    const gridRo = new ResizeObserver(() => schedulePostGridMasonry());
+    gridRo.observe(postGrid);
+  }
+  window.addEventListener("resize", schedulePostGridMasonry, { passive: true });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => schedulePostGridMasonry());
+  }
+
   function applyCurrentCategoryFilter() {
     const activeTab = document.querySelector(".filter-item.active-filter");
     const activeValue = activeTab ? activeTab.getAttribute("data-filter") || "all" : "all";
@@ -535,9 +645,11 @@
       const shouldShow = activeValue === "all" || box.classList.contains(activeValue);
       box.classList.toggle("is-hidden", !shouldShow);
     });
+    layoutPostGridMasonry();
+    schedulePostGridMasonry();
   }
 
-  function renderFeedPayload(articles, coverMap, yearEndCoverMap = new Map()) {
+  function renderFeedPayload(articles, studyMetaMap, yearEndCoverMap = new Map()) {
     renderDynamicFilterTabs(articles);
     if (articles.length === 0) {
       postGrid.innerHTML = `
@@ -547,19 +659,19 @@
       `;
       return;
     }
-    postGrid.innerHTML = articles.map((article, idx) => renderPostCard(article, coverMap, idx, yearEndCoverMap)).join("");
+    postGrid.innerHTML = articles.map((article, idx) => renderPostCard(article, studyMetaMap, idx, yearEndCoverMap)).join("");
     applyCurrentCategoryFilter();
   }
 
   let renderedSignature = "";
   const cached = readCachedFeed();
   if (cached) {
-    const cachedCoverMap = new Map(cached.covers);
+    const cachedStudyMetaMap = new Map(cached.studyMeta || []);
     const cachedYearEndMap = new Map(cached.yearEndCovers || []);
-    renderFeedPayload(cached.articles, cachedCoverMap, cachedYearEndMap);
+    renderFeedPayload(cached.articles, cachedStudyMetaMap, cachedYearEndMap);
     renderedSignature = JSON.stringify({
       articles: cached.articles,
-      covers: cached.covers,
+      studyMeta: cached.studyMeta || [],
       yearEndCovers: cached.yearEndCovers || []
     });
   }
@@ -579,21 +691,21 @@
       if (error) throw error;
       if (!Array.isArray(data)) return;
 
-      const [studyCoverMap, yearEndCoverMap] = await Promise.all([
-        resolveStudyCoversMap(data),
+      const [studyMetaMap, yearEndCoverMap] = await Promise.all([
+        resolveStudySpinMetaMap(data),
         resolveYearEndCoversMap(data)
       ]);
       const nextSignature = JSON.stringify({
         articles: data,
-        covers: Array.from(studyCoverMap.entries()),
+        studyMeta: Array.from(studyMetaMap.entries()),
         yearEndCovers: Array.from(yearEndCoverMap.entries())
       });
 
       if (nextSignature !== renderedSignature) {
-        renderFeedPayload(data, studyCoverMap, yearEndCoverMap);
+        renderFeedPayload(data, studyMetaMap, yearEndCoverMap);
         renderedSignature = nextSignature;
       }
-      writeCachedFeed(data, studyCoverMap, yearEndCoverMap);
+      writeCachedFeed(data, studyMetaMap, yearEndCoverMap);
     } catch (err) {
       console.warn("Failed to hydrate articles from Supabase; retaining fallback cards.", err);
     }

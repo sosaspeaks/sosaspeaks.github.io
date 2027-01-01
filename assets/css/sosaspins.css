@@ -4742,114 +4742,111 @@ body.dark-mode .single-play-chip i,
 }
 
 /* ============================================================
-   Proposal 3: Atmospheric Cover-Wash Full Review Preview Card
+   RP-1: Win7 Aero Explorer Document Pane Review Preview Card
    ============================================================ */
 .review-preview-card {
-  margin-top: 0.1rem;
+  margin-top: 0.2rem;
   margin-bottom: 0.35rem;
-  border-radius: 11px;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: 10px;
+  border: 1px solid rgba(105, 165, 155, 0.52);
+  background: rgba(255, 255, 255, 0.92);
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff;
+  box-shadow: 0 8px 20px rgba(10, 40, 28, 0.09), inset 0 1px 0 #ffffff;
 }
 
 .dark-mode .review-preview-card,
 body.dark-mode .review-preview-card {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(20, 27, 33, 0.92);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-color: rgba(52, 211, 153, 0.32);
+  background: rgba(16, 26, 28, 0.94);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.review-preview-hero {
-  position: relative;
-  overflow: hidden;
-  padding: 12px 16px 13px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-}
-
-.dark-mode .review-preview-hero,
-body.dark-mode .review-preview-hero {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-}
-
-.review-preview-hero-bg {
-  position: absolute;
-  inset: -18px;
-  background-size: cover;
-  background-position: center;
-  filter: blur(22px) saturate(1.15);
-  opacity: 0.22;
-  pointer-events: none;
-}
-
-.dark-mode .review-preview-hero-bg,
-body.dark-mode .review-preview-hero-bg {
-  opacity: 0.28;
-}
-
-.review-preview-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.74) 0%, rgba(236, 253, 245, 0.6) 100%);
-  pointer-events: none;
-}
-
-.dark-mode .review-preview-hero::after,
-body.dark-mode .review-preview-hero::after {
-  background: linear-gradient(120deg, rgba(12, 18, 24, 0.78) 0%, rgba(6, 46, 38, 0.58) 100%);
-}
-
-.review-preview-hero-inner {
-  position: relative;
-  z-index: 2;
-}
-
-.review-preview-eyebrow {
+.review-preview-tb {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 5px;
+  gap: 10px;
+  padding: 6px 13px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(226, 248, 240, 0.86) 49%,
+    rgba(198, 236, 222, 0.88) 51%,
+    rgba(228, 248, 241, 0.94) 100%
+  );
+  border-bottom: 1px solid rgba(110, 175, 155, 0.45);
 }
 
-.review-preview-badge {
+.dark-mode .review-preview-tb,
+body.dark-mode .review-preview-tb {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 54, 54, 0.92) 0%,
+    rgba(20, 38, 38, 0.9) 49%,
+    rgba(14, 28, 30, 0.95) 51%,
+    rgba(20, 38, 40, 0.92) 100%
+  );
+  border-bottom-color: rgba(52, 211, 153, 0.28);
+}
+
+.review-preview-tb-left {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #065f46;
+  gap: 7px;
+  min-width: 0;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #064e3b;
 }
 
-.dark-mode .review-preview-badge,
-body.dark-mode .review-preview-badge {
-  color: #6ee7b7;
+.dark-mode .review-preview-tb-left,
+body.dark-mode .review-preview-tb-left {
+  color: #a7f3d0;
+}
+
+.review-preview-tb-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-preview-orb {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 35% 30%, #a7f3d0 0%, #10b981 55%, #047857 100%);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.65);
 }
 
 .review-preview-time {
   font-family: "Noto Sans Mono", monospace;
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   color: #475569;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dark-mode .review-preview-time,
 body.dark-mode .review-preview-time {
-  color: #cbd5e1;
+  color: #94a3b8;
+}
+
+.review-preview-body {
+  padding: 13px 16px 12px;
 }
 
 .review-preview-quote {
-  font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 0.93rem;
-  font-weight: 700;
+  padding-left: 11px;
+  border-left: 2.5px solid #10b981;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 600;
   color: #0f172a;
-  line-height: 1.45;
+  line-height: 1.38;
 }
 
 .review-preview-quote.is-quote {
@@ -4859,21 +4856,20 @@ body.dark-mode .review-preview-time {
 .dark-mode .review-preview-quote,
 body.dark-mode .review-preview-quote {
   color: #f8fafc;
-}
-
-.review-preview-prose-wrap {
-  position: relative;
-  padding: 11px 16px 14px;
-  max-height: 122px;
-  overflow: hidden;
+  border-left-color: #34d399;
 }
 
 .review-preview-prose {
-  margin: 0;
+  margin: 9px 0 0;
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 0.91rem;
-  line-height: 1.66;
-  color: #1f2937;
+  font-size: 0.84rem;
+  line-height: 1.56;
+  color: #475569;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .dark-mode .review-preview-prose,
@@ -4881,78 +4877,96 @@ body.dark-mode .review-preview-prose {
   color: #cbd5e1;
 }
 
-.review-preview-fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 74px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 11px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.88) 48%, rgba(255, 255, 255, 0.99) 85%);
-}
-
-.dark-mode .review-preview-fade,
-body.dark-mode .review-preview-fade {
-  background: linear-gradient(180deg, rgba(20, 27, 33, 0) 0%, rgba(20, 27, 33, 0.9) 48%, rgba(20, 27, 33, 0.99) 85%);
-}
-
-.review-preview-compact-footer {
-  padding: 10px 16px 12px;
+.review-preview-foot {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, rgba(242, 251, 247, 0.82) 0%, rgba(229, 246, 240, 0.9) 100%);
+  border-top: 1px solid rgba(110, 175, 155, 0.28);
+}
+
+.dark-mode .review-preview-foot,
+body.dark-mode .review-preview-foot {
+  background: rgba(10, 20, 22, 0.72);
+  border-top-color: rgba(52, 211, 153, 0.2);
+}
+
+.review-preview-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #047857;
+}
+
+.dark-mode .review-preview-path,
+body.dark-mode .review-preview-path {
+  color: #6ee7b7;
 }
 
 .review-preview-cta {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 15px;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 5px 14px;
   border-radius: 999px;
+  overflow: hidden;
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 800;
   text-decoration: none !important;
-  color: #065f46 !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(220, 252, 231, 0.84) 52%, rgba(209, 250, 229, 0.94) 100%);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  box-shadow: inset 0 1px 0 #ffffff, 0 2px 10px rgba(16, 185, 129, 0.16);
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, color 160ms ease;
+  color: #ffffff !important;
+  background: linear-gradient(180deg, #34d399 0%, #10b981 48%, #059669 52%, #047857 100%);
+  border: 1px solid rgba(6, 95, 70, 0.55);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  transition: filter 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.review-preview-cta::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 1px;
+  height: 46%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.06) 100%);
+  pointer-events: none;
+}
+
+.review-preview-cta-label,
+.review-preview-arr {
+  position: relative;
+  z-index: 1;
 }
 
 .review-preview-arr {
-  font-size: 1.05rem;
+  font-size: 1rem;
   transition: transform 160ms ease;
 }
 
 .dark-mode .review-preview-cta,
 body.dark-mode .review-preview-cta {
-  color: #d1fae5 !important;
-  background: linear-gradient(180deg, rgba(16, 185, 129, 0.34) 0%, rgba(6, 78, 59, 0.72) 100%);
-  border-color: rgba(52, 211, 153, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 12px rgba(0, 0, 0, 0.35);
+  border-color: rgba(110, 231, 183, 0.45);
+  box-shadow: 0 3px 12px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .review-preview-cta:hover {
-    color: #064e3b !important;
-    border-color: #10b981;
-    background: linear-gradient(180deg, #ffffff 0%, #bbf7d0 52%, #a7f3d0 100%);
-    box-shadow: inset 0 1px 0 #ffffff, 0 4px 14px rgba(16, 185, 129, 0.28);
+    filter: brightness(1.06);
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.72);
     transform: translateY(-1px);
   }
   .review-preview-cta:hover .review-preview-arr {
     transform: translateX(3px);
-  }
-  .dark-mode .review-preview-cta:hover,
-  body.dark-mode .review-preview-cta:hover {
-    color: #ffffff !important;
-    border-color: #34d399;
-    background: linear-gradient(180deg, rgba(16, 185, 129, 0.5) 0%, rgba(5, 150, 105, 0.82) 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 16px rgba(16, 185, 129, 0.32);
   }
 }
 
@@ -4961,18 +4975,28 @@ body.dark-mode .review-preview-cta {
 }
 
 @media (max-width: 560px) {
-  .review-preview-hero {
-    padding: 10px 13px 11px;
+  .review-preview-tb {
+    padding: 6px 11px;
+  }
+  .review-preview-body {
+    padding: 11px 12px 10px;
   }
   .review-preview-quote {
-    font-size: 0.87rem;
-  }
-  .review-preview-prose-wrap {
-    padding: 10px 13px 12px;
-    max-height: 114px;
+    font-size: 0.91rem;
   }
   .review-preview-prose {
-    font-size: 0.86rem;
+    font-size: 0.81rem;
+  }
+  .review-preview-foot {
+    padding: 7px 11px;
+    gap: 8px;
+  }
+  .review-preview-path {
+    font-size: 0.6rem;
+  }
+  .review-preview-cta {
+    padding: 4.5px 11px;
+    font-size: 0.72rem;
   }
 }
 

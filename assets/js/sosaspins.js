@@ -4420,18 +4420,36 @@ function getDominantColorFromImg(imgUrl) {
     }
   }
 
+  function formatReviewPreviewPath(rawUrl) {
+    const clean = String(rawUrl || "").trim();
+    if (!clean) return "sosaspeaks.org";
+    try {
+      const parsed = new URL(clean, "https://sosaspeaks.org/");
+      const host = (parsed.hostname || "sosaspeaks.org").replace(/^www\./i, "");
+      if (host === "sosaspeaks.org" || host === "localhost" || host === "127.0.0.1") {
+        const slug = parsed.searchParams.get("slug");
+        if (slug) return `sosaspeaks.org/article?slug=${slug}`;
+        const pathPart = parsed.pathname.replace(/\.html$/i, "");
+        return `sosaspeaks.org${pathPart === "/" ? "" : pathPart}`;
+      }
+      return host;
+    } catch (_) {
+      return "sosaspeaks.org";
+    }
+  }
+
   function buildReviewPreviewCardInnerHtml(item, previewData) {
     const urlInfo = parseSafeReviewUrl(item?.review_url);
     const cleanUrl = urlInfo.href;
-    const coverSrc = item?.cover_url || "assets/images/spins/placeholder.png";
-    const coverCss = String(coverSrc).replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c));
     const linkAttrs = urlInfo.isExternal ? ` target="_blank" rel="noopener noreferrer"` : "";
 
     const isStudy = previewData?.eyebrow
       ? /study/i.test(previewData.eyebrow)
       : /sosa-study/i.test(cleanUrl);
-    const eyebrowText = previewData?.eyebrow || (isStudy ? "Sosa Study" : "Full Review");
-    const readTimeText = previewData?.readTime || "";
+    const titlebarLabel = isStudy
+      ? "A Sosa Study — Album Review"
+      : (previewData?.eyebrow ? `${previewData.eyebrow} — Full Review` : "Full Review");
+    const readTimeText = previewData?.readTime ? String(previewData.readTime).toUpperCase() : "";
     const hasQuote = !!(previewData && previewData.quote);
     const fallbackTitle = `${item?.artist || ""}${item?.artist && item?.title ? " — " : ""}${item?.title || "Full Review"}${item?.year ? ` (${item.year})` : ""}`;
     const leadHtml = hasQuote
@@ -4439,38 +4457,28 @@ function getDominantColorFromImg(imgUrl) {
       : escapeHtml(fallbackTitle);
     const excerptText = previewData?.excerpt || "";
     const ctaHref = cleanUrl || "#";
+    const ctaLabel = isStudy ? "Read Full Study" : "Read Full Review";
+    const pathLabel = formatReviewPreviewPath(cleanUrl);
 
     return `
-      <div class="review-preview-hero">
-        <div class="review-preview-hero-bg" style="background-image: url('${escapeHtml(coverCss)}');" aria-hidden="true"></div>
-        <div class="review-preview-hero-inner">
-          <div class="review-preview-eyebrow">
-            <span class="review-preview-badge"><i class='bx ${isStudy ? "bxs-bookmark-star" : "bx-book-open"}' aria-hidden="true"></i> ${escapeHtml(eyebrowText)}</span>
-            ${readTimeText ? `<span class="review-preview-time">${escapeHtml(readTimeText)}</span>` : ""}
-          </div>
-          <div class="review-preview-quote ${hasQuote ? "is-quote" : ""}">${leadHtml}</div>
-        </div>
+      <div class="review-preview-tb">
+        <span class="review-preview-tb-left">
+          <span class="review-preview-orb" aria-hidden="true"></span>
+          <span class="review-preview-tb-title">${escapeHtml(titlebarLabel)}</span>
+        </span>
+        ${readTimeText ? `<span class="review-preview-time">${escapeHtml(readTimeText)}</span>` : ""}
       </div>
-      ${excerptText ? `
-        <div class="review-preview-prose-wrap">
-          <p class="review-preview-prose">${escapeHtml(excerptText)}</p>
-          <div class="review-preview-fade">
-            <a href="${escapeHtml(ctaHref)}"${linkAttrs} class="review-preview-cta">
-              <i class='bx bx-book-open' aria-hidden="true"></i>
-              <span>Read Full Review</span>
-              <i class='bx bx-right-arrow-alt review-preview-arr' aria-hidden="true"></i>
-            </a>
-          </div>
-        </div>
-      ` : `
-        <div class="review-preview-compact-footer">
-          <a href="${escapeHtml(ctaHref)}"${linkAttrs} class="review-preview-cta">
-            <i class='bx bx-book-open' aria-hidden="true"></i>
-            <span>Read Full Review</span>
-            <i class='bx bx-right-arrow-alt review-preview-arr' aria-hidden="true"></i>
-          </a>
-        </div>
-      `}
+      <div class="review-preview-body">
+        <div class="review-preview-quote ${hasQuote ? "is-quote" : ""}">${leadHtml}</div>
+        ${excerptText ? `<p class="review-preview-prose">${escapeHtml(excerptText)}</p>` : ""}
+      </div>
+      <div class="review-preview-foot">
+        <span class="review-preview-path" title="${escapeHtml(pathLabel)}">${escapeHtml(pathLabel)}</span>
+        <a href="${escapeHtml(ctaHref)}"${linkAttrs} class="review-preview-cta">
+          <span class="review-preview-cta-label">${escapeHtml(ctaLabel)}</span>
+          <i class='bx bx-right-arrow-alt review-preview-arr' aria-hidden="true"></i>
+        </a>
+      </div>
     `;
   }
 
