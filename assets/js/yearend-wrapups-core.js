@@ -200,15 +200,17 @@
       {
         key: "freshman_class",
         act: "act2",
-        kind: "artist",
+        kind: "yearbook",
         releaseYearOnly: false,
         allowGateway: true,
         label: `Freshman Class of '${yy}`,
-        meaning: `New-to-me artists I got into in ${yr}, ranked`,
+        meaning: `Every new-to-me artist discovered in ${yr} — class officers & full directory`,
         icon: "bxs-graduation",
         tone: "emerald",
         enabled: true,
         placements: [],
+        roster: [],
+        rosterEdited: false,
         honorableMentions: []
       },
       {
@@ -638,6 +640,13 @@
     );
   }
 
+  const YEARBOOK_OFFICER_ROLES = ["Valedictorian", "Salutatorian", "Class President"];
+
+  function isYearbookCategory(category) {
+    if (!category) return false;
+    return category.kind === "yearbook" || category.layout === "yearbook";
+  }
+
   function artistToPlacement(summary, rank, extra = {}) {
     return Object.assign(
       {
@@ -645,6 +654,8 @@
         artist: summary.artist,
         title: summary.artist,
         coverUrl: summary.portraitUrl || "",
+        customImage: "",
+        roleTitle: "",
         spinCount: summary.spinCount,
         avgRating: summary.avgRating,
         gatewayAlbum: summary.gatewayAlbum || "",
@@ -653,6 +664,34 @@
       },
       extra
     );
+  }
+
+  function artistToRosterEntry(summary, extra = {}) {
+    return Object.assign(
+      {
+        artist: summary.artist,
+        coverUrl: summary.portraitUrl || "",
+        customImage: "",
+        spinCount: summary.spinCount,
+        avgRating: summary.avgRating,
+        gatewayAlbum: summary.gatewayAlbum || "",
+        gatewaySpinId: summary.gatewaySpinId ?? null,
+        note: ""
+      },
+      extra
+    );
+  }
+
+  function autoSuggestYearbookRoster(category, { allSpins = [], artistProfiles = [], topArtists = [], year } = {}) {
+    const yr = Number(year) || new Date().getFullYear();
+    const summaries = computeArtistSummaries(allSpins, yr, artistProfiles, topArtists);
+    const key = String((category && category.key) || "").toLowerCase();
+    const freshmenOnly = key.includes("freshman") || !(category && category.includeReturning);
+    const pool = freshmenOnly ? summaries.filter((a) => a.isFreshman) : summaries;
+    const sorted = pool
+      .slice()
+      .sort((a, b) => (b.spinCount * 0.6 + (b.avgRating || 0)) - (a.spinCount * 0.6 + (a.avgRating || 0)));
+    return sorted.map((a) => artistToRosterEntry(a));
   }
 
   function autoSuggestPlacements(category, { allSpins = [], artistProfiles = [], topArtists = [], year }) {
@@ -680,13 +719,17 @@
 
     const key = String(category.key || "").toLowerCase();
 
-    if (category.kind === "artist") {
+    if (category.kind === "artist" || category.kind === "yearbook") {
       const summaries = computeArtistSummaries(allSpins, yr, artistProfiles, topArtists);
-      if (key.includes("freshman")) {
+      if (category.kind === "yearbook" || key.includes("freshman")) {
         const freshmen = summaries
           .filter((a) => a.isFreshman)
           .sort((a, b) => (b.spinCount * 0.6 + (b.avgRating || 0)) - (a.spinCount * 0.6 + (a.avgRating || 0)));
-        return freshmen.slice(0, 3).map((a, idx) => artistToPlacement(a, idx + 1));
+        return freshmen.slice(0, 3).map((a, idx) =>
+          artistToPlacement(a, idx + 1, {
+            roleTitle: YEARBOOK_OFFICER_ROLES[idx] || ""
+          })
+        );
       }
       if (key.includes("discography") || key.includes("dive")) {
         const dives = summaries
@@ -808,47 +851,73 @@
     let categories = [];
 
     if (raw && Array.isArray(raw.categories) && raw.categories.length > 0) {
-      categories = raw.categories.map((c, idx) => ({
-        key: String(c.key || `custom_${idx + 1}`).trim(),
-        act: ACT_ORDER.includes(c.act) ? c.act : "act1",
-        kind: ["album", "artist", "track", "mixed", "video"].includes(c.kind) ? c.kind : "album",
-        releaseYearOnly: Boolean(c.releaseYearOnly),
-        archivalOnly: Boolean(c.archivalOnly),
-        singlesOnly: Boolean(c.singlesOnly) || String(c.key || "").toLowerCase().includes("single"),
-        allowRoleTag: Boolean(c.allowRoleTag),
-        allowGateway: Boolean(c.allowGateway),
-        label: String(c.label || "Untitled Award").trim(),
-        meaning: String(c.meaning || "").trim(),
-        icon: String(c.icon || "bxs-award").trim(),
-        tone: String(c.tone || "emerald").trim(),
-        enabled: c.enabled !== false,
-        placements: Array.isArray(c.placements)
-          ? c.placements.slice(0, 3).map((p, pIdx) => ({
-              rank: p.rank || pIdx + 1,
-              spinId: p.spinId ?? null,
-              artist: String(p.artist || "").trim(),
-              title: String(p.title || "").trim(),
-              trackTitle: String(p.trackTitle || "").trim(),
-              trackUrl: String(p.trackUrl || "").trim(),
-              videoUrl: String(p.videoUrl || p.trackUrl || "").trim(),
-              director: String(p.director || "").trim(),
-              year: p.year || null,
-              coverUrl: String(p.coverUrl || "").trim(),
-              rating: p.rating !== null && p.rating !== undefined && p.rating !== "" ? Number(p.rating) : null,
-              ratingShift: String(p.ratingShift || "").trim(),
-              delta: p.delta ?? null,
-              roleTag: String(p.roleTag || "").trim(),
-              spinCount: p.spinCount ?? null,
-              avgRating: p.avgRating ?? null,
-              gatewayAlbum: String(p.gatewayAlbum || "").trim(),
-              gatewaySpinId: p.gatewaySpinId ?? null,
-              note: String(p.note || "").trim()
-            }))
-          : [],
-        honorableMentions: Array.isArray(c.honorableMentions)
-          ? c.honorableMentions.map((h) => (typeof h === "string" ? { label: h.trim() } : h)).filter((h) => h && (h.label || h.title || h.artist))
-          : []
-      }));
+      categories = raw.categories.map((c, idx) => {
+        const key = String(c.key || `custom_${idx + 1}`).trim();
+        let kind = ["album", "artist", "yearbook", "track", "mixed", "video"].includes(c.kind) ? c.kind : "album";
+        // Seamless upgrade for saved Freshman Class categories into Yearbook layout unless explicitly switched
+        if (key === "freshman_class" && kind === "artist" && !c.kindExplicit) {
+          kind = "yearbook";
+        }
+        return {
+          key,
+          act: ACT_ORDER.includes(c.act) ? c.act : "act1",
+          kind,
+          kindExplicit: Boolean(c.kindExplicit),
+          releaseYearOnly: Boolean(c.releaseYearOnly),
+          archivalOnly: Boolean(c.archivalOnly),
+          singlesOnly: Boolean(c.singlesOnly) || key.toLowerCase().includes("single"),
+          allowRoleTag: Boolean(c.allowRoleTag),
+          allowGateway: Boolean(c.allowGateway) || kind === "artist" || kind === "yearbook",
+          label: String(c.label || "Untitled Award").trim(),
+          meaning: String(c.meaning || "").trim(),
+          icon: String(c.icon || "bxs-award").trim(),
+          tone: String(c.tone || "emerald").trim(),
+          enabled: c.enabled !== false,
+          rosterEdited: Boolean(c.rosterEdited),
+          placements: Array.isArray(c.placements)
+            ? c.placements.slice(0, 3).map((p, pIdx) => ({
+                rank: p.rank || pIdx + 1,
+                spinId: p.spinId ?? null,
+                artist: String(p.artist || "").trim(),
+                title: String(p.title || "").trim(),
+                trackTitle: String(p.trackTitle || "").trim(),
+                trackUrl: String(p.trackUrl || "").trim(),
+                videoUrl: String(p.videoUrl || p.trackUrl || "").trim(),
+                director: String(p.director || "").trim(),
+                year: p.year || null,
+                coverUrl: String(p.coverUrl || "").trim(),
+                customImage: String(p.customImage || "").trim(),
+                roleTitle: String(p.roleTitle || "").trim(),
+                rating: p.rating !== null && p.rating !== undefined && p.rating !== "" ? Number(p.rating) : null,
+                ratingShift: String(p.ratingShift || "").trim(),
+                delta: p.delta ?? null,
+                roleTag: String(p.roleTag || "").trim(),
+                spinCount: p.spinCount ?? null,
+                avgRating: p.avgRating ?? null,
+                gatewayAlbum: String(p.gatewayAlbum || "").trim(),
+                gatewaySpinId: p.gatewaySpinId ?? null,
+                note: String(p.note || "").trim()
+              }))
+            : [],
+          roster: Array.isArray(c.roster)
+            ? c.roster
+                .map((r) => ({
+                  artist: String((r && (r.artist || r.title)) || "").trim(),
+                  coverUrl: String((r && r.coverUrl) || "").trim(),
+                  customImage: String((r && r.customImage) || "").trim(),
+                  spinCount: r && r.spinCount != null && r.spinCount !== "" ? Number(r.spinCount) : null,
+                  avgRating: r && r.avgRating != null && r.avgRating !== "" ? Number(r.avgRating) : null,
+                  gatewayAlbum: String((r && r.gatewayAlbum) || "").trim(),
+                  gatewaySpinId: (r && r.gatewaySpinId) ?? null,
+                  note: String((r && r.note) || "").trim()
+                }))
+                .filter((r) => r.artist)
+            : [],
+          honorableMentions: Array.isArray(c.honorableMentions)
+            ? c.honorableMentions.map((h) => (typeof h === "string" ? { label: h.trim() } : h)).filter((h) => h && (h.label || h.title || h.artist))
+            : []
+        };
+      });
     } else {
       categories = defaults;
     }
@@ -1066,28 +1135,217 @@
     `;
   }
 
-  function renderY1VideoCardHtml(category, { year, esc = defaultEsc, normAsset = (u) => u } = {}) {
+  function formatAh2Title(label, esc = defaultEsc) {
+    const clean = String(label || "Award").trim();
+    const parts = clean.split(/\s+/);
+    if (parts.length <= 1) return esc(clean);
+    const last = parts.pop();
+    return `${esc(parts.join(" "))} <em>${esc(last)}</em>`;
+  }
+
+  function renderAh2HeaderHtml(category, { year, kickerText, watermarkText, esc = defaultEsc } = {}) {
+    const yr = Number(year) || new Date().getFullYear();
+    const tone = (category && category.tone) || "emerald";
+    const icon = (category && category.icon) || "bxs-award";
+    const wm = watermarkText || String(yr);
+    return `
+      <header class="ye-ah2-head tone-${esc(tone)}">
+        <div class="ye-ah2-watermark" aria-hidden="true">${esc(wm)}</div>
+        <div class="ye-ah2-head-inner">
+          <span class="ye-ah2-kicker"><i class="bx ${esc(icon)}" aria-hidden="true"></i> ${esc(kickerText)}</span>
+          <h3 class="ye-ah2-title">${formatAh2Title(category && category.label, esc)}</h3>
+          ${category && category.meaning ? `<div class="ye-ah2-meaning">${esc(category.meaning)}</div>` : ""}
+        </div>
+      </header>
+    `;
+  }
+
+  function resolveArtistPortraitUrl(entry, artistInfo, normAsset = (u) => u) {
+    // 1. Per-wrap-up / per-yearbook custom image override ALWAYS wins and never mutates universal profiles
+    if (entry && entry.customImage && String(entry.customImage).trim()) {
+      return normAsset(String(entry.customImage).trim());
+    }
+    const savedCover = (entry && entry.coverUrl && String(entry.coverUrl).trim()) || "";
+    const savedIsCoverFallback = Boolean(savedCover) && /\/covers\//i.test(savedCover);
+    if (artistInfo && artistInfo.hasRealPortrait && (!savedCover || savedIsCoverFallback)) {
+      return normAsset(artistInfo.portraitUrl);
+    }
+    return normAsset(savedCover || (artistInfo && artistInfo.portraitUrl) || "assets/images/spins/placeholder.png");
+  }
+
+  function renderHonorableMentionsHtml(category, { isArtist = false, esc = defaultEsc } = {}) {
+    const hmList = (category && category.honorableMentions ? category.honorableMentions : [])
+      .map((h) => (typeof h === "string" ? h : (h.label || [h.title, h.artist ? `(${h.artist})` : ""].filter(Boolean).join(" "))))
+      .filter(Boolean);
+    if (!hmList.length) return "";
+    return `
+      <div class="ye-fg-hm">
+        <span class="ye-hm-kicker">${isArtist ? "Also Discovered:" : "Honorable Mentions:"}</span>
+        <span class="ye-hm-items">${hmList.map(esc).join(" · ")}</span>
+      </div>
+    `;
+  }
+
+  function buildActKicker(category, year, suffix) {
     const yr = Number(year) || new Date().getFullYear();
     const yy = String(yr).slice(-2);
+    const actPrefix = category.act === "act2"
+      ? `ACT II · ARTISTS OF ${yr}`
+      : category.act === "act3"
+        ? `ACT III · ALL '${yy} LOGS`
+        : category.releaseYearOnly
+          ? `ACT I · ${yr} RELEASES`
+          : `ACT I · ALL '${yy} LOGS`;
+    return suffix ? `${actPrefix} · ${suffix}` : actPrefix;
+  }
+
+  function renderYb3bYearbookHtml(category, { year, artistMap, esc = defaultEsc, normAsset = (u) => u } = {}) {
+    const yr = Number(year) || new Date().getFullYear();
+    const yy = String(yr).slice(-2);
+    const tone = category.tone || "emerald";
+    const anchorId = `ye-award-${yr}-${category.key}`;
+
+    const rawOfficers = (category.placements || [])
+      .filter((p) => p && (p.artist || p.title))
+      .slice(0, 3);
+
+    const hydrateEntry = (entry, rank = null) => {
+      const name = String(entry.artist || entry.title || "").trim();
+      const artistInfo = artistMap ? artistMap.get(normKey(name)) : null;
+      const portrait = resolveArtistPortraitUrl(entry, artistInfo, normAsset);
+      const spinCount = entry.spinCount != null ? entry.spinCount : (artistInfo ? artistInfo.spinCount : null);
+      const avgRating = entry.avgRating != null ? entry.avgRating : (artistInfo ? artistInfo.avgRating : null);
+      const gatewayAlbum = entry.gatewayAlbum || (artistInfo && artistInfo.gatewayAlbum) || "";
+      const defaultRole = rank != null ? (YEARBOOK_OFFICER_ROLES[rank - 1] || "") : "";
+      const roleTitle = (entry.roleTitle && String(entry.roleTitle).trim()) || defaultRole;
+      return {
+        rank,
+        key: normKey(name),
+        artist: name,
+        portrait,
+        spinCount,
+        avgRating,
+        gatewayAlbum,
+        roleTitle,
+        note: entry.note || ""
+      };
+    };
+
+    const officers = rawOfficers.map((p, idx) => hydrateEntry(p, idx + 1));
+    const officerKeys = new Set(officers.map((o) => o.key).filter(Boolean));
+
+    // Build Rest of the Class directory (explicitly excluding Top 3 officers so zero portraits repeat)
+    let sourceRoster = Array.isArray(category.roster) ? category.roster : [];
+    if (!sourceRoster.length && !category.rosterEdited && artistMap && artistMap.size > 0) {
+      sourceRoster = Array.from(artistMap.values())
+        .filter((a) => a && a.isFreshman)
+        .sort((a, b) => (b.spinCount * 0.6 + (b.avgRating || 0)) - (a.spinCount * 0.6 + (a.avgRating || 0)))
+        .map((a) => artistToRosterEntry(a));
+    }
+
+    const seenRest = new Set();
+    const restOfClass = [];
+    for (const r of sourceRoster) {
+      const h = hydrateEntry(r, null);
+      if (!h.artist || !h.key) continue;
+      if (officerKeys.has(h.key) || seenRest.has(h.key)) continue;
+      seenRest.add(h.key);
+      restOfClass.push(h);
+    }
+
+    const totalClassCount = officers.length + restOfClass.length;
+    const kickerText = `ACT II · CLASS DIRECTORY${totalClassCount ? ` · ${totalClassCount} ARTIST${totalClassCount === 1 ? "" : "S"}` : ""}`;
+    const headerHtml = renderAh2HeaderHtml(category, { year: yr, kickerText, watermarkText: `'${yy}`, esc });
+
+    if (!officers.length && !restOfClass.length) {
+      return `
+        <section id="${esc(anchorId)}" class="ye-award-section ye-yearbook-section tone-${esc(tone)}" aria-label="${esc(category.label)}">
+          ${headerHtml}
+          <div class="ye-award-empty">No freshmen added yet — open the Year-End Builder in Writing Studio to pick your Class Officers and auto-fill your ${esc(yr)} discoveries.</div>
+        </section>
+      `;
+    }
+
+    const officersHtml = officers.length
+      ? `
+        <div class="ye-yb-rule"><span>Class Officers · Top of the Class</span></div>
+        <div class="ye-yb3b-stage">
+          <div class="ye-yb3b-trio" data-count="${officers.length}">
+            ${officers.map((o) => {
+              const statParts = [
+                o.spinCount != null ? `<span>${esc(o.spinCount)} ${o.spinCount === 1 ? "spin" : "spins"}</span>` : "",
+                o.avgRating != null ? `<span class="ye-yb-star">${esc(Number(o.avgRating).toFixed(1))}★ avg</span>` : ""
+              ].filter(Boolean).join(`<span aria-hidden="true">·</span>`);
+              return `
+                <article class="ye-yb3b-col is-rank-${o.rank}${o.rank === 1 ? " is-lead" : ""}">
+                  <div class="ye-matte-frame">
+                    <img src="${esc(o.portrait)}" alt="${esc(o.artist)}" loading="lazy">
+                  </div>
+                  <div class="ye-yb3b-meta">
+                    ${o.roleTitle ? `<span class="ye-yb-role-pill is-r${o.rank}">★ ${esc(o.roleTitle)}</span>` : ""}
+                    <div class="ye-yb-name">${esc(o.artist)}</div>
+                    ${statParts ? `<div class="ye-yb-stats">${statParts}</div>` : ""}
+                    ${o.gatewayAlbum ? `<div class="ye-yb-gw">via <strong>${esc(o.gatewayAlbum)}</strong></div>` : ""}
+                    ${o.note ? `<div class="ye-yb-quote">&ldquo;${esc(o.note)}&rdquo;</div>` : ""}
+                  </div>
+                </article>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `
+      : "";
+
+    const restHtml = restOfClass.length
+      ? `
+        <div class="ye-yb-rule"><span>${officers.length ? `The Rest of the Class · ${restOfClass.length} Artist${restOfClass.length === 1 ? "" : "s"}` : `Class of '${yy} · ${restOfClass.length} Artist${restOfClass.length === 1 ? "" : "s"}`}</span></div>
+        <div class="ye-yb3-roster-grid">
+          ${restOfClass.map((a) => {
+            const metaLine = [
+              a.spinCount != null ? `${a.spinCount} ${a.spinCount === 1 ? "spin" : "spins"}` : "",
+              a.avgRating != null ? `${Number(a.avgRating).toFixed(1)}★` : ""
+            ].filter(Boolean).join(" · ");
+            return `
+              <article class="ye-yb3-mini-card"${a.note ? ` title="${esc(a.note)}"` : ""}>
+                <div class="ye-yb3-mini-frame">
+                  <img src="${esc(a.portrait)}" alt="${esc(a.artist)}" loading="lazy">
+                </div>
+                <div class="ye-yb3-mini-name">${esc(a.artist)}</div>
+                ${metaLine ? `<div class="ye-yb3-mini-meta">${esc(metaLine)}</div>` : ""}
+                ${a.gatewayAlbum ? `<div class="ye-yb3-mini-gw" title="${esc(a.gatewayAlbum)}">${esc(a.gatewayAlbum)}</div>` : ""}
+              </article>
+            `;
+          }).join("")}
+        </div>
+      `
+      : "";
+
+    const hmHtml = renderHonorableMentionsHtml(category, { isArtist: true, esc });
+
+    return `
+      <section id="${esc(anchorId)}" class="ye-award-section ye-yearbook-section tone-${esc(tone)}" aria-label="${esc(category.label)}">
+        ${headerHtml}
+        ${officersHtml}
+        ${restHtml}
+        ${hmHtml}
+      </section>
+    `;
+  }
+
+  function renderY1VideoCardHtml(category, { year, esc = defaultEsc, normAsset = (u) => u } = {}) {
+    const yr = Number(year) || new Date().getFullYear();
     const tone = category.tone || "rose";
     const anchorId = `ye-award-${yr}-${category.key}`;
     const placements = (category.placements || []).filter((p) => p && (p.trackTitle || p.title || p.artist || p.videoUrl || p.trackUrl)).slice(0, 3);
-    const pillText = category.releaseYearOnly
-      ? `${yr} · TOP ${Math.max(1, placements.length)}`
-      : `ALL '${yy} LOGS · TOP ${Math.max(1, placements.length)}`;
+    const kickerText = buildActKicker(category, yr, `TOP ${Math.max(1, placements.length)}`);
+    const headerHtml = renderAh2HeaderHtml(category, { year: yr, kickerText, esc });
 
     if (!placements.length) {
       return `
-        <aside id="${esc(anchorId)}" class="ye-award-card tone-${esc(tone)}" aria-label="${esc(category.label)}">
-          <div class="ye-award-head tone-${esc(tone)}">
-            <div>
-              <div class="ye-award-kicker"><i class="bx ${esc(category.icon || "bxs-movie-play")}" aria-hidden="true"></i> ${esc(category.label)}</div>
-              ${category.meaning ? `<div class="ye-award-meaning">${esc(category.meaning)}</div>` : ""}
-            </div>
-            <span class="ye-year-pill">${esc(pillText)}</span>
-          </div>
+        <section id="${esc(anchorId)}" class="ye-award-section ye-mv-section is-video-award tone-${esc(tone)}" aria-label="${esc(category.label)}">
+          ${headerHtml}
           <div class="ye-award-empty">No music videos selected yet — open the Year-End Builder in Writing Studio to add your Top 3.</div>
-        </aside>
+        </section>
       `;
     }
 
@@ -1095,7 +1353,7 @@
       const videoUrl = String(p.videoUrl || p.trackUrl || "").trim();
       const embedUrl = getYouTubeEmbedUrl(videoUrl);
       const ytThumb = getYouTubeThumbUrl(videoUrl);
-      const rawThumb = p.coverUrl || ytThumb || "assets/images/spins/placeholder.png";
+      const rawThumb = p.customImage || p.coverUrl || ytThumb || "assets/images/spins/placeholder.png";
       const thumb = normAsset(rawThumb);
       const title = p.trackTitle || p.title || "Untitled Video";
       const artist = p.artist || "";
@@ -1116,85 +1374,78 @@
               ? ` data-ye-mv-inline="${esc(r.embedUrl)}" data-ye-mv-title="${esc(r.title)}"`
               : (r.videoUrl ? ` data-ye-play-url="${esc(r.videoUrl)}" data-ye-play-track="${esc(r.title)}" data-ye-play-artist="${esc(r.artist)}" data-ye-play-album="${esc(r.director ? `Dir. ${r.director}` : String(r.relYear))}" data-ye-play-cover="${esc(r.thumb)}"` : "");
             return `
-              <div class="ye-mv-runner-card">
+              <article class="ye-mv-runner-card">
                 <div class="ye-mv-runner-stage${stageAttrs ? " is-playable" : ""}"${stageAttrs}>
                   <img src="${esc(r.thumb)}" alt="${esc(r.title)}" loading="lazy">
+                  <div class="ye-mv-scrim" aria-hidden="true"></div>
+                  <div class="ye-mv-top-badges"><span class="ye-medal is-${medalNum}">#${medalNum}</span></div>
                   ${stageAttrs ? `<button type="button" class="ye-mv-runner-orb" aria-label="Play ${esc(r.title)} inline"><i class="bx bx-play" aria-hidden="true"></i></button>` : ""}
                 </div>
                 <div class="ye-mv-runner-body">
-                  <div class="ye-mv-runner-meta">
-                    <div class="ye-mv-runner-top">
-                      <span class="ye-medal is-${medalNum}">#${medalNum}</span>
-                      ${r.director ? `<span class="ye-mv-dir-mini">Dir. ${esc(r.director)}</span>` : ""}
-                    </div>
+                  <div class="ye-mv-runner-headrow">
                     <div class="ye-mv-runner-title">${esc(r.title)}</div>
-                    <div class="ye-mv-runner-sub">${esc([r.artist, r.relYear].filter(Boolean).join(" · "))}</div>
-                    ${r.note ? `<div class="ye-runner-note">&ldquo;${esc(r.note)}&rdquo;</div>` : ""}
+                    ${r.videoUrl ? `
+                      <button type="button" class="ye-chip is-play ye-mv-mini-btn"
+                        data-ye-play-url="${esc(r.videoUrl)}"
+                        data-ye-play-track="${esc(r.title)}"
+                        data-ye-play-artist="${esc(r.artist)}"
+                        data-ye-play-album="${esc(r.director ? `Dir. ${r.director}` : String(r.relYear))}"
+                        data-ye-play-cover="${esc(r.thumb)}"
+                        title="Open in floating Aero Miniplayer">
+                        <i class="bx bx-window-open" aria-hidden="true"></i> Miniplayer
+                      </button>
+                    ` : ""}
                   </div>
-                  ${r.videoUrl ? `
-                    <button type="button" class="ye-mv-mini-btn"
-                      data-ye-play-url="${esc(r.videoUrl)}"
-                      data-ye-play-track="${esc(r.title)}"
-                      data-ye-play-artist="${esc(r.artist)}"
-                      data-ye-play-album="${esc(r.director ? `Dir. ${r.director}` : String(r.relYear))}"
-                      data-ye-play-cover="${esc(r.thumb)}"
-                      title="Open in floating Aero Miniplayer">
-                      <i class="bx bx-window-open" aria-hidden="true"></i> Miniplayer
-                    </button>
-                  ` : ""}
+                  <div class="ye-mv-runner-sub">${esc([r.artist, r.director ? `Dir. ${r.director}` : "", r.relYear].filter(Boolean).join(" · "))}</div>
+                  ${r.note ? `<div class="ye-fg-note">&ldquo;${esc(r.note)}&rdquo;</div>` : ""}
                 </div>
-              </div>
+              </article>
             `;
           }).join("")}
         </div>
       `
       : "";
 
-    const hmList = (category.honorableMentions || [])
-      .map((h) => (typeof h === "string" ? h : (h.label || [h.title, h.artist ? `(${h.artist})` : ""].filter(Boolean).join(" "))))
-      .filter(Boolean);
-    const hmHtml = hmList.length
-      ? `<div class="ye-hm-bar"><span class="ye-hm-kicker">Honorable Mentions:</span><span class="ye-hm-items">${hmList.map(esc).join(" · ")}</span></div>`
-      : "";
-
+    const hmHtml = renderHonorableMentionsHtml(category, { isArtist: false, esc });
     const firstInlineAttrs = first.embedUrl
       ? ` data-ye-mv-inline="${esc(first.embedUrl)}" data-ye-mv-title="${esc(first.title)}"`
       : "";
 
     return `
-      <aside id="${esc(anchorId)}" class="ye-award-card tone-${esc(tone)} is-video-award" aria-label="${esc(category.label)}">
-        <div class="ye-award-head tone-${esc(tone)}">
-          <div>
-            <div class="ye-award-kicker"><i class="bx ${esc(category.icon || "bxs-movie-play")}" aria-hidden="true"></i> ${esc(category.label)}</div>
-            ${category.meaning ? `<div class="ye-award-meaning">${esc(category.meaning)}</div>` : ""}
-          </div>
-          <span class="ye-year-pill">${esc(pillText)}</span>
-        </div>
+      <section id="${esc(anchorId)}" class="ye-award-section ye-mv-section is-video-award tone-${esc(tone)}" aria-label="${esc(category.label)}">
+        ${headerHtml}
         <div class="ye-mv-cinema-wrap">
           <div class="ye-mv-stage${first.embedUrl ? " is-playable" : ""}"${firstInlineAttrs}>
             <img src="${esc(first.thumb)}" alt="${esc(first.title)}" class="ye-mv-poster" loading="lazy">
             <div class="ye-mv-scrim" aria-hidden="true"></div>
-            ${first.embedUrl ? `<button type="button" class="ye-mv-big-play" aria-label="Play ${esc(first.title)} inline"><i class="bx bx-play" aria-hidden="true"></i></button>` : ""}
-            <div class="ye-mv-overlay-bot">
-              <div class="ye-mv-overlay-meta">
-                <div class="ye-mv-overlay-badges">
-                  <span class="ye-medal is-1">#1 WINNER</span>
-                  ${first.director ? `<span class="ye-mv-dir-pill">Dir. ${esc(first.director)}</span>` : ""}
-                </div>
-                <div class="ye-mv-overlay-title">${esc(first.title)}</div>
-                <div class="ye-mv-overlay-sub">${esc([first.artist, first.relYear].filter(Boolean).join(" · "))}</div>
-              </div>
-              <div class="ye-mv-overlay-actions">
-                ${first.embedUrl ? `<button type="button" class="ye-mv-btn-inline" data-ye-mv-inline="${esc(first.embedUrl)}" data-ye-mv-title="${esc(first.title)}"><i class="bx bx-play" aria-hidden="true"></i> Play Inline</button>` : ""}
-                ${first.videoUrl ? `<button type="button" class="ye-mv-btn-mini" data-ye-play-url="${esc(first.videoUrl)}" data-ye-play-track="${esc(first.title)}" data-ye-play-artist="${esc(first.artist)}" data-ye-play-album="${esc(first.director ? `Dir. ${first.director}` : String(first.relYear))}" data-ye-play-cover="${esc(first.thumb)}"><i class="bx bx-window-open" aria-hidden="true"></i> Miniplayer</button>` : ""}
-              </div>
+            <div class="ye-mv-top-badges">
+              <span class="ye-medal is-1">#1</span>
+              ${first.embedUrl ? `<span class="ye-mv-yt-pill"><i class="bx bx-play" aria-hidden="true"></i> PLAY INLINE</span>` : ""}
             </div>
+            ${first.embedUrl ? `<button type="button" class="ye-mv-big-play" aria-label="Play ${esc(first.title)} inline"><i class="bx bx-play" aria-hidden="true"></i></button>` : ""}
           </div>
-          ${first.note ? `<div class="ye-hero-note">&ldquo;${esc(first.note)}&rdquo;</div>` : ""}
+          <div class="ye-mv-hero-meta">
+            <div class="ye-mv-hero-copy">
+              <div class="ye-mv-hero-title">${esc(first.title)}</div>
+              <div class="ye-mv-hero-sub">${esc([first.artist, first.director ? `Dir. ${first.director}` : "", first.relYear].filter(Boolean).join(" · "))}</div>
+              ${first.note ? `<div class="ye-fg-note">&ldquo;${esc(first.note)}&rdquo;</div>` : ""}
+            </div>
+            ${first.videoUrl ? `
+              <button type="button" class="ye-chip is-play ye-mv-mini-btn"
+                data-ye-play-url="${esc(first.videoUrl)}"
+                data-ye-play-track="${esc(first.title)}"
+                data-ye-play-artist="${esc(first.artist)}"
+                data-ye-play-album="${esc(first.director ? `Dir. ${first.director}` : String(first.relYear))}"
+                data-ye-play-cover="${esc(first.thumb)}"
+                title="Open in floating Aero Miniplayer">
+                <i class="bx bx-window-open" aria-hidden="true"></i> Miniplayer
+              </button>
+            ` : ""}
+          </div>
         </div>
         ${runnersHtml}
         ${hmHtml}
-      </aside>
+      </section>
     `;
   }
 
@@ -1202,6 +1453,9 @@
     if (!category) return "";
     if (category.kind === "video") {
       return renderY1VideoCardHtml(category, { year, esc, normAsset });
+    }
+    if (isYearbookCategory(category)) {
+      return renderYb3bYearbookHtml(category, { year, artistMap, esc, normAsset });
     }
     const yr = Number(year) || new Date().getFullYear();
     const yy = String(yr).slice(-2);
@@ -1211,25 +1465,18 @@
     const isTrack = category.kind === "track";
     const anchorId = `ye-award-${yr}-${category.key}`;
     const placements = (category.placements || []).filter((p) => p && (p.title || p.artist || p.trackTitle)).slice(0, 3);
+    const kickerText = buildActKicker(category, yr, `TOP ${Math.max(1, placements.length)}`);
+    const headerHtml = renderAh2HeaderHtml(category, { year: yr, kickerText, esc });
 
-    const pillText = isArtist
-      ? `ARTISTS · TOP ${Math.max(1, placements.length)}`
-      : category.releaseYearOnly
-        ? `${yr} · TOP ${Math.max(1, placements.length)}`
-        : `ALL '${yy} LOGS · TOP ${Math.max(1, placements.length)}`;
-
-    const hydratePlacement = (p) => {
+    const hydratePlacement = (p, idx) => {
       const spin = (p.spinId != null && spinMap && spinMap.get(String(p.spinId))) ||
         (spinMap && spinMap.get(`${normKey(p.artist)}::${normKey(p.title)}`)) ||
         null;
       const artistInfo = isArtist && artistMap ? artistMap.get(normKey(p.artist || p.title)) : null;
 
-      const savedIsCoverFallback = Boolean(p.coverUrl) && /\/covers\//i.test(p.coverUrl);
-      const preferArtistPortrait = isArtist && artistInfo && artistInfo.hasRealPortrait && (!p.coverUrl || savedIsCoverFallback);
-      const rawCover = preferArtistPortrait
-        ? artistInfo.portraitUrl
-        : (p.coverUrl || (artistInfo && artistInfo.portraitUrl) || (spin && spin.cover_url) || "assets/images/spins/placeholder.png");
-      const cover = normAsset(rawCover);
+      const cover = isArtist
+        ? resolveArtistPortraitUrl(p, artistInfo, normAsset)
+        : normAsset(p.customImage || p.coverUrl || (spin && spin.cover_url) || "assets/images/spins/placeholder.png");
       const artist = p.artist || (spin && spin.artist) || (artistInfo && artistInfo.artist) || "";
       const albumTitle = p.title || (spin && spin.title) || "";
       const displayTitle = isArtist
@@ -1284,7 +1531,7 @@
         : "";
 
       return {
-        rank: p.rank || 1,
+        rank: idx + 1,
         cover,
         artist,
         albumTitle,
@@ -1308,136 +1555,90 @@
 
     if (!placements.length) {
       return `
-        <aside id="${esc(anchorId)}" class="ye-award-card tone-${esc(tone)}${isGold ? " is-gold" : ""}">
-          <div class="ye-award-head tone-${esc(tone)}">
-            <div>
-              <div class="ye-award-kicker"><i class="bx ${esc(category.icon || "bxs-award")}" aria-hidden="true"></i> ${esc(category.label)}</div>
-              ${category.meaning ? `<div class="ye-award-meaning">${esc(category.meaning)}</div>` : ""}
-            </div>
-            <span class="ye-year-pill">${esc(pillText)}</span>
-          </div>
+        <section id="${esc(anchorId)}" class="ye-award-section ye-fg1-award tone-${esc(tone)}${isGold ? " is-gold" : ""}${isArtist ? " is-artist-award" : ""}" aria-label="${esc(category.label)}">
+          ${headerHtml}
           <div class="ye-award-empty">No placements selected yet — open the Year-End Builder in Writing Studio to pick your Top 3.</div>
-        </aside>
+        </section>
       `;
     }
 
-    const first = hydratePlacement(placements[0]);
-    const runners = placements.slice(1, 3).map(hydratePlacement);
+    const items = placements.map((p, idx) => hydratePlacement(p, idx));
 
-    const firstSubLine = isArtist
-      ? (first.gatewayAlbum ? `Gateway Album: <strong>${esc(first.gatewayAlbum)}</strong>` : "")
-      : isTrack || (first.playTrack && first.displayTitle === first.playTrack)
-        ? [first.artist ? esc(first.artist) : "", first.albumTitle ? `from <em>${esc(first.albumTitle)}</em>` : "", first.relYear ? `(${esc(first.relYear)})` : ""].filter(Boolean).join(" · ")
-        : [first.artist, first.relYear, first.runtime].filter(Boolean).map(esc).join(" · ");
+    const slotsHtml = items.map((item) => {
+      const subLine = isArtist
+        ? ""
+        : isTrack || (item.playTrack && item.displayTitle === item.playTrack)
+          ? [item.artist ? esc(item.artist) : "", item.albumTitle ? `from <em>${esc(item.albumTitle)}</em>` : "", item.relYear ? esc(item.relYear) : ""].filter(Boolean).join(" · ")
+          : [item.artist, item.relYear, item.runtime].filter(Boolean).map(esc).join(" · ");
 
-    const firstBadgesHtml = [
-      `<span class="ye-medal is-1">#1 WINNER</span>`,
-      first.roleTag ? `<span class="ye-chip is-role">${esc(first.roleTag.toUpperCase())}</span>` : "",
-      first.shiftLabel ? `<span class="ye-chip is-delta">↺ ${esc(first.shiftLabel)}</span>` : "",
-      isArtist && first.spinCount != null ? `<span class="ye-chip is-stat">${esc(first.spinCount)} Spin${first.spinCount === 1 ? "" : "s"} in '${esc(yy)}</span>` : "",
-      isArtist && first.avgRating != null ? `<span class="ye-score">Avg ${esc(Number(first.avgRating).toFixed(1))}★</span>` : "",
-      !isArtist && first.rating !== null ? `${renderStarsGlyphs(first.rating)}<span class="ye-score is-badge">${esc(first.rating.toFixed(1))}</span>` : ""
-    ].filter(Boolean).join("");
+      const titleHtml = item.playUrl && isTrack
+        ? `<button type="button" class="ye-fg-title-btn" data-ye-play-url="${esc(item.playUrl)}" data-ye-play-track="${esc(item.displayTitle)}" data-ye-play-artist="${esc(item.artist)}" data-ye-play-album="${esc(item.albumTitle)}" data-ye-play-cover="${esc(item.cover)}"><i class="bx bx-play" aria-hidden="true"></i> ${esc(item.displayTitle)}</button>`
+        : item.spinModalAttrs
+          ? `<button type="button" class="ye-fg-title-btn"${item.spinModalAttrs}>${esc(item.displayTitle)}</button>`
+          : `<span>${esc(item.displayTitle)}</span>`;
 
-    const firstChipsHtml = [
-      ...first.genres.map((g) => `<span class="ye-chip is-primary-genre">${esc(g)}</span>`),
-      ...first.secondaryGenres.map((g) => `<span class="ye-chip is-secondary-genre">${esc(g)}</span>`),
-      first.playUrl
-        ? `<button type="button" class="ye-chip is-play" data-ye-play-url="${esc(first.playUrl)}" data-ye-play-track="${esc(first.playTrack || first.displayTitle)}" data-ye-play-artist="${esc(first.artist)}" data-ye-play-album="${esc(first.albumTitle)}" data-ye-play-cover="${esc(first.cover)}"><i class="bx bx-play" aria-hidden="true"></i> ${esc(isTrack ? "Play in Miniplayer" : (first.playTrack || "Listen"))}</button>`
-        : ""
-    ].filter(Boolean).join("");
+      const ratingRowHtml = isArtist
+        ? [
+            item.spinCount != null ? `<span class="ye-chip is-stat">${esc(item.spinCount)} Spin${item.spinCount === 1 ? "" : "s"} in '${esc(yy)}</span>` : "",
+            item.avgRating != null ? `<span class="ye-score is-badge">Avg ${esc(Number(item.avgRating).toFixed(1))}★</span>` : ""
+          ].filter(Boolean).join("")
+        : [
+            item.rating !== null ? `${renderStarsGlyphs(item.rating)}<span class="ye-score is-badge">${esc(item.rating.toFixed(1))}</span>` : "",
+            item.roleTag ? `<span class="ye-chip is-role">${esc(item.roleTag.toUpperCase())}</span>` : "",
+            item.shiftLabel ? `<span class="ye-chip is-delta">↺ ${esc(item.shiftLabel)}</span>` : ""
+          ].filter(Boolean).join("");
 
-    const runnersHtml = runners.length
-      ? `
-        <div class="ye-runners-shelf${runners.length === 1 ? " is-single" : ""}">
-          ${runners.map((r, idx) => {
-            const medalNum = idx + 2;
-            const rRightStat = r.shiftLabel
-              ? `<span class="ye-chip is-delta">↺ ${esc(r.shiftLabel)}</span>`
-              : isArtist && r.spinCount != null
-                ? `<span class="ye-runner-stat">${esc(r.spinCount)} Spin${r.spinCount === 1 ? "" : "s"}</span>`
-                : r.rating !== null
-                  ? `<span class="ye-score">★ ${esc(r.rating.toFixed(1))}</span>`
-                  : "";
-            const rSub = isArtist
-              ? (r.gatewayAlbum ? `Gateway: ${esc(r.gatewayAlbum)}` : (r.avgRating != null ? `Avg ${r.avgRating.toFixed(1)}★` : ""))
-              : [r.artist, isTrack && r.albumTitle ? r.albumTitle : r.relYear].filter(Boolean).map(esc).join(" · ");
-            const rTitleMarkup = r.playUrl && isTrack
-              ? `<button type="button" class="ye-runner-play-title" data-ye-play-url="${esc(r.playUrl)}" data-ye-play-track="${esc(r.displayTitle)}" data-ye-play-artist="${esc(r.artist)}" data-ye-play-album="${esc(r.albumTitle)}" data-ye-play-cover="${esc(r.cover)}"><i class="bx bx-play" aria-hidden="true"></i> ${esc(r.displayTitle)}</button>`
-              : r.spinModalAttrs
-                ? `<button type="button" class="ye-runner-spin-title"${r.spinModalAttrs}>${esc(r.displayTitle)}</button>`
-                : `<span>${esc(r.displayTitle)}</span>`;
-            const rGenresHtml = (!isArtist && (r.genres.length || r.secondaryGenres.length))
-              ? `<div class="ye-runner-genres">${[
-                  ...r.genres.map((g) => `<span class="ye-chip is-primary-genre">${esc(g)}</span>`),
-                  ...r.secondaryGenres.map((g) => `<span class="ye-chip is-secondary-genre">${esc(g)}</span>`)
-                ].join("")}</div>`
-              : "";
-            return `
-              <div class="ye-runner-item">
-                <img src="${esc(r.cover)}" alt="${esc(r.displayTitle)}" class="ye-runner-art${isArtist ? " is-portrait" : ""}" loading="lazy"${r.spinModalAttrs}>
-                <div class="ye-runner-body">
-                  <div class="ye-runner-top">
-                    <span class="ye-medal is-${medalNum}">#${medalNum}</span>
-                    ${r.roleTag ? `<span class="ye-chip is-role">${esc(r.roleTag.toUpperCase())}</span>` : ""}
-                    ${rRightStat}
-                  </div>
-                  <div class="ye-runner-title">${rTitleMarkup}</div>
-                  ${rSub ? `<div class="ye-runner-sub">${rSub}</div>` : ""}
-                  ${rGenresHtml}
-                  ${r.note ? `<div class="ye-runner-note">&ldquo;${esc(r.note)}&rdquo;</div>` : ""}
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      `
-      : "";
+      const chipsHtml = !isArtist
+        ? [
+            ...item.genres.map((g) => `<span class="ye-chip is-primary-genre">${esc(g)}</span>`),
+            ...item.secondaryGenres.map((g) => `<span class="ye-chip is-secondary-genre">${esc(g)}</span>`),
+            item.playUrl
+              ? `<button type="button" class="ye-chip is-play" data-ye-play-url="${esc(item.playUrl)}" data-ye-play-track="${esc(item.playTrack || item.displayTitle)}" data-ye-play-artist="${esc(item.artist)}" data-ye-play-album="${esc(item.albumTitle)}" data-ye-play-cover="${esc(item.cover)}"><i class="bx bx-play" aria-hidden="true"></i> ${esc(isTrack ? "Play Track" : (item.playTrack || "Listen"))}</button>`
+              : ""
+          ].filter(Boolean).join("")
+        : "";
 
-    const hmList = (category.honorableMentions || [])
-      .map((h) => (typeof h === "string" ? h : (h.label || [h.title, h.artist ? `(${h.artist})` : ""].filter(Boolean).join(" "))))
-      .filter(Boolean);
-    const hmHtml = hmList.length
-      ? `
-        <div class="ye-hm-bar">
-          <span class="ye-hm-kicker">${isArtist ? "Also Discovered:" : "Honorable Mentions:"}</span>
-          <span class="ye-hm-items">${hmList.map(esc).join(" · ")}</span>
-        </div>
-      `
-      : "";
+      return `
+        <article class="ye-fg-slot is-rank-${item.rank}">
+          <div class="ye-fg-art-stage">
+            <img src="${esc(item.cover)}" alt="${esc(item.displayTitle)}" class="ye-fg-art${isArtist ? " is-portrait" : ""}" loading="lazy"${item.spinModalAttrs}>
+          </div>
+          <div class="ye-plinth-cap is-p${item.rank}">
+            <span class="ye-medal is-${item.rank}">#${item.rank}</span>
+          </div>
+          <div class="ye-fg-meta">
+            <div class="ye-fg-title">${titleHtml}</div>
+            ${subLine ? `<div class="ye-fg-sub">${subLine}</div>` : ""}
+            ${ratingRowHtml ? `<div class="ye-fg-rating-row">${ratingRowHtml}</div>` : ""}
+            ${isArtist && item.gatewayAlbum ? `<div class="ye-fg-gw">Gateway: <strong>${esc(item.gatewayAlbum)}</strong></div>` : ""}
+            ${chipsHtml ? `<div class="ye-fg-chips">${chipsHtml}</div>` : ""}
+            ${item.note ? `<div class="ye-fg-note">&ldquo;${esc(item.note)}&rdquo;</div>` : ""}
+          </div>
+        </article>
+      `;
+    }).join("");
 
-    const firstTitleHtml = first.spinModalAttrs
-      ? `<button type="button" class="ye-hero-spin-title"${first.spinModalAttrs}>${esc(first.displayTitle)}</button>`
-      : esc(first.displayTitle);
+    const hmHtml = renderHonorableMentionsHtml(category, { isArtist, esc });
 
     return `
-      <aside id="${esc(anchorId)}" class="ye-award-card tone-${esc(tone)}${isGold ? " is-gold" : ""}" aria-label="${esc(category.label)}">
-        <div class="ye-award-head tone-${esc(tone)}">
-          <div>
-            <div class="ye-award-kicker"><i class="bx ${esc(category.icon || "bxs-award")}" aria-hidden="true"></i> ${esc(category.label)}</div>
-            ${category.meaning ? `<div class="ye-award-meaning">${esc(category.meaning)}</div>` : ""}
-          </div>
-          <span class="ye-year-pill">${esc(pillText)}</span>
-        </div>
-        <div class="ye-hero-row${isArtist ? " is-artist" : ""}">
-          <img src="${esc(first.cover)}" alt="${esc(first.displayTitle)}" class="ye-hero-art${isArtist ? " is-portrait" : ""}" loading="lazy"${first.spinModalAttrs}>
-          <div class="ye-hero-body">
-            <div class="ye-hero-badges">${firstBadgesHtml}</div>
-            <div class="ye-hero-title">${firstTitleHtml}</div>
-            ${firstSubLine ? `<div class="ye-hero-sub">${firstSubLine}</div>` : ""}
-            ${firstChipsHtml ? `<div class="ye-hero-chips">${firstChipsHtml}</div>` : ""}
-            ${first.note ? `<div class="ye-hero-note">&ldquo;${esc(first.note)}&rdquo;</div>` : ""}
+      <section id="${esc(anchorId)}" class="ye-award-section ye-fg1-award tone-${esc(tone)}${isGold ? " is-gold" : ""}${isArtist ? " is-artist-award" : ""}" aria-label="${esc(category.label)}">
+        ${headerHtml}
+        <div class="ye-fg1-stage">
+          <div class="ye-fg1-grid" data-count="${items.length}">
+            ${slotsHtml}
           </div>
         </div>
-        ${runnersHtml}
         ${hmHtml}
-      </aside>
+      </section>
     `;
   }
 
   return Object.freeze({
     ACT_ORDER,
+    YEARBOOK_OFFICER_ROLES,
     getActMeta,
+    isYearbookCategory,
+    normKey,
     buildDefaultCategories,
     normalizeWrapupRecord,
     parseLogYear,
@@ -1448,6 +1649,7 @@
     computeArtistSummaries,
     parseRatingShiftDelta,
     autoSuggestPlacements,
+    autoSuggestYearbookRoster,
     parseYearEndShortcodes,
     scaffoldYearEndArticleHtml,
     extractYouTubeId,

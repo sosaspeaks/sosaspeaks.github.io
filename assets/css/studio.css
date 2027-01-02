@@ -4063,7 +4063,7 @@ body.dark-mode .studio-ye-pick-opt:hover {
 }
 
 .studio-ye-pick-thumb.is-portrait {
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .studio-ye-pick-copy {
@@ -4129,7 +4129,7 @@ body.dark-mode .studio-ye-selected-bar {
 }
 
 .studio-ye-sel-art.is-portrait {
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .studio-ye-sel-art.is-video {
@@ -4171,6 +4171,165 @@ body.dark-mode .studio-ye-sel-copy span {
 
 .studio-ye-slot-fields .is-span2 {
   grid-column: 1 / -1;
+}
+
+.studio-ye-custom-img-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.studio-ye-custom-img-row .studio-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.studio-ye-custom-img-row .mini-aero-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Yearbook Rest of the Class Roster Editor */
+.studio-ye-roster-section {
+  margin-top: 8px;
+  padding: 12px 13px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #f3fbf7 0%, #ebf6f1 100%);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+body.dark-mode .studio-ye-roster-section {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.78) 100%);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.studio-ye-roster-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-ye-roster-head strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #065f46;
+}
+
+body.dark-mode .studio-ye-roster-head strong {
+  color: #6ee7b7;
+}
+
+.studio-ye-roster-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: #475569;
+  line-height: 1.35;
+}
+
+body.dark-mode .studio-ye-roster-head span {
+  color: #94a3b8;
+}
+
+.studio-ye-roster-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-ye-roster-add-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.studio-ye-roster-add-bar .studio-ye-picker-wrap {
+  flex: 1 1 auto;
+}
+
+.studio-ye-roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-ye-roster-empty {
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px dashed rgba(16, 185, 129, 0.36);
+  font-size: 0.74rem;
+  color: #475569;
+  text-align: center;
+  line-height: 1.45;
+}
+
+body.dark-mode .studio-ye-roster-empty {
+  color: #94a3b8;
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.studio-ye-roster-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+}
+
+.studio-ye-roster-item.is-officer-dup {
+  opacity: 0.68;
+  border-style: dashed;
+}
+
+body.dark-mode .studio-ye-roster-item {
+  background: rgba(19, 29, 44, 0.92);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.studio-ye-roster-thumb {
+  width: 44px;
+  height: 55px;
+  flex-shrink: 0;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: 0;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  display: block;
+}
+
+.studio-ye-roster-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.studio-ye-roster-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.studio-ye-roster-hint {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  color: #047857;
+}
+
+body.dark-mode .studio-ye-roster-hint {
+  color: #34d399;
 }
 
 .studio-ye-hm-wrap {
@@ -4226,6 +4385,15 @@ body.dark-mode .studio-ye-footer {
 
   .studio-ye-slot-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-ye-roster-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-ye-roster-add-bar {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .studio-ye-scope-check {

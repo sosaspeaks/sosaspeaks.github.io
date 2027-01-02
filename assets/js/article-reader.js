@@ -1812,7 +1812,7 @@
 
     const links = Array.from(container.querySelectorAll("a[href]"));
     links.forEach((a) => {
-      if (a.closest(".study-spin-embed, .article-wrapup-award, .ye-award-card, .ye-summary-banner, .poem-soundtrack-bar, .toc-box, .study-artist-modal")) {
+      if (a.closest(".study-spin-embed, .article-wrapup-award, .ye-award-card, .ye-award-section, .ye-summary-banner, .ye-summary-s1, .poem-soundtrack-bar, .toc-box, .study-artist-modal")) {
         return;
       }
       if (a.getAttribute("data-external") === "true") return;
@@ -2027,7 +2027,7 @@
     }
 
     if (isStudy) {
-      await swapStylesheet("assets/css/review.css?v=20261231j");
+      await swapStylesheet("assets/css/review.css?v=20261231k");
       renderSosaStudyHeader(article);
     } else {
       renderStandardHeader(article);

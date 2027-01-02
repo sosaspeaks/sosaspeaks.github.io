@@ -7467,41 +7467,29 @@ body.dark-mode .ye-toc-link.is-active { color: var(--hero-tint-bright, #6ee7b7) 
   .ye-mobile-toc { display: block; }
 }
 
-.ye-mv-cinema-wrap { padding: 16px 18px 14px; }
-.ye-mv-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #0b1120; border: 1px solid rgba(15, 23, 42, 0.16); box-shadow: 0 12px 26px rgba(15, 23, 42, 0.22); }
-.ye-mv-stage.is-playable { cursor: pointer; }
-.ye-mv-poster { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.9; }
-.ye-mv-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.18) 54%, rgba(0, 0, 0, 0.78) 100%); pointer-events: none; }
-.ye-mv-big-play { position: absolute; top: 46%; left: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.92); background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 228, 230, 0.9) 48%, rgba(244, 63, 94, 0.94) 52%, rgba(225, 29, 72, 0.98) 100%); color: #ffffff; font-size: 2rem; display: inline-flex; align-items: center; justify-content: center; padding-left: 3px; cursor: pointer; }
-.ye-mv-overlay-bot { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; z-index: 2; }
-.ye-mv-overlay-meta { color: #ffffff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72); }
-.ye-mv-overlay-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ye-mv-dir-pill { font-family: "Noto Sans Mono", monospace; font-size: 0.64rem; font-weight: 700; color: #f8fafc; background: rgba(15, 23, 42, 0.74); border: 1px solid rgba(255, 255, 255, 0.3); padding: 2px 8px; border-radius: 999px; }
-.ye-mv-overlay-title { margin-top: 4px; font-size: 1.2rem; font-weight: 800; line-height: 1.18; }
-.ye-mv-overlay-sub { margin-top: 2px; font-size: 0.78rem; color: #e2e8f0; }
-.ye-mv-overlay-actions { display: flex; align-items: center; gap: 7px; }
-.ye-mv-btn-inline, .ye-mv-btn-mini { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; font-family: "Plus Jakarta Sans", sans-serif; font-size: 0.72rem; font-weight: 800; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.42); }
-.ye-mv-btn-inline { background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%); color: #ffffff; }
-.ye-mv-btn-mini { background: rgba(15, 23, 42, 0.8); color: #f8fafc; }
+/* Open Foreground Music Video overrides (scoped so review.css never re-boxes .ye-mv-section) */
+.ye-award-card .ye-mv-cinema-wrap { padding: 16px 18px 14px; }
+.ye-award-card .ye-mv-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #0b1120; border: 1px solid rgba(15, 23, 42, 0.16); box-shadow: 0 12px 26px rgba(15, 23, 42, 0.22); }
+.ye-award-card .ye-mv-stage.is-playable { cursor: pointer; }
+.ye-award-card .ye-mv-poster { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.9; }
+.ye-award-card .ye-mv-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.18) 54%, rgba(0, 0, 0, 0.78) 100%); pointer-events: none; }
+.ye-award-card .ye-mv-big-play { position: absolute; top: 46%; left: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.92); background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 228, 230, 0.9) 48%, rgba(244, 63, 94, 0.94) 52%, rgba(225, 29, 72, 0.98) 100%); color: #ffffff; font-size: 2rem; display: inline-flex; align-items: center; justify-content: center; padding-left: 3px; cursor: pointer; }
 .ye-mv-iframe { width: 100%; height: 100%; border: 0; display: block; }
-.ye-mv-runners { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 13px 18px 16px; border-top: 1px solid rgba(148, 185, 172, 0.28); background: #f8fcfb; }
-body.dark-mode .ye-mv-runners { border-top-color: rgba(148, 195, 255, 0.14); background: #0d1522; }
-.ye-mv-runner-card { border-radius: 9px; overflow: hidden; background: #ffffff; border: 1px solid rgba(148, 185, 172, 0.34); }
-body.dark-mode .ye-mv-runner-card { background: #131e30; border-color: rgba(148, 195, 255, 0.2); }
-.ye-mv-runner-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b1120; overflow: hidden; }
-.ye-mv-runner-stage.is-playable { cursor: pointer; }
-.ye-mv-runner-stage img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.9; }
-.ye-mv-runner-orb { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 42px; height: 42px; border-radius: 999px; background: rgba(15, 23, 42, 0.8); border: 1.5px solid rgba(255, 255, 255, 0.88); color: #ffffff; font-size: 1.35rem; display: inline-flex; align-items: center; justify-content: center; padding-left: 2px; cursor: pointer; }
-.ye-mv-runner-body { padding: 10px 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.ye-mv-runner-meta { min-width: 0; flex: 1 1 auto; }
-.ye-mv-runner-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.ye-mv-dir-mini { font-family: "Noto Sans Mono", monospace; font-size: 0.62rem; color: #64748b; }
-.ye-mv-runner-title { margin-top: 3px; font-size: 0.88rem; font-weight: 800; color: #0f172a; }
-body.dark-mode .ye-mv-runner-title { color: #f8fafc; }
-.ye-mv-runner-sub { font-size: 0.74rem; color: #475569; }
-body.dark-mode .ye-mv-runner-sub { color: #94a3b8; }
-.ye-mv-mini-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; padding: 4px 9px; border-radius: 999px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; font-family: "Noto Sans Mono", monospace; font-size: 0.62rem; font-weight: 700; cursor: pointer; }
-body.dark-mode .ye-mv-mini-btn { background: rgba(30, 41, 59, 0.88); border-color: rgba(148, 163, 184, 0.3); color: #cbd5e1; }
+.ye-award-card .ye-mv-runners { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 13px 18px 16px; border-top: 1px solid rgba(148, 185, 172, 0.28); background: #f8fcfb; }
+body.dark-mode .ye-award-card .ye-mv-runners { border-top-color: rgba(148, 195, 255, 0.14); background: #0d1522; }
+.ye-award-card .ye-mv-runner-card { border-radius: 9px; overflow: hidden; background: #ffffff; border: 1px solid rgba(148, 185, 172, 0.34); }
+body.dark-mode .ye-award-card .ye-mv-runner-card { background: #131e30; border-color: rgba(148, 195, 255, 0.2); }
+.ye-award-card .ye-mv-runner-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b1120; overflow: hidden; }
+.ye-award-card .ye-mv-runner-stage.is-playable { cursor: pointer; }
+.ye-award-card .ye-mv-runner-stage img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.9; }
+.ye-award-card .ye-mv-runner-orb { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 42px; height: 42px; border-radius: 999px; background: rgba(15, 23, 42, 0.8); border: 1.5px solid rgba(255, 255, 255, 0.88); color: #ffffff; font-size: 1.35rem; display: inline-flex; align-items: center; justify-content: center; padding-left: 2px; cursor: pointer; }
+.ye-award-card .ye-mv-runner-body { padding: 10px 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ye-award-card .ye-mv-runner-title { margin-top: 3px; font-size: 0.88rem; font-weight: 800; color: #0f172a; }
+body.dark-mode .ye-award-card .ye-mv-runner-title { color: #f8fafc; }
+.ye-award-card .ye-mv-runner-sub { font-size: 0.74rem; color: #475569; }
+body.dark-mode .ye-award-card .ye-mv-runner-sub { color: #94a3b8; }
+.ye-award-card .ye-mv-mini-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; padding: 4px 9px; border-radius: 999px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; font-family: "Noto Sans Mono", monospace; font-size: 0.62rem; font-weight: 700; cursor: pointer; }
+body.dark-mode .ye-award-card .ye-mv-mini-btn { background: rgba(30, 41, 59, 0.88); border-color: rgba(148, 163, 184, 0.3); color: #cbd5e1; }
 
 @media (max-width: 680px) {
   .ye-s1-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }

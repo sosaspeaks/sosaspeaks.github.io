@@ -256,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231g";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231l";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1415,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231j" : "assets/css/style.css?v=20261231k";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231k" : "assets/css/style.css?v=20261231l";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
@@ -2691,7 +2691,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   <base href="${escapeHtml(baseDir)}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Jersey+15&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Noto+Sans+Mono:wght@400..700&family=Odibee+Sans&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=VT323&display=swap">
   <link rel="stylesheet" href="${escapeHtml(cssHref)}">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
   <style>
@@ -4845,12 +4845,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const cats = studioYearEndState.categories.filter((c) => c.act === actId);
       const rows = cats.map((cat) => {
         const filled = (cat.placements || []).filter((p) => p && (p.title || p.artist || p.trackTitle)).length;
+        const isYb = typeof YearEnd.isYearbookCategory === "function" && YearEnd.isYearbookCategory(cat);
+        const rosterCount = isYb ? (cat.roster || []).filter((r) => r && r.artist).length : 0;
+        const badgeText = isYb && rosterCount > 0 ? `${filled}+${rosterCount}` : `${filled}/3`;
         const active = cat.key === activeYearEndCatKey;
         return `
           <div class="studio-ye-cat-item${active ? " is-active" : ""}${cat.enabled === false ? " is-disabled" : ""}" data-ye-cat-key="${escapeHtml(cat.key)}">
             <input type="checkbox" class="studio-ye-cat-check" data-ye-toggle-key="${escapeHtml(cat.key)}" ${cat.enabled !== false ? "checked" : ""} title="Include in Year-End article">
             <span class="studio-ye-cat-name"><i class="bx ${escapeHtml(cat.icon || "bxs-award")}" aria-hidden="true"></i> ${escapeHtml(cat.label)}</span>
-            <span class="studio-ye-cat-badge">${filled}/3</span>
+            <span class="studio-ye-cat-badge">${badgeText}</span>
           </div>
         `;
       }).join("");
@@ -4890,12 +4893,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const yr = studioYearEndState.year;
     const q = String(query || "").trim().toLowerCase();
 
-    if (cat.kind === "artist") {
+    if (cat.kind === "artist" || cat.kind === "yearbook") {
       const summaries = YearEnd.computeArtistSummaries(studioSpinsRawList || [], yr, studioArtistProfiles, studioTopArtists);
       return summaries
         .filter((a) => !q || a.artist.toLowerCase().includes(q) || (a.gatewayAlbum || "").toLowerCase().includes(q))
-        .sort((a, b) => (cat.key.includes("freshman") ? (Number(b.isFreshman) - Number(a.isFreshman)) : 0) || b.spinCount - a.spinCount)
-        .slice(0, 18)
+        .sort((a, b) => ((cat.kind === "yearbook" || cat.key.includes("freshman")) ? (Number(b.isFreshman) - Number(a.isFreshman)) : 0) || b.spinCount - a.spinCount)
+        .slice(0, 24)
         .map((a) => ({
           kind: "artist",
           label: a.artist,
@@ -5018,9 +5021,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (yeCatMeaningInput) yeCatMeaningInput.value = cat.meaning || "";
     if (yeCatActSelect) yeCatActSelect.value = cat.act || "act1";
     if (yeCatKindSelect) yeCatKindSelect.value = cat.kind || "album";
+    const YearEnd = window.SosaYearEndWrapups;
+    const isYearbook = Boolean(YearEnd && typeof YearEnd.isYearbookCategory === "function" && YearEnd.isYearbookCategory(cat));
+    const isArtist = cat.kind === "artist" || isYearbook;
+    const isVideo = cat.kind === "video";
+    const isTrackOrMixed = cat.kind === "track" || cat.kind === "mixed";
+    const isSinglesOnly = cat.kind === "track" && (Boolean(cat.singlesOnly) || String(cat.key || "").toLowerCase().includes("single"));
+
     if (yeCatReleaseOnlyCheck) {
       yeCatReleaseOnlyCheck.checked = !!cat.releaseYearOnly;
-      yeCatReleaseOnlyCheck.disabled = cat.kind === "artist";
+      yeCatReleaseOnlyCheck.disabled = isArtist;
     }
     if (yeCatReleaseOnlyLabel) yeCatReleaseOnlyLabel.textContent = `${yr} Releases Only`;
     if (yeDuplicateToAct3Btn) {
@@ -5038,42 +5048,53 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (!yeSlotsContainer) return;
-    const rankLabels = [
-      { rank: 1, tag: "#1 WINNER", cls: "is-1" },
-      { rank: 2, tag: "#2 SILVER", cls: "is-2" },
-      { rank: 3, tag: "#3 BRONZE", cls: "is-3" }
-    ];
-
-    const isArtist = cat.kind === "artist";
-    const isVideo = cat.kind === "video";
-    const isTrackOrMixed = cat.kind === "track" || cat.kind === "mixed";
-    const isSinglesOnly = cat.kind === "track" && (Boolean(cat.singlesOnly) || String(cat.key || "").toLowerCase().includes("single"));
+    const officerRoles = (YearEnd && YearEnd.YEARBOOK_OFFICER_ROLES) || ["Valedictorian", "Salutatorian", "Class President"];
+    const rankLabels = isYearbook
+      ? [
+          { rank: 1, tag: "#1 VALEDICTORIAN", cls: "is-1", defaultRole: officerRoles[0] },
+          { rank: 2, tag: "#2 SALUTATORIAN", cls: "is-2", defaultRole: officerRoles[1] },
+          { rank: 3, tag: "#3 CLASS PRESIDENT", cls: "is-3", defaultRole: officerRoles[2] }
+        ]
+      : [
+          { rank: 1, tag: "#1", cls: "is-1", defaultRole: "" },
+          { rank: 2, tag: "#2", cls: "is-2", defaultRole: "" },
+          { rank: 3, tag: "#3", cls: "is-3", defaultRole: "" }
+        ];
 
     const artistLookupMap = new Map();
-    if (isArtist && window.SosaYearEndWrapups) {
-      window.SosaYearEndWrapups
+    if (isArtist && YearEnd) {
+      YearEnd
         .computeArtistSummaries(studioSpinsRawList || [], yr, studioArtistProfiles, studioTopArtists)
         .forEach((a) => artistLookupMap.set(a.key, a));
     }
 
-    yeSlotsContainer.innerHTML = rankLabels.map((meta, idx) => {
-      const p = (cat.placements && cat.placements[idx]) || { rank: meta.rank };
-      const hasPick = !!(p.title || p.artist || p.trackTitle || p.videoUrl);
-      const ytThumb = isVideo && window.SosaYearEndWrapups ? window.SosaYearEndWrapups.getYouTubeThumbUrl(p.videoUrl || p.trackUrl) : "";
-      let resolvedCover = p.coverUrl || "";
-      if (isArtist && window.SosaYearEndWrapups) {
-        const aInfo = artistLookupMap.get(window.SosaYearEndWrapups.normKey(p.artist || p.title));
-        if (aInfo && aInfo.hasRealPortrait && (!resolvedCover || /\/covers\//i.test(resolvedCover))) {
-          resolvedCover = aInfo.portraitUrl;
-          p.coverUrl = aInfo.portraitUrl;
+    const resolveArtistPreview = (entry) => {
+      if (entry && entry.customImage && String(entry.customImage).trim()) {
+        return normalizeAssetPath(String(entry.customImage).trim());
+      }
+      let resolved = (entry && entry.coverUrl) || "";
+      if (YearEnd && entry && (entry.artist || entry.title)) {
+        const aInfo = artistLookupMap.get(YearEnd.normKey(entry.artist || entry.title));
+        if (aInfo && aInfo.hasRealPortrait && (!resolved || /\/covers\//i.test(resolved))) {
+          resolved = aInfo.portraitUrl;
+          entry.coverUrl = aInfo.portraitUrl;
         }
       }
-      const cover = resolvedCover ? normalizeAssetPath(resolvedCover) : (ytThumb || "assets/images/spins/placeholder.png");
+      return resolved ? normalizeAssetPath(resolved) : "assets/images/spins/placeholder.png";
+    };
+
+    const officerSlotsHtml = rankLabels.map((meta, idx) => {
+      const p = (cat.placements && cat.placements[idx]) || { rank: meta.rank };
+      const hasPick = !!(p.title || p.artist || p.trackTitle || p.videoUrl);
+      const ytThumb = isVideo && YearEnd ? YearEnd.getYouTubeThumbUrl(p.videoUrl || p.trackUrl) : "";
+      const cover = isArtist
+        ? resolveArtistPreview(p)
+        : (p.customImage ? normalizeAssetPath(p.customImage) : (p.coverUrl ? normalizeAssetPath(p.coverUrl) : (ytThumb || "assets/images/spins/placeholder.png")));
       const displayMain = isArtist
         ? (p.artist || p.title || "")
         : (p.trackTitle || p.title || "");
       const displaySub = isArtist
-        ? [p.spinCount != null ? `${p.spinCount} spins` : "", p.avgRating != null ? `Avg ${Number(p.avgRating).toFixed(1)}★` : ""].filter(Boolean).join(" · ")
+        ? [p.spinCount != null ? `${p.spinCount} spins` : "", p.avgRating != null ? `Avg ${Number(p.avgRating).toFixed(1)}★` : "", p.customImage ? "Custom yearbook photo" : ""].filter(Boolean).join(" · ")
         : isVideo
           ? [p.artist, p.director ? `Dir. ${p.director}` : "", p.year || yr].filter(Boolean).join(" · ")
           : [p.artist, p.trackTitle && p.title ? p.title : p.year, p.rating != null ? `★ ${Number(p.rating).toFixed(1)}` : ""].filter(Boolean).join(" · ");
@@ -5117,6 +5138,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             ` : isArtist ? `
               <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist name">
               <input type="text" class="studio-input" data-slot-field="${idx}:gatewayAlbum" value="${escapeHtml(p.gatewayAlbum || "")}" placeholder="Gateway album (optional)">
+              ${isYearbook ? `<input type="text" class="studio-input is-span2" data-slot-field="${idx}:roleTitle" value="${escapeHtml(p.roleTitle || "")}" placeholder="Yearbook role title (default: ${escapeHtml(meta.defaultRole)})">` : ""}
+              <div class="studio-ye-custom-img-row is-span2">
+                <input type="url" class="studio-input" data-slot-field="${idx}:customImage" value="${escapeHtml(p.customImage || "")}" placeholder="Custom photo URL for this ${isYearbook ? "yearbook" : "wrap-up"} only (keeps universal artist photo unchanged)">
+                <button type="button" class="mini-aero-btn" data-slot-upload-img="${idx}" title="Upload custom photo to R2 for this wrap-up only"><i class="bx bx-upload"></i> Upload</button>
+                ${p.customImage ? `<button type="button" class="mini-aero-btn" data-slot-reset-img="${idx}" title="Reset to universal artist photo">Reset</button>` : ""}
+              </div>
             ` : `
               <input type="text" class="studio-input" data-slot-field="${idx}:title" value="${escapeHtml(p.title || "")}" placeholder="Album title">
               <input type="text" class="studio-input" data-slot-field="${idx}:artist" value="${escapeHtml(p.artist || "")}" placeholder="Artist">
@@ -5128,11 +5155,102 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <option value="Closer" ${p.roleTag === "Closer" ? "selected" : ""}>Closer</option>
               </select>
             ` : ""}
-            <input type="text" class="studio-input ${cat.allowRoleTag ? "" : "is-span2"}" data-slot-field="${idx}:note" value="${escapeHtml(p.note || "")}" placeholder="Short note shown on the award card (optional)...">
+            <input type="text" class="studio-input ${cat.allowRoleTag ? "" : "is-span2"}" data-slot-field="${idx}:note" value="${escapeHtml(p.note || "")}" placeholder="${isYearbook ? "Yearbook quote / discovery note (optional)..." : "Short note shown on the award card (optional)..."}">
           </div>
         </div>
       `;
     }).join("");
+
+    // Yearbook: Rest of the Class Roster Editor
+    let rosterSectionHtml = "";
+    if (isYearbook) {
+      if (!Array.isArray(cat.roster)) cat.roster = [];
+      const officerKeySet = new Set(
+        (cat.placements || [])
+          .filter((p) => p && (p.artist || p.title))
+          .map((p) => (YearEnd ? YearEnd.normKey(p.artist || p.title) : String(p.artist || p.title).toLowerCase()))
+      );
+      const rosterCardsHtml = cat.roster.length
+        ? cat.roster.map((r, rIdx) => {
+            const rKey = YearEnd ? YearEnd.normKey(r.artist) : String(r.artist || "").toLowerCase();
+            const isDupOfficer = officerKeySet.has(rKey);
+            const rCover = resolveArtistPreview(r);
+            const rStats = [
+              r.spinCount != null ? `${r.spinCount} ${r.spinCount === 1 ? "spin" : "spins"}` : "",
+              r.avgRating != null ? `${Number(r.avgRating).toFixed(1)}★` : "",
+              r.customImage ? "Custom photo" : ""
+            ].filter(Boolean).join(" · ");
+            return `
+              <div class="studio-ye-roster-item${isDupOfficer ? " is-officer-dup" : ""}" data-roster-idx="${rIdx}">
+                <img src="${escapeHtml(rCover)}" alt="" class="studio-ye-roster-thumb">
+                <div class="studio-ye-roster-fields">
+                  <div class="studio-ye-roster-top">
+                    <input type="text" class="studio-input" data-roster-field="${rIdx}:artist" value="${escapeHtml(r.artist || "")}" placeholder="Artist name">
+                    <input type="text" class="studio-input" data-roster-field="${rIdx}:gatewayAlbum" value="${escapeHtml(r.gatewayAlbum || "")}" placeholder="Gateway album">
+                    <div class="studio-ye-slot-btns">
+                      ${rIdx > 0 ? `<button type="button" class="mini-aero-btn" data-roster-up="${rIdx}" title="Move up">↑</button>` : ""}
+                      ${rIdx < cat.roster.length - 1 ? `<button type="button" class="mini-aero-btn" data-roster-down="${rIdx}" title="Move down">↓</button>` : ""}
+                      <button type="button" class="mini-aero-btn" data-roster-remove="${rIdx}" title="Remove from roster">×</button>
+                    </div>
+                  </div>
+                  <div class="studio-ye-custom-img-row">
+                    <input type="url" class="studio-input" data-roster-field="${rIdx}:customImage" value="${escapeHtml(r.customImage || "")}" placeholder="Custom yearbook photo URL (optional — yearbook only)">
+                    <button type="button" class="mini-aero-btn" data-roster-upload-img="${rIdx}" title="Upload custom yearbook photo to R2"><i class="bx bx-upload"></i> Upload</button>
+                    ${r.customImage ? `<button type="button" class="mini-aero-btn" data-roster-reset-img="${rIdx}" title="Reset to universal artist photo">Reset</button>` : ""}
+                  </div>
+                  ${rStats || isDupOfficer ? `<div class="studio-ye-roster-hint">${escapeHtml(rStats)}${isDupOfficer ? " · Already in Top 3 Officers (hidden from Rest of the Class grid)" : ""}</div>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="studio-ye-roster-empty">Click <strong>Auto-Fill All ${yr} Discoveries</strong> to populate every new artist from ${yr}, or add classmates below. (If left unedited, the article automatically lists remaining ${yr} freshmen.)</div>`;
+
+      rosterSectionHtml = `
+        <div class="studio-ye-roster-section">
+          <div class="studio-ye-roster-head">
+            <div>
+              <strong>Rest of the Class Directory (6-Column Yearbook Grid)</strong>
+              <span>Top 3 Officers are automatically excluded from this grid so no portrait repeats. Custom photos save to this yearbook only.</span>
+            </div>
+            <div class="studio-ye-roster-head-btns">
+              <button type="button" class="aero-command-btn" id="yeAutoFillRosterBtn"><i class="bx bxs-group"></i> Auto-Fill All ${yr} Discoveries</button>
+              ${cat.roster.length ? `<button type="button" class="aero-command-btn is-danger" id="yeClearRosterBtn" title="Clear directory">Clear</button>` : ""}
+            </div>
+          </div>
+          <div class="studio-ye-roster-add-bar">
+            <div class="studio-ye-picker-wrap">
+              <input type="search" class="studio-input" id="yeRosterAddSearch" placeholder="Search ${yr} artists to add to the class directory..." autocomplete="off">
+              <div class="studio-ye-picker-results" id="yeRosterAddResults" style="display:none;"></div>
+            </div>
+            <button type="button" class="mini-aero-btn" id="yeRosterAddManualBtn">+ Add Custom Artist</button>
+          </div>
+          <div class="studio-ye-roster-list">${rosterCardsHtml}</div>
+        </div>
+      `;
+    }
+
+    yeSlotsContainer.innerHTML = officerSlotsHtml + rosterSectionHtml;
+
+    const triggerWrapupPhotoUpload = (onSuccess) => {
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = "image/png,image/jpeg,image/webp,image/gif,image/avif";
+      picker.addEventListener("change", async () => {
+        const file = picker.files && picker.files[0];
+        if (!file) return;
+        try {
+          const url = await uploadImageToStorage(file);
+          if (url) {
+            onSuccess(url);
+            setSaveStatus("unsaved", "Custom yearbook photo uploaded");
+            showToast("Uploaded custom photo (saved to this wrap-up only)");
+          }
+        } catch (err) {
+          showToast("Image upload failed: " + err.message, true);
+        }
+      });
+      picker.click();
+    };
 
     // Wire search pickers
     yeSlotsContainer.querySelectorAll("[data-slot-search]").forEach((input) => {
@@ -5163,7 +5281,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               if (!chosen) return;
               while (cat.placements.length <= idx) cat.placements.push({ rank: cat.placements.length + 1 });
               const existingNote = cat.placements[idx]?.note || "";
-              cat.placements[idx] = { ...chosen.payload, rank: idx + 1, note: existingNote };
+              const existingRole = cat.placements[idx]?.roleTitle || "";
+              cat.placements[idx] = { ...chosen.payload, rank: idx + 1, note: existingNote, roleTitle: existingRole, customImage: "" };
               renderYearEndCategoryRail();
               renderYearEndActiveEditor();
               updatePreview();
@@ -5186,12 +5305,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const handler = () => {
         while (cat.placements.length <= idx) cat.placements.push({ rank: cat.placements.length + 1 });
         cat.placements[idx][field] = el.value.trim();
-        if (field === "artist" && cat.kind === "artist") {
+        if (field === "artist" && isArtist) {
           cat.placements[idx].title = el.value.trim();
         }
         if (field === "videoUrl" && cat.kind === "video") {
           cat.placements[idx].trackUrl = el.value.trim();
-          const autoThumb = window.SosaYearEndWrapups ? window.SosaYearEndWrapups.getYouTubeThumbUrl(el.value.trim()) : "";
+          const autoThumb = YearEnd ? YearEnd.getYouTubeThumbUrl(el.value.trim()) : "";
           const curCover = cat.placements[idx].coverUrl || "";
           if (autoThumb && (!curCover || /^https:\/\/i\.ytimg\.com\/vi\//i.test(curCover))) {
             cat.placements[idx].coverUrl = autoThumb;
@@ -5201,7 +5320,33 @@ document.addEventListener("DOMContentLoaded", async () => {
         updatePreview();
       };
       el.addEventListener("input", handler);
-      el.addEventListener("change", handler);
+      el.addEventListener("change", () => {
+        handler();
+        if (field === "customImage") renderYearEndActiveEditor();
+      });
+    });
+
+    // Wire custom photo upload & reset for Top 3 slots
+    yeSlotsContainer.querySelectorAll("[data-slot-upload-img]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotUploadImg);
+        triggerWrapupPhotoUpload((url) => {
+          while (cat.placements.length <= idx) cat.placements.push({ rank: cat.placements.length + 1 });
+          cat.placements[idx].customImage = url;
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      });
+    });
+    yeSlotsContainer.querySelectorAll("[data-slot-reset-img]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotResetImg);
+        if (cat.placements && cat.placements[idx]) {
+          cat.placements[idx].customImage = "";
+          renderYearEndActiveEditor();
+          updatePreview();
+        }
+      });
     });
 
     // Wire up/down/clear
@@ -5240,6 +5385,209 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
     });
+
+    // Wire Yearbook Roster Controls
+    if (isYearbook) {
+      const autoFillBtn = yeSlotsContainer.querySelector("#yeAutoFillRosterBtn");
+      if (autoFillBtn && YearEnd) {
+        autoFillBtn.addEventListener("click", () => {
+          const allFreshmen = YearEnd.autoSuggestYearbookRoster(cat, {
+            allSpins: studioSpinsRawList || [],
+            artistProfiles: studioArtistProfiles,
+            topArtists: studioTopArtists,
+            year: yr
+          });
+          if (!allFreshmen.length) {
+            showToast(`No new-to-you ${yr} artists found in logged spins`, true);
+            return;
+          }
+          const officerKeys = new Set(
+            (cat.placements || [])
+              .filter((p) => p && (p.artist || p.title))
+              .map((p) => YearEnd.normKey(p.artist || p.title))
+          );
+          const existingByKey = new Map();
+          (cat.roster || []).forEach((r) => {
+            const k = YearEnd.normKey(r.artist);
+            if (k) existingByKey.set(k, r);
+          });
+          const merged = [];
+          const addedKeys = new Set();
+          allFreshmen.forEach((f) => {
+            const k = YearEnd.normKey(f.artist);
+            if (!k || officerKeys.has(k) || addedKeys.has(k)) return;
+            addedKeys.add(k);
+            const prev = existingByKey.get(k);
+            merged.push(prev ? { ...f, customImage: prev.customImage || "", note: prev.note || "", gatewayAlbum: prev.gatewayAlbum || f.gatewayAlbum } : f);
+          });
+          // Keep any manually added artists that weren't in auto-suggest
+          (cat.roster || []).forEach((r) => {
+            const k = YearEnd.normKey(r.artist);
+            if (k && !officerKeys.has(k) && !addedKeys.has(k)) {
+              addedKeys.add(k);
+              merged.push(r);
+            }
+          });
+          cat.roster = merged;
+          cat.rosterEdited = true;
+          renderYearEndCategoryRail();
+          renderYearEndActiveEditor();
+          updatePreview();
+          showToast(`Populated ${merged.length} classmates into the ${yr} Yearbook directory`);
+        });
+      }
+
+      const clearRosterBtn = yeSlotsContainer.querySelector("#yeClearRosterBtn");
+      if (clearRosterBtn) {
+        clearRosterBtn.addEventListener("click", () => {
+          cat.roster = [];
+          cat.rosterEdited = true;
+          renderYearEndCategoryRail();
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      }
+
+      const addSearch = yeSlotsContainer.querySelector("#yeRosterAddSearch");
+      const addResBox = yeSlotsContainer.querySelector("#yeRosterAddResults");
+      if (addSearch && addResBox) {
+        const showAddResults = () => {
+          const items = getYearEndPickerCandidates(cat, addSearch.value);
+          if (!items.length) {
+            addResBox.innerHTML = `<div class="studio-ye-pick-empty">No matching artists — use "+ Add Custom Artist".</div>`;
+          } else {
+            addResBox.innerHTML = items.map((it, cIdx) => {
+              const cCover = it.cover ? normalizeAssetPath(it.cover) : "assets/images/spins/placeholder.png";
+              return `
+                <button type="button" class="studio-ye-pick-opt" data-rpick-idx="${cIdx}">
+                  <img src="${escapeHtml(cCover)}" alt="" class="studio-ye-pick-thumb is-portrait">
+                  <span class="studio-ye-pick-copy">
+                    <strong>${escapeHtml(it.label)}</strong>
+                    <small>${escapeHtml(it.sub)}</small>
+                  </span>
+                </button>
+              `;
+            }).join("");
+            addResBox.querySelectorAll("[data-rpick-idx]").forEach((btn) => {
+              btn.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                const chosen = items[Number(btn.dataset.rpickIdx)];
+                if (!chosen) return;
+                if (!Array.isArray(cat.roster)) cat.roster = [];
+                const ck = YearEnd ? YearEnd.normKey(chosen.payload.artist) : chosen.payload.artist.toLowerCase();
+                if (cat.roster.some((r) => (YearEnd ? YearEnd.normKey(r.artist) : r.artist.toLowerCase()) === ck)) {
+                  showToast(`${chosen.payload.artist} is already in the class directory`);
+                  return;
+                }
+                cat.roster.push({ ...chosen.payload, customImage: "", note: "" });
+                cat.rosterEdited = true;
+                addSearch.value = "";
+                renderYearEndCategoryRail();
+                renderYearEndActiveEditor();
+                updatePreview();
+              });
+            });
+          }
+          addResBox.style.display = "block";
+        };
+        addSearch.addEventListener("focus", showAddResults);
+        addSearch.addEventListener("input", showAddResults);
+        addSearch.addEventListener("blur", () => {
+          setTimeout(() => { addResBox.style.display = "none"; }, 140);
+        });
+      }
+
+      const addManualBtn = yeSlotsContainer.querySelector("#yeRosterAddManualBtn");
+      if (addManualBtn) {
+        addManualBtn.addEventListener("click", () => {
+          if (!Array.isArray(cat.roster)) cat.roster = [];
+          const seed = addSearch ? addSearch.value.trim() : "";
+          cat.roster.push({ artist: seed, coverUrl: "", customImage: "", spinCount: null, avgRating: null, gatewayAlbum: "", note: "" });
+          cat.rosterEdited = true;
+          renderYearEndCategoryRail();
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      }
+
+      yeSlotsContainer.querySelectorAll("[data-roster-field]").forEach((el) => {
+        const [idxStr, field] = el.dataset.rosterField.split(":");
+        const rIdx = Number(idxStr);
+        const onEdit = () => {
+          if (!cat.roster || !cat.roster[rIdx]) return;
+          cat.roster[rIdx][field] = el.value.trim();
+          cat.rosterEdited = true;
+          updatePreview();
+        };
+        el.addEventListener("input", onEdit);
+        el.addEventListener("change", () => {
+          onEdit();
+          if (field === "customImage") renderYearEndActiveEditor();
+        });
+      });
+
+      yeSlotsContainer.querySelectorAll("[data-roster-upload-img]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rIdx = Number(btn.dataset.rosterUploadImg);
+          triggerWrapupPhotoUpload((url) => {
+            if (!cat.roster || !cat.roster[rIdx]) return;
+            cat.roster[rIdx].customImage = url;
+            cat.rosterEdited = true;
+            renderYearEndActiveEditor();
+            updatePreview();
+          });
+        });
+      });
+
+      yeSlotsContainer.querySelectorAll("[data-roster-reset-img]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rIdx = Number(btn.dataset.rosterResetImg);
+          if (!cat.roster || !cat.roster[rIdx]) return;
+          cat.roster[rIdx].customImage = "";
+          cat.rosterEdited = true;
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      });
+
+      yeSlotsContainer.querySelectorAll("[data-roster-up]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.rosterUp);
+          if (!cat.roster || i <= 0) return;
+          const tmp = cat.roster[i - 1];
+          cat.roster[i - 1] = cat.roster[i];
+          cat.roster[i] = tmp;
+          cat.rosterEdited = true;
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      });
+
+      yeSlotsContainer.querySelectorAll("[data-roster-down]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.rosterDown);
+          if (!cat.roster || i >= cat.roster.length - 1) return;
+          const tmp = cat.roster[i + 1];
+          cat.roster[i + 1] = cat.roster[i];
+          cat.roster[i] = tmp;
+          cat.rosterEdited = true;
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      });
+
+      yeSlotsContainer.querySelectorAll("[data-roster-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.rosterRemove);
+          if (!cat.roster) return;
+          cat.roster.splice(i, 1);
+          cat.rosterEdited = true;
+          renderYearEndCategoryRail();
+          renderYearEndActiveEditor();
+          updatePreview();
+        });
+      });
+    }
   }
 
   async function saveYearEndWrapup({ quiet = false } = {}) {
@@ -5367,7 +5715,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const cat = getActiveYearEndCategory();
       if (cat) {
         cat.kind = yeCatKindSelect.value;
-        if (cat.kind === "artist") cat.releaseYearOnly = false;
+        cat.kindExplicit = true;
+        if (cat.kind === "artist" || cat.kind === "yearbook") cat.releaseYearOnly = false;
+        renderYearEndCategoryRail();
         renderYearEndActiveEditor();
         updatePreview();
       }
@@ -5401,21 +5751,47 @@ document.addEventListener("DOMContentLoaded", async () => {
       const YearEnd = window.SosaYearEndWrapups;
       const cat = getActiveYearEndCategory();
       if (!YearEnd || !cat || !studioYearEndState) return;
-      const suggested = YearEnd.autoSuggestPlacements(cat, {
+      const ctx = {
         allSpins: studioSpinsRawList || [],
         artistProfiles: studioArtistProfiles,
         topArtists: studioTopArtists,
         year: studioYearEndState.year
-      });
+      };
+      const suggested = YearEnd.autoSuggestPlacements(cat, ctx);
       if (!suggested.length) {
         showToast("No matching logged spins found for this category & year", true);
         return;
       }
-      cat.placements = suggested;
+      // Preserve any per-wrap-up customImage/note/roleTitle if same artist/item
+      const prevByArtist = new Map();
+      (cat.placements || []).forEach((p) => {
+        const k = YearEnd.normKey(p.artist || p.title);
+        if (k) prevByArtist.set(k, p);
+      });
+      cat.placements = suggested.map((s) => {
+        const prev = prevByArtist.get(YearEnd.normKey(s.artist || s.title));
+        return prev ? { ...s, customImage: prev.customImage || "", note: prev.note || s.note || "", roleTitle: prev.roleTitle || s.roleTitle || "" } : s;
+      });
+      if (typeof YearEnd.isYearbookCategory === "function" && YearEnd.isYearbookCategory(cat)) {
+        const officerKeys = new Set(cat.placements.map((p) => YearEnd.normKey(p.artist || p.title)));
+        const prevRosterMap = new Map();
+        (cat.roster || []).forEach((r) => {
+          const k = YearEnd.normKey(r.artist);
+          if (k) prevRosterMap.set(k, r);
+        });
+        const fullClass = YearEnd.autoSuggestYearbookRoster(cat, ctx);
+        cat.roster = fullClass
+          .filter((a) => !officerKeys.has(YearEnd.normKey(a.artist)))
+          .map((a) => {
+            const prev = prevRosterMap.get(YearEnd.normKey(a.artist));
+            return prev ? { ...a, customImage: prev.customImage || "", note: prev.note || "" } : a;
+          });
+        cat.rosterEdited = true;
+      }
       renderYearEndCategoryRail();
       renderYearEndActiveEditor();
       updatePreview();
-      showToast(`Auto-suggested Top ${suggested.length} for ${cat.label}`);
+      showToast(`Auto-suggested ${typeof YearEnd.isYearbookCategory === "function" && YearEnd.isYearbookCategory(cat) ? `Top 3 + ${cat.roster.length} classmates` : `Top ${suggested.length}`} for ${cat.label}`);
     });
   }
   if (yeDuplicateToAct3Btn) {
