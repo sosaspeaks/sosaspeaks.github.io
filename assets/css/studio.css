@@ -4779,6 +4779,46 @@ body.dark-mode .studio-inbox-footer {
   background: linear-gradient(180deg, #172233 0%, #101826 100%);
 }
 
+@media (max-width: 768px) {
+  .studio-inbox-modal {
+    width: 96vw;
+    max-height: 90dvh;
+  }
+
+  .studio-inbox-subbar,
+  .studio-inbox-list,
+  .studio-inbox-footer {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .studio-inbox-filters {
+    width: 100%;
+  }
+
+  .studio-inbox-filters .studio-input {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .studio-inbox-reply-input {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+  }
+
+  .studio-inbox-action-btns {
+    width: 100%;
+  }
+
+  .studio-inbox-action-btns .aero-command-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
 /* Tactile Press Feedback & Reduced-Motion Baseline */
 .aero-command-btn:active,
 .ribbon-btn:active,

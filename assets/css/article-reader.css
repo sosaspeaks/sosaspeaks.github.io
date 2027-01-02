@@ -1239,10 +1239,10 @@ body.has-hero-tint .article-engagement {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.62rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #64748b;
   margin-bottom: 0.72rem;
@@ -1300,8 +1300,8 @@ body.dark-mode.has-hero-tint .ae-rx-kicker {
 }
 
 .ae-rx-cnt {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.66rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.72rem;
   font-weight: 700;
   color: #64748b;
   font-variant-numeric: tabular-nums;
@@ -1488,8 +1488,8 @@ body.dark-mode .ae-signed-note {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  font-family: "Newsreader", Georgia, serif;
-  font-size: 0.88rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.78rem;
   line-height: 1.55;
   color: #64748b;
 }
@@ -1518,8 +1518,8 @@ body.dark-mode .ae-sig-inline {
   border: none;
   padding: 0 2px;
   margin-left: 1px;
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.72rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.74rem;
   font-weight: 800;
   color: #dc2626;
   cursor: pointer;
@@ -1565,10 +1565,11 @@ body.dark-mode .ae-cm-head h4 {
 }
 
 .ae-cm-meta-lbl {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.62rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
   color: #64748b;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
@@ -1577,8 +1578,8 @@ body.dark-mode .ae-cm-meta-lbl {
 }
 
 .ae-cm-pending-pill {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.62rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.68rem;
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
@@ -1665,8 +1666,8 @@ body.dark-mode .ae-cm-textarea {
 }
 
 .ae-cm-hint {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.62rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.72rem;
   color: #64748b;
 }
 
@@ -1725,9 +1726,8 @@ body.dark-mode .ae-cm-status.is-err {
 /* Comment Items & Author Replies */
 .ae-cm-empty {
   padding: 10px 0 4px;
-  font-family: "Newsreader", Georgia, serif;
-  font-style: italic;
-  font-size: 0.9rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.82rem;
   color: #64748b;
 }
 
@@ -1797,10 +1797,10 @@ body.dark-mode .ae-cm-who strong {
 }
 
 .ae-author-badge {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.56rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   padding: 1.5px 6px;
   border-radius: 999px;
   background: var(--hero-tint-deep, #059669);
@@ -1808,8 +1808,9 @@ body.dark-mode .ae-cm-who strong {
 }
 
 .ae-cm-url {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.64rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--hero-tint-deep, #059669);
   text-decoration: none;
 }
@@ -1829,8 +1830,8 @@ body.dark-mode .ae-cm-url {
 }
 
 .ae-cm-date {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.64rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.72rem;
   color: #64748b;
 }
 
@@ -1871,11 +1872,11 @@ body.dark-mode .ae-cm-reply {
 }
 
 .ae-cm-pending-tag {
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.6rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.64rem;
   font-weight: 800;
   color: #92400e;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
 }
 
 body.dark-mode .ae-cm-pending-tag {
@@ -1897,9 +1898,9 @@ body.dark-mode .ae-cm-pending-tag {
 .ae-cm-act {
   padding: 3.5px 10px;
   border-radius: 999px;
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.62rem;
-  font-weight: 800;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
   border: 1px solid;
   cursor: pointer;
 }
@@ -1931,8 +1932,8 @@ body.dark-mode .ae-cm-act.is-del { background: rgba(244, 63, 94, 0.2); color: #f
   background: none;
   border: none;
   padding: 0;
-  font-family: "Noto Sans Mono", monospace;
-  font-size: 0.62rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.7rem;
   font-weight: 700;
   color: #047857;
   cursor: pointer;
@@ -1956,23 +1957,68 @@ body.dark-mode .ae-cm-mini-act.is-del { color: #fda4af; }
 }
 
 @media (max-width: 768px) {
+  .article-engagement {
+    margin-top: 2rem;
+    padding-top: 1.35rem;
+  }
+
+  .ae-rx-tag {
+    min-height: 36px;
+    padding: 6.5px 11px 6.5px 9px;
+    font-size: 0.78rem;
+  }
+
   .ae-cm-inputs {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ae-cm-input,
+  .ae-cm-textarea,
+  .ae-sign-input {
+    font-size: 16px;
   }
 
   .ae-sign-strip {
     display: flex;
     width: 100%;
+    box-sizing: border-box;
   }
 
   .ae-sign-input {
-    flex: 1 1 130px;
+    flex: 1 1 140px;
     width: auto;
+    min-width: 0;
+  }
+
+  .ae-sign-go,
+  .ae-sign-skip {
+    min-height: 34px;
+    padding: 6px 12px;
+  }
+
+  .ae-cm-form {
+    padding: 12px;
+  }
+
+  .ae-cm-form-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ae-cm-submit {
+    width: 100%;
+    min-height: 40px;
+    font-size: 0.82rem;
   }
 
   .ae-cm-reply,
   .ae-admin-reply-form {
     margin-left: 10px;
+  }
+
+  .ae-cm-url {
+    overflow-wrap: anywhere;
   }
 }
 
