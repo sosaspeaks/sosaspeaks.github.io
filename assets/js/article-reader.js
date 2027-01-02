@@ -2077,6 +2077,11 @@
     if (statusStage) statusStage.style.display = "none";
     if (articleRoot) articleRoot.style.display = "block";
 
+    // Mount RC-1A Pixel Reactions, AO3 Kudos Signatures & AC-1 Moderated Comments
+    mountArticleEngagement(article).catch((engErr) => {
+      console.warn("Article engagement could not load:", engErr);
+    });
+
     if (article.post_type === "sosa-study") {
       try {
         await loadScript("assets/js/sosa-study.js?v=20261231a");
@@ -2091,6 +2096,606 @@
         setTimeout(() => target.scrollIntoView({ behavior: "smooth" }), 80);
       }
     }
+  }
+
+  // =========================================================================
+  // ARTICLE ENGAGEMENT — RC-1A Pixel Reactions, AO3 Signatures & AC-1 Comments
+  // =========================================================================
+  function getOrCreateReaderVisitorKey() {
+    const STORAGE_KEY = "sosa_reader_visitor_key_v1";
+    try {
+      let existing = localStorage.getItem(STORAGE_KEY);
+      if (existing && existing.length >= 12) return existing;
+      const bytes = new Uint8Array(16);
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        window.crypto.getRandomValues(bytes);
+      } else {
+        for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+      }
+      existing = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(STORAGE_KEY, existing);
+      return existing;
+    } catch (_) {
+      return `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
+
+  function readReaderLocalJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeReaderLocalJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  async function mountArticleEngagement(article) {
+    const host = document.getElementById("articleEngagementSection");
+    const Eng = window.SosaArticleEngagement;
+    if (!host || !Eng || !sb || !article || !article.slug) return;
+    if (article.published === false) {
+      host.style.display = "none";
+      return;
+    }
+
+    const slug = String(article.slug).trim();
+    const isStudy = article.post_type === "sosa-study";
+    const kickerLabel = isStudy ? "React to this study" : "React to this essay";
+    const visitorKey = getOrCreateReaderVisitorKey();
+    const RX_MAP_KEY = "sosa_reader_rx_v1";
+    const NAME_KEY = "sosa_reader_name_v1";
+
+    let isAdmin = false;
+    try {
+      const { data: sessData } = await sb.auth.getSession();
+      const session = sessData?.session || null;
+      isAdmin = typeof window.sosaIsFullAdminSession === "function"
+        ? window.sosaIsFullAdminSession(session)
+        : Boolean(session?.user);
+    } catch (_) {}
+
+    const state = {
+      reactions: [],
+      comments: [],
+      myReactionKey: (readReaderLocalJson(RX_MAP_KEY, {})[slug]?.key) || "",
+      mySignedName: (readReaderLocalJson(RX_MAP_KEY, {})[slug]?.signedName) || "",
+      signerDismissed: Boolean(readReaderLocalJson(RX_MAP_KEY, {})[slug]?.dismissed),
+      showSignerEdit: false,
+      activeReplyId: null,
+      commentStatusMsg: "",
+      commentStatusErr: false,
+      reactionErrMsg: "",
+      busyReaction: false,
+      busyComment: false,
+      tablesReady: true
+    };
+
+    const persistLocalRx = () => {
+      const map = readReaderLocalJson(RX_MAP_KEY, {});
+      if (state.myReactionKey) {
+        map[slug] = {
+          key: state.myReactionKey,
+          signedName: state.mySignedName || "",
+          dismissed: Boolean(state.signerDismissed)
+        };
+      } else {
+        delete map[slug];
+      }
+      writeReaderLocalJson(RX_MAP_KEY, map);
+    };
+
+    const fetchEngagementData = async () => {
+      const [rxRes, cmRes] = await Promise.all([
+        sb
+          .from("article_reactions")
+          .select("id, article_slug, reaction_key, signer_name, created_at, updated_at")
+          .eq("article_slug", slug)
+          .order("updated_at", { ascending: false })
+          .limit(400),
+        sb
+          .from("article_comments")
+          .select("id, article_slug, parent_id, author_name, author_url, comment_text, is_author, status, created_at")
+          .eq("article_slug", slug)
+          .order("created_at", { ascending: true })
+          .limit(200)
+      ]);
+
+      const missingTable = (err) =>
+        Boolean(err && /article_reactions|article_comments|does not exist|schema cache/i.test(String(err.message || "")));
+
+      if (missingTable(rxRes.error) && missingTable(cmRes.error)) {
+        state.tablesReady = false;
+        return;
+      }
+
+      if (!rxRes.error && Array.isArray(rxRes.data)) {
+        state.reactions = rxRes.data;
+      }
+      if (!cmRes.error && Array.isArray(cmRes.data)) {
+        state.comments = cmRes.data;
+      }
+    };
+
+    const formatCommentBodyHtml = (raw) =>
+      escapeHtml(String(raw || "").trim()).replace(/\r?\n/g, "<br>");
+
+    const renderEngagement = () => {
+      if (!state.tablesReady) {
+        host.style.display = "none";
+        return;
+      }
+      host.style.display = "block";
+
+      const summary = Eng.summarizeReactions(state.reactions);
+      const grouped = Eng.groupCommentsWithReplies(state.comments);
+      const savedReaderName = (() => {
+        try { return localStorage.getItem(NAME_KEY) || ""; } catch (_) { return ""; }
+      })();
+
+      const pillsHtml = Eng.ARTICLE_REACTIONS.map((rx) => {
+        const count = summary.countsByKey[rx.key] || 0;
+        const isActive = state.myReactionKey === rx.key;
+        return `
+          <button
+            type="button"
+            class="ae-rx-tag${isActive ? " is-active" : ""}"
+            data-ae-rx="${escapeHtml(rx.key)}"
+            aria-pressed="${isActive ? "true" : "false"}"
+            ${state.busyReaction ? "disabled" : ""}
+          >
+            ${Eng.renderPixelEmoteSvg(rx.key, 17)}
+            <span class="ae-rx-lbl">${escapeHtml(rx.label)}</span>
+            ${count > 0 ? `<span class="ae-rx-cnt">${count}</span>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      const showSignerStrip = Boolean(state.myReactionKey) && ((!state.mySignedName && !state.signerDismissed) || state.showSignerEdit);
+      const signerStripHtml = showSignerStrip
+        ? `
+          <form class="ae-sign-strip" id="aeSignReactionForm">
+            <span class="ae-sign-prompt">${state.mySignedName ? "Update signature:" : "Reacted as guest — sign your name?"}</span>
+            <input
+              type="text"
+              class="ae-sign-input"
+              id="aeSignNameInput"
+              maxlength="24"
+              value="${escapeHtml(state.mySignedName || savedReaderName)}"
+              placeholder="Your name (optional)"
+              autocomplete="nickname"
+            >
+            <button type="submit" class="ae-sign-go">Sign</button>
+            <button type="button" class="ae-sign-skip" id="aeSignSkipBtn">${state.mySignedName ? "Cancel" : "Skip"}</button>
+          </form>
+        `
+        : (state.myReactionKey && state.mySignedName
+            ? `<div class="ae-signed-note">Signed as <strong>${escapeHtml(state.mySignedName)}</strong> · <button type="button" class="ae-inline-link-btn" id="aeEditSignBtn">Edit</button></div>`
+            : "");
+
+      let ledgerHtml = "";
+      if (summary.total > 0) {
+        const visibleSigners = summary.signers.slice(0, 18);
+        const extraSigners = Math.max(0, summary.signers.length - visibleSigners.length);
+        const effectiveGuests = summary.guestCount + extraSigners;
+
+        const signerParts = visibleSigners.map((s, idx) => {
+          const comma = idx < visibleSigners.length - 1 ? "," : "";
+          const adminDel = isAdmin && s.id != null
+            ? `<button type="button" class="ae-sig-admin-x" data-ae-clear-sig="${escapeHtml(s.id)}" title="Remove signature (admin)">×</button>`
+            : "";
+          return `<span class="ae-sig-inline">${Eng.renderPixelEmoteSvg(s.reaction_key, 14)}<span>${escapeHtml(s.name)}${comma}</span>${adminDel}</span>`;
+        });
+
+        let tailText = "";
+        if (visibleSigners.length > 0 && effectiveGuests > 0) {
+          tailText = `<span>and <strong>${effectiveGuests} ${effectiveGuests === 1 ? "guest" : "guests"}</strong></span>`;
+        } else if (visibleSigners.length === 0 && effectiveGuests > 0) {
+          tailText = `<span><strong>${effectiveGuests} ${effectiveGuests === 1 ? "guest" : "guests"}</strong></span>`;
+        }
+
+        ledgerHtml = `
+          <div class="ae-ao3-ledger">
+            <span class="ae-ao3-prefix">Reactions from</span>
+            ${signerParts.join("")}
+            ${tailText}
+          </div>
+        `;
+      }
+
+      const commentCountLabel = grouped.totalApproved > 0 ? `Comments (${grouped.totalApproved})` : "Comments";
+      const pendingHeaderNote = isAdmin && grouped.totalPending > 0
+        ? `<span class="ae-cm-pending-pill">${grouped.totalPending} pending</span>`
+        : `<span class="ae-cm-meta-lbl">Moderated</span>`;
+
+      const renderReplyHtml = (rep) => {
+        const repDate = Eng.formatEngagementDate(rep.created_at);
+        const repUrl = rep.author_url ? Eng.sanitizeAuthorUrl(rep.author_url) : null;
+        const repUrlHtml = repUrl
+          ? `<a href="${escapeHtml(repUrl)}" class="ae-cm-url" target="_blank" rel="noopener nofollow ugc">↗ ${escapeHtml(Eng.formatDisplayUrl(repUrl))}</a>`
+          : "";
+        return `
+          <div class="ae-cm-reply${rep.status === "pending" ? " is-pending" : ""}" data-cm-id="${escapeHtml(rep.id)}">
+            <div class="ae-cm-top">
+              <div class="ae-cm-who">
+                ${rep.is_author ? `<img src="assets/images/authors/sosaicon2.jpg" alt="Sosa" class="ae-cm-author-av" loading="lazy">` : ""}
+                <strong>${escapeHtml(rep.author_name)}</strong>
+                ${rep.is_author ? `<span class="ae-author-badge">AUTHOR</span>` : ""}
+                ${repUrlHtml}
+              </div>
+              <div class="ae-cm-top-right">
+                <span class="ae-cm-date">${escapeHtml(repDate)}</span>
+                ${isAdmin ? `<button type="button" class="ae-cm-mini-act is-del" data-ae-del-cm="${escapeHtml(rep.id)}" title="Delete reply">Delete</button>` : ""}
+              </div>
+            </div>
+            <div class="ae-cm-body">${formatCommentBodyHtml(rep.comment_text)}</div>
+          </div>
+        `;
+      };
+
+      const commentsListHtml = grouped.topLevel.length
+        ? grouped.topLevel.map((cm) => {
+            const cmDate = Eng.formatEngagementDate(cm.created_at);
+            const safeUrl = cm.author_url ? Eng.sanitizeAuthorUrl(cm.author_url) : null;
+            const urlHtml = safeUrl
+              ? `<a href="${escapeHtml(safeUrl)}" class="ae-cm-url" target="_blank" rel="noopener nofollow ugc">↗ ${escapeHtml(Eng.formatDisplayUrl(safeUrl))}</a>`
+              : "";
+            const isPending = cm.status === "pending";
+            const repliesHtml = (cm.replies || []).map(renderReplyHtml).join("");
+            const isReplying = isAdmin && String(state.activeReplyId) === String(cm.id);
+
+            const adminControls = isAdmin
+              ? (isPending
+                  ? `
+                    <div class="ae-cm-pending-bar">
+                      <span class="ae-cm-pending-tag">PENDING APPROVAL</span>
+                      <div class="ae-cm-admin-btns">
+                        <button type="button" class="ae-cm-act is-ok" data-ae-approve-cm="${escapeHtml(cm.id)}">✓ Approve</button>
+                        <button type="button" class="ae-cm-act is-reply" data-ae-toggle-reply="${escapeHtml(cm.id)}">Reply</button>
+                        <button type="button" class="ae-cm-act is-del" data-ae-del-cm="${escapeHtml(cm.id)}">✕ Delete</button>
+                      </div>
+                    </div>
+                  `
+                  : `
+                    <div class="ae-cm-inline-admin">
+                      <button type="button" class="ae-cm-mini-act" data-ae-toggle-reply="${escapeHtml(cm.id)}">${isReplying ? "Cancel reply" : "Reply as Sosa"}</button>
+                      <button type="button" class="ae-cm-mini-act is-del" data-ae-del-cm="${escapeHtml(cm.id)}">Delete</button>
+                    </div>
+                  `)
+              : "";
+
+            const replyFormHtml = isReplying
+              ? `
+                <form class="ae-admin-reply-form" data-ae-reply-form="${escapeHtml(cm.id)}">
+                  <textarea class="ae-cm-textarea is-reply" rows="2" placeholder="Write author reply as Sosa…" required></textarea>
+                  <div class="ae-admin-reply-foot">
+                    <button type="submit" class="ae-cm-submit is-sm">${isPending ? "Approve & Reply" : "Post Reply"}</button>
+                  </div>
+                </form>
+              `
+              : "";
+
+            return `
+              <article class="ae-cm-item${isPending ? " is-pending" : ""}" data-cm-id="${escapeHtml(cm.id)}">
+                <div class="ae-cm-top">
+                  <div class="ae-cm-who">
+                    ${cm.is_author ? `<img src="assets/images/authors/sosaicon2.jpg" alt="Sosa" class="ae-cm-author-av" loading="lazy">` : ""}
+                    <strong>${escapeHtml(cm.author_name)}</strong>
+                    ${cm.is_author ? `<span class="ae-author-badge">AUTHOR</span>` : ""}
+                    ${urlHtml}
+                  </div>
+                  <span class="ae-cm-date">${escapeHtml(cmDate)}</span>
+                </div>
+                <div class="ae-cm-body">${formatCommentBodyHtml(cm.comment_text)}</div>
+                ${adminControls}
+                ${replyFormHtml}
+                ${repliesHtml}
+              </article>
+            `;
+          }).join("")
+        : `<div class="ae-cm-empty">No comments yet — be the first to leave a note.</div>`;
+
+      host.innerHTML = `
+        <div class="ae-rx-block">
+          <div class="ae-rx-kicker">
+            <span>${escapeHtml(kickerLabel)}</span>
+            <span class="ae-rx-total">${summary.total} ${summary.total === 1 ? "reaction" : "reactions"}</span>
+          </div>
+          <div class="ae-rx-row" role="group" aria-label="${escapeHtml(kickerLabel)}">
+            ${pillsHtml}
+          </div>
+          ${state.reactionErrMsg ? `<div class="ae-inline-err">${escapeHtml(state.reactionErrMsg)}</div>` : ""}
+          ${signerStripHtml}
+          ${ledgerHtml}
+        </div>
+
+        <div class="ae-cm-block">
+          <div class="ae-cm-head">
+            <h4>${escapeHtml(commentCountLabel)}</h4>
+            ${pendingHeaderNote}
+          </div>
+
+          <form class="ae-cm-form" id="aeCommentForm">
+            <div class="ae-cm-inputs">
+              <input
+                type="text"
+                id="aeCommentName"
+                class="ae-cm-input"
+                maxlength="48"
+                value="${escapeHtml(isAdmin ? "Sosa" : savedReaderName)}"
+                placeholder="Name"
+                autocomplete="nickname"
+                required
+              >
+              <input
+                type="text"
+                id="aeCommentUrl"
+                class="ae-cm-input"
+                maxlength="240"
+                placeholder="Website (optional, e.g. yoursite.org)"
+                autocomplete="url"
+              >
+            </div>
+            <textarea
+              id="aeCommentText"
+              class="ae-cm-textarea"
+              rows="3"
+              maxlength="2000"
+              placeholder="Write a comment…"
+              required
+            ></textarea>
+            <div class="ae-cm-form-foot">
+              <span class="ae-cm-hint">${isAdmin ? "Posting as verified Author (publishes immediately)" : "Shown after quick approval"}</span>
+              <button type="submit" class="ae-cm-submit" ${state.busyComment ? "disabled" : ""}>${state.busyComment ? "Posting…" : "Post Comment"}</button>
+            </div>
+            ${state.commentStatusMsg ? `<div class="ae-cm-status${state.commentStatusErr ? " is-err" : ""}">${escapeHtml(state.commentStatusMsg)}</div>` : ""}
+          </form>
+
+          <div class="ae-cm-list">${commentsListHtml}</div>
+        </div>
+      `;
+
+      // Wire RC-1A reaction button clicks
+      host.querySelectorAll("[data-ae-rx]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (state.busyReaction) return;
+          const clickedKey = btn.getAttribute("data-ae-rx");
+          if (!Eng.isValidReactionKey(clickedKey)) return;
+          state.busyReaction = true;
+          state.reactionErrMsg = "";
+          const togglingOff = state.myReactionKey === clickedKey;
+          try {
+            if (togglingOff) {
+              const { error } = await sb.rpc("remove_article_reaction", {
+                p_slug: slug,
+                p_visitor_key: visitorKey
+              });
+              if (error) throw error;
+              state.myReactionKey = "";
+              state.mySignedName = "";
+              state.showSignerEdit = false;
+              state.signerDismissed = false;
+              persistLocalRx();
+            } else {
+              const { error } = await sb.rpc("upsert_article_reaction", {
+                p_slug: slug,
+                p_visitor_key: visitorKey,
+                p_reaction_key: clickedKey,
+                p_signer_name: state.mySignedName || null
+              });
+              if (error) throw error;
+              state.myReactionKey = clickedKey;
+              state.signerDismissed = false;
+              persistLocalRx();
+            }
+            await fetchEngagementData();
+          } catch (err) {
+            state.reactionErrMsg = err?.message || "Could not save reaction right now.";
+          } finally {
+            state.busyReaction = false;
+            renderEngagement();
+          }
+        });
+      });
+
+      // Wire optional AO3 name signer form
+      const signForm = host.querySelector("#aeSignReactionForm");
+      if (signForm) {
+        signForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const rawName = host.querySelector("#aeSignNameInput")?.value || "";
+          const cleanName = Eng.sanitizeSignerName(rawName);
+          if (!cleanName) {
+            state.reactionErrMsg = "Enter a short name (no links or HTML).";
+            renderEngagement();
+            return;
+          }
+          state.busyReaction = true;
+          state.reactionErrMsg = "";
+          try {
+            const { error } = await sb.rpc("upsert_article_reaction", {
+              p_slug: slug,
+              p_visitor_key: visitorKey,
+              p_reaction_key: state.myReactionKey,
+              p_signer_name: cleanName
+            });
+            if (error) throw error;
+            state.mySignedName = cleanName;
+            state.showSignerEdit = false;
+            state.signerDismissed = false;
+            try { localStorage.setItem(NAME_KEY, cleanName); } catch (_) {}
+            persistLocalRx();
+            await fetchEngagementData();
+          } catch (err) {
+            state.reactionErrMsg = err?.message || "Could not sign name.";
+          } finally {
+            state.busyReaction = false;
+            renderEngagement();
+          }
+        });
+      }
+
+      const skipBtn = host.querySelector("#aeSignSkipBtn");
+      if (skipBtn) {
+        skipBtn.addEventListener("click", () => {
+          state.signerDismissed = true;
+          state.showSignerEdit = false;
+          persistLocalRx();
+          renderEngagement();
+        });
+      }
+
+      const editSignBtn = host.querySelector("#aeEditSignBtn");
+      if (editSignBtn) {
+        editSignBtn.addEventListener("click", () => {
+          state.showSignerEdit = true;
+          renderEngagement();
+          const inp = host.querySelector("#aeSignNameInput");
+          if (inp) { inp.focus(); inp.select(); }
+        });
+      }
+
+      // Wire Admin clear signature
+      host.querySelectorAll("[data-ae-clear-sig]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const rxId = Number(btn.getAttribute("data-ae-clear-sig"));
+          if (!isAdmin || !rxId) return;
+          const { error } = await sb
+            .from("article_reactions")
+            .update({ signer_name: null })
+            .eq("id", rxId);
+          if (!error) {
+            await fetchEngagementData();
+            renderEngagement();
+          }
+        });
+      });
+
+      // Wire AC-1 Comment Submission
+      const cmForm = host.querySelector("#aeCommentForm");
+      if (cmForm) {
+        cmForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (state.busyComment) return;
+          const nameVal = Eng.sanitizeAuthorName(host.querySelector("#aeCommentName")?.value || "");
+          const rawUrlVal = host.querySelector("#aeCommentUrl")?.value || "";
+          const urlVal = Eng.sanitizeAuthorUrl(rawUrlVal);
+          const textVal = String(host.querySelector("#aeCommentText")?.value || "").trim();
+
+          if (!nameVal || !textVal) {
+            state.commentStatusMsg = "Please enter both your name and a comment.";
+            state.commentStatusErr = true;
+            renderEngagement();
+            return;
+          }
+          if (rawUrlVal.trim() && !urlVal) {
+            state.commentStatusMsg = "Website must be a valid http(s) URL (or leave blank).";
+            state.commentStatusErr = true;
+            renderEngagement();
+            return;
+          }
+
+          state.busyComment = true;
+          state.commentStatusMsg = "";
+          state.commentStatusErr = false;
+          renderEngagement();
+
+          try {
+            const payload = {
+              article_slug: slug,
+              author_name: nameVal,
+              author_url: urlVal,
+              comment_text: textVal.slice(0, 2000),
+              is_author: isAdmin,
+              status: isAdmin ? "approved" : "pending"
+            };
+            const { error } = await sb.from("article_comments").insert(payload);
+            if (error) throw error;
+            if (!isAdmin) {
+              try { localStorage.setItem(NAME_KEY, nameVal); } catch (_) {}
+            }
+            state.commentStatusMsg = isAdmin
+              ? "Comment posted!"
+              : "Thanks! Your comment was submitted and will appear after quick approval.";
+            state.commentStatusErr = false;
+            await fetchEngagementData();
+          } catch (err) {
+            state.commentStatusMsg = err?.message || "Could not submit comment right now.";
+            state.commentStatusErr = true;
+          } finally {
+            state.busyComment = false;
+            renderEngagement();
+          }
+        });
+      }
+
+      // Wire Admin Approve / Delete / Reply controls
+      host.querySelectorAll("[data-ae-approve-cm]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = Number(btn.getAttribute("data-ae-approve-cm"));
+          if (!isAdmin || !id) return;
+          const { error } = await sb.from("article_comments").update({ status: "approved" }).eq("id", id);
+          if (!error) {
+            await fetchEngagementData();
+            renderEngagement();
+          }
+        });
+      });
+
+      host.querySelectorAll("[data-ae-del-cm]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = Number(btn.getAttribute("data-ae-del-cm"));
+          if (!isAdmin || !id) return;
+          const { error } = await sb.from("article_comments").delete().eq("id", id);
+          if (!error) {
+            await fetchEngagementData();
+            renderEngagement();
+          }
+        });
+      });
+
+      host.querySelectorAll("[data-ae-toggle-reply]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-ae-toggle-reply");
+          state.activeReplyId = String(state.activeReplyId) === String(id) ? null : id;
+          renderEngagement();
+        });
+      });
+
+      host.querySelectorAll("[data-ae-reply-form]").forEach((form) => {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (!isAdmin) return;
+          const parentId = Number(form.getAttribute("data-ae-reply-form"));
+          const replyText = String(form.querySelector("textarea")?.value || "").trim();
+          if (!parentId || !replyText) return;
+          // Ensure parent is approved if replying to a pending comment
+          await sb.from("article_comments").update({ status: "approved" }).eq("id", parentId);
+          const { error } = await sb.from("article_comments").insert({
+            article_slug: slug,
+            parent_id: parentId,
+            author_name: "Sosa",
+            author_url: null,
+            comment_text: replyText.slice(0, 2000),
+            is_author: true,
+            status: "approved"
+          });
+          if (!error) {
+            state.activeReplyId = null;
+            await fetchEngagementData();
+            renderEngagement();
+          }
+        });
+      });
+    };
+
+    await fetchEngagementData();
+    renderEngagement();
   }
 
   function mountPoemPrefaceAndBody(bodyEl, rawHtml, isPoetry, { doc = document } = {}) {

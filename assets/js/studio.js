@@ -970,6 +970,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (isAdmin && !wasAdmin) {
         initPreviewIframe();
         loadArticlesFromSupabase();
+        if (typeof refreshStudioCommentsPendingBadge === "function") {
+          refreshStudioCommentsPendingBadge();
+        }
       }
       if (!isAdmin) {
         allArticles = [];
@@ -6142,7 +6145,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20270102a";
+      s.src = "assets/js/article-export.js?v=20270102b";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {
@@ -6436,6 +6439,376 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && articleExportModal.style.display !== "none") {
         closeArticleExportStudio();
+      }
+    });
+  }
+
+  // =========================================================================
+  // READER COMMENTS & REACTIONS MODERATION INBOX
+  // =========================================================================
+  const openCommentsInboxBtn = document.getElementById("openCommentsInboxBtn");
+  const studioCommentsPendingBadge = document.getElementById("studioCommentsPendingBadge");
+  const commentsInboxModal = document.getElementById("commentsInboxModal");
+  const closeCommentsInboxBtn = document.getElementById("closeCommentsInboxBtn");
+  const doneCommentsInboxBtn = document.getElementById("doneCommentsInboxBtn");
+  const refreshCommentsInboxBtn = document.getElementById("refreshCommentsInboxBtn");
+  const commentsInboxArticleFilter = document.getElementById("commentsInboxArticleFilter");
+  const commentsInboxList = document.getElementById("commentsInboxList");
+  const commentsInboxFooterHint = document.getElementById("commentsInboxFooterHint");
+  const inboxCountPending = document.getElementById("inboxCountPending");
+  const inboxCountApproved = document.getElementById("inboxCountApproved");
+  const inboxCountReactions = document.getElementById("inboxCountReactions");
+
+  const inboxState = {
+    tab: "pending",
+    slugFilter: "all",
+    comments: [],
+    signedReactions: [],
+    loading: false,
+    missingTables: false
+  };
+
+  function getInboxArticleTitle(slug) {
+    const clean = String(slug || "").trim();
+    const match = (allArticles || []).find((a) => a && a.slug === clean);
+    if (match && match.title) {
+      return String(match.title).replace(/<[^>]+>/g, "").trim();
+    }
+    return clean || "Untitled";
+  }
+
+  function syncPendingBadge(count) {
+    if (!studioCommentsPendingBadge) return;
+    const n = Number(count) || 0;
+    studioCommentsPendingBadge.textContent = String(n);
+    studioCommentsPendingBadge.style.display = n > 0 ? "inline-flex" : "none";
+  }
+
+  async function refreshStudioCommentsPendingBadge() {
+    if (!sb || !isAdmin) return;
+    try {
+      const { count, error } = await sb
+        .from("article_comments")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending");
+      if (!error && typeof count === "number") {
+        syncPendingBadge(count);
+      }
+    } catch (_) {}
+  }
+
+  async function fetchInboxData() {
+    if (!sb || !isAdmin) return;
+    inboxState.loading = true;
+    inboxState.missingTables = false;
+    renderCommentsInbox();
+    try {
+      const [cmRes, rxRes] = await Promise.all([
+        sb
+          .from("article_comments")
+          .select("id, article_slug, parent_id, author_name, author_url, comment_text, is_author, status, created_at")
+          .order("created_at", { ascending: false })
+          .limit(300),
+        sb
+          .from("article_reactions")
+          .select("id, article_slug, reaction_key, signer_name, created_at, updated_at")
+          .not("signer_name", "is", null)
+          .order("updated_at", { ascending: false })
+          .limit(300)
+      ]);
+      const isMissing = (err) =>
+        Boolean(err && /article_comments|article_reactions|does not exist|schema cache/i.test(String(err.message || "")));
+      if (isMissing(cmRes.error) && isMissing(rxRes.error)) {
+        inboxState.missingTables = true;
+        inboxState.comments = [];
+        inboxState.signedReactions = [];
+      } else {
+        inboxState.comments = !cmRes.error && Array.isArray(cmRes.data) ? cmRes.data : [];
+        inboxState.signedReactions = !rxRes.error && Array.isArray(rxRes.data) ? rxRes.data : [];
+        const pendingCnt = inboxState.comments.filter((c) => c.status === "pending").length;
+        syncPendingBadge(pendingCnt);
+      }
+    } catch (err) {
+      showToast("Failed to load Comments Inbox: " + err.message, true);
+    } finally {
+      inboxState.loading = false;
+      syncInboxArticleDropdown();
+      renderCommentsInbox();
+    }
+  }
+
+  function syncInboxArticleDropdown() {
+    if (!commentsInboxArticleFilter) return;
+    const slugSet = new Set();
+    inboxState.comments.forEach((c) => { if (c.article_slug) slugSet.add(c.article_slug); });
+    inboxState.signedReactions.forEach((r) => { if (r.article_slug) slugSet.add(r.article_slug); });
+    const sorted = Array.from(slugSet).sort((a, b) => getInboxArticleTitle(a).localeCompare(getInboxArticleTitle(b)));
+    if (inboxState.slugFilter !== "all" && !slugSet.has(inboxState.slugFilter)) {
+      inboxState.slugFilter = "all";
+    }
+    commentsInboxArticleFilter.innerHTML = [
+      `<option value="all"${inboxState.slugFilter === "all" ? " selected" : ""}>All Articles</option>`,
+      ...sorted.map((s) => `<option value="${escapeHtml(s)}"${inboxState.slugFilter === s ? " selected" : ""}>${escapeHtml(getInboxArticleTitle(s))}</option>`)
+    ].join("");
+  }
+
+  function renderCommentsInbox() {
+    if (!commentsInboxList) return;
+    const Eng = window.SosaArticleEngagement;
+    const matchSlug = (row) => inboxState.slugFilter === "all" || row.article_slug === inboxState.slugFilter;
+
+    const pendingRows = inboxState.comments.filter((c) => c.status === "pending" && matchSlug(c));
+    const approvedRows = inboxState.comments.filter((c) => c.status === "approved" && c.parent_id == null && matchSlug(c));
+    const repliesByParent = new Map();
+    inboxState.comments.forEach((c) => {
+      if (c.parent_id != null) {
+        const k = String(c.parent_id);
+        if (!repliesByParent.has(k)) repliesByParent.set(k, []);
+        repliesByParent.get(k).push(c);
+      }
+    });
+    const signedRows = inboxState.signedReactions.filter((r) => r.signer_name && matchSlug(r));
+
+    if (inboxCountPending) inboxCountPending.textContent = String(inboxState.comments.filter((c) => c.status === "pending").length);
+    if (inboxCountApproved) inboxCountApproved.textContent = String(inboxState.comments.filter((c) => c.status === "approved" && c.parent_id == null).length);
+    if (inboxCountReactions) inboxCountReactions.textContent = String(inboxState.signedReactions.length);
+
+    if (commentsInboxModal) {
+      commentsInboxModal.querySelectorAll("[data-inbox-tab]").forEach((btn) => {
+        const active = btn.getAttribute("data-inbox-tab") === inboxState.tab;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    if (inboxState.loading) {
+      commentsInboxList.innerHTML = `<div class="studio-inbox-empty">Loading reader comments &amp; reactions…</div>`;
+      return;
+    }
+
+    if (inboxState.missingTables) {
+      commentsInboxList.innerHTML = `<div class="studio-inbox-empty">Run <code>sql/037_article_comments_and_reactions.sql</code> in the Supabase SQL Editor to enable Article Comments &amp; Pixel Reactions.</div>`;
+      return;
+    }
+
+    if (inboxState.tab === "reactions") {
+      if (!signedRows.length) {
+        commentsInboxList.innerHTML = `<div class="studio-inbox-empty">No signed kudos reactions yet.</div>`;
+        return;
+      }
+      commentsInboxList.innerHTML = `
+        <div class="studio-inbox-sig-grid">
+          ${signedRows.map((r) => {
+            const emote = Eng ? Eng.renderPixelEmoteSvg(r.reaction_key, 15) : "";
+            const meta = Eng ? Eng.getReactionMeta(r.reaction_key) : null;
+            const dateStr = Eng ? Eng.formatEngagementDate(r.updated_at || r.created_at) : "";
+            return `
+              <div class="studio-inbox-sig-card">
+                <div class="studio-inbox-sig-left">
+                  ${emote}
+                  <strong>${escapeHtml(r.signer_name)}</strong>
+                  <span class="studio-inbox-sig-lbl">${escapeHtml(meta ? meta.label : r.reaction_key)}</span>
+                  <a href="/article?slug=${encodeURIComponent(r.article_slug)}" target="_blank" rel="noopener" class="studio-inbox-art-pill">${escapeHtml(getInboxArticleTitle(r.article_slug))}</a>
+                  ${dateStr ? `<span class="studio-inbox-date">${escapeHtml(dateStr)}</span>` : ""}
+                </div>
+                <div class="studio-inbox-sig-btns">
+                  <button type="button" class="mini-aero-btn" data-inbox-clear-sig="${escapeHtml(r.id)}" title="Keep reaction as anonymous guest, remove name">Clear Name</button>
+                  <button type="button" class="mini-aero-btn is-danger" data-inbox-del-rx="${escapeHtml(r.id)}" title="Delete reaction row entirely">×</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else {
+      const targetRows = inboxState.tab === "pending" ? pendingRows : approvedRows;
+      if (!targetRows.length) {
+        commentsInboxList.innerHTML = `<div class="studio-inbox-empty">${inboxState.tab === "pending" ? "All caught up — zero pending comments." : "No approved comments match this filter yet."}</div>`;
+        return;
+      }
+      commentsInboxList.innerHTML = targetRows.map((cm) => {
+        const dateStr = Eng ? Eng.formatEngagementDate(cm.created_at) : "";
+        const safeUrl = cm.author_url && Eng ? Eng.sanitizeAuthorUrl(cm.author_url) : null;
+        const urlHtml = safeUrl
+          ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener nofollow ugc" class="studio-inbox-url">↗ ${escapeHtml(Eng.formatDisplayUrl(safeUrl))}</a>`
+          : "";
+        const isPending = cm.status === "pending";
+        const reps = repliesByParent.get(String(cm.id)) || [];
+        const repsHtml = reps.length
+          ? `<div class="studio-inbox-replies">${reps.map((rp) => `
+              <div class="studio-inbox-reply-row">
+                <div>
+                  <strong>${escapeHtml(rp.author_name)}</strong>
+                  ${rp.is_author ? `<span class="studio-inbox-author-tag">AUTHOR</span>` : ""}
+                  <span>${escapeHtml(rp.comment_text)}</span>
+                </div>
+                <button type="button" class="mini-aero-btn is-danger" data-inbox-del-cm="${escapeHtml(rp.id)}" title="Delete reply">×</button>
+              </div>
+            `).join("")}</div>`
+          : "";
+
+        return `
+          <div class="studio-inbox-card${isPending ? " is-pending" : ""}" data-inbox-cm-id="${escapeHtml(cm.id)}">
+            <div class="studio-inbox-card-top">
+              <div class="studio-inbox-who">
+                <strong>${escapeHtml(cm.author_name)}</strong>
+                ${cm.is_author ? `<span class="studio-inbox-author-tag">AUTHOR</span>` : ""}
+                ${urlHtml}
+                <span class="studio-inbox-date">${escapeHtml(dateStr)}</span>
+                <a href="/article?slug=${encodeURIComponent(cm.article_slug)}" target="_blank" rel="noopener" class="studio-inbox-art-pill">${escapeHtml(getInboxArticleTitle(cm.article_slug))}</a>
+              </div>
+              <span class="studio-inbox-status-tag ${isPending ? "is-pending" : "is-approved"}">${isPending ? "PENDING" : "APPROVED"}</span>
+            </div>
+            <div class="studio-inbox-text">${escapeHtml(cm.comment_text).replace(/\r?\n/g, "<br>")}</div>
+            ${repsHtml}
+            <div class="studio-inbox-actions">
+              <input type="text" class="studio-input studio-inbox-reply-input" data-inbox-reply-input="${escapeHtml(cm.id)}" placeholder="Optional author reply as Sosa…">
+              <div class="studio-inbox-action-btns">
+                ${isPending ? `<button type="button" class="aero-command-btn is-primary" data-inbox-approve-reply="${escapeHtml(cm.id)}">✓ Approve &amp; Reply</button>` : `<button type="button" class="aero-command-btn is-primary" data-inbox-reply-only="${escapeHtml(cm.id)}">Reply as Sosa</button>`}
+                ${isPending ? `<button type="button" class="aero-command-btn" data-inbox-approve="${escapeHtml(cm.id)}">✓ Approve</button>` : ""}
+                <button type="button" class="aero-command-btn is-danger" data-inbox-del-cm="${escapeHtml(cm.id)}">✕ Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Wire actions inside inbox list
+    commentsInboxList.querySelectorAll("[data-inbox-approve]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-inbox-approve"));
+        if (!id) return;
+        const { error } = await sb.from("article_comments").update({ status: "approved" }).eq("id", id);
+        if (error) showToast("Approve failed: " + error.message, true);
+        else { showToast("Comment approved!"); fetchInboxData(); }
+      });
+    });
+
+    commentsInboxList.querySelectorAll("[data-inbox-approve-reply]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-inbox-approve-reply"));
+        const cm = inboxState.comments.find((c) => Number(c.id) === id);
+        if (!id || !cm) return;
+        const replyText = String(commentsInboxList.querySelector(`[data-inbox-reply-input="${id}"]`)?.value || "").trim();
+        const { error: appErr } = await sb.from("article_comments").update({ status: "approved" }).eq("id", id);
+        if (appErr) { showToast("Approve failed: " + appErr.message, true); return; }
+        if (replyText) {
+          const { error: repErr } = await sb.from("article_comments").insert({
+            article_slug: cm.article_slug,
+            parent_id: id,
+            author_name: "Sosa",
+            author_url: null,
+            comment_text: replyText.slice(0, 2000),
+            is_author: true,
+            status: "approved"
+          });
+          if (repErr) { showToast("Approved, but reply failed: " + repErr.message, true); fetchInboxData(); return; }
+          showToast("Comment approved & reply posted!");
+        } else {
+          showToast("Comment approved!");
+        }
+        fetchInboxData();
+      });
+    });
+
+    commentsInboxList.querySelectorAll("[data-inbox-reply-only]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-inbox-reply-only"));
+        const cm = inboxState.comments.find((c) => Number(c.id) === id);
+        const replyText = String(commentsInboxList.querySelector(`[data-inbox-reply-input="${id}"]`)?.value || "").trim();
+        if (!id || !cm || !replyText) {
+          showToast("Type a reply first", true);
+          return;
+        }
+        const { error } = await sb.from("article_comments").insert({
+          article_slug: cm.article_slug,
+          parent_id: id,
+          author_name: "Sosa",
+          author_url: null,
+          comment_text: replyText.slice(0, 2000),
+          is_author: true,
+          status: "approved"
+        });
+        if (error) showToast("Reply failed: " + error.message, true);
+        else { showToast("Author reply posted!"); fetchInboxData(); }
+      });
+    });
+
+    commentsInboxList.querySelectorAll("[data-inbox-del-cm]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-inbox-del-cm"));
+        if (!id) return;
+        const { error } = await sb.from("article_comments").delete().eq("id", id);
+        if (error) showToast("Delete failed: " + error.message, true);
+        else { showToast("Comment deleted"); fetchInboxData(); }
+      });
+    });
+
+    commentsInboxList.querySelectorAll("[data-inbox-clear-sig]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-inbox-clear-sig"));
+        if (!id) return;
+        const { error } = await sb.from("article_reactions").update({ signer_name: null }).eq("id", id);
+        if (error) showToast("Could not clear signature: " + error.message, true);
+        else { showToast("Signature cleared (reaction kept as guest)"); fetchInboxData(); }
+      });
+    });
+
+    commentsInboxList.querySelectorAll("[data-inbox-del-rx]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-inbox-del-rx"));
+        if (!id) return;
+        const { error } = await sb.from("article_reactions").delete().eq("id", id);
+        if (error) showToast("Could not delete reaction: " + error.message, true);
+        else { showToast("Reaction deleted"); fetchInboxData(); }
+      });
+    });
+
+    if (commentsInboxFooterHint) {
+      commentsInboxFooterHint.textContent =
+        inboxState.tab === "reactions"
+          ? `${signedRows.length} signed reaction${signedRows.length === 1 ? "" : "s"} shown`
+          : `${pendingRows.length} pending · ${approvedRows.length} approved top-level`;
+    }
+  }
+
+  function openCommentsInboxModal() {
+    if (!commentsInboxModal || !isAdmin) return;
+    openAeroModal(commentsInboxModal);
+    fetchInboxData();
+  }
+
+  function closeCommentsInboxModal() {
+    if (!commentsInboxModal) return;
+    closeAeroModal(commentsInboxModal);
+  }
+
+  if (openCommentsInboxBtn) {
+    openCommentsInboxBtn.addEventListener("click", openCommentsInboxModal);
+  }
+  if (closeCommentsInboxBtn) closeCommentsInboxBtn.addEventListener("click", closeCommentsInboxModal);
+  if (doneCommentsInboxBtn) doneCommentsInboxBtn.addEventListener("click", closeCommentsInboxModal);
+  if (refreshCommentsInboxBtn) refreshCommentsInboxBtn.addEventListener("click", fetchInboxData);
+  if (commentsInboxArticleFilter) {
+    commentsInboxArticleFilter.addEventListener("change", () => {
+      inboxState.slugFilter = commentsInboxArticleFilter.value || "all";
+      renderCommentsInbox();
+    });
+  }
+  if (commentsInboxModal) {
+    commentsInboxModal.addEventListener("click", (e) => {
+      if (e.target === commentsInboxModal) closeCommentsInboxModal();
+    });
+    commentsInboxModal.querySelectorAll("[data-inbox-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        inboxState.tab = btn.getAttribute("data-inbox-tab") || "pending";
+        renderCommentsInbox();
+      });
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && commentsInboxModal.style.display !== "none") {
+        closeCommentsInboxModal();
       }
     });
   }

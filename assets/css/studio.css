@@ -4404,6 +4404,381 @@ body.dark-mode .studio-ye-footer {
   }
 }
 
+/* ==========================================================================
+   READER COMMENTS & REACTIONS MODERATION INBOX (Writing Studio)
+   ========================================================================== */
+.studio-inbox-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #fffbeb;
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.studio-inbox-modal {
+  width: min(860px, calc(100vw - 24px)) !important;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-inbox-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  min-height: 0;
+  overflow: hidden;
+  background: #f4f9fc;
+}
+
+body.dark-mode .studio-inbox-body {
+  background: #0f1726;
+}
+
+.studio-inbox-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(116, 165, 196, 0.34);
+  flex-shrink: 0;
+}
+
+body.dark-mode .studio-inbox-subbar {
+  background: rgba(19, 29, 44, 0.88);
+  border-bottom-color: rgba(148, 163, 184, 0.2);
+}
+
+.studio-inbox-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-inbox-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  color: #475569;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-inbox-tab.is-active {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  border-color: #047857;
+  color: #ffffff;
+}
+
+body.dark-mode .studio-inbox-tab {
+  background: rgba(30, 41, 59, 0.82);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+
+body.dark-mode .studio-inbox-tab.is-active {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  border-color: #34d399;
+  color: #ecfdf5;
+}
+
+.studio-inbox-tab-cnt {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.studio-inbox-tab.is-active .studio-inbox-tab-cnt {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+body.dark-mode .studio-inbox-tab .studio-inbox-tab-cnt {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.studio-inbox-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-inbox-list {
+  flex: 1 1 auto;
+  min-height: 220px;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-inbox-empty {
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+body.dark-mode .studio-inbox-empty {
+  color: #94a3b8;
+}
+
+.studio-inbox-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(116, 165, 196, 0.34);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+}
+
+.studio-inbox-card.is-pending {
+  border-left: 4px solid #f59e0b;
+}
+
+body.dark-mode .studio-inbox-card {
+  background: #142032;
+  border-color: rgba(148, 195, 255, 0.2);
+  box-shadow: none;
+}
+
+body.dark-mode .studio-inbox-card.is-pending {
+  border-left-color: #fbbf24;
+}
+
+.studio-inbox-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.studio-inbox-who {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.studio-inbox-who strong {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+body.dark-mode .studio-inbox-who strong {
+  color: #f8fafc;
+}
+
+.studio-inbox-author-tag {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.56rem;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: #059669;
+  color: #ecfdf5;
+}
+
+.studio-inbox-url {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  color: #059669;
+  text-decoration: none;
+}
+
+.studio-inbox-url:hover {
+  text-decoration: underline;
+}
+
+body.dark-mode .studio-inbox-url {
+  color: #6ee7b7;
+}
+
+.studio-inbox-date {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.63rem;
+  color: #64748b;
+}
+
+body.dark-mode .studio-inbox-date {
+  color: #94a3b8;
+}
+
+.studio-inbox-art-pill {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #065f46;
+  text-decoration: none;
+}
+
+.studio-inbox-art-pill:hover {
+  text-decoration: underline;
+}
+
+body.dark-mode .studio-inbox-art-pill {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+}
+
+.studio-inbox-status-tag {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.studio-inbox-status-tag.is-pending { color: #b45309; }
+.studio-inbox-status-tag.is-approved { color: #059669; }
+body.dark-mode .studio-inbox-status-tag.is-pending { color: #fbbf24; }
+body.dark-mode .studio-inbox-status-tag.is-approved { color: #34d399; }
+
+.studio-inbox-text {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #1e293b;
+  margin-bottom: 9px;
+  overflow-wrap: anywhere;
+}
+
+body.dark-mode .studio-inbox-text {
+  color: #e2e8f0;
+}
+
+.studio-inbox-replies {
+  margin-bottom: 9px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(16, 185, 129, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.studio-inbox-reply-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: #334155;
+}
+
+body.dark-mode .studio-inbox-reply-row {
+  color: #cbd5e1;
+}
+
+.studio-inbox-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-inbox-reply-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.studio-inbox-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-inbox-sig-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-inbox-sig-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid rgba(116, 165, 196, 0.32);
+}
+
+body.dark-mode .studio-inbox-sig-card {
+  background: #142032;
+  border-color: rgba(148, 195, 255, 0.2);
+}
+
+.studio-inbox-sig-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 0.78rem;
+}
+
+.studio-inbox-sig-lbl {
+  font-family: "Noto Sans Mono", monospace;
+  font-size: 0.64rem;
+  color: #64748b;
+}
+
+body.dark-mode .studio-inbox-sig-lbl {
+  color: #94a3b8;
+}
+
+.studio-inbox-sig-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.studio-inbox-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(116, 165, 196, 0.34);
+  background: linear-gradient(180deg, #eff6fc 0%, #e1edf8 100%);
+  flex-shrink: 0;
+}
+
+body.dark-mode .studio-inbox-footer {
+  border-top-color: rgba(148, 163, 184, 0.2);
+  background: linear-gradient(180deg, #172233 0%, #101826 100%);
+}
+
 /* Tactile Press Feedback & Reduced-Motion Baseline */
 .aero-command-btn:active,
 .ribbon-btn:active,

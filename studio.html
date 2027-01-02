@@ -28,7 +28,7 @@
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/aero-tokens.css?v=20261231d">
     <link rel="stylesheet" href="assets/css/export-studio.css?v=20261215a">
-    <link rel="stylesheet" href="assets/css/studio.css?v=20270102a">
+    <link rel="stylesheet" href="assets/css/studio.css?v=20270102b">
     <link rel="stylesheet" href="assets/css/studio-invoice.css?v=20261207e">
     <script src="assets/js/clean-urls.js?v=20261219a"></script>
 </head>
@@ -176,6 +176,10 @@
                     </a>
                     <button type="button" id="openExportStudioBtn" class="aero-command-btn is-export-trigger" title="Open Instagram Story & Social Export Studio">
                         <i class="bx bx-image"></i> Export story
+                    </button>
+                    <button type="button" id="openCommentsInboxBtn" class="aero-command-btn is-inbox-trigger" title="Moderate Reader Comments & Reactions">
+                        <i class="bx bx-message-square-dots"></i> Comments
+                        <span id="studioCommentsPendingBadge" class="studio-inbox-badge" style="display: none;">0</span>
                     </button>
                     <button type="button" id="deleteEssayBtn" class="aero-command-btn is-danger" style="display: none;" title="Delete Essay">
                         <img src="assets/icons/aero/delete-empty.png" alt=""> Delete
@@ -1407,14 +1411,60 @@
         </div>
     </div>
 
+    <!-- READER COMMENTS & REACTIONS MODERATION INBOX MODAL -->
+    <div id="commentsInboxModal" class="studio-modal-backdrop" style="display: none;">
+        <div class="w7-window studio-modal-window studio-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="commentsInboxTitle">
+            <div class="title-bar">
+                <div class="title-bar-text">
+                    <i class="bx bx-message-square-dots" style="font-size:0.95rem;color:#059669;"></i>
+                    <span id="commentsInboxTitle">Reader Comments &amp; Reactions Inbox</span>
+                </div>
+                <div class="title-bar-controls">
+                    <button type="button" id="closeCommentsInboxBtn" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="window-body studio-inbox-body">
+                <div class="studio-inbox-subbar">
+                    <div class="studio-inbox-tabs" role="tablist" aria-label="Moderation view">
+                        <button type="button" class="studio-inbox-tab is-active" data-inbox-tab="pending" role="tab" aria-selected="true">
+                            Pending <span id="inboxCountPending" class="studio-inbox-tab-cnt">0</span>
+                        </button>
+                        <button type="button" class="studio-inbox-tab" data-inbox-tab="approved" role="tab" aria-selected="false">
+                            Approved <span id="inboxCountApproved" class="studio-inbox-tab-cnt">0</span>
+                        </button>
+                        <button type="button" class="studio-inbox-tab" data-inbox-tab="reactions" role="tab" aria-selected="false">
+                            Signed Reactions <span id="inboxCountReactions" class="studio-inbox-tab-cnt">0</span>
+                        </button>
+                    </div>
+                    <div class="studio-inbox-filters">
+                        <select id="commentsInboxArticleFilter" class="studio-input studio-ye-mini-select" aria-label="Filter by article">
+                            <option value="all">All Articles</option>
+                        </select>
+                        <button type="button" id="refreshCommentsInboxBtn" class="mini-aero-btn" title="Refresh inbox">
+                            <i class="bx bx-refresh"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="commentsInboxList" class="studio-inbox-list">
+                    <div class="studio-inbox-empty">Loading reader comments &amp; reactions…</div>
+                </div>
+                <div class="studio-inbox-footer">
+                    <span id="commentsInboxFooterHint" class="studio-music-tip">Approving publishes immediately on the article reader</span>
+                    <button type="button" id="doneCommentsInboxBtn" class="aero-command-btn">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="studioToast" class="studio-toast"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/site-config.js?v=20261206a"></script>
     <script src="assets/js/sosa-auth.js?v=20261220a"></script>
     <script src="assets/js/yearend-wrapups-core.js?v=20261231g"></script>
+    <script src="assets/js/article-engagement-core.js?v=20270102a"></script>
     <script src="assets/js/export-studio-ui.js?v=20261213b" defer></script>
-    <script src="assets/js/studio.js?v=20270102a"></script>
+    <script src="assets/js/studio.js?v=20270102b"></script>
     <script src="assets/js/studio-invoice-core.js?v=20261207f"></script>
     <script src="assets/js/studio-invoice.js?v=20261207f"></script>
     <script src="assets/js/aero-capsules.js?v=20261225a" defer></script>
