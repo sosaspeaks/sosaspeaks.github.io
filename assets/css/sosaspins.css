@@ -21083,3 +21083,107 @@ body.dark-mode .mc-tip {
     padding: 0 11px;
   }
 }
+
+/* ==========================================================================
+   Music Video Spins — Concept A (Widescreen Row)
+   Scoped to data-type="Music Video" so album and release rows stay unchanged.
+   ========================================================================== */
+.timeline-row[data-type="Music Video"] .spin-top-section {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 18px !important;
+}
+
+.timeline-row[data-type="Music Video"] .spin-cover-wrap {
+  width: 164px !important;
+  height: 92px !important;
+  margin: 0 !important;
+  background: #101413 !important;
+  border: none !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14) !important;
+  flex: 0 0 164px !important;
+  overflow: hidden !important;
+}
+
+.timeline-row[data-type="Music Video"] .spin-cover-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  z-index: 1;
+  background-image: var(--spin-cover);
+  background-position: center;
+  background-size: cover;
+  filter: blur(16px);
+  opacity: 0.58;
+  transform: scale(1.12);
+  pointer-events: none;
+}
+
+.timeline-row[data-type="Music Video"] .spin-cover-img {
+  position: relative !important;
+  z-index: 2 !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.timeline-row[data-type="Music Video"] .spin-cover-reflection {
+  display: none !important;
+}
+
+.timeline-row[data-type="Music Video"] .spin-taxonomy-row {
+  min-width: 0;
+  margin-top: 10px;
+}
+
+.timeline-row[data-type="Music Video"] .spin-taxonomy-row .desc-scene-row,
+.timeline-row[data-type="Music Video"] .spin-taxonomy-row .descriptors-wrapper {
+  margin-top: 0;
+}
+
+.timeline-row[data-type="Music Video"] .spin-body {
+  margin-top: 6px;
+}
+
+body.dark-mode .timeline-row[data-type="Music Video"] .spin-cover-wrap,
+.dark-mode .timeline-row[data-type="Music Video"] .spin-cover-wrap {
+  background: #0b0f0d !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38) !important;
+}
+
+@media (max-width: 768px) {
+  .timeline-row[data-type="Music Video"] .spin-top-section {
+    display: grid !important;
+    grid-template-columns: 124px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    column-gap: 12px !important;
+    row-gap: 0.25rem !important;
+  }
+
+  .timeline-row[data-type="Music Video"] .spin-cover-wrap {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    width: 124px !important;
+    height: 70px !important;
+    flex: 0 0 124px !important;
+    margin: 0 !important;
+  }
+
+  .timeline-row[data-type="Music Video"] .spin-cover-wrap::before {
+    filter: blur(10px);
+  }
+}
+
+@media (max-width: 380px) {
+  .timeline-row[data-type="Music Video"] .spin-top-section {
+    grid-template-columns: 108px minmax(0, 1fr) !important;
+  }
+
+  .timeline-row[data-type="Music Video"] .spin-cover-wrap {
+    width: 108px !important;
+    height: 61px !important;
+    flex-basis: 108px !important;
+  }
+}

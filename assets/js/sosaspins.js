@@ -12458,8 +12458,23 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     });
 
     const rawCoverSrc = item.cover_url || "assets/images/spins/placeholder.png";
+    const coverThumbSrc = getCoverThumbUrl(rawCoverSrc);
     const escapedCoverSrc = escapeHtml(rawCoverSrc);
+    const escapedCoverThumbSrc = escapeHtml(coverThumbSrc);
     const reflectCoverCss = escapeHtml(String(rawCoverSrc).replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
+    const coverThumbCss = escapeHtml(String(coverThumbSrc).replace(/['"()\\\r\n]/g, (c) => encodeURIComponent(c)));
+    const isMusicVideoSpin = displayType === "Music Video";
+    const coverWrapStyle = isMusicVideoSpin ? ` style="--spin-cover: url('${coverThumbCss}')"` : "";
+    const taxonomyContextHtml = renderDescriptorsAndContextHtml({
+      boxId: `desc-box-${originalIdx}`,
+      descriptors,
+      initialDesc,
+      remainingDesc,
+      hasManyDesc,
+      scenesVal: item.scenes,
+      movementsVal: item.movements,
+      isTop100: false
+    });
     const parsedRym = (item.rym_rating !== null && item.rym_rating !== undefined && item.rym_rating !== "") ? parseFloat(item.rym_rating) : NaN;
     const hasValidRym = Number.isFinite(parsedRym);
     const parsedRating = (item.rating !== null && item.rating !== undefined && item.rating !== "") ? Number(item.rating) : NaN;
@@ -12470,9 +12485,9 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
     return `
       <article class="timeline-row" id="spin-row-${escapeHtml(item.id)}" data-type="${escapeHtml(displayType)}">
         <div class="spin-top-section">
-          <div class="spin-cover-wrap">
-            <img class="spin-cover-img" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
-            <img class="spin-cover-reflection" src="${escapeHtml(getCoverThumbUrl(rawCoverSrc))}" data-full-src="${escapedCoverSrc}" alt="" loading="lazy" decoding="async" aria-hidden="true" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+          <div class="spin-cover-wrap"${coverWrapStyle}>
+            <img class="spin-cover-img" src="${escapedCoverThumbSrc}" data-full-src="${escapedCoverSrc}" alt="${escapeHtml(item.title || "")} cover" loading="lazy" decoding="async" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
+            <img class="spin-cover-reflection" src="${escapedCoverThumbSrc}" data-full-src="${escapedCoverSrc}" alt="" loading="lazy" decoding="async" aria-hidden="true" onerror="window.sosaCoverFallback ? window.sosaCoverFallback(this) : (this.onerror=null,this.src='assets/images/spins/placeholder.png');">
           </div>
           <div class="spin-meta-column">
             <!-- 1. Header Line: Title on left, Date on right -->
@@ -12530,19 +12545,12 @@ async function uploadCoverToSupabase(imageUrl, artist, title, bucket = COVERS_ST
           ` : ""}
 
           <!-- Descriptors + Inline Scene Row & Movement Row Below -->
-          ${renderDescriptorsAndContextHtml({
-            boxId: `desc-box-${originalIdx}`,
-            descriptors,
-            initialDesc,
-            remainingDesc,
-            hasManyDesc,
-            scenesVal: item.scenes,
-            movementsVal: item.movements,
-            isTop100: false
-          })}
+          ${isMusicVideoSpin ? "" : taxonomyContextHtml}
 
           </div>
         </div>
+
+        ${isMusicVideoSpin && taxonomyContextHtml ? `<div class="spin-taxonomy-row">${taxonomyContextHtml}</div>` : ""}
 
         <div class="spin-body">
           <!-- Journal Entry Prose Memo & Full Review Preview -->
