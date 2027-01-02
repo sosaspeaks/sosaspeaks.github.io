@@ -5,7 +5,6 @@ articles/templates
 .vscode/settings.json
 scratch/
 docs/
-tests/
 r2-migration/
 workers/r2-uploader/.wrangler/
 workers/r2-uploader/.dev.vars
