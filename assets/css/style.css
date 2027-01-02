@@ -1363,8 +1363,9 @@ body.dark-mode .post-box.is-entering-sheen::after {
 
 /* .aero-theme-switch unified in assets/css/aero-tokens.css */
 
-.post-box.is-hidden {
-    display: none;
+.post-box.is-hidden,
+.post-box.is-k1-card.is-hidden {
+    display: none !important;
 }
 
 @keyframes postFadeSlide {

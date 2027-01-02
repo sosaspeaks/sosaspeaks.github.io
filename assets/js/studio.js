@@ -256,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let previewDebounceTimer = null;
   let previewDarkMode = safeStudioStorageGet("darkMode") === "enabled";
   let previewFrameReady = false;
-  let currentPreviewStylesheet = "assets/css/style.css?v=20261231m";
+  let currentPreviewStylesheet = "assets/css/style.css?v=20261231n";
 
   // --- THEME SYNC ---
   function applyStudioDarkMode(enabled) {
@@ -1415,7 +1415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (poetryModePill) {
       poetryModePill.style.display = isPoetry ? "inline-flex" : "none";
     }
-    const targetCss = isStudy ? "assets/css/review.css?v=20261231k" : "assets/css/style.css?v=20261231m";
+    const targetCss = isStudy ? "assets/css/review.css?v=20261231k" : "assets/css/style.css?v=20261231n";
     if (previewStylesheetLabel) {
       previewStylesheetLabel.textContent = isStudy
         ? "review.css"
