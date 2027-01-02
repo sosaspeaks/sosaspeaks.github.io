@@ -2245,12 +2245,14 @@ body.dark-mode .ae-hint {
 }
 
 .ae-seg-3 {
+  box-sizing: border-box;
   display: grid !important;
   grid-template-columns: repeat(3, 1fr);
   width: 100%;
 }
 
 .ae-seg-4 {
+  box-sizing: border-box;
   display: grid !important;
   grid-template-columns: repeat(4, 1fr);
   width: 100%;
@@ -2258,6 +2260,7 @@ body.dark-mode .ae-hint {
 
 .ae-seg-3 .export-seg-btn,
 .ae-seg-4 .export-seg-btn {
+  min-width: 0;
   justify-content: center;
   padding: 6px 8px;
   font-size: 0.74rem;

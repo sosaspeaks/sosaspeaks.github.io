@@ -2,7 +2,7 @@
 // SosaSpeaks Writing Studio — Article Export Studio (Canvas 2D Renderer)
 // Supports 3 aspect formats (9:16 IG Story, 4:5 Feed, 1:1 Square),
 // 5 themes (Editorial Print, Aero Glass, Literary Chapbook, Obsidian, Retro CRT),
-// 4 layouts (Essay, Poetry, Study, Minimal), and automatic article hero-tint sync.
+// 4 layouts (Essay, Poetry, Study, Minimal), 3 Poetry hero styles, and automatic hero-tint sync.
 // Lazy-loaded on demand from studio.js.
 // ============================================================================
 (function () {
@@ -866,7 +866,7 @@
     ctx.imageSmoothingQuality = "high";
 
     // Preload hero image when layout uses it
-    const needsHero = (layout === "essay" || layout === "study") && Boolean(article.hero_image);
+    const needsHero = (layout === "essay" || layout === "study" || layout === "poetry") && Boolean(article.hero_image);
     const heroImg = needsHero ? await loadImage(article.hero_image) : null;
 
     // 1. Backdrop
@@ -1090,6 +1090,300 @@
     // LAYOUT 2: POETRY (Literary Chapbook)
     // =========================================================================
     else if (layout === "poetry") {
+      const poetryHeroStyle = options.poetryHeroStyle || "split";
+      const poemSource = excerptText || "Add a stanza excerpt in the inspector to preview your poem lines here.";
+
+      function drawHeroKicker(y, color) {
+        ctx.save();
+        ctx.font = `600 11px ${theme.monoFont}`;
+        ctx.fillStyle = color;
+        ctx.textBaseline = "middle";
+        const label = kickerText.slice(0, 34);
+        ctx.fillText(label, box.x, y + 6);
+        const kw = ctx.measureText(label).width;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(box.x + kw + 12, y + 6);
+        ctx.lineTo(box.x + box.w, y + 6);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPoemLines(lines, startY, lineHeight, color) {
+        let y = startY;
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.textBaseline = "top";
+        for (const line of lines) {
+          if (line === "") y += Math.round(lineHeight * 0.55);
+          else {
+            ctx.fillText(line, box.x, y);
+            y += lineHeight;
+          }
+        }
+        ctx.restore();
+        return y;
+      }
+
+      function drawImmersionFooter() {
+        const fy = box.y + box.h - 14;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(box.x, fy - 16);
+        ctx.lineTo(box.x + box.w, fy - 16);
+        ctx.stroke();
+        ctx.font = `600 11px ${theme.monoFont}`;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
+        ctx.textAlign = "left";
+        ctx.fillText("SOSASPEAKS.ORG", box.x, fy);
+        ctx.textAlign = "right";
+        ctx.fillText("POETRY", box.x + box.w, fy);
+        ctx.restore();
+      }
+
+      if (heroImg && poetryHeroStyle === "split") {
+        const titleSize = theme.chrome === "dos" ? 30 : (isSquare ? 44 : 52);
+        const titleLH = Math.round(titleSize * 1.04);
+        ctx.save();
+        ctx.font = `italic 400 ${titleSize}px ${theme.displayFont}`;
+        const titleLines = wrapLines(ctx, titleText, box.w, 2);
+        ctx.restore();
+        const titleH = titleLines.length * titleLH;
+
+        const subSize = theme.chrome === "dos" ? 14 : (isSquare ? 17 : 20);
+        const subLH = Math.round(subSize * 1.28);
+        let subtitleLines = [];
+        if (titleSubText) {
+          ctx.save();
+          ctx.font = `italic 400 ${subSize}px ${theme.serifFont}`;
+          subtitleLines = wrapLines(ctx, titleSubText, box.w, 2);
+          ctx.restore();
+        }
+        const subtitleH = subtitleLines.length ? 5 + subtitleLines.length * subLH : 0;
+
+        const stanzaSize = theme.chrome === "dos" ? 15 : (isSquare ? 18 : 22);
+        const stanzaLH = Math.round(stanzaSize * 1.45);
+        ctx.save();
+        ctx.font = `400 ${stanzaSize}px ${theme.serifFont}`;
+        const sourceLines = wrapPoemLines(ctx, poemSource, box.w, 9);
+        ctx.restore();
+
+        const metaH = showMeta ? 27 : 12;
+        const fixedNoPoem = titleH + subtitleH + metaH + 24 + 2 + 16 + 23;
+        const footerLimit = box.y + box.h - 32;
+        const desiredSplit = Math.round(H * (isStory ? 0.458 : (format.id === "post" ? 0.4 : 0.34)));
+        const minSplit = box.y + 100;
+        const contentDrivenSplit = footerLimit - (35 + fixedNoPoem + sourceLines.length * stanzaLH);
+        const maxSplit = footerLimit - (35 + fixedNoPoem + stanzaLH);
+        const splitY = Math.max(minSplit, Math.min(desiredSplit, contentDrivenSplit, maxSplit));
+        const poemSpace = footerLimit - (splitY + 35 + fixedNoPoem);
+        const maxPoemLines = Math.max(0, Math.floor(poemSpace / stanzaLH));
+        const pLines = sourceLines.slice(0, maxPoemLines);
+
+        drawCoverPhoto(ctx, heroImg, 0, 0, W, splitY + 36, focal);
+
+        ctx.save();
+        ctx.shadowColor = "rgba(10, 12, 13, 0.18)";
+        ctx.shadowBlur = 36;
+        ctx.shadowOffsetY = -14;
+        ctx.fillStyle = theme.surface;
+        ctx.fillRect(0, splitY, W, H - splitY);
+        ctx.restore();
+        const paper = ctx.createLinearGradient(0, splitY, W, H);
+        paper.addColorStop(0, theme.surface);
+        paper.addColorStop(1, theme.bgBottom);
+        ctx.fillStyle = paper;
+        ctx.fillRect(0, splitY, W, H - splitY);
+
+        drawHeroKicker(box.y + 6, theme.isDark ? "#ffffff" : "rgba(255, 255, 255, 0.94)");
+
+        let curY = splitY + 35;
+        ctx.save();
+        ctx.font = `italic 400 ${titleSize}px ${theme.displayFont}`;
+        ctx.fillStyle = theme.ink;
+        ctx.textBaseline = "top";
+        for (const line of titleLines) {
+          ctx.fillText(line, box.x, curY);
+          curY += titleLH;
+        }
+        ctx.restore();
+
+        if (subtitleLines.length) {
+          curY += 5;
+          ctx.save();
+          ctx.font = `italic 400 ${subSize}px ${theme.serifFont}`;
+          ctx.fillStyle = theme.accent;
+          ctx.textBaseline = "top";
+          for (const line of subtitleLines) {
+            ctx.fillText(line, box.x, curY);
+            curY += subLH;
+          }
+          ctx.restore();
+        }
+
+        if (showMeta) {
+          curY += 8;
+          ctx.save();
+          ctx.font = `500 13px ${theme.bodyFont}`;
+          ctx.fillStyle = theme.inkFaint;
+          ctx.textBaseline = "top";
+          const by = dateStr ? `${authorStr}  ·  ${dateStr}` : authorStr;
+          ctx.fillText(by, box.x, curY);
+          ctx.restore();
+          curY += 19;
+        } else {
+          curY += 12;
+        }
+
+        curY += 24;
+        ctx.fillStyle = theme.accent;
+        ctx.fillRect(box.x, curY, 42, 2);
+        curY += 18;
+
+        ctx.save();
+        ctx.font = `400 ${stanzaSize}px ${theme.serifFont}`;
+        curY = drawPoemLines(pLines, curY, stanzaLH, theme.ink);
+        ctx.restore();
+
+        curY += 10;
+        if (curY < box.y + box.h - 30) {
+          ctx.save();
+          ctx.font = `500 10.5px ${theme.monoFont}`;
+          ctx.fillStyle = theme.inkFaint;
+          ctx.textBaseline = "top";
+          ctx.fillText("CONTINUE READING AT SOSASPEAKS.ORG", box.x, curY);
+          ctx.restore();
+        }
+        drawFooter("POETRY");
+      }
+      else if (heroImg && poetryHeroStyle === "immersion") {
+        drawCoverPhoto(ctx, heroImg, 0, 0, W, H, focal);
+        const scrim = ctx.createLinearGradient(0, 0, 0, H);
+        scrim.addColorStop(0, "rgba(7, 9, 10, 0.32)");
+        scrim.addColorStop(0.32, "rgba(7, 9, 10, 0.04)");
+        scrim.addColorStop(0.54, "rgba(7, 9, 10, 0.64)");
+        scrim.addColorStop(1, "rgba(7, 9, 10, 0.97)");
+        ctx.fillStyle = scrim;
+        ctx.fillRect(0, 0, W, H);
+        const sideScrim = ctx.createLinearGradient(0, 0, W, 0);
+        sideScrim.addColorStop(0, "rgba(7, 9, 10, 0.24)");
+        sideScrim.addColorStop(0.75, "rgba(7, 9, 10, 0)");
+        ctx.fillStyle = sideScrim;
+        ctx.fillRect(0, 0, W, H);
+
+        drawHeroKicker(box.y + 6, "rgba(255, 255, 255, 0.90)");
+
+        const titleSize = theme.chrome === "dos" ? 30 : (isStory ? 62 : (isSquare ? 44 : 52));
+        const titleLH = Math.round(titleSize * 0.98);
+        ctx.save();
+        ctx.font = `italic 400 ${titleSize}px ${theme.displayFont}`;
+        const titleLines = wrapLines(ctx, titleText, box.w, 2);
+        ctx.restore();
+        const titleH = titleLines.length * titleLH;
+
+        const subSize = theme.chrome === "dos" ? 14 : (isSquare ? 17 : 20);
+        const subLH = Math.round(subSize * 1.28);
+        let subtitleLines = [];
+        if (titleSubText) {
+          ctx.save();
+          ctx.font = `italic 400 ${subSize}px ${theme.serifFont}`;
+          subtitleLines = wrapLines(ctx, titleSubText, box.w, 2);
+          ctx.restore();
+        }
+        const subtitleH = subtitleLines.length ? 5 + subtitleLines.length * subLH : 0;
+
+        const stanzaSize = theme.chrome === "dos" ? 15 : (isStory ? 23 : (isSquare ? 18 : 21));
+        const stanzaLH = Math.round(stanzaSize * 1.48);
+        ctx.save();
+        ctx.font = `400 ${stanzaSize}px ${theme.serifFont}`;
+        const sourceLines = wrapPoemLines(ctx, poemSource, box.w, 9);
+        ctx.restore();
+
+        const titleY = box.y + 49;
+        const metaH = showMeta ? 37 : 17;
+        const afterTitleY = titleY + titleH + subtitleH + metaH;
+        let ornamentGap = isStory ? 58 : 24;
+        const fixedAfterTitle = 20 + 17 + 34 + 56;
+        let poemSpace = box.y + box.h - (afterTitleY + ornamentGap + fixedAfterTitle);
+        if (poemSpace < sourceLines.length * stanzaLH) {
+          ornamentGap = 24;
+          poemSpace = box.y + box.h - (afterTitleY + ornamentGap + fixedAfterTitle);
+        }
+        const maxPoemLines = Math.max(0, Math.floor(poemSpace / stanzaLH));
+        const pLines = sourceLines.slice(0, maxPoemLines);
+
+        let curY = titleY;
+        ctx.save();
+        ctx.fillStyle = "#f7f4ec";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 2;
+        ctx.font = `italic 400 ${titleSize}px ${theme.displayFont}`;
+        ctx.textBaseline = "top";
+        for (const line of titleLines) {
+          ctx.fillText(line, box.x, curY);
+          curY += titleLH;
+        }
+        ctx.restore();
+
+        if (subtitleLines.length) {
+          curY += 5;
+          ctx.save();
+          ctx.font = `italic 400 ${subSize}px ${theme.serifFont}`;
+          ctx.fillStyle = "#a7e7ca";
+          ctx.textBaseline = "top";
+          for (const line of subtitleLines) {
+            ctx.fillText(line, box.x, curY);
+            curY += subLH;
+          }
+          ctx.restore();
+        }
+
+        if (showMeta) {
+          curY += 17;
+          ctx.save();
+          ctx.font = `500 13px ${theme.bodyFont}`;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+          ctx.textBaseline = "top";
+          const by = dateStr ? `${authorStr}  ·  ${dateStr}` : authorStr;
+          ctx.fillText(by, box.x, curY);
+          ctx.restore();
+          curY += 20;
+        } else {
+          curY += 17;
+        }
+
+        curY += ornamentGap;
+        ctx.save();
+        ctx.font = `400 17px ${theme.serifFont}`;
+        ctx.fillStyle = "#a7e7ca";
+        ctx.textBaseline = "top";
+        ctx.fillText("*   *   *", box.x, curY);
+        ctx.restore();
+        curY += 37;
+
+        ctx.save();
+        ctx.font = `400 ${stanzaSize}px ${theme.serifFont}`;
+        curY = drawPoemLines(pLines, curY, stanzaLH, "#f7f4ec");
+        ctx.restore();
+
+        curY += 22;
+        if (curY < box.y + box.h - 42) {
+          ctx.save();
+          ctx.font = `500 10.5px ${theme.monoFont}`;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.68)";
+          ctx.textBaseline = "top";
+          ctx.fillText("CONTINUE READING AT SOSASPEAKS.ORG", box.x, curY);
+          ctx.restore();
+        }
+        drawImmersionFooter();
+      }
+      else {
       let curY = box.y + (isStory ? 12 : 4);
 
       // Eyebrow with trailing hairline
@@ -1150,6 +1444,31 @@
         curY += 26;
       }
 
+      const plateStanzaSize = theme.chrome === "dos" ? 15 : (isSquare ? 18 : 22);
+      const plateStanzaLH = Math.round(plateStanzaSize * 1.62);
+      ctx.save();
+      ctx.font = `400 ${plateStanzaSize}px ${theme.serifFont}`;
+      const plateSourceLines = wrapPoemLines(ctx, poemSource, box.w, 9);
+      ctx.restore();
+
+      // Inset hero plate; yields space to the stanza on longer pieces.
+      if (heroImg) {
+        curY += 12;
+        const remaining = (box.y + box.h - 66) - curY;
+        const ornamentAndCue = (isStory ? 56 : 36) + 28;
+        const desiredPhotoH = isStory ? 218 : (isSquare ? 120 : 160);
+        const maxPhotoH = remaining - ornamentAndCue - plateSourceLines.length * plateStanzaLH;
+        let photoH = Math.min(desiredPhotoH, Math.max(0, maxPhotoH));
+        const minPhotoH = isStory ? 110 : 80;
+        if (photoH < minPhotoH) {
+          photoH = Math.min(minPhotoH, Math.max(0, remaining - ornamentAndCue - plateStanzaLH * 2));
+        }
+        if (photoH >= 32) {
+          drawCoverPhoto(ctx, heroImg, box.x, curY, box.w, photoH, focal, theme.photoBorder);
+          curY += photoH;
+        }
+      }
+
       // Ornament * * *
       curY += isStory ? 18 : 10;
       ctx.save();
@@ -1163,16 +1482,15 @@
       // Poem Stanza Excerpt (preserving line breaks!)
       const footerReserve = 66;
       const availH = (box.y + box.h - footerReserve) - curY;
-      const stanzaSize = theme.chrome === "dos" ? 15 : (isSquare ? 18 : 22);
-      const stanzaLH = Math.round(stanzaSize * 1.62);
-      const maxPoemLines = Math.max(3, Math.floor(availH / stanzaLH));
-      const poemSource = excerptText || "Add a stanza excerpt in the inspector to preview your poem lines here.";
+      const stanzaSize = plateStanzaSize;
+      const stanzaLH = plateStanzaLH;
+      const maxPoemLines = Math.max(0, Math.floor(availH / stanzaLH));
 
       ctx.save();
       ctx.font = `400 ${stanzaSize}px ${theme.serifFont}`;
       ctx.fillStyle = theme.ink;
       ctx.textBaseline = "top";
-      const pLines = wrapPoemLines(ctx, poemSource, box.w, maxPoemLines);
+      const pLines = plateSourceLines.slice(0, maxPoemLines);
       for (const pl of pLines) {
         if (pl === "") {
           curY += Math.round(stanzaLH * 0.55);
@@ -1195,6 +1513,7 @@
       }
 
       drawFooter("POETRY");
+      }
     }
 
     // =========================================================================

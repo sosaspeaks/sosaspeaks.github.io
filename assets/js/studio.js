@@ -6110,6 +6110,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const articleExportStage = document.getElementById("articleExportStage");
   const articleExportCanvas = document.getElementById("articleExportCanvas");
   const aeSafeZoneOverlay = document.getElementById("aeSafeZoneOverlay");
+  const aePoetryHeroGroup = document.getElementById("aePoetryHeroGroup");
   const aeFormatDimHint = document.getElementById("aeFormatDimHint");
   const aeResolutionReadout = document.getElementById("aeResolutionReadout");
   const aeStatusText = document.getElementById("aeStatusText");
@@ -6132,7 +6133,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     theme: "editorial",
     layout: "essay",
     excerptSource: "subtitle",
-    photoFocal: "center"
+    photoFocal: "center",
+    poetryHeroStyle: "split"
   };
 
   function ensureArticleExportScript() {
@@ -6140,7 +6142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (articleExportLoaderPromise) return articleExportLoaderPromise;
     articleExportLoaderPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "assets/js/article-export.js?v=20261231c";
+      s.src = "assets/js/article-export.js?v=20270102a";
       s.async = true;
       s.onload = () => resolve(window.SosaArticleExport);
       s.onerror = () => {
@@ -6202,6 +6204,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     articleExportModal.querySelectorAll("[data-ae-layout]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-ae-layout") === aeState.layout);
     });
+    articleExportModal.querySelectorAll("[data-ae-poetry-hero]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.getAttribute("data-ae-poetry-hero") === aeState.poetryHeroStyle);
+    });
+    if (aePoetryHeroGroup) {
+      aePoetryHeroGroup.style.display = aeState.layout === "poetry" ? "" : "none";
+    }
     articleExportModal.querySelectorAll("[data-ae-excerpt-src]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-ae-excerpt-src") === aeState.excerptSource);
     });
@@ -6239,7 +6247,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         showRating: Boolean(aeShowRating && aeShowRating.checked),
         customKicker: aeCustomKicker ? aeCustomKicker.value : "",
         customCta: aeCustomCta ? aeCustomCta.value : "",
-        photoFocal: aeState.photoFocal
+        photoFocal: aeState.photoFocal,
+        poetryHeroStyle: aeState.poetryHeroStyle
       });
       if (seq !== aeRenderSeq) return;
       if (articleExportViewer) articleExportViewer.refresh();
@@ -6378,6 +6387,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     articleExportModal.querySelectorAll("[data-ae-layout]").forEach((btn) => {
       btn.addEventListener("click", () => {
         aeState.layout = btn.getAttribute("data-ae-layout") || "essay";
+        syncExportStudioControlsUI();
+        renderArticleExportPreview();
+      });
+    });
+
+    articleExportModal.querySelectorAll("[data-ae-poetry-hero]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        aeState.poetryHeroStyle = btn.getAttribute("data-ae-poetry-hero") || "split";
         syncExportStudioControlsUI();
         renderArticleExportPreview();
       });
