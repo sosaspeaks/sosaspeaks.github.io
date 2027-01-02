@@ -11994,17 +11994,23 @@ body.dark-mode .ye-mv-mini-btn {
   padding: 0 !important;
   border-radius: 13px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(110, 175, 155, 0.42);
   box-shadow:
     0 11px 24px rgba(10, 40, 25, 0.085),
     0 2px 6px rgba(0, 0, 0, 0.03),
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  isolation: isolate;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  contain: layout style paint;
 }
 
 .dark-mode .post-box.is-k1-card,
 body.dark-mode .post-box.is-k1-card {
-  background: rgba(20, 32, 34, 0.9);
+  background: rgba(20, 32, 34, 0.94);
   border-color: rgba(52, 211, 153, 0.26);
   box-shadow:
     0 12px 26px rgba(0, 0, 0, 0.42),

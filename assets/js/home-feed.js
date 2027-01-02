@@ -609,12 +609,15 @@
     const rowGapPx = 24; // matches 1.5rem column-gap
     boxes.forEach((box) => {
       if (box.classList.contains("is-hidden")) {
-        box.style.gridRowEnd = "";
+        if (box.style.gridRowEnd) box.style.gridRowEnd = "";
         return;
       }
-      const h = box.getBoundingClientRect().height;
+      const h = box.offsetHeight;
       if (h > 0) {
-        box.style.gridRowEnd = `span ${Math.ceil(h + rowGapPx)}`;
+        const nextSpan = `span ${Math.ceil(h + rowGapPx)}`;
+        if (box.style.gridRowEnd !== nextSpan) {
+          box.style.gridRowEnd = nextSpan;
+        }
       }
     });
   }
@@ -630,7 +633,14 @@
   window.layoutPostGridMasonry = layoutPostGridMasonry;
 
   if (typeof ResizeObserver === "function") {
-    const gridRo = new ResizeObserver(() => schedulePostGridMasonry());
+    let lastGridWidth = 0;
+    const gridRo = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width || postGrid.clientWidth;
+      if (Math.abs(w - lastGridWidth) >= 1) {
+        lastGridWidth = w;
+        schedulePostGridMasonry();
+      }
+    });
     gridRo.observe(postGrid);
   }
   window.addEventListener("resize", schedulePostGridMasonry, { passive: true });

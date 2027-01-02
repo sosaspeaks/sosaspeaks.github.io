@@ -3370,24 +3370,27 @@ body.dark-mode.has-hero-tint .sosa-footer-pill:hover {
     0 0 12px rgba(var(--hero-tint-rgb, 52, 211, 153), 0.35);
 }
 
-/* T2 Immersion: soft fading colophon mist (zero boxy borders) */
+/* T2 Immersion: soft 4-sided feathered colophon mist (zero boxy cutoff edges) */
 body.has-hero-tint.hero-tint-style-immersion footer.footer.sosa-global-footer {
-  padding: 24px 10px 14px !important;
+  margin-bottom: 0 !important;
+  padding: 24px 10px 30px !important;
   border-radius: 0 !important;
   background: radial-gradient(
-    ellipse 86% 115% at 50% 100%,
-    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.14) 0%,
-    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.06) 46%,
-    transparent 82%
+    ellipse 64% 66% at 50% 48%,
+    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.13) 0%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.055) 42%,
+    transparent 74%
   ) !important;
 }
 
 body.dark-mode.has-hero-tint.hero-tint-style-immersion footer.footer.sosa-global-footer {
+  margin-bottom: 0 !important;
+  padding: 24px 10px 30px !important;
   background: radial-gradient(
-    ellipse 86% 115% at 50% 100%,
-    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.18) 0%,
-    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.07) 48%,
-    transparent 82%
+    ellipse 64% 66% at 50% 48%,
+    rgba(var(--hero-tint-rgb, 16, 185, 129), 0.17) 0%,
+    rgba(var(--hero-tint2-rgb, var(--hero-tint-rgb, 16, 185, 129)), 0.07) 44%,
+    transparent 74%
   ) !important;
 }
 
